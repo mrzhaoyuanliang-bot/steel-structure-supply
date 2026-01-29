@@ -1,0 +1,7 @@
+# 忽略 Next.js 自动生成的文件夹
+.next/
+node_modules/
+dist/
+build/
+logs/
+scripts/

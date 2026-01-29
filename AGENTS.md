@@ -1,0 +1,209 @@
+# AGENTS.md
+
+This file contains guidelines and commands for agentic coding agents working in this repository.
+
+## Build, Lint, and Test Commands
+
+### Core Development Commands
+
+```bash
+npm run dev          # Start development server with turbopack and SEO scheduler
+npm run build        # Build for production with turbopack (no lint)
+npm run start        # Start production server
+npm run lint         # Run ESLint with auto-fix
+npm run format       # Format code with Prettier
+```
+
+### Database and Testing
+
+```bash
+npm run test-db      # Test database connectivity
+# Note: No formal test framework (Jest/Vitest) is configured
+# Manual testing available at /test-quote endpoint
+```
+
+### Automation Scripts
+
+```bash
+npm run seo:auto      # Auto-update SEO metadata
+npm run seo:schedule  # Schedule SEO updates
+npm run news:update   # Auto-update news content
+npm run news:schedule # Schedule news updates
+npm run backup        # Git commit with timestamp
+npm run zip          # Create project archive
+```
+
+## Code Style Guidelines
+
+### TypeScript Configuration
+
+- **Strict mode enabled** in tsconfig.json
+- **ESLint**: Next.js + TypeScript recommended rules
+- **Prettier**: 100 character line width, semicolons, double quotes, ES5 trailing commas
+
+### Import Conventions
+
+```typescript
+// Use path aliases consistently
+import { Component } from "@/components/ui/Component";
+import { utility } from "@/lib/utility";
+import { CustomType } from "@/types/common";
+
+// Third-party imports first, then local imports
+import React from "react";
+import { NextRequest } from "next/server";
+```
+
+### Component Patterns
+
+```typescript
+"use client"; // For client components requiring interactivity
+
+import { useState, useEffect } from "react";
+
+export default function ComponentName() {
+  const [state, setState] = useState<Type>(initialValue);
+
+  useEffect(() => {
+    // Side effects with proper dependency array
+  }, [dependencies]);
+
+  return (
+    <div className="tailwind-classes">
+      {/* JSX content */}
+    </div>
+  );
+}
+```
+
+### API Route Patterns
+
+```typescript
+import { NextRequest, NextResponse } from "next/server";
+
+export async function GET(request: NextRequest) {
+  try {
+    const data = await fetchData();
+    return NextResponse.json({ ok: true, data });
+  } catch (error) {
+    return NextResponse.json({ ok: false, msg: error.message });
+  }
+}
+```
+
+### Naming Conventions
+
+- **Components**: PascalCase (e.g., `Navbar.tsx`, `FavoriteButton.tsx`)
+- **Functions/Variables**: camelCase (e.g., `useAuth`, `checkLogin`)
+- **Constants**: UPPER_SNAKE_CASE for environment variables
+- **Files**: kebab-case for utilities, PascalCase for components
+
+### Error Handling
+
+- Use try-catch blocks in async functions
+- Return consistent error format: `{ ok: boolean, msg?: string }`
+- Provide user-friendly error messages in Chinese
+- Implement graceful fallbacks for API failures
+
+### Database Patterns
+
+- **ORM**: Prisma with MySQL
+- **Models**: Follow Prisma schema conventions
+- **Queries**: Use Prisma client with proper error handling
+- **Migrations**: Use `npx prisma migrate dev`
+
+### Styling Guidelines
+
+- **CSS Framework**: Tailwind CSS v4
+- **UI Library**: Radix UI components
+- **Icons**: Lucide React
+- **Animations**: Framer Motion
+- **Responsive**: Mobile-first approach
+
+## Project Structure
+
+```
+src/
+├── app/                 # Next.js App Router
+│   ├── (site)/         # Public pages
+│   ├── admin/          # Admin dashboard
+│   └── api/            # API routes
+├── components/         # React components
+├── lib/               # Business logic and services
+├── hooks/             # Custom React hooks
+├── types/             # TypeScript definitions
+├── utils/             # Utility functions
+└── data/              # Static data
+```
+
+## Development Workflow
+
+1. **Before committing**: Run `npm run lint` and `npm run format`
+2. **Type checking**: TypeScript strict mode enforced
+3. **Database changes**: Use Prisma migrations
+4. **API development**: Follow App Router conventions
+5. **Component development**: Use "use client" directive for interactivity
+
+## Technology Stack
+
+- **Framework**: Next.js 16.0.1 with App Router
+- **Language**: TypeScript 5.9.3 (strict mode)
+- **Database**: MySQL with Prisma ORM 6.17.1
+- **Styling**: Tailwind CSS 4.1.16
+- **UI**: Radix UI, Lucide React
+- **Authentication**: JWT with bcryptjs
+- **File Storage**: Local filesystem (`/public/uploads`), no OSS
+- **PWA**: next-pwa
+
+## Special Considerations
+
+- **SEO**: Automated SEO updates and scheduling
+- **Content**: Automated news content updates
+- **Performance**: Turbopack for faster builds
+- **PWA**: Progressive Web App capabilities
+- **Internationalization**: Chinese language support
+- **File Uploads**: Local filesystem uploads (no OSS). Do not switch to OSS. Ensure `public/uploads` is persisted/synced on production servers.
+
+## Testing Notes
+
+- No formal test framework configured
+- Use `npm run test-db` for database connectivity testing
+- Manual testing endpoints available (e.g., `/test-quote`)
+- Consider implementing Jest/Vitest for comprehensive testing
+
+## Code Quality
+
+- ESLint rules allow `@typescript-eslint/no-explicit-any` and `@typescript-eslint/no-unused-vars`
+- React hooks dependency warnings set to "warn" level
+- Prettier enforces consistent formatting
+- TypeScript strict mode catches type errors early
+
+---
+
+## 🔒 SteelXintong Project Hard Rules (Must Follow)
+
+### ❗ Absolutely Forbidden
+
+- DO NOT modify the favorite / collect key system or its generation logic
+- DO NOT modify theoretical weight calculation modules
+- DO NOT change or remove the "favorites" UX/behavior (single-row favorite only)
+- DO NOT rename database fields or Prisma models without explicit instruction
+- DO NOT change pricing formulas or tax logic unless explicitly requested
+- DO NOT refactor core logic "for cleanliness" without permission
+
+### ⚠️ High-Risk Modules (Extra Caution)
+
+- Favorites / Collect related hooks, APIs, and database tables
+- Price snapshot, price matrix, and pricing calculation logic
+- Login / Auth / JWT related code
+- Product spec parsing and normalization logic
+
+### ✅ Required Working Style
+
+- Prefer minimal diff changes
+- When optimizing or adding features, do not break existing functionality
+- Data table change flow: you add Prisma changes, provide manual SQL DDL for me to run; after I run it, I will do `npx prisma generate` and restart
+- If multiple files are involved, list files BEFORE making changes
+- Ask for confirmation if a change may affect data consistency or favorites keys
+- All changes must pass TypeScript type checking
+- If unsure, STOP and ask instead of guessing

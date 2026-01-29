@@ -1,0 +1,215 @@
+"use client";
+
+import { useMemo, useState, useCallback } from "react";
+import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
+import ProductCard from "@/components/ProductCard";
+import useSearchBehavior from "@/hooks/useSearchBehavior";
+import { Search, TrendingUp, FilterX, MousePointer2 } from "lucide-react";
+// ✅ 引入规格翻转工具，确保搜 2.5*335 能出 335*2.5
+import { getSpecVariants } from "@/utils/spec-helper";
+
+type CategoryGroup = "全部" | "带钢" | "管材" | "型钢" | "其他";
+
+/** * 🛠️ 分类映射工具：保持原有逻辑并增强容错性
+ */
+function getCategoryGroup(raw?: string | null): CategoryGroup {
+  const v = String(raw || "")
+    .trim()
+    .toLowerCase();
+  if (!v) return "其他";
+  if (v.includes("带钢") || v.includes("strip")) return "带钢";
+  if (v.includes("管") || v.includes("pipe")) return "管材";
+  if (
+    v.includes("型钢") ||
+    v.includes("角") ||
+    v.includes("槽") ||
+    v.includes("工字") ||
+    v.includes("h_beam") ||
+    v.includes("u_steel")
+  )
+    return "型钢";
+  return "其他";
+}
+
+export default function ProductsClient({ initialProducts }: { initialProducts: any[] }) {
+  const [search, setSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<CategoryGroup>("全部");
+
+  // 引入原有埋点追踪钩子
+  const { trackSearchInput, trackSearchSubmit } = useSearchBehavior();
+
+  /**
+   * 🔍 核心逻辑：智能搜索 + 多重过滤
+   * 支持：规格双向匹配、多关键词匹配、分类过滤
+   */
+  const filteredProducts = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const searchTerms = query.split(/\s+/); // 支持空格分隔多词搜索
+    const searchVariants = getSpecVariants(query); // 规格翻转变体
+
+    return initialProducts.filter((p) => {
+      // 防止 null.id 错误：先过滤掉无效数据
+      if (!p || p == null) {
+        return false;
+      }
+
+      // 1. 分类匹配
+      const group = getCategoryGroup((p as any).category);
+      const matchCategory = selectedCategory === "全部" || group === selectedCategory;
+
+      // 2. 搜索内容匹配逻辑
+      const productName = ((p as any).name || "").toLowerCase();
+      const productSpec = ((p as any).spec || "").toLowerCase();
+      const productType = String((p as any).category || "").toLowerCase();
+
+      const matchSearch =
+        !query ||
+        // 逻辑 A：产品名或规格包含完整搜索词
+        productName.includes(query) ||
+        productSpec.includes(query) ||
+        // 逻辑 B：规格翻转匹配 (搜 2.5*335 命中 335*2.5)
+        searchVariants.some((v) => productSpec.includes(v.toLowerCase())) ||
+        // 逻辑 C：多词共同命中 (搜 "带钢 335")
+        searchTerms.every(
+          (term) =>
+            productName.includes(term) || productSpec.includes(term) || productType.includes(term)
+        );
+
+      return matchCategory && matchSearch;
+    });
+  }, [initialProducts, search, selectedCategory]);
+
+  // 重置操作
+  const handleReset = useCallback(() => {
+    setSearch("");
+    setSelectedCategory("全部");
+  }, []);
+
+  return (
+    <div className="container mx-auto px-4 pt-6 pb-12">
+      {/* 顶部标题：增加视觉层次与动态效果 */}
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
+        <div>
+          <motion.h1
+            initial={{ opacity: 0, x: -10 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="text-2xl md:text-3xl font-black text-gray-900 tracking-tight flex items-center gap-2"
+          >
+            产品中心{" "}
+            <span className="text-blue-600 text-sm font-bold bg-blue-50 px-2 py-0.5 rounded">
+              LIVE
+            </span>
+          </motion.h1>
+          <p className="text-gray-500 text-sm mt-1.5 flex items-center gap-1.5">
+            <MousePointer2 size={13} className="text-gray-400" />
+            实时现货库存 · 规格镜像识别已开启 · 价格每日更新
+          </p>
+        </div>
+        <Link
+          href="/prices"
+          className="group flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-200"
+        >
+          <TrendingUp size={16} className="group-hover:scale-110 transition-transform" />
+          进入智能调价系统
+        </Link>
+      </div>
+
+      {/* 工具栏：整合搜索与过滤 */}
+      <div className="bg-white border border-gray-100 rounded-3xl shadow-sm p-2 mb-10 ring-4 ring-gray-50/50">
+        <div className="flex flex-col md:flex-row md:items-center gap-2">
+          {/* 分类切换：增加微动效 */}
+          <div className="flex flex-wrap gap-1 p-1 bg-gray-50 rounded-2xl">
+            {["全部", "带钢", "管材", "型钢", "其他"].map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat as CategoryGroup)}
+                className={`px-5 py-2 rounded-xl text-sm font-bold transition-all ${
+                  selectedCategory === cat
+                    ? "bg-white text-gray-900 shadow-sm scale-[1.02]"
+                    : "text-gray-500 hover:text-gray-800"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          {/* 搜索框：增强交互提示 */}
+          <div className="relative flex-1 group">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+            <input
+              type="text"
+              placeholder="搜规格(如335*2.5)、品名或产地..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                trackSearchInput(e.target.value); // 保留原有追踪功能
+              }}
+              onKeyDown={(e) => e.key === "Enter" && trackSearchSubmit(search, selectedCategory)}
+              className="w-full pl-11 pr-4 py-3 bg-gray-50 border-none rounded-2xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 产品网格展示 */}
+      <AnimatePresence mode="popLayout">
+        {filteredProducts.length === 0 ? (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-center py-24 bg-gray-50 rounded-3xl border border-dashed border-gray-200"
+          >
+            <div className="bg-white w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
+              <FilterX className="text-gray-300" size={24} />
+            </div>
+            <h3 className="text-gray-900 font-bold mb-1">未找到匹配产品</h3>
+            <p className="text-gray-400 text-xs mb-6">尝试更换搜索词，或尝试翻转规格顺序</p>
+            <button
+              onClick={handleReset}
+              className="px-6 py-2 bg-white border border-gray-200 rounded-full text-xs font-bold text-gray-600 hover:bg-gray-100 transition-colors"
+            >
+              重置所有筛选
+            </button>
+          </motion.div>
+        ) : (
+          <motion.div
+            layout
+            className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6 md:gap-8"
+          >
+            {filteredProducts.map((p) => {
+              // 防止 null.id 错误：确保 p 和 p.id 存在
+              if (!p || !p?.id) {
+                return null;
+              }
+
+              return (
+                <motion.div
+                  key={(p as any).id}
+                  layout
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  {/* 传入签名后的数据到卡片 */}
+                  <ProductCard product={p as any} />
+                </motion.div>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 底部备注 */}
+      <motion.p
+        initial={{ opacity: 0 }}
+        whileInView={{ opacity: 1 }}
+        className="text-center text-gray-400 text-[10px] mt-16 font-medium uppercase tracking-widest"
+      >
+        Tianjin Gangxintong Trading Co., Ltd. · Steel Information Platform
+      </motion.p>
+    </div>
+  );
+}

@@ -1,0 +1,1410 @@
+// src/app/HomeClient.tsx
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import dynamic from "next/dynamic";
+import {
+  ArrowRight,
+  ShieldCheck,
+  Truck,
+  FileCheck2,
+  Factory,
+  Lock,
+  ArrowUpDown,
+  ChevronRight,
+
+  // ✅ 新增：你这段需要的图标
+  Layers,
+  Ruler,
+  Wrench,
+  MapPin,
+  Clock,
+  CheckCircle2,
+} from "lucide-react";
+
+// --- 引入详情页标准的行为监测 Hooks ---
+import useViewTimeTracker from "@/hooks/useViewTimeTracker";
+import useProductClick from "@/hooks/useProductClick";
+
+import TypingTagline from "@/components/TypingTagline";
+import SectionTitle from "@/components/SectionTitle";
+import { BASE_PRICE_PRODUCTS } from "@/lib/productCatalog";
+
+// ✅ 新右侧栏：价格涨跌 + 指数（通用组件）
+import RightSidebarMarketPanel from "@/components/market/RightSidebarMarketPanel";
+import type { PriceDeltaGroup } from "@/components/market/PriceDeltaPanel";
+import type { SxtIndexData } from "@/components/market/SxtIndexPanel";
+
+/* ============================================================
+🧠 动态路径解析与类型定义
+============================================================ */
+const resolveUrl = (u?: string | null) => {
+  let s = (u || "").trim();
+  if (!s) return "";
+
+  s = s.replace(/^public\//, "/");
+  s = s.replace(/^\/public\//, "/");
+
+  if (s.startsWith("http://") || s.startsWith("https://")) return s;
+  return s.startsWith("/") ? s : `/${s}`;
+};
+
+type BannerRow = { image_url: string; title?: string; link_url?: string };
+
+/**
+ * ✅ 首页快照行（兼容两套字段）：
+ * - 新统一：spec / priceTax / priceNet / updatedAt / key
+ * - 旧版本：spec / taxPrice / netPrice / updatedAt / (key/k)
+ */
+export type HomePriceRow = {
+  productId: number;
+  productName: string;
+  productType?: string | null;
+
+  // ✅ 关键：后端统一快照的真实 key（用于精准收藏）
+  key?: string | null;
+  k?: string | null;
+
+  // 统一字段
+  spec?: string;
+  priceTax?: number;
+  priceNet?: number | null;
+
+  // 旧字段（兼容）
+  taxPrice?: number;
+  netPrice?: number | null;
+
+  factory?: string | null;
+  updatedAt?: string | null;
+  href: string;
+
+  width?: number | string | null;
+  thickness?: number | string | null;
+  material?: string | null;
+};
+
+function pickProductIdFromHref(href?: string | null): number {
+  const s = (href || "").trim();
+  if (!s) return 0;
+
+  let m = s.match(/\/products\/p-(\d+)/i);
+  if (m?.[1]) return Number(m[1]) || 0;
+
+  m = s.match(/\/products\/(\d+)(\b|\/|\?)/i);
+  if (m?.[1]) return Number(m[1]) || 0;
+
+  return 0;
+}
+
+function parseSpecFallback(spec?: string | null): {
+  thickness: string | null;
+  width: string | null;
+  material: string | null;
+} {
+  const s0 = String(spec || "").trim();
+  if (!s0 || s0 === "—") return { thickness: null, width: null, material: null };
+
+  const s = s0.replace(/[xX＊*]/g, "×");
+
+  // ✅ 带钢常见写法：145×1.2、145*1.2、145x1.2（宽×厚）
+  const m = s.match(/(\d+(?:\.\d+)?)\s*×\s*(\d+(?:\.\d+)?)/);
+  const width = m?.[1] ? m[1] : null;
+  const thickness = m?.[2] ? m[2] : null;
+
+  const mat = s.match(/\b(Q\d{3}[A-Z]?)\b/i);
+  const material = mat?.[1] ? mat[1].toUpperCase() : null;
+
+  return { thickness, width, material };
+}
+
+/** ✅ 只展示，不计算：不 round，不 toFixed。 */
+function formatPriceDisplay(v: any): string {
+  if (v === null || v === undefined) return "--";
+  if (typeof v === "string") {
+    const s = v.trim();
+    return s || "--";
+  }
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "--";
+  if (Math.abs(n - Math.round(n)) < 1e-9) return String(Math.round(n));
+  return String(n);
+}
+
+/* ============================================================
+✅ 登录态（server: /api/auth/me）
+============================================================ */
+function useIsLoggedIn() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+
+    const check = async () => {
+      try {
+        const r = await fetch("/api/auth/me", {
+          credentials: "include",
+          cache: "no-store",
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!alive) return;
+        setIsLoggedIn(!!(d as any)?.loggedIn);
+      } catch {
+        if (!alive) return;
+        setIsLoggedIn(false);
+      } finally {
+        if (!alive) return;
+        setAuthReady(true);
+      }
+    };
+
+    check();
+
+    const onVis = () => {
+      if (document.visibilityState === "visible") check();
+    };
+
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", onVis);
+
+    return () => {
+      alive = false;
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
+
+  return { isLoggedIn, authReady };
+}
+
+function getCurrentPathWithQuery() {
+  if (typeof window === "undefined") return "/";
+  return `${window.location.pathname}${window.location.search || ""}${window.location.hash || ""}`;
+}
+
+/* ============================================================
+骨架屏与组件懒加载
+============================================================ */
+const AboutSkeleton = () => (
+  <motion.div
+    className="relative w-full h-[300px] flex items-center justify-center bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100 animate-pulse rounded-2xl overflow-hidden shadow-inner"
+    initial={{ opacity: 0 }}
+    animate={{ opacity: 1 }}
+    transition={{ duration: 0.5 }}
+  >
+    <motion.div
+      className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent"
+      animate={{ x: ["-100%", "100%"] }}
+      transition={{ repeat: Infinity, duration: 2.8, ease: "easeInOut" }}
+    />
+    <motion.h3
+      className="text-3xl md:text-4xl font-bold text-gray-400 tracking-widest select-none"
+      initial={{ opacity: 0.3, scale: 0.98 }}
+      animate={{ opacity: [0.3, 0.6, 0.3], scale: [0.98, 1.02, 0.98] }}
+      transition={{ repeat: Infinity, duration: 2.8, ease: "easeInOut" }}
+    >
+      钢信通
+    </motion.h3>
+  </motion.div>
+);
+
+const AboutLazy = dynamic(() => import("@/components/About"), {
+  loading: () => (
+    <div className="flex flex-col items-center justify-center w-full">
+      <AboutSkeleton />
+      <p className="mt-3 text-gray-400 text-sm animate-pulse select-none">
+        正在加载公司简介模块，请稍候...
+      </p>
+    </div>
+  ),
+});
+
+function NewsSectionLazy() {
+  const [news, setNews] = useState<any[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && !loaded) {
+          fetch("/api/public/news?limit=6", { cache: "no-store" })
+            .then((res) => res.json())
+            .then((data) => {
+              const rows = Array.isArray(data?.data) ? data.data : [];
+              const mapped = rows.map((item: any) => ({
+                id: item?.id ?? null,
+                title: item?.title || "未命名新闻",
+                date: item?.createdAt || item?.date || null,
+                desc: item?.description || item?.content || "",
+              }));
+              setNews(mapped);
+            })
+            .catch(() => setNews([]))
+            .finally(() => setLoaded(true));
+        }
+      },
+      { rootMargin: "0px 0px -10% 0px", threshold: 0.1 }
+    );
+
+    io.observe(el);
+    return () => io.disconnect();
+  }, [loaded]);
+
+  return (
+    <motion.div
+      ref={ref}
+      initial={{ opacity: 0, y: 40 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      transition={{ duration: 1.0 }}
+      viewport={{ once: true }}
+    >
+      <SectionTitle title="钢铁资讯 · 最新动态" />
+      <section className="gxt-container py-14 grid md:grid-cols-3 gap-6">
+        {!loaded ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-[190px] rounded-2xl bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100 animate-pulse"
+            />
+          ))
+        ) : news.length > 0 ? (
+          news.slice(0, 3).map((item: any, idx: number) => (
+            <Link
+              key={idx}
+              href={item?.id ? `/news/${item.id}` : "/news"}
+              className="group rounded-2xl border border-gray-200 bg-white p-5 shadow-sm hover:shadow-md transition"
+            >
+              <div className="text-xs text-gray-500">
+                {item.date
+                  ? new Date(item.date).toLocaleDateString("zh-CN", {
+                      year: "numeric",
+                      month: "2-digit",
+                      day: "2-digit",
+                    })
+                  : "—"}
+              </div>
+              <h3 className="mt-2 text-base font-extrabold text-gray-900 group-hover:text-blue-700 transition line-clamp-2">
+                {item.title}
+              </h3>
+              <p className="mt-2 text-sm text-gray-600 leading-relaxed line-clamp-3">
+                {item.desc || "暂无摘要"}
+              </p>
+              <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-blue-700 group-hover:underline">
+                阅读更多 <ArrowRight size={14} />
+              </span>
+            </Link>
+          ))
+        ) : (
+          <p className="text-center text-gray-500 col-span-3">暂无最新资讯</p>
+        )}
+      </section>
+    </motion.div>
+  );
+}
+
+/* ============================================================
+行情快照 Tabs 定义
+✅ 已去掉“全部”
+============================================================ */
+type SnapshotTab = { key: string; label: string };
+const SNAPSHOT_TABS: SnapshotTab[] = (BASE_PRICE_PRODUCTS || []).map((p: any) => ({
+  key: p.code,
+  label: p.label,
+}));
+
+/* ============================================================
+右侧栏 API 映射
+============================================================ */
+type RightSidebarState = {
+  priceUpdatedAt?: string;
+  priceGroups?: PriceDeltaGroup[];
+  indexData?: SxtIndexData;
+  note?: string;
+};
+
+function formatTimeCN(iso?: string | null) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `今天 ${hh}:${mm}`;
+}
+
+function safeNum(v: any, fallback = 0) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+/* ============================================================
+✅ 行情快照：左侧表格排序（默认按宽→厚）
+============================================================ */
+function toWidthNum(v: any): number | null {
+  const n = Number(String(v ?? "").trim());
+  if (!Number.isFinite(n)) return null;
+  return Math.trunc(n);
+}
+function toThickNum(v: any): number | null {
+  const n = Number(String(v ?? "").trim());
+  if (!Number.isFinite(n)) return null;
+  return n;
+}
+
+// ✅ 用于判断多段规格最后一段是否已经是厚度（避免重复拼）
+function sameNum(a: any, b: any) {
+  const na = Number(String(a ?? "").trim());
+  const nb = Number(String(b ?? "").trim());
+  if (!Number.isFinite(na) || !Number.isFinite(nb)) return false;
+  return Math.abs(na - nb) < 1e-9;
+}
+
+// ✅ 规格展示：与厚度列拆分，避免重复显示厚度
+function renderSpecPretty(width?: string | null, thickness?: string | null, fallbackSpec?: string) {
+  const raw = (fallbackSpec || "—").replace(/[xX＊*]/g, "×");
+  const parts = raw
+    .split("×")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const w = String(width ?? "").trim();
+  const t = String(thickness ?? "").trim();
+
+  if (t && parts.length >= 2) {
+    const last = parts[parts.length - 1];
+    if (sameNum(last, t)) return parts.slice(0, -1).join("×");
+  }
+
+  if (w && !raw) return w;
+  return raw;
+}
+
+/* ============================================================
+苹果级：本页统一视觉 Token
+============================================================ */
+const UI = {
+  // Typography（5 层级）
+  H1: "text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08]",
+  Subhead: "text-base sm:text-lg text-white/90 leading-relaxed",
+  SectionTitle: "text-xl md:text-2xl font-extrabold text-gray-900",
+  Body: "text-sm md:text-base text-gray-600 leading-relaxed",
+  Meta: "text-xs text-gray-500",
+
+  // Buttons（2 种）
+  PrimaryBtn:
+    "rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-bold shadow-lg active:scale-[0.98] transition-all",
+  SecondaryBtn:
+    "rounded-xl bg-white/10 border border-white/30 text-white hover:bg-white/20 backdrop-blur-md active:scale-[0.98] transition-all",
+
+  // Cards
+  Card: "rounded-2xl border border-gray-200 bg-white shadow-sm hover:shadow-md transition",
+  CardPad: "p-5",
+  CardPadSm: "p-4",
+
+  // Pills
+  Pill: "rounded-full bg-black/20 border border-white/20 text-white/90 hover:bg-black/30 transition backdrop-blur-sm",
+  PillText: "text-[12px] sm:text-sm font-semibold",
+
+  // Section spacing
+  SectionY: "py-14",
+};
+
+/* ============================================================
+首页主组件
+============================================================ */
+export default function HomeClient({
+  settings,
+  banners = [],
+  priceRows = [],
+  projects = [],
+}: {
+  settings: any;
+  banners?: BannerRow[];
+  priceRows?: any[];
+  projects?: any[];
+}) {
+  const router = useRouter();
+
+  // ✅ 默认选中第一个主营品类（已去掉“全部”）
+  const [snapshotTab, setSnapshotTab] = useState<SnapshotTab>(
+    SNAPSHOT_TABS[0] || { key: "", label: "主营" }
+  );
+
+  // ✅ 左侧快照：只留一个“升/降序”按钮（默认降序）
+  const [snapshotDir, setSnapshotDir] = useState<"asc" | "desc">("desc");
+
+  const { isLoggedIn, authReady } = useIsLoggedIn();
+
+  useViewTimeTracker(0);
+  const { trackProductClick } = useProductClick();
+
+  const [rightState, setRightState] = useState<RightSidebarState>({});
+
+  useEffect(() => {
+    let alive = true;
+
+    fetch("/api/market/right-sidebar", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!alive) return;
+
+        if (!data?.ok) {
+          setRightState({ note: data?.error || "右侧栏接口返回异常" });
+          return;
+        }
+
+        // ✅ 右侧涨跌：兼容多种字段名（delta/priceChange/today-prev），并自动补 percent/trend
+        const priceGroups: PriceDeltaGroup[] = (data?.moves || [])
+          .map((g: any) => {
+            const productName = String(g?.productName || g?.productType || "").trim();
+
+            const items = (g?.warehouses || g?.items || [])
+              .map((it: any) => {
+                const warehouse = String(it?.warehouseName || it?.warehouse || "").trim();
+
+                // 兼容：你库里是 todayPrice/prevPrice/delta
+                const today = safeNum(
+                  it?.todayPrice ?? it?.marketPrice ?? it?.today ?? it?.priceToday,
+                  0
+                );
+                const prev = safeNum(
+                  it?.prevPrice ?? it?.basePrice ?? it?.prev ?? it?.pricePrev,
+                  0
+                );
+
+                // ✅ delta 优先：后端给的 delta；否则用 priceChange；否则 today-prev
+                const deltaRaw =
+                  it?.delta ??
+                  it?.priceChange ??
+                  it?.change ??
+                  (Number.isFinite(today) && Number.isFinite(prev) ? today - prev : 0);
+
+                const delta = safeNum(deltaRaw, 0);
+
+                // ✅ percent：后端给就用；否则自己算（prev=0 时返回 0）
+                const changePercentRaw =
+                  it?.changePercent ?? it?.pct ?? (prev ? (delta / prev) * 100 : 0);
+
+                const changePercent = safeNum(changePercentRaw, 0);
+
+                // ✅ trend：后端给就用；否则按 delta 判断
+                const trend = it?.trend || (delta > 0 ? "up" : delta < 0 ? "down" : "flat");
+
+                return {
+                  warehouse,
+                  delta,
+                  // 这两个字段 RightSidebarMarketPanel/PriceDeltaPanel 一般会用来展示“今日/昨日”
+                  marketPrice: today,
+                  basePrice: prev,
+                  changePercent,
+                  trend,
+                };
+              })
+              // ✅ 防御：过滤掉没有仓库名的脏行
+              .filter((x: any) => x?.warehouse);
+
+            // ✅ 防御：没产品名就用空（避免组件渲染异常）
+            return {
+              productName: productName || "—",
+              items,
+            };
+          })
+          // ✅ 防御：过滤掉空组
+          .filter((g: any) => g?.items?.length);
+
+        const idxRaw = data?.index;
+        const indexData: SxtIndexData | undefined = idxRaw
+          ? {
+              title: "钢信通指数（基准=1000）",
+              startDate: String(idxRaw?.baseDay || idxRaw?.baseDate || "—"),
+              value: safeNum(idxRaw?.point, 1000),
+              changePct: safeNum(idxRaw?.today, 0),
+              series7d: [],
+              subIndexes: (idxRaw?.components || []).map((c: any) => ({
+                name: String(c?.productName || ""),
+                pct: safeNum(c?.pct, 0),
+              })),
+              sourceText: "",
+            }
+          : undefined;
+
+        setRightState({
+          priceUpdatedAt: formatTimeCN(data?.asOf),
+          priceGroups,
+          indexData,
+          note: data?.note,
+        });
+      })
+      .catch(() => {
+        if (!alive) return;
+        setRightState({ note: "右侧栏接口请求失败" });
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const goLoginWithNext = (nextPath?: string) => {
+    const next = nextPath || getCurrentPathWithQuery();
+    router.push(`/login?next=${encodeURIComponent(next)}`);
+  };
+
+  const handleTrackAndGo = (
+    id: number,
+    name: string,
+    href: string,
+    spec: string = "标准规格",
+    source: string
+  ) => {
+    const pid = Number(id) || pickProductIdFromHref(href) || 0;
+
+    trackProductClick({
+      productId: pid,
+      productName: name,
+      spec: spec,
+      sourcePage: source,
+    });
+
+    router.push(href);
+  };
+
+  const companyName: string =
+    settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
+
+  // ✅ H1 规则：统一 5 层级；长标题轻微收敛
+  const h1Class = useMemo(() => {
+    const len = (companyName || "").length;
+    if (len >= 16)
+      return "text-4xl sm:text-5xl lg:text-5xl font-extrabold tracking-tight leading-[1.08]";
+    return UI.H1;
+  }, [companyName]);
+
+  const DEFAULT_HERO = "/images/hero-industrial-bg.webp";
+  const HERO_BLUR = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
+
+  const heroCandidate = useMemo(() => {
+    const fromDb = resolveUrl(banners?.[0]?.image_url);
+    return fromDb || DEFAULT_HERO;
+  }, [banners]);
+
+  const [heroSrc, setHeroSrc] = useState<string>(heroCandidate);
+
+  useEffect(() => {
+    setHeroSrc(heroCandidate);
+  }, [heroCandidate]);
+
+  /** ✅ 统一字段兼容：把税价/不含税价读成“展示用字段” */
+  const normalizeRow = (r: HomePriceRow) => {
+    const tax = (r.priceTax ?? r.taxPrice) as any;
+    const net = (r.priceNet ?? r.netPrice) as any;
+    const spec = r.spec || "—";
+    return { tax, net, spec };
+  };
+
+  const filteredSnapshotRows = useMemo(() => {
+    const rows = (priceRows || []).filter((r) => {
+      if (!r) return false;
+      const { tax } = normalizeRow(r);
+      return tax !== null && tax !== undefined && formatPriceDisplay(tax) !== "--";
+    });
+
+    // ✅ 已去掉“全部”：始终按当前 tab 过滤；如果 key 为空则退回不过滤
+    if (!snapshotTab?.key) return rows;
+    return rows.filter((r) => (r.productType || "") === snapshotTab.key);
+  }, [priceRows, snapshotTab]);
+
+  // ✅ 左侧快照：默认按「宽→厚→价」排序，支持升/降
+  const snapshotRowsForRender = useMemo(() => {
+    const base = (filteredSnapshotRows.length ? filteredSnapshotRows : priceRows || []).slice(0);
+
+    const dir = snapshotDir === "desc" ? -1 : 1;
+
+    base.sort((a, b) => {
+      const { tax: taxA, spec: specA } = normalizeRow(a);
+      const { tax: taxB, spec: specB } = normalizeRow(b);
+
+      const fbA = parseSpecFallback(specA);
+      const fbB = parseSpecFallback(specB);
+
+      const wA = a.width != null ? String(a.width) : fbA.width;
+      const tA = a.thickness != null ? String(a.thickness) : fbA.thickness;
+
+      const wB = b.width != null ? String(b.width) : fbB.width;
+      const tB = b.thickness != null ? String(b.thickness) : fbB.thickness;
+
+      const wnA = toWidthNum(wA);
+      const wnB = toWidthNum(wB);
+
+      if (wnA !== null || wnB !== null) {
+        const aa = wnA ?? 9e15;
+        const bb = wnB ?? 9e15;
+        if (aa !== bb) return (aa - bb) * dir;
+      }
+
+      const tnA = toThickNum(tA);
+      const tnB = toThickNum(tB);
+      if (tnA !== null || tnB !== null) {
+        const aa = tnA ?? 9e15;
+        const bb = tnB ?? 9e15;
+        if (aa !== bb) return (aa - bb) * dir;
+      }
+
+      const pa = Number(taxA);
+      const pb = Number(taxB);
+      const aa = Number.isFinite(pa) ? pa : 9e15;
+      const bb = Number.isFinite(pb) ? pb : 9e15;
+      if (aa !== bb) return (aa - bb) * dir;
+
+      return 0;
+    });
+
+    // ✅ 固定显示 10 条（手机/桌面都生效）
+    return base.slice(0, 10);
+  }, [filteredSnapshotRows, priceRows, snapshotDir]);
+
+  const snapshotUpdatedText = useMemo(() => {
+    const rows = filteredSnapshotRows.length ? filteredSnapshotRows : priceRows || [];
+    const times = rows
+      .map((r) => (r.updatedAt ? new Date(r.updatedAt).getTime() : 0))
+      .filter((t) => t > 0);
+
+    if (!times.length) return "— 更新";
+
+    const t = Math.max(...times);
+    const d = new Date(t);
+    return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(
+      d.getDate()
+    ).padStart(2, "0")} 更新`;
+  }, [filteredSnapshotRows, priceRows]);
+
+  // ✅ 桌面端：让“左快照”和“右侧栏”同高（左右底部对齐）
+  const DESKTOP_MARKET_PANEL_H = 680;
+
+  const finalPriceUpdatedAt = rightState.priceUpdatedAt || "—";
+  const finalPriceGroups = rightState.priceGroups?.length ? rightState.priceGroups : [];
+  const finalIndexData = rightState.indexData;
+
+  // ✅ Hero pills：最多 6 个
+  const heroPills = useMemo(() => (BASE_PRICE_PRODUCTS || []).slice(0, 6), []);
+
+  // ✅ 关键：首页快照固定展示 10 条
+  const SNAPSHOT_LIMIT = 10;
+  const snapshotRowsView = useMemo(() => {
+    const arr = Array.isArray(snapshotRowsForRender) ? snapshotRowsForRender : [];
+    return arr.slice(0, SNAPSHOT_LIMIT);
+  }, [snapshotRowsForRender]);
+
+  // ✅ “查看更多”跳转：跟随当前 tab
+  const moreHref = useMemo(() => {
+    if (!snapshotTab?.key) return "/prices";
+    return `/prices?code=${encodeURIComponent(snapshotTab.key)}`;
+  }, [snapshotTab]);
+
+  return (
+    <motion.main
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.9, ease: "easeOut" }}
+      className="min-h-screen bg-white overflow-hidden"
+    >
+      {/* ========================= 1) Hero 首屏 ========================= */}
+      <section className="relative w-full h-[72vh] md:h-[78vh] lg:h-[84vh] overflow-hidden">
+        <div className="absolute inset-0">
+          <Image
+            src={heroSrc}
+            alt="hero background"
+            fill
+            priority
+            sizes="100vw"
+            quality={70}
+            placeholder="blur"
+            blurDataURL={HERO_BLUR}
+            className="object-cover object-center"
+            onError={() => {
+              if (heroSrc !== DEFAULT_HERO) setHeroSrc(DEFAULT_HERO);
+            }}
+          />
+        </div>
+
+        <div className="absolute inset-0 bg-black/10" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/0 via-black/10 to-black/25" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.04)_0%,rgba(0,0,0,0.16)_55%,rgba(0,0,0,0.30)_100%)]" />
+
+        <div className="relative z-10 gxt-container h-full flex flex-col justify-center py-4 md:py-6">
+          <div className="flex justify-center md:justify-start">
+            <div className="inline-flex items-center gap-2 rounded-full bg-black/30 border border-white/20 px-3 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-[12px] text-white/95 backdrop-blur-md w-fit">
+              <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              今日已更新 · 对公结算 · 支持专票
+            </div>
+          </div>
+
+          <div className="mt-5 md:mt-6 grid lg:grid-cols-[1.35fr_0.65fr] gap-8 items-start lg:items-end">
+            <div className="max-w-[740px] flex flex-col items-center md:items-start text-center md:text-left">
+              <h1 className={`${h1Class} text-white drop-shadow-[0_4px_10px_rgba(0,0,0,0.55)]`}>
+                {companyName}
+              </h1>
+
+              <div className="mt-3 max-w-[46rem]">
+                <p className={`sm:hidden ${UI.Subhead} px-2 line-clamp-2`}>
+                  {settings?.slogan || "钢材价格与库存中控平台 · 厂家直发 · 真实报价"}
+                </p>
+                <div className="hidden sm:block">
+                  <TypingTagline
+                    phrases={[settings?.slogan || "钢材价格与库存中控平台 · 厂家直发 · 真实报价"]}
+                    typingSpeed={86}
+                    pause={1400}
+                    className={`${UI.Subhead} font-medium justify-center md:justify-start`}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-6 grid grid-cols-2 gap-3 w-full max-w-[420px] sm:flex sm:w-auto sm:max-w-none sm:flex-row sm:gap-4">
+                <Link href="/prices" className="w-full">
+                  <button
+                    className={`w-full px-4 py-3 ${UI.PrimaryBtn} text-sm sm:text-base flex items-center justify-center gap-2`}
+                  >
+                    立即查价 <ArrowRight size={16} className="hidden sm:block" />
+                  </button>
+                </Link>
+                <Link href="/products" className="w-full">
+                  <button
+                    className={`w-full px-4 py-3 ${UI.SecondaryBtn} text-sm sm:text-base flex items-center justify-center gap-2 whitespace-nowrap`}
+                  >
+                    浏览产品 <ArrowRight size={16} className="hidden sm:block" />
+                  </button>
+                </Link>
+              </div>
+
+              <div className="mt-6 w-full">
+                <div className="flex md:hidden -mx-2 px-2 gap-2 overflow-x-auto no-scrollbar">
+                  {heroPills.map((p: any) => (
+                    <button
+                      key={p.code}
+                      onClick={() =>
+                        router.push(`/products?type=${encodeURIComponent(String(p.code))}`)
+                      }
+                      className={`shrink-0 px-3 py-1.5 ${UI.Pill} ${UI.PillText}`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="hidden md:flex flex-wrap gap-2">
+                  {heroPills.map((p: any) => (
+                    <button
+                      key={p.code}
+                      onClick={() =>
+                        router.push(`/products?type=${encodeURIComponent(String(p.code))}`)
+                      }
+                      className={`shrink-0 px-3 py-1.5 ${UI.Pill} ${UI.PillText}`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* ✅ 右侧 4 个信任卡片 */}
+            <div className="hidden lg:grid grid-cols-2 gap-4 justify-self-end w-full max-w-[560px] auto-rows-fr lg:mt-[56px] xl:mt-[64px]">
+              <HeroCapCard icon={Truck} title="物流" desc="专车自提快速出库" />
+              <HeroCapCard icon={FileCheck2} title="结算" desc="支持对公结算 · 可开专票" />
+              <HeroCapCard icon={ShieldCheck} title="保障" desc="缺货包赔售后响应" />
+              <HeroCapCard icon={Factory} title="直供" desc="厂家直发规格齐全" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================= ✅ 我们长期在做什么 ========================= */}
+      <section className={`bg-white ${UI.SectionY}`}>
+        <div className="gxt-container">
+          <div className={`${UI.Card} overflow-hidden`}>
+            <div className="px-4 sm:px-5 py-4 bg-gray-50 border-b border-gray-200">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-white border border-gray-200">
+                      <Factory className="w-4 h-4 text-gray-600" />
+                    </span>
+                    <h3 className="text-base sm:text-lg font-extrabold text-gray-900">
+                      我们长期在做什么
+                    </h3>
+                  </div>
+                  <p className="mt-1 text-sm text-gray-500">
+                    主营现货 + 加工服务，长期稳定供货（信息会随业务持续更新）。
+                  </p>
+                </div>
+
+                <span className="shrink-0 inline-flex items-center rounded-full border border-gray-200 bg-white px-3 py-1 text-[12px] font-semibold text-gray-700">
+                  长期供货
+                </span>
+              </div>
+            </div>
+
+            <div className="px-4 sm:px-5 py-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* 1) 主营品类 */}
+                <div className="rounded-2xl border border-gray-200 bg-white p-4">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
+                      <Layers className="w-4 h-4 text-gray-600" />
+                    </span>
+                    <div className="text-sm font-extrabold text-gray-900">主营品类</div>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {["热轧带钢", "镀锌带钢", "镀锌卷板", "彩涂卷", "C/Z 型钢"].map((x) => (
+                      <span
+                        key={x}
+                        className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-[12px] font-semibold text-gray-700"
+                      >
+                        {x}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="mt-3 text-xs text-gray-500">
+                    以稳定供货为第一优先，热门规格优先保障。
+                  </div>
+                </div>
+
+                {/* 2) 常见规格范围 */}
+                <div className="rounded-2xl border border-gray-200 bg-white p-4">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
+                      <Ruler className="w-4 h-4 text-gray-600" />
+                    </span>
+                    <div className="text-sm font-extrabold text-gray-900">常见规格范围</div>
+                  </div>
+
+                  <div className="mt-3 space-y-2 text-sm">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-gray-600">厚度</span>
+                      <span className="font-semibold text-gray-900">1.5 – 6.0 mm</span>
+                    </div>
+                    <div className="h-px bg-gray-100" />
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-gray-600">宽度</span>
+                      <span className="font-semibold text-gray-900">150 – 600 mm</span>
+                    </div>
+                    <div className="h-px bg-gray-100" />
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-gray-600">材质</span>
+                      <span className="font-semibold text-gray-900">Q195 / Q235（可定）</span>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 text-xs text-gray-500">
+                    具体以当日库存与厂家报价为准，非标规格可沟通。
+                  </div>
+                </div>
+
+                {/* 3) 加工与定制 */}
+                <div className="rounded-2xl border border-gray-200 bg-white p-4">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
+                      <Wrench className="w-4 h-4 text-gray-600" />
+                    </span>
+                    <div className="text-sm font-extrabold text-gray-900">加工与定制</div>
+                  </div>
+
+                  <ul className="mt-3 space-y-2 text-sm">
+                    {["支持纵剪 / 分条", "支持定尺加工", "可按需求给交期与报价方案"].map((x) => (
+                      <li key={x} className="flex items-start gap-2">
+                        <span className="mt-0.5 inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-50 border border-gray-200">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-gray-700" />
+                        </span>
+                        <span className="text-gray-700 font-semibold">{x}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="mt-3 text-xs text-gray-500">
+                    需求不确定也没关系，发规格/数量/交期，我们给你方案。
+                  </div>
+                </div>
+
+                {/* 4) 服务区域 */}
+                <div className="rounded-2xl border border-gray-200 bg-white p-4">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
+                      <MapPin className="w-4 h-4 text-gray-600" />
+                    </span>
+                    <div className="text-sm font-extrabold text-gray-900">服务区域</div>
+                  </div>
+
+                  <div className="mt-3 space-y-2 text-sm">
+                    <div className="flex items-center gap-2 text-gray-700 font-semibold">
+                      <Truck className="w-4 h-4 text-gray-500" />
+                      华北 / 华东常年供货
+                    </div>
+                    <div className="flex items-center gap-2 text-gray-700 font-semibold">
+                      <Clock className="w-4 h-4 text-gray-500" />
+                      周边区域支持快速发货
+                    </div>
+                    <div className="flex items-center gap-2 text-gray-700 font-semibold">
+                      <MapPin className="w-4 h-4 text-gray-500" />
+                      其他地区可协调物流
+                    </div>
+                  </div>
+
+                  <div className="mt-3 text-xs text-gray-500">
+                    以现货与交期为准，支持对接物流或自提安排。
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="text-xs text-gray-500">
+                  提示：非标/急单建议直接沟通，以便给出更准确交期与报价。
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/prices"
+                    className="inline-flex items-center gap-2 rounded-full bg-gray-900 text-white px-4 py-2 text-[12px] sm:text-sm font-semibold hover:bg-gray-800 transition"
+                  >
+                    继续查价
+                    <ChevronRight className="w-4 h-4" />
+                  </Link>
+                  <Link
+                    href="/products"
+                    className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white text-gray-800 px-4 py-2 text-[12px] sm:text-sm font-semibold hover:bg-gray-50 transition"
+                  >
+                    浏览产品
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================= 2) 行情快照（核心） ========================= */}
+      <section id="price-snapshot" className={`bg-white ${UI.SectionY}`}>
+        <div className="gxt-container">
+          <SectionTitle title="行情快照 · 主营报价" />
+
+          <div className="grid lg:grid-cols-[1.35fr_0.65fr] gap-6 mt-6 items-start lg:items-stretch">
+            {/* ===================== 左侧：快照 ===================== */}
+            <div className={`${UI.Card} overflow-hidden flex flex-col lg:h-[680px]`}>
+              <div className="px-4 sm:px-5 py-4 bg-gray-50 border-b border-gray-200 shrink-0">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
+                    {(SNAPSHOT_TABS.length ? SNAPSHOT_TABS : [{ key: "", label: "主营" }]).map(
+                      (t) => (
+                        <button
+                          key={t.key || "main"}
+                          onClick={() => setSnapshotTab(t)}
+                          className={`shrink-0 px-3 py-1.5 rounded-full border text-[12px] sm:text-sm font-semibold transition ${
+                            snapshotTab.key === t.key
+                              ? "bg-gray-900 text-white border-gray-900"
+                              : "bg-white text-gray-800 border-gray-200 hover:bg-yellow-50"
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      )
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-2">
+                    <button
+                      onClick={() => setSnapshotDir((d) => (d === "asc" ? "desc" : "asc"))}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border text-[12px] sm:text-sm font-semibold bg-white text-gray-800 border-gray-200 hover:bg-gray-50 transition"
+                      title="按规格排序：宽度→厚度→价格（升/降切换）"
+                    >
+                      <ArrowUpDown size={16} />
+                      {snapshotDir === "asc" ? "升序" : "降序"}
+                    </button>
+
+                    <div className={`whitespace-nowrap ${UI.Meta}`}>{snapshotUpdatedText}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex-1 min-h-0">
+                {/* Mobile list */}
+                <div className="block md:hidden">
+                  {snapshotRowsView.length === 0 ? (
+                    <div className="py-16 text-center text-gray-400">暂无报价</div>
+                  ) : (
+                    <div className="p-3 space-y-3">
+                      {snapshotRowsView.map((item: any, idx: number) => {
+                        const derivedId =
+                          Number(item.productId) || pickProductIdFromHref(item.href) || 0;
+                        const { tax, net, spec } = normalizeRow(item);
+
+                        const fb = parseSpecFallback(spec);
+                        const width = item.width != null ? String(item.width) : fb.width;
+                        const material =
+                          item.material != null ? String(item.material) : fb.material;
+                        const thickness =
+                          item.thickness != null ? String(item.thickness) : fb.thickness;
+
+                        const specPretty = renderSpecPretty(width, thickness, spec);
+
+                        // ✅ 修复：首页收藏 key 必须可靠（兼容不同字段名 + 强制兜底）
+                        const keyValue = String(
+                          (item as any)?.key ||
+                            (item as any)?.k ||
+                            (item as any)?.favoriteKey ||
+                            (item as any)?.favorite_key ||
+                            ""
+                        ).trim();
+
+                        const favoriteKey =
+                          keyValue ||
+                          [
+                            String(item.productType || ""),
+                            String(specPretty || spec || ""),
+                            String(thickness || ""),
+                            String(material || ""),
+                          ]
+                            .map((x) => String(x || "").trim())
+                            .filter(Boolean)
+                            .join("|");
+
+                        return (
+                          <div
+                            key={`${item.productType || "row"}-${derivedId || idx}-${idx}-${favoriteKey || "nokey"}-m`}
+                            className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm active:scale-[0.99] transition"
+                            onClick={() =>
+                              handleTrackAndGo(
+                                derivedId,
+                                item.productName,
+                                item.href,
+                                specPretty,
+                                "home_snapshot_list"
+                              )
+                            }
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <div className="text-sm font-extrabold text-gray-900 truncate">
+                                  {item.productName || "—"}
+                                </div>
+                                <div className="mt-2 flex flex-wrap gap-2">
+                                  <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
+                                    {specPretty || "—"}
+                                  </span>
+                                  <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
+                                    厚 {thickness || "—"}
+                                  </span>
+                                  <span className="inline-flex items-center bg-slate-50 text-gray-700 px-2.5 py-1 rounded-full text-xs font-bold border border-gray-100">
+                                    {material ? String(material).toUpperCase() : "—"}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="text-right shrink-0">
+                                <div className="text-[11px] text-gray-500">含税</div>
+                                <div className="text-lg font-extrabold text-red-600 tabular-nums">
+                                  {formatPriceDisplay(tax)}
+                                </div>
+                                <div className="mt-1 text-[11px] text-gray-600 tabular-nums">
+                                  不含税：
+                                  {!authReady ? (
+                                    <span className="text-gray-400">—</span>
+                                  ) : isLoggedIn ? (
+                                    net === null || net === undefined ? (
+                                      <span className="text-gray-400">—</span>
+                                    ) : (
+                                      formatPriceDisplay(net)
+                                    )
+                                  ) : (
+                                    "登录"
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="mt-3 flex items-center gap-1 text-sm font-semibold text-blue-700">
+                              查看详情 <ChevronRight size={16} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Desktop table */}
+                <div className="hidden md:flex flex-col h-full min-h-0">
+                  <div
+                    className="overflow-y-auto flex-1 min-h-0"
+                    style={{ height: DESKTOP_MARKET_PANEL_H }}
+                  >
+                    <table className="min-w-full text-sm text-center">
+                      <thead className="bg-white text-gray-700 sticky top-0 z-10 border-b">
+                        <tr>
+                          <th className="py-3 px-4">规格</th>
+                          <th className="py-3 px-4">厚度</th>
+                          <th className="py-3 px-4">材质</th>
+                          <th className="py-3 px-4">含税</th>
+                          <th className="py-3 px-4">不含税</th>
+                        </tr>
+                      </thead>
+
+                      <tbody className="divide-y divide-gray-100">
+                        {snapshotRowsView.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="py-16 text-gray-400">
+                              暂无报价
+                            </td>
+                          </tr>
+                        ) : (
+                          snapshotRowsView.map((item: any, idx: number) => {
+                            const derivedId =
+                              Number(item.productId) || pickProductIdFromHref(item.href) || 0;
+                            const { tax, net, spec } = normalizeRow(item);
+
+                            const fb = parseSpecFallback(spec);
+                            const width = item.width != null ? String(item.width) : fb.width;
+                            const material =
+                              item.material != null ? String(item.material) : fb.material;
+                            const thickness =
+                              item.thickness != null ? String(item.thickness) : fb.thickness;
+
+                            const specPretty = renderSpecPretty(width, thickness, spec);
+
+                            // ✅ 修复：首页收藏 key 必须可靠（兼容不同字段名 + 强制兜底）
+                            const keyValue = String(
+                              (item as any)?.key ||
+                                (item as any)?.k ||
+                                (item as any)?.favoriteKey ||
+                                (item as any)?.favorite_key ||
+                                ""
+                            ).trim();
+
+                            const favoriteKey =
+                              keyValue ||
+                              [
+                                String(item.productType || ""),
+                                String(specPretty || spec || ""),
+                                String(thickness || ""),
+                                String(material || ""),
+                              ]
+                                .map((x) => String(x || "").trim())
+                                .filter(Boolean)
+                                .join("|");
+
+                            return (
+                              <tr
+                                key={`${item.productType || "row"}-${derivedId || idx}-${idx}-${favoriteKey || "nokey"}`}
+                                onClick={() =>
+                                  handleTrackAndGo(
+                                    derivedId,
+                                    item.productName,
+                                    item.href,
+                                    specPretty,
+                                    "home_snapshot_table"
+                                  )
+                                }
+                                className="cursor-pointer hover:bg-yellow-50 transition"
+                              >
+                                <td className="py-3 px-4 text-gray-900 font-semibold">
+                                  {specPretty || "—"}
+                                </td>
+
+                                <td className="py-3 px-4 text-gray-600">{thickness || "—"}</td>
+
+                                <td className="py-3 px-4 text-gray-600">
+                                  {material ? String(material).toUpperCase() : "—"}
+                                </td>
+
+                                <td className="py-3 px-4 text-red-600 font-bold">
+                                  {formatPriceDisplay(tax)} 元/吨
+                                </td>
+
+                                <td className="py-3 px-4 text-gray-600">
+                                  {!authReady ? (
+                                    <span className="text-gray-400">—</span>
+                                  ) : isLoggedIn ? (
+                                    net === null || net === undefined ? (
+                                      <span className="text-gray-400">—</span>
+                                    ) : (
+                                      `${formatPriceDisplay(net)} 元/吨`
+                                    )
+                                  ) : (
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        goLoginWithNext(getCurrentPathWithQuery());
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] bg-gray-50 border border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                                    >
+                                      <Lock size={12} />
+                                      登录查看
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              {/* ✅ 底部：固定 10 条 + “查看更多” */}
+              <div className="px-4 sm:px-5 py-3 border-t bg-white shrink-0 flex items-center justify-between">
+                <div className={`${UI.Meta}`}>仅展示前 {SNAPSHOT_LIMIT} 条</div>
+                <button
+                  onClick={() => router.push(moreHref)}
+                  className="inline-flex items-center gap-1 text-sm font-extrabold text-gray-900 hover:underline"
+                  title="查看更多报价"
+                >
+                  查看更多 <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
+
+            {/* ===================== 右侧：市场数据（与左侧同高对齐） ===================== */}
+            <div className={`${UI.Card} overflow-hidden flex flex-col lg:h-[680px]`}>
+              <div className="px-4 sm:px-5 py-4 bg-gray-50 border-b border-gray-200 shrink-0">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <div className="h-5 w-1 rounded-full bg-yellow-400" />
+                    <div className="text-sm font-extrabold text-gray-900">市场数据</div>
+                  </div>
+                  <div className={`whitespace-nowrap ${UI.Meta}`}>{finalPriceUpdatedAt}</div>
+                </div>
+                <div className={`mt-1 ${UI.Meta}`}>仓库涨跌快照 · 钢信通指数</div>
+              </div>
+
+              <div className="p-4 sm:p-5 flex-1 min-h-0 overflow-auto">
+                <RightSidebarMarketPanel
+                  className="h-full"
+                  heightClassName="h-full"
+                  priceUpdatedAt={finalPriceUpdatedAt}
+                  priceGroups={finalPriceGroups}
+                  indexData={finalIndexData}
+                />
+              </div>
+
+              <div className="px-4 sm:px-5 py-3 border-t bg-white shrink-0" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================= 3) 热门项目 · 加工与定制 ========================= */}
+      <section className="mb-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6">
+          <SectionTitle title="热门项目 · 加工与定制" />
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-8">
+            {(projects || []).slice(0, 4).map((project: any) => {
+              if (!project) return null;
+              return (
+                <div
+                  key={project.id || project.code}
+                  className="group rounded-3xl border border-slate-200 bg-white shadow-sm hover:shadow-md transition overflow-hidden"
+                >
+                  <div className="relative aspect-[16/9] bg-slate-50 overflow-hidden">
+                    {project.mainImageUrl ? (
+                      <>
+                        <Image
+                          src={project.mainImageUrl}
+                          alt={project.name}
+                          fill
+                          className="object-cover group-hover:scale-105 transition-transform duration-300"
+                          loading="lazy"
+                          sizes="(max-width: 1024px) 100vw, 50vw"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-tr from-black/25 via-transparent to-transparent" />
+                      </>
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <div className="w-20 h-20 bg-white/90 rounded-2xl flex items-center justify-center shadow-lg backdrop-blur-sm">
+                          <Wrench className="w-10 h-10 text-blue-600" />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="absolute top-4 left-4">
+                      <span className="bg-blue-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-md">
+                        加工定制
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-5 sm:p-6">
+                    <h3 className="text-lg font-semibold text-slate-900 group-hover:text-slate-700 transition mb-3">
+                      {project.name}
+                    </h3>
+
+                    <p className="text-sm text-slate-600 line-clamp-2 mb-4">
+                      {project.summary || "专业定制加工服务"}
+                    </p>
+
+                    <div className="flex items-center justify-between">
+                      <Link
+                        href={project.href || `/projects/${encodeURIComponent(project.code)}`}
+                        className="text-sm text-slate-700 hover:text-blue-600 transition-colors font-medium inline-flex items-center gap-1"
+                      >
+                        了解详情
+                        <ChevronRight className="w-4 h-4" />
+                      </Link>
+
+                      <div className="flex items-center gap-1 text-xs text-slate-400">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>可定制</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ========================= 4) 新闻 ========================= */}
+      <NewsSectionLazy />
+
+      {/* ========================= 5) 关于我们 ========================= */}
+      <div className="pb-16">
+        <AboutLazy />
+      </div>
+
+      <style jsx>{`
+        .no-scrollbar::-webkit-scrollbar {
+          display: none;
+        }
+        .no-scrollbar {
+          -ms-overflow-style: none;
+          scrollbar-width: none;
+        }
+      `}</style>
+    </motion.main>
+  );
+}
+
+function HeroCapCard({ icon: Icon, title, desc }: { icon: any; title: string; desc: string }) {
+  return (
+    <div className="h-full min-h-[84px] rounded-2xl bg-black/20 border border-white/20 backdrop-blur-md px-4 py-4 text-left">
+      <div className="flex items-center gap-3">
+        <div className="w-11 h-11 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-white shrink-0">
+          <Icon size={18} />
+        </div>
+        <div className="min-w-0 w-full">
+          <div className="text-base font-extrabold text-white truncate drop-shadow-sm">{title}</div>
+          <div className="text-sm text-white/80 mt-1 truncate">{desc}</div>
+        </div>
+      </div>
+    </div>
+  );
+}

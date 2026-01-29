@@ -1,0 +1,67 @@
+{
+  "name": "钢信通信息与报价平台",
+  "short_name": "钢信通",
+  "description": "天津市钢信通商贸有限公司 | 天津大邱庄钢铁信息与报价平台，实时更新方管、带钢、角钢、槽钢、镀锌带钢等产品价格，支持收藏与离线访问。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#15803d",
+  "categories": ["business", "steel", "manufacturing", "information"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/maskable-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "查看实时报价",
+      "short_name": "报价",
+      "description": "打开钢信通首页，查看今日钢材行情报价。",
+      "url": "/#price"
+    },
+    {
+      "name": "产品中心",
+      "short_name": "产品",
+      "description": "进入钢信通产品中心，浏览方管、角钢、带钢等产品。",
+      "url": "/products"
+    },
+    {
+      "name": "我的收藏",
+      "short_name": "收藏",
+      "description": "快速查看已收藏的报价信息。",
+      "url": "/favorites"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/images/pwa-screenshot-home.webp",
+      "sizes": "1280x720",
+      "type": "image/webp",
+      "label": "钢信通首页"
+    },
+    {
+      "src": "/images/pwa-screenshot-products.webp",
+      "sizes": "1280x720",
+      "type": "image/webp",
+      "label": "产品中心"
+    }
+  ],
+  "related_applications": [],
+  "prefer_related_applications": false
+}

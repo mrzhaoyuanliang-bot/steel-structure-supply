@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+/// //////////////////////////////////////////////////
+/// //////////////////////////////////////////////////
+model Favorite {
+  id            Int      @id @default(autoincrement())
+  productId     Int
+  userId        String   @db.VarChar(50)
+  specification String?
+  thickness     String?
+  createdAt     DateTime @default(now())
+  product       product  @relation(fields: [productId], references: [id])
+
+  @@unique([userId, productId, specification, thickness])
+  @@index([productId], map: "favorites_productId_fkey")
+  @@map("favorites")
+}
+
+model AiMemory {
+  id          Int      @id @default(autoincrement())
+  project     String
+  module      String?
+  memory_type String?
+  source_type String?  @default("chat")
+  content     String?
+  aiSummary   String?
+  file_url    String?
+  importance  Int      @default(1)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  @@map("ai_memory")
+}
+
+model aiactionlog {
+  id        Int      @id @default(autoincrement())
+  type      String
+  target    String?
+  content   String?
+  status    String?  @default("success")
+  createdAt DateTime @default(now())
+}
+
+model banner {
+  id        Int      @id @default(autoincrement())
+  title     String?
+  image_url String?
+  link_url  String?
+  order     Int?     @default(0)
+  createdAt DateTime @default(now())
+}
+
+model contactlog {
+  id           Int      @id @default(autoincrement())
+  customerId   Int
+  contact_date DateTime @default(now())
+  method       String?
+  summary      String?
+  result       String?
+  next_action  String?
+  customer     customer @relation(fields: [customerId], references: [id], map: "ContactLog_customerId_fkey")
+
+  @@index([customerId], map: "ContactLog_customerId_fkey")
+}
+
+model customer {
+  id           Int          @id @default(autoincrement())
+  name         String
+  phone        String?      @db.VarChar(20)
+  company      String?      @db.VarChar(100)
+  region       String?
+  intention    String?
+  source       String?
+  status       String?      @default("待跟进")
+  last_contact DateTime?
+  notes        String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime
+  contactlog   contactlog[]
+}
+
+model financerecord {
+  id          Int      @id @default(autoincrement())
+  category    String   @db.VarChar(50)
+  type        String?  @db.VarChar(20)
+  productId   Int?
+  amount      Float
+  currency    String?  @default("CNY") @db.VarChar(10)
+  record_date DateTime @default(now())
+  remark      String?  @db.VarChar(255)
+  file_url    String?
+  source      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime
+  product     product? @relation(fields: [productId], references: [id], map: "FinanceRecord_productId_fkey")
+
+  @@index([productId], map: "FinanceRecord_productId_fkey")
+}
+
+model news {
+  id          Int      @id @default(autoincrement())
+  title       String
+  category    String?  @default("行业新闻")
+  content     String
+  keywords    String?
+  description String?
+  author      String?  @default("钢信通AI")
+  status      String?  @default("published")
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime
+}
+
+model operationlog {
+  id        Int      @id @default(autoincrement())
+  admin     String?
+  action    String
+  detail    String?
+  ip        String?
+  createdAt DateTime @default(now())
+}
+
+model pricealert {
+  id          Int       @id @default(autoincrement())
+  productId   Int
+  factory     String?
+  threshold   Float
+  direction   String
+  userId      String?
+  createdAt   DateTime  @default(now())
+  triggeredAt DateTime?
+  product     product   @relation(fields: [productId], references: [id], map: "PriceAlert_productId_fkey")
+
+  @@index([productId], map: "PriceAlert_productId_fkey")
+}
+
+model product {
+  id            Int             @id @default(autoincrement())
+  name          String
+  category      String
+  spec          String?
+  price         Float?
+  price_no_tax  Float?
+  unit          String?         @default("元/吨")
+  description   String?
+  material      String?
+  standard      String?
+  origin        String?
+  features      String?
+  main_image    String?
+  gallery       Json?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime
+  favorites     Favorite[]
+  financerecord financerecord[]
+  pricealert    pricealert[]
+  productprice  productprice[]
+  quote         quote[]
+}
+
+model productprice {
+  id            Int      @id @default(autoincrement())
+  productId     Int?
+  factory       String   @db.VarChar(100)
+  product_name  String?  @db.VarChar(100)
+  specification String?  @db.VarChar(100)
+  thickness     String?  @db.VarChar(50)
+  tax_price     Float?
+  net_price     Float?
+  weight        Float?
+  quantity      Int?
+  upload_date   DateTime @default(now())
+  uploader      String?  @db.VarChar(50)
+  source        String?  @db.VarChar(50)
+  createdAt     DateTime @default(now())
+  update_time   DateTime @default(now())
+  extra_data    Json?
+  product       product? @relation(fields: [productId], references: [id], map: "ProductPrice_productId_fkey")
+
+  @@index([productId], map: "ProductPrice_productId_fkey")
+}
+
+model quote {
+  id          Int      @id @default(autoincrement())
+  productId   Int
+  customer    String?  @db.VarChar(100)
+  price       Float
+  remark      String?
+  createdAt   DateTime @default(now())
+  taxIncluded Boolean? @default(true)
+  netPrice    Float?
+  product     product  @relation(fields: [productId], references: [id], map: "Quote_productId_fkey")
+
+  @@index([productId], map: "Quote_productId_fkey")
+}
+
+model sitesettings {
+  id                Int      @id @default(autoincrement())
+  site_name         String?  @default("天津市钢信通商贸有限公司")
+  site_name_en      String?  @default("Tianjin Steel Xintong Trading Co., Ltd.")
+  slogan            String?
+  logo_url          String?
+  wechat_qrcode_url String?
+  phone             String?
+  email             String?
+  address           String?
+  icp               String?
+  seo_title         String?
+  seo_keywords      String?
+  seo_desc          String?
+  updatedAt         DateTime
+}
+
+model uploadlog {
+  id          Int      @id @default(autoincrement())
+  filename    String
+  upload_time DateTime @default(now())
+  uploader    String?
+}
+
+model user {
+  id        Int      @id @default(autoincrement())
+  username  String
+  password  String
+  role      String?  @default("user")
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime
+}

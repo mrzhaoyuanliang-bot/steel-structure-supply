@@ -1,0 +1,97 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# ----------------------------------------------------------------
+# Dependencies
+# ----------------------------------------------------------------
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# ----------------------------------------------------------------
+# Testing
+# ----------------------------------------------------------------
+/coverage
+
+# ----------------------------------------------------------------
+# Next.js / Build outputs
+# ----------------------------------------------------------------
+/.next/
+/out/
+/build
+/dist
+
+# ----------------------------------------------------------------
+# Logs
+# ----------------------------------------------------------------
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ----------------------------------------------------------------
+# Env files (DO NOT COMMIT)
+# ----------------------------------------------------------------
+.env*
+.env.local
+.env
+
+# ----------------------------------------------------------------
+# Vercel
+# ----------------------------------------------------------------
+.vercel
+
+# ----------------------------------------------------------------
+# TypeScript
+# ----------------------------------------------------------------
+*.tsbuildinfo
+next-env.d.ts
+
+# ----------------------------------------------------------------
+# Prisma generated
+# ----------------------------------------------------------------
+/generated/prisma
+
+# ----------------------------------------------------------------
+# System files
+# ----------------------------------------------------------------
+.DS_Store
+Thumbs.db
+*.pem
+
+# ----------------------------------------------------------------
+# Project-specific runtime / generated / large files
+# ----------------------------------------------------------------
+
+# Uploads / images (runtime generated, can be huge)
+uploads/
+public/uploads/
+public/images/
+
+# Local logs / runtime artifacts
+dev.log
+
+# Backup / temp files created during migrations
+*.bak
+*.backup
+*.ts.backup
+*.tsx.backup
+
+# Weird runtime artifact you had in git status list
+session=;
+
+# ----------------------------------------------------------------
+# CRITICAL: Project-specific files causing GH 100MB limit
+# ----------------------------------------------------------------
+gangxintong.zip
+gangxintong-frontend.zip
+gangxintong-frontend 6.zip
+gangxintong-frontend 5.zip
+xmrig*
+*.tar.gz

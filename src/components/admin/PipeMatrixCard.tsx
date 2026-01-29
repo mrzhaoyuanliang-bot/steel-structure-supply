@@ -1,0 +1,714 @@
+"use client";
+
+import { useEffect, useState, useRef } from "react";
+import { Save, RefreshCw, X, MapPin, Calculator } from "lucide-react";
+import MapPicker from "@/components/common/MapPicker";
+import PipeMatrixList from "./PipeMatrixList";
+
+const PRODUCT_CATALOG = [
+  { code: "galvanized_square_pipe", label: "镀锌方管", category: "管材" },
+  { code: "square_pipe", label: "方管", category: "管材" },
+  { code: "rect_pipe", label: "矩形方管", category: "管材" },
+  { code: "pipe_black", label: "焊管（黑管）", category: "管材" },
+  { code: "pipe_gi", label: "镀锌管", category: "管材" },
+  { code: "spiral_weld_pipe", label: "螺旋焊管", category: "管材" },
+];
+
+const PIPE_PRODUCTS = PRODUCT_CATALOG.filter((p) => p.category === "管材");
+
+function parseSide(spec: string): number | null {
+  const roundMap: Record<string, number> = {
+    "4分": 21.3,
+    "6分": 26.9,
+    "1寸": 33.7,
+    "1.2寸": 42.4,
+    "1寸2": 42.4,
+    "1.5寸": 48.3,
+    "1寸半": 48.3,
+    "2寸": 60.3,
+    "2.5寸": 76.1,
+    "3寸": 88.9,
+    "4寸": 114.3,
+    "5寸": 140,
+    "6寸": 165,
+    "8寸": 219,
+  };
+  if (roundMap[spec]) return roundMap[spec];
+  const first = spec.split(/[×xX*]/)[0].trim();
+  const n = parseFloat(first);
+  return Number.isNaN(n) ? null : n;
+}
+
+const calculateTheoreticalWeight = (productType: string, spec: string, thickness: number) => {
+  const t = thickness;
+  if (!t || t <= 0) return "";
+  const roundPipeMap: Record<string, number> = {
+    "4分": 21.3,
+    "6分": 26.9,
+    "1寸": 33.7,
+    "1.2寸": 42.4,
+    "1寸2": 42.4,
+    "1.5寸": 48.3,
+    "1寸半": 48.3,
+    "2寸": 60.3,
+    "2.5寸": 76.1,
+    "3寸": 88.9,
+    "4寸": 114.3,
+    "5寸": 140,
+    "6寸": 165,
+    "8寸": 219,
+  };
+  let parts: number[] = [];
+  const isRoundType = !productType.includes("square") && !productType.includes("rect");
+  if (isRoundType && roundPipeMap[spec]) {
+    parts = [roundPipeMap[spec]];
+  } else {
+    parts = spec
+      .toLowerCase()
+      .split(/[x*×]/)
+      .map((s) => parseFloat(s))
+      .filter((n) => !isNaN(n));
+  }
+  if (parts.length === 0) return "";
+  const isRectSpec = parts.length === 2 && parts[0] !== parts[1];
+  if (productType.includes("rect") || isRectSpec) {
+    const w1 = parts[0];
+    const w2 = parts[1] || w1;
+    const w = 2 * (w1 + w2 - 2 * t) * t * 0.00785;
+    return w > 0 ? w.toFixed(3) : "";
+  }
+  if (productType.includes("square")) {
+    const side = parts[0];
+    if (side <= t) return "";
+    const w = 4 * (side - t) * t * 0.00785;
+    return w > 0 ? w.toFixed(3) : "";
+  }
+  if (isRoundType) {
+    const diameter = parts[0];
+    if (diameter <= t) return "";
+    const w = (diameter - t) * t * 0.02466;
+    return w > 0 ? w.toFixed(3) : "";
+  }
+  return "";
+};
+
+export default function PipeMatrixCard() {
+  const [productType, setProductType] = useState<string>(PIPE_PRODUCTS[0].code);
+  const [factory, setFactory] = useState("");
+  const [warehouseName, setWarehouseName] = useState("");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
+
+  const [discountRate, setDiscountRate] = useState("0.08");
+  const [profitWithTax, setProfitWithTax] = useState("60");
+  const [profitWithoutTax, setProfitWithoutTax] = useState("40");
+  const [includeTax, setIncludeTax] = useState(true);
+
+  const [specList, setSpecList] = useState<string[]>([]);
+  const [thicknessList, setThicknessList] = useState<string[]>(["2.5"]);
+  const [matrix, setMatrix] = useState<Record<string, string>>({});
+  const [weightMatrix, setWeightMatrix] = useState<Record<string, string>>({});
+
+  const [newSpec, setNewSpec] = useState("");
+  const [newThickness, setNewThickness] = useState("");
+  const [delta, setDelta] = useState("");
+
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [showMap, setShowMap] = useState(false);
+  const [showWeightModal, setShowWeightModal] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
+
+  const listRef = useRef<any>(null);
+  const keyOf = (spec: string, thickness: string) => `${spec}__${thickness}`;
+
+  useEffect(() => {
+    async function fetchWeightMatrix(pt: string) {
+      try {
+        const res = await fetch(`/api/admin/pipe-weight-matrix?productType=${pt}`);
+        const data = await res.json();
+        if (!data.ok) return;
+        const wm: Record<string, string> = {};
+        (data.items || []).forEach((r: any) => {
+          const key = keyOf(String(r.side), String(r.thickness));
+          wm[key] = String(r.weightPerMeter);
+        });
+        setWeightMatrix((prev) => ({ ...prev, ...wm }));
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    fetchWeightMatrix(productType);
+    setMessage(null);
+    setDelta("");
+  }, [productType]);
+
+  const handleProductTypeChange = (newType: string) => {
+    setProductType(newType);
+    setSpecList([]);
+    setMatrix({});
+    setWeightMatrix({});
+    setFactory("");
+    setIsEditMode(false);
+    setIncludeTax(true);
+  };
+
+  const resetForm = () => {
+    setFactory("");
+    setWarehouseName("");
+    setLatitude("");
+    setLongitude("");
+    setSpecList([]);
+    setMatrix({});
+    setDelta("");
+    setIncludeTax(true);
+    setIsEditMode(false);
+    setMessage(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  function applyDelta() {
+    const d = Number(delta);
+    if (Number.isNaN(d) || d === 0) return;
+    const next: Record<string, string> = {};
+    for (const [k, v] of Object.entries(matrix)) {
+      next[k] = String((Number(v) || 0) + d);
+    }
+    setMatrix(next);
+    setMessage(`已对全表应用 ${d > 0 ? "+" + d : d} 元/吨`);
+  }
+
+  async function handleSave() {
+    if (!factory.trim()) return setMessage("⚠️ 请填写厂家名称");
+    setSaving(true);
+    setMessage(null);
+
+    const priceRows = [];
+    for (const spec of specList) {
+      const sideVal = parseSide(spec);
+      if (sideVal === null) continue;
+      for (const th of thicknessList) {
+        const val = matrix[keyOf(spec, th)];
+        if (!val) continue;
+        priceRows.push({
+          productType,
+          specRaw: spec,
+          side: sideVal,
+          thickness: Number(th),
+          priceTax: Number(val),
+          factory: factory.trim(),
+          warehouseName: warehouseName.trim() || null,
+          latitude: latitude ? Number(latitude) : null,
+          longitude: longitude ? Number(longitude) : null,
+        });
+      }
+    }
+
+    const weightRows = [];
+    for (const spec of specList) {
+      const sideVal = parseSide(spec);
+      if (!sideVal) continue;
+      for (const th of thicknessList) {
+        const key = keyOf(spec, th);
+        let wVal = weightMatrix[key];
+        if (!wVal) {
+          wVal = calculateTheoreticalWeight(productType, spec, Number(th));
+          if (wVal) setWeightMatrix((prev) => ({ ...prev, [key]: wVal }));
+        }
+        if (wVal && Number(wVal) > 0) {
+          weightRows.push({ side: sideVal, thickness: Number(th), weightPerMeter: Number(wVal) });
+        }
+      }
+    }
+
+    try {
+      const [priceRes] = await Promise.all([
+        fetch("/api/admin/pipe-matrix", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            productType,
+            factory,
+            warehouseName,
+            latitude: latitude ? Number(latitude) : null,
+            longitude: longitude ? Number(longitude) : null,
+            discountRate: Number(discountRate),
+            profitWithTax: Number(profitWithTax),
+            profitWithoutTax: Number(profitWithoutTax),
+            includeTax,
+            rows: priceRows,
+          }),
+        }),
+      ]);
+
+      const pData = await priceRes.json();
+      if (!pData.ok) throw new Error("价格保存失败: " + pData.error);
+
+      alert("✅ 保存成功！");
+      if (listRef.current) listRef.current.refreshList();
+      resetForm();
+    } catch (err: any) {
+      console.error(err);
+      setMessage("❌ " + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const handleLoadConfig = (data: any) => {
+    if (!confirm(`当前编辑内容将被覆盖，确定加载【${data.factory}】吗？`)) return;
+
+    if (data.productType && data.productType !== productType) {
+      setProductType(data.productType);
+    }
+    setFactory(data.factory || "");
+    setWarehouseName(data.warehouseName || "");
+    if (data.discountRate) setDiscountRate(String(data.discountRate));
+    if (data.profitWithTax) setProfitWithTax(String(data.profitWithTax));
+    if (data.profitWithoutTax) setProfitWithoutTax(String(data.profitWithoutTax));
+    if (data.latitude) setLatitude(String(data.latitude));
+    if (data.longitude) setLongitude(String(data.longitude));
+
+    setIncludeTax(data.includeTax !== false);
+
+    const rowsToLoad = data.rawRows || data.rows || [];
+
+    if (Array.isArray(rowsToLoad) && rowsToLoad.length > 0) {
+      const newMatrix: Record<string, string> = {};
+      const specSet = new Set<string>();
+      const thickSet = new Set<string>();
+
+      rowsToLoad.forEach((row: any) => {
+        const specStr = row.spec || row.specRaw || String(row.side);
+        const thickStr = String(row.thickness);
+        const key = keyOf(specStr, thickStr);
+        newMatrix[key] = String(row.priceTax);
+        specSet.add(specStr);
+        thickSet.add(thickStr);
+      });
+
+      const sortedSpecs = Array.from(specSet).sort(
+        (a, b) => (parseSide(a) || 0) - (parseSide(b) || 0)
+      );
+      const sortedThicks = Array.from(thickSet).sort((a, b) => Number(a) - Number(b));
+
+      setSpecList(sortedSpecs);
+      setThicknessList(sortedThicks);
+      setMatrix(newMatrix);
+
+      setIsEditMode(true);
+      setMessage(`✅ 已加载【${data.factory}】的配置`);
+    } else {
+      setSpecList([]);
+      setMatrix({});
+      setMessage(`⚠️ 记录加载成功，但无明细`);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // ⭐⭐ 关键修复：确保 WeightModal 定义在组件 return 之前 ⭐⭐
+  const WeightModal = () => {
+    if (!showWeightModal) return null;
+    const handleAutoCalculate = () => {
+      if (!confirm("确定要根据国标公式自动计算所有空缺的支重吗？")) return;
+      const nextMatrix = { ...weightMatrix };
+      specList.forEach((spec) => {
+        thicknessList.forEach((th) => {
+          const key = keyOf(spec, th);
+          if (!nextMatrix[key]) {
+            const val = calculateTheoreticalWeight(productType, spec, Number(th));
+            if (val) nextMatrix[key] = val;
+          }
+        });
+      });
+      setWeightMatrix(nextMatrix);
+      alert(`已自动填充数据`);
+    };
+
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+        <div className="w-[90%] max-w-4xl space-y-4 rounded-xl bg-white p-6 shadow-2xl flex flex-col max-h-[85vh]">
+          <div className="flex justify-between border-b pb-4">
+            <div>
+              <h3 className="text-lg font-bold text-gray-800">支重微调 (kg/m)</h3>
+              <p className="text-xs text-gray-500 mt-1">
+                系统已自动按国标计算。如有下差，请在此手动修改。
+              </p>
+            </div>
+            <button
+              onClick={handleAutoCalculate}
+              className="bg-indigo-50 text-indigo-600 px-3 py-1 rounded text-xs border border-indigo-100 hover:bg-indigo-100"
+            >
+              ⚡ 一键计算
+            </button>
+          </div>
+          <div className="flex-1 overflow-auto border rounded bg-gray-50">
+            <table className="min-w-full text-sm">
+              <thead className="bg-gray-100 sticky top-0 z-10">
+                <tr>
+                  <th className="border-r border-b px-4 py-2 text-left bg-gray-100">规格 \ 厚度</th>
+                  {thicknessList.map((th) => (
+                    <th key={th} className="border-r border-b px-2 py-2 text-center bg-gray-100">
+                      {th}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="bg-white">
+                {specList.map((spec) => (
+                  <tr key={spec} className="hover:bg-blue-50">
+                    <td className="border-r border-b px-4 py-2 font-medium bg-gray-50 sticky left-0">
+                      {spec}
+                    </td>
+                    {thicknessList.map((th) => {
+                      const key = keyOf(spec, th);
+                      return (
+                        <td key={th} className="border-r border-b p-0">
+                          <input
+                            className="w-full h-10 px-1 text-center bg-transparent focus:bg-white outline-none"
+                            placeholder={calculateTheoreticalWeight(productType, spec, Number(th))}
+                            value={weightMatrix[key] || ""}
+                            onChange={(e) =>
+                              setWeightMatrix((prev) => ({ ...prev, [key]: e.target.value }))
+                            }
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex justify-end pt-2 gap-2">
+            <button
+              onClick={() => setShowWeightModal(false)}
+              className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded"
+            >
+              取消
+            </button>
+            <button
+              onClick={() => setShowWeightModal(false)}
+              className="px-6 py-2 bg-gray-800 text-white rounded hover:bg-gray-700"
+            >
+              完成调整
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const inputClass =
+    "h-8 w-full rounded-md border border-gray-300 px-2 py-1 text-xs shadow-sm focus:border-blue-500 outline-none transition-all";
+
+  return (
+    <>
+      <MapPicker
+        visible={showMap}
+        onClose={() => setShowMap(false)}
+        onSelect={(lat, lng) => {
+          setLatitude(String(lat));
+          setLongitude(String(lng));
+        }}
+        onAddressChange={(addr) => !warehouseName && setWarehouseName(addr)}
+      />
+      {WeightModal()}
+
+      <div className="space-y-5 rounded-xl border bg-white p-5 shadow-sm">
+        {/* 顶部标题栏 */}
+        <div className="flex justify-between border-b pb-3">
+          <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2">
+            <span
+              className={`h-4 w-1 rounded-full ${isEditMode ? "bg-orange-500" : "bg-blue-600"}`}
+            ></span>
+            {isEditMode
+              ? `正在编辑：${factory}`
+              : `${PRODUCT_CATALOG.find((p) => p.code === productType)?.label || productType} 价格矩阵`}
+          </h3>
+          <button
+            onClick={resetForm}
+            className="flex items-center gap-1 text-xs text-gray-500 hover:text-red-600 transition"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> 重置 / 清空
+          </button>
+        </div>
+
+        {/* 基础信息 */}
+        <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-2">
+            <label className="text-xs text-gray-500 block mb-1">品类</label>
+            <select
+              className={inputClass}
+              value={productType}
+              onChange={(e) => handleProductTypeChange(e.target.value)}
+            >
+              {PIPE_PRODUCTS.map((p) => (
+                <option key={p.code} value={p.code}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="lg:col-span-2">
+            <label className="text-xs text-gray-500 block mb-1">厂家</label>
+            <input
+              className={inputClass}
+              value={factory}
+              onChange={(e) => setFactory(e.target.value)}
+              placeholder="如：源泰"
+            />
+          </div>
+          <div className="lg:col-span-3">
+            <label className="text-xs text-gray-500 block mb-1">仓库</label>
+            <input
+              className={inputClass}
+              value={warehouseName}
+              onChange={(e) => setWarehouseName(e.target.value)}
+              placeholder="大邱庄"
+            />
+          </div>
+          <div className="lg:col-span-5">
+            <label className="text-xs text-gray-500 block mb-1">坐标</label>
+            <div className="flex gap-2">
+              <input
+                className={inputClass}
+                placeholder="纬度"
+                value={latitude}
+                onChange={(e) => setLatitude(e.target.value)}
+              />
+              <input
+                className={inputClass}
+                placeholder="经度"
+                value={longitude}
+                onChange={(e) => setLongitude(e.target.value)}
+              />
+              <button
+                onClick={() => setShowMap(true)}
+                className="whitespace-nowrap px-2 text-xs bg-purple-50 text-purple-600 rounded hover:bg-purple-100"
+              >
+                <MapPin className="inline w-3 h-3" /> 选点
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* 利润设置 */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-gray-50 p-3 rounded border">
+          <div>
+            <label className="text-xs text-gray-500">税点</label>
+            <input
+              className={inputClass}
+              value={discountRate}
+              onChange={(e) => setDiscountRate(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="text-xs text-gray-500">含税利</label>
+            <input
+              type="number"
+              className={inputClass}
+              value={profitWithTax}
+              onChange={(e) => setProfitWithTax(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="text-xs text-gray-500">不含税利</label>
+            <input
+              type="number"
+              className={inputClass}
+              value={profitWithoutTax}
+              onChange={(e) => setProfitWithoutTax(e.target.value)}
+            />
+          </div>
+          <div className="flex items-center h-full pt-4">
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <div
+                className={`w-4 h-4 border rounded flex items-center justify-center transition-colors ${includeTax ? "bg-blue-600 border-blue-600" : "bg-white border-gray-300"}`}
+              >
+                {includeTax && (
+                  <svg
+                    className="w-3 h-3 text-white"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={3}
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                )}
+              </div>
+              <input
+                type="checkbox"
+                className="hidden"
+                checked={includeTax}
+                onChange={(e) => setIncludeTax(e.target.checked)}
+              />
+              <span className="text-xs font-medium text-gray-700">进价已含税</span>
+            </label>
+          </div>
+        </div>
+
+        {/* 规格操作 */}
+        <div className="flex flex-wrap gap-2 p-2 border border-dashed rounded">
+          <span className="text-xs text-gray-600 self-center">厚度：</span>
+          {thicknessList.map((th) => (
+            <span
+              key={th}
+              className="px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded border border-blue-100 flex items-center gap-1"
+            >
+              {th}
+              <X
+                className="w-3 h-3 cursor-pointer hover:text-red-500"
+                onClick={() => setThicknessList((prev) => prev.filter((x) => x !== th))}
+              />
+            </span>
+          ))}
+          <div className="flex gap-1">
+            <input
+              className="w-12 h-7 text-xs text-center border rounded"
+              placeholder="2.5"
+              value={newThickness}
+              onChange={(e) => setNewThickness(e.target.value)}
+            />
+            <button
+              onClick={() => {
+                if (newThickness && !thicknessList.includes(newThickness)) {
+                  setThicknessList(
+                    [...thicknessList, newThickness].sort((a, b) => Number(a) - Number(b))
+                  );
+                  setNewThickness("");
+                }
+              }}
+              className="px-2 bg-gray-100 text-xs rounded hover:bg-gray-200"
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        <div className="flex justify-between items-center pt-2">
+          <div className="flex gap-2 items-center">
+            <span className="text-xs text-gray-600">加规格：</span>
+            <input
+              className="w-20 h-8 border rounded px-2 text-xs"
+              placeholder="50*50"
+              value={newSpec}
+              onChange={(e) => setNewSpec(e.target.value)}
+            />
+            <button
+              onClick={() => {
+                if (newSpec && !specList.includes(newSpec)) {
+                  setSpecList(
+                    [...specList, newSpec].sort((a, b) => (parseSide(a) || 0) - (parseSide(b) || 0))
+                  );
+                  setNewSpec("");
+                }
+              }}
+              className="px-3 py-1.5 bg-blue-50 text-blue-600 text-xs rounded hover:bg-blue-100"
+            >
+              确认
+            </button>
+          </div>
+          <button
+            onClick={() => setShowWeightModal(true)}
+            className="flex items-center gap-1 px-3 py-1.5 bg-yellow-50 text-yellow-700 text-xs rounded border border-yellow-200 hover:bg-yellow-100"
+          >
+            <Calculator className="w-3.5 h-3.5" /> 调整支重 / 下差
+          </button>
+        </div>
+
+        {/* 矩阵 */}
+        <div className="overflow-x-auto border rounded shadow-sm">
+          <table className="min-w-full text-xs">
+            <thead className="bg-gray-100 text-gray-700">
+              <tr>
+                <th className="px-3 py-2 text-left border-r sticky left-0 bg-gray-100 z-10">
+                  规格
+                </th>
+                {thicknessList.map((th) => (
+                  <th key={th} className="px-2 py-2 text-center border-r min-w-[70px]">
+                    {th}
+                  </th>
+                ))}
+                <th className="w-10"></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {specList.map((spec) => (
+                <tr key={spec} className="group hover:bg-blue-50">
+                  <td className="px-3 py-1.5 border-r font-medium bg-gray-50 sticky left-0">
+                    {spec}
+                  </td>
+                  {thicknessList.map((th) => (
+                    <td key={th} className="p-0 border-r text-center">
+                      <input
+                        className="w-full h-8 text-center bg-transparent focus:bg-white outline-none"
+                        placeholder="-"
+                        value={matrix[keyOf(spec, th)] || ""}
+                        onChange={(e) =>
+                          setMatrix((prev) => ({ ...prev, [keyOf(spec, th)]: e.target.value }))
+                        }
+                      />
+                    </td>
+                  ))}
+                  <td className="text-center">
+                    <X
+                      className="w-4 h-4 text-gray-300 hover:text-red-500 cursor-pointer mx-auto opacity-0 group-hover:opacity-100"
+                      onClick={() => setSpecList((prev) => prev.filter((x) => x !== spec))}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* 底部 */}
+        <div className="flex flex-col md:flex-row justify-between items-center pt-4 border-t gap-4">
+          <div className="flex gap-2 text-xs items-center w-full md:w-auto">
+            <span className="font-bold text-orange-600">⚡ 今日快调：</span>
+            <input
+              className="w-16 h-7 border rounded text-center"
+              placeholder="+/-"
+              value={delta}
+              onChange={(e) => setDelta(e.target.value)}
+            />
+            <span className="text-gray-500">元/吨</span>
+            <button
+              onClick={applyDelta}
+              className="px-3 py-1 bg-orange-100 text-orange-700 rounded hover:bg-orange-200"
+            >
+              应用
+            </button>
+            {message && (
+              <span className="ml-2 text-emerald-600 font-medium truncate">{message}</span>
+            )}
+          </div>
+          <div className="flex gap-3 w-full md:w-auto justify-end">
+            <button
+              onClick={resetForm}
+              className="px-5 py-2.5 rounded-lg border border-gray-300 text-gray-600 text-sm font-medium hover:bg-gray-50 transition"
+            >
+              {isEditMode ? "取消编辑" : "清空"}
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className={`flex items-center gap-2 px-6 py-2.5 rounded text-white text-sm font-medium shadow transition ${saving ? "bg-gray-400 cursor-not-allowed" : isEditMode ? "bg-orange-500 hover:bg-orange-600 hover:shadow-lg" : "bg-emerald-600 hover:bg-emerald-700 hover:shadow-lg"}`}
+            >
+              <Save className="w-4 h-4" />{" "}
+              {saving ? "保存中..." : isEditMode ? "更新配置" : "保存配置 (含支重)"}
+            </button>
+          </div>
+        </div>
+
+        <PipeMatrixList ref={listRef} onLoad={handleLoadConfig} />
+      </div>
+    </>
+  );
+}

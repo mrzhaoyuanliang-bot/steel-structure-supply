@@ -1,0 +1,1825 @@
+// src/app/(site)/products/[slug]/ProductClientView.tsx
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { Phone } from "lucide-react";
+
+import useWechatBehavior from "@/hooks/useWechatBehavior";
+import useCallBehavior from "@/hooks/useCallBehavior";
+import useViewTimeTracker from "@/hooks/useViewTimeTracker";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
+
+import { getParseStrategy } from "@/lib/productCatalog";
+
+import Modal from "@/components/product-detail/Modal";
+import DefaultDescription from "@/components/product-detail/DefaultDescription";
+import ProductHeroGallery from "@/components/product-detail/ProductHeroGallery";
+
+import ProductBreadcrumb from "@/components/product-detail/ProductBreadcrumb";
+import ProductRightPanel from "@/components/product-detail/ProductRightPanel";
+import ProductDetailHeader from "@/components/product-detail/ProductDetailHeader";
+
+// ✅ 你说 PriceQuerySection 已经做好：这里直接接入（仅负责渲染，逻辑仍在本文件里）
+import PriceQuerySection from "@/components/product-detail/PriceQuerySection";
+
+// ✅ 材质规范化：把 Q235B / q235 / " Q 235 " 统一成 Q235，避免查询严格匹配导致无结果
+function normalizeMat(input: string) {
+  const s = (input || "").trim().toUpperCase();
+  if (!s) return "";
+  const m = s.match(/Q\s*([0-9]{3})/);
+  if (m) return `Q${m[1]}`;
+  return s.replace(/\s+/g, "");
+}
+
+/**
+ * ✅ 本次修复（按你要求）
+ * 1) 价格查询区：如果该产品类型没有任何报价/选项（如项目类、型钢类暂未上价），自动隐藏整块“规格查询”
+ * 2) 右侧价格卡片：去掉“未命中/报错提示”占位（不再把卡片撑高）
+ * 3) ✅ 新增：清空后不回填（清空不会触发“自动推荐行 -> 回填输入框/卡片”）
+ * 4) ✅ 新增：搜索会重置（新的搜索会覆盖之前手动点行造成的选中状态，并用推荐行回填）
+ *
+ * （地图/移动端下拉等逻辑保持不变）
+ */
+
+interface ProductProps {
+  id: number;
+  name: string;
+  slug: string | null;
+
+  productType?: string | null;
+  product_type?: string | null;
+  productTypeCode?: string | null;
+  code?: string | null;
+
+  spec: string | null;
+  material: string | null;
+  standard: string | null;
+  origin: string | null;
+  description: string | null;
+
+  main_image: string | null;
+  main_image_thumb?: string | null;
+  gallery: string[];
+
+  price?: number | null;
+  unit?: string | null;
+  features?: string | null;
+  updatedAt?: string;
+  // ✅ 执行标准结构化字段（来自 product_standard）
+  standardSlug?: string | null;
+  standardTitle?: string | null;
+  standardCodeRef?: string | null;
+}
+
+type UnifiedPriceRow = {
+  key?: string | null;
+
+  warehouseName?: string | null;
+  factory?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+
+  spec?: string | null;
+  thickness?: string | number | null;
+  width?: string | number | null;
+  material?: string | null;
+
+  priceTax?: number | null;
+  priceNet?: number | null;
+
+  updatedAt?: string | null;
+  is_favorite?: number | boolean | null;
+
+  // 兼容旧字段
+  taxPrice?: number | null;
+  netPrice?: number | null;
+  updateTime?: string | null;
+};
+
+type InitialSmartPrice = {
+  key: string | null;
+  priceTax: number | null;
+  priceNet: number | null;
+  warehouseName: string | null;
+  material: string | null;
+  spec: string | null;
+  thickness: string | null;
+  updatedAt: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+} | null;
+
+interface PriceState {
+  loading: boolean;
+  err: string | null;
+  hint: string | null;
+
+  taxIncluded: number | null;
+  net: number | null;
+  updatedAt: string | null;
+
+  unit: string | null;
+  warehouseName?: string | null;
+
+  latitude?: number | null;
+  longitude?: number | null;
+
+  key?: string | null;
+}
+
+type QuoteFieldKey = "width" | "thickness" | "material" | "model";
+type QuoteField = { key: QuoteFieldKey; label: string; options: string[] };
+
+// API 响应类型定义
+interface ApiBestPriceResponse {
+  ok: boolean;
+  data?: UnifiedPriceRow | null;
+  error?: string;
+  message?: string;
+}
+
+interface ApiMatrixListResponse {
+  ok: boolean;
+  rows?: UnifiedPriceRow[];
+  total?: number;
+  error?: string;
+  msg?: string;
+  canSeeNet?: boolean;
+}
+
+interface ApiToggleFavoriteResponse {
+  ok: boolean;
+  error?: string;
+}
+
+interface ApiQuoteOptionsResponse {
+  ok: boolean;
+  fields?: QuoteField[];
+  message?: string;
+}
+
+function formatCNY(n: number) {
+  return new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 }).format(n);
+}
+function toNetFromTax(tax: number) {
+  return Math.round(tax / 1.13);
+}
+function resolveProductType(product: {
+  productType?: string | null;
+  product_type?: string | null;
+  productTypeCode?: string | null;
+  code?: string | null;
+  type?: string | null;
+}) {
+  return (
+    product?.productType ||
+    product?.product_type ||
+    product?.productTypeCode ||
+    product?.code ||
+    "strip_hot"
+  );
+}
+function normSpecSep(s: string | number | null | undefined) {
+  return String(s ?? "")
+    .trim()
+    .replace(/[×xX]/g, "*")
+    .replace(/\s+/g, "");
+}
+function strOrEmpty(v: any) {
+  return String(v ?? "").trim();
+}
+
+/* ============================================================
+   ✅ 统一解析（按 parseStrategy）
+============================================================ */
+type ParseStrategy =
+  | "WT"
+  | "AB_C"
+  | "ABC_T" // ✅ ABC*T（前三段为型号，最后一段为厚度）
+  | "MAX_MIN"
+  | "STEEL_HASH_RANGE"
+  | "MODEL_THICKNESS";
+
+function extractLastNumber(s: string) {
+  const m = String(s || "").match(/([0-9]+(?:\.[0-9]+)?)\s*$/);
+  return m?.[1] ?? null;
+}
+
+function parseSpecWTLocal(specRaw: string): { spec: string; thickness: string | null } {
+  const s = normSpecSep(specRaw);
+  if (!s) return { spec: "标准规格", thickness: null };
+
+  const m = s.match(/^([0-9]+(?:\.[0-9]+)?)\*([0-9]+(?:\.[0-9]+)?)$/);
+  if (!m) return { spec: String(specRaw || "标准规格").trim(), thickness: extractLastNumber(s) };
+
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+
+  if (Number.isFinite(a) && Number.isFinite(b)) {
+    // WT：大的是宽度，小的是厚度
+    if (a < b) return { spec: `${b}*${a}`, thickness: String(a) };
+    return { spec: `${a}*${b}`, thickness: String(b) };
+  }
+  return { spec: `${m[1]}*${m[2]}`, thickness: m[2] || null };
+}
+
+function parseSpecAB_CLocal(specRaw: string): { spec: string; thickness: string | null } {
+  const s = normSpecSep(specRaw);
+  const parts = s.split("*").filter(Boolean);
+  if (parts.length < 3)
+    return { spec: String(specRaw || "标准规格").trim(), thickness: extractLastNumber(s) };
+
+  const a = parts[0];
+  const b = parts[1];
+  const c = parts[2];
+  const thickness = extractLastNumber(c) ?? extractLastNumber(s);
+  return { spec: `${a}*${b}`, thickness };
+}
+
+/**
+ * ✅ ABC_T：ABC*T
+ * - 典型：80*40*20*2.0 → spec=80*40*20, thickness=2.0
+ * - 若输入只有 3 段：80*40*20 → thickness=null（可由单独厚度输入补齐）
+ */
+function parseSpecABC_TLocal(specRaw: string): { spec: string; thickness: string | null } {
+  const s = normSpecSep(specRaw);
+  const parts = s.split("*").filter(Boolean);
+
+  if (parts.length >= 4) {
+    const a = parts[0];
+    const b = parts[1];
+    const c = parts[2];
+    const tRaw = parts[3];
+    const thickness = extractLastNumber(tRaw) ?? extractLastNumber(s);
+    return { spec: `${a}*${b}*${c}`, thickness };
+  }
+
+  if (parts.length === 3) {
+    return { spec: `${parts[0]}*${parts[1]}*${parts[2]}`, thickness: null };
+  }
+
+  return { spec: String(specRaw || "标准规格").trim(), thickness: extractLastNumber(s) };
+}
+
+function parseSpecMaxMinLocal(specRaw: string): { spec: string; thickness: string | null } {
+  const raw = String(specRaw ?? "").trim();
+  if (!raw) return { spec: "标准规格", thickness: null };
+
+  if (/[分寸]/.test(raw)) {
+    return { spec: raw.replace(/[×xX]/g, "*"), thickness: extractLastNumber(raw) };
+  }
+
+  const s = normSpecSep(raw);
+  const nums = (s.match(/[0-9]+(?:\.[0-9]+)?/g) || [])
+    .map((x) => Number(x))
+    .filter(Number.isFinite);
+
+  if (nums.length < 2) {
+    return { spec: raw.replace(/[×xX]/g, "*"), thickness: extractLastNumber(raw) };
+  }
+
+  const max = Math.max(...nums);
+  const min = Math.min(...nums);
+  return { spec: String(max), thickness: String(min) };
+}
+
+function parseSpecForBestPrice(productType: string, specRaw?: string | null) {
+  const st = (getParseStrategy(productType) as ParseStrategy) || "WT";
+  const raw = String(specRaw ?? "").trim();
+
+  if (st === "STEEL_HASH_RANGE") return { spec: raw || "标准规格", thickness: null };
+
+  // ✅ C/Z 型钢等“型号+厚度”类：spec 用原始型号，不拆厚度
+  if (st === "MODEL_THICKNESS") {
+    return { spec: normSpecSep(raw || "标准规格"), thickness: null };
+  }
+
+  if (st === "ABC_T") return parseSpecABC_TLocal(raw);
+  if (st === "AB_C") return parseSpecAB_CLocal(raw);
+  if (st === "MAX_MIN") return parseSpecMaxMinLocal(raw);
+  return parseSpecWTLocal(raw);
+}
+
+/* ============================================================
+   图片 URL 检查
+============================================================ */
+function isValidImageUrl(u: string) {
+  const v = (u || "").trim();
+  if (!v) return false;
+  const bad = ["thumb", "undefined", "null", "none", "nil", "-"];
+  if (bad.includes(v.toLowerCase())) return false;
+  if (v.startsWith("/uploads/") || v.startsWith("/images/")) return true;
+  if (/^https?:\/\//i.test(v)) return true;
+  return false;
+}
+
+/* ============================================================
+   登录态
+============================================================ */
+async function apiMe(): Promise<boolean> {
+  try {
+    const res = await fetch("/api/auth/me", { credentials: "include", cache: "no-store" });
+    const data = await res.json().catch(() => null);
+    return !!data?.ok;
+  } catch {
+    return false;
+  }
+}
+
+/* ============================================================
+   看板最佳价：GET /api/public/board-price
+============================================================ */
+async function apiPublicBestPrice(payload: {
+  productType: string;
+  spec?: string | null;
+  thickness?: string | number | null;
+  material?: string | null;
+  canSeeNet?: boolean;
+}): Promise<{ ok: boolean; data: UnifiedPriceRow | null; error?: string }> {
+  try {
+    const usp = new URLSearchParams();
+    usp.set("productType", String(payload.productType || "").trim());
+    if (payload.spec) usp.set("spec", String(payload.spec).trim());
+    if (payload.thickness != null && payload.thickness !== "")
+      usp.set("thickness", String(payload.thickness).trim());
+    if (payload.material) usp.set("material", String(payload.material).trim());
+    if (payload.canSeeNet != null) usp.set("canSeeNet", String(!!payload.canSeeNet));
+
+    const res = await fetch(`/api/public/board-price?${usp.toString()}`, {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+    });
+    const json = (await res.json().catch(() => null)) as ApiBestPriceResponse | null;
+    if (!json?.ok)
+      return { ok: false, data: null, error: json?.error || json?.message || "未命中" };
+    return { ok: true, data: (json.data as UnifiedPriceRow) || null };
+  } catch (e: any) {
+    return { ok: false, data: null, error: (e as Error)?.message || "请求失败" };
+  }
+}
+
+/* ============================================================
+   列表：GET /api/public/matrix
+============================================================ */
+async function apiPublicMatrixList(payload: {
+  productType: string;
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<{
+  ok: boolean;
+  rows: UnifiedPriceRow[];
+  total: number;
+  error?: string;
+  canSeeNet?: boolean;
+}> {
+  try {
+    const usp = new URLSearchParams();
+    usp.set("code", String(payload.productType || "").trim());
+    if (payload.q) usp.set("q", String(payload.q).trim());
+    usp.set("page", String(payload.page || 1));
+    usp.set("pageSize", String(payload.pageSize || 80));
+
+    const res = await fetch(`/api/public/matrix?${usp.toString()}`, {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+    });
+
+    const json = (await res.json().catch(() => null)) as ApiMatrixListResponse | null;
+    if (!json?.ok) {
+      return {
+        ok: false,
+        rows: [] as UnifiedPriceRow[],
+        total: 0,
+        error: json?.error || json?.msg || "查询失败",
+      };
+    }
+    return {
+      ok: true,
+      rows: (json.rows || []) as UnifiedPriceRow[],
+      total: Number(json.total || 0) || 0,
+      error: undefined,
+      canSeeNet: !!json.canSeeNet,
+    };
+  } catch (e: any) {
+    return {
+      ok: false,
+      rows: [] as UnifiedPriceRow[],
+      total: 0,
+      error: (e as Error)?.message || "请求失败",
+      canSeeNet: false,
+    };
+  }
+}
+
+/* ============================================================
+   收藏：只收藏单条（必须用 row.key 精准定位）
+============================================================ */
+async function apiToggleFavorite(payload: {
+  productId: number;
+  key: string;
+  on: boolean;
+  warehouseName?: string | null;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch("/api/favorites/toggle", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+    });
+    const json = (await res.json().catch(() => null)) as ApiToggleFavoriteResponse | null;
+    if (!json?.ok) return { ok: false, error: json?.error || "收藏失败" };
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: (e as Error)?.message || "请求失败" };
+  }
+}
+
+/* ============================================================
+   收藏批量回查：POST /api/favorites/check-batch
+============================================================ */
+async function apiCheckFavoriteBatch(keys: string[]): Promise<Record<string, true> | null> {
+  try {
+    const list = (keys || []).map((k) => String(k || "").trim()).filter(Boolean);
+    if (!list.length) return {};
+
+    const res = await fetch("/api/favorites/check-batch", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ keys: list }),
+      cache: "no-store",
+    });
+    if (res.status === 401) return null;
+    const json = (await res.json().catch(() => null)) as
+      | { ok: boolean; set?: Record<string, true> }
+      | null;
+    if (!json?.ok || !json.set) return {};
+    return json.set;
+  } catch {
+    return {};
+  }
+}
+
+/* ============================================================
+   下拉选项：GET /api/public/quote-options?code=xxx
+============================================================ */
+async function apiQuoteOptions(
+  code: string
+): Promise<{ ok: boolean; fields: QuoteField[]; error?: string }> {
+  try {
+    const usp = new URLSearchParams();
+    usp.set("code", String(code || "").trim());
+    const res = await fetch(`/api/public/quote-options?${usp.toString()}`, {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+    });
+    const json = (await res.json().catch(() => null)) as ApiQuoteOptionsResponse | null;
+    if (!json?.ok)
+      return { ok: false, fields: [] as QuoteField[], error: json?.message || "获取失败" };
+    return { ok: true, fields: (json.fields || []) as QuoteField[] };
+  } catch (e: any) {
+    return { ok: false, fields: [] as QuoteField[], error: (e as Error)?.message || "请求失败" };
+  }
+}
+
+function normalizeRow(r: UnifiedPriceRow): UnifiedPriceRow {
+  const priceTax =
+    (typeof r.priceTax === "number" ? r.priceTax : (r.taxPrice as number | null | undefined)) ??
+    null;
+  const priceNet =
+    (typeof r.priceNet === "number" ? r.priceNet : (r.netPrice as number | null | undefined)) ??
+    null;
+  const updatedAt = (r.updatedAt ?? r.updateTime ?? null) as string | null;
+  return {
+    ...r,
+    priceTax: typeof priceTax === "number" ? priceTax : null,
+    priceNet: typeof priceNet === "number" ? priceNet : null,
+    updatedAt,
+  };
+}
+
+/* ============================================================
+   ✅ 回填厚度兜底（spec/key/输入框）
+============================================================ */
+function deriveThicknessFromSpec(specRaw?: string | null) {
+  const s = normSpecSep(specRaw || "");
+  if (!s) return null;
+  const m = s.match(/([0-9]+(?:\.[0-9]+)?)\*([0-9]+(?:\.[0-9]+)?)/);
+  if (!m) return null;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  return String(Math.min(a, b));
+}
+
+function deriveThicknessFromKey(key?: string | null) {
+  const k = String(key ?? "").trim();
+  if (!k) return null;
+
+  const m1 = k.match(/([0-9]+(?:\.[0-9]+)?)\*([0-9]+(?:\.[0-9]+)?)/);
+  if (m1) {
+    const a = Number(m1[1]);
+    const b = Number(m1[2]);
+    if (Number.isFinite(a) && Number.isFinite(b)) return String(Math.min(a, b));
+  }
+
+  const m2 = k.match(/(?:thk|thickness|t)\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)/i);
+  if (m2) return m2[1];
+
+  return null;
+}
+
+/* ============================================================
+   ✅ 查询输入框：把“规格/厚度/材质”组装成 q
+============================================================ */
+function buildQueryFromInputs(opts: {
+  parseStrategy: ParseStrategy;
+  spec: string;
+  thickness: string;
+  material: string;
+}) {
+  const spec = strOrEmpty(opts.spec);
+  const thk = strOrEmpty(opts.thickness);
+  const mat = strOrEmpty(opts.material);
+
+  if (opts.parseStrategy === "WT") {
+    const s = normSpecSep(spec);
+    const t = thk;
+    const combined = s && t && !s.includes("*") ? `${s}*${t}` : s ? s : t ? t : "";
+    return [combined, mat].filter(Boolean).join(" ").trim();
+  }
+
+  if (opts.parseStrategy === "ABC_T") {
+    const s = normSpecSep(spec);
+    const parts = s.split("*").filter(Boolean);
+    const combined = s && thk ? (parts.length >= 4 ? s : `${s}*${thk}`) : s ? s : thk ? thk : "";
+    return [combined, mat].filter(Boolean).join(" ").trim();
+  }
+
+  if (opts.parseStrategy === "MODEL_THICKNESS") {
+    const s = normSpecSep(spec);
+    return [s, thk, mat].filter(Boolean).join(" ").trim();
+  }
+
+  return [spec, thk, mat].filter(Boolean).join(" ").trim();
+}
+
+function buildTargetSpecFromInputs(opts: {
+  parseStrategy: ParseStrategy;
+  spec: string;
+  thickness: string;
+}) {
+  const rawSpec = normSpecSep(strOrEmpty(opts.spec));
+  const rawThk = strOrEmpty(opts.thickness);
+  const extractNum = (s: string) => {
+    const m = s.match(/[0-9]+(?:\.[0-9]+)?/);
+    return m?.[0] ?? "";
+  };
+  const specNum = extractNum(rawSpec);
+  const thkNum = extractNum(rawThk);
+
+  const normalizeWT = (specVal: string, thkVal: string) => {
+    if (specVal.includes("*")) {
+      const parts = specVal.split("*").filter(Boolean);
+      const a = extractNum(parts[0] || "");
+      const b = extractNum(parts[1] || "");
+      if (a && b) {
+        const an = Number(a);
+        const bn = Number(b);
+        if (Number.isFinite(an) && Number.isFinite(bn)) {
+          const max = Math.max(an, bn);
+          const min = Math.min(an, bn);
+          return `${max}*${min}`;
+        }
+      }
+    }
+    if (specVal && thkVal) {
+      const an = Number(specVal);
+      const bn = Number(thkVal);
+      if (Number.isFinite(an) && Number.isFinite(bn)) {
+        const max = Math.max(an, bn);
+        const min = Math.min(an, bn);
+        return `${max}*${min}`;
+      }
+      return `${specVal}*${thkVal}`;
+    }
+    return specVal || thkVal || "";
+  };
+
+  if (opts.parseStrategy === "WT") {
+    const spec = rawSpec.includes("*") ? rawSpec : specNum || rawSpec;
+    const thk = thkNum || rawThk;
+    return normalizeWT(spec, thk);
+  }
+
+  if (opts.parseStrategy === "ABC_T") {
+    const spec = rawSpec;
+    const thk = thkNum || rawThk;
+    const parts = spec.split("*").filter(Boolean);
+    if (spec && thk && parts.length < 4) return `${spec}*${thk}`;
+    return spec || thk || "";
+  }
+
+  if (opts.parseStrategy === "MODEL_THICKNESS") {
+    const spec = rawSpec;
+    const thk = thkNum || rawThk;
+    if (spec && thk) return `${spec}*${thk}`;
+    return spec || thk || "";
+  }
+
+  const spec = rawSpec.includes("*") ? rawSpec : specNum || rawSpec;
+  const thk = thkNum || rawThk;
+  if (spec && thk && !spec.includes("*")) return `${spec}*${thk}`;
+  return spec || thk || "";
+}
+
+function buildBoardQueryFromInputs(opts: {
+  parseStrategy: ParseStrategy;
+  spec: string;
+  thickness: string;
+}) {
+  const spec = normSpecSep(strOrEmpty(opts.spec));
+  const thk = strOrEmpty(opts.thickness);
+
+  if (opts.parseStrategy === "WT") {
+    const combined = buildTargetSpecFromInputs({
+      parseStrategy: opts.parseStrategy,
+      spec,
+      thickness: thk,
+    });
+    const finalThk = deriveThicknessFromSpec(combined) || thk;
+    return { spec: combined, thickness: finalThk };
+  }
+
+  if (opts.parseStrategy === "MODEL_THICKNESS") {
+    const segs = spec.split("*").filter(Boolean);
+    const hasSegThk = segs.length >= 4 ? segs[segs.length - 1] : "";
+    const extractedThk = hasSegThk && /[0-9]/.test(hasSegThk) ? hasSegThk : "";
+    const thickness = thk || extractedThk;
+
+    const baseSegs = segs.length >= 4 ? segs.slice(0, -1) : segs;
+    if (baseSegs.length > 0) {
+      baseSegs[0] = baseSegs[0].replace(/^[A-Za-z]+/, "");
+    }
+    const baseSpec = baseSegs.join("*");
+
+    return { spec: baseSpec || spec, thickness };
+  }
+
+  if (opts.parseStrategy === "ABC_T") {
+    const combined = buildTargetSpecFromInputs({
+      parseStrategy: opts.parseStrategy,
+      spec,
+      thickness: thk,
+    });
+    return { spec: combined, thickness: "" };
+  }
+
+  const combined = buildTargetSpecFromInputs({
+    parseStrategy: opts.parseStrategy,
+    spec,
+    thickness: thk,
+  });
+  return { spec: combined, thickness: thk };
+}
+
+function finiteNum(v: any): number | null {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+export default function ProductClientView({
+  product,
+  initialSmartPrice,
+}: {
+  product: ProductProps;
+  initialSmartPrice?: InitialSmartPrice;
+}) {
+  const router = useRouter();
+  const { settings } = useSiteSettings();
+
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [showQR, setShowQR] = useState(false);
+  const [showPhone, setShowPhone] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const [currentDate, setCurrentDate] = useState("");
+
+  const [isAuthed, setIsAuthed] = useState<boolean | null>(null);
+
+  const [selectedSpec, setSelectedSpec] = useState<string | null>(null);
+  const [selectedMaterial, setSelectedMaterial] = useState<string | null>(null);
+  const [manualSpecOverride, setManualSpecOverride] = useState(false);
+
+  const { trackWechatOpen } = useWechatBehavior();
+  const { trackCall } = useCallBehavior();
+  useViewTimeTracker(product.id);
+
+  const companyName =
+    settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
+  const wechatQrSrc = settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp";
+  const phoneRaw = settings?.phone || "15620702717";
+  const phoneTel = phoneRaw.replace(/\s+/g, "");
+
+  const currentProductType = resolveProductType(product);
+  const parseStrategy = ((getParseStrategy(currentProductType) as ParseStrategy) ||
+    "WT") as ParseStrategy;
+
+  const originalParsedSpec = useMemo(
+    () => parseSpecForBestPrice(currentProductType, product.spec),
+    [currentProductType, product.spec]
+  );
+  const originalBoardQuery = useMemo(
+    () =>
+      buildBoardQueryFromInputs({
+        parseStrategy,
+        spec: originalParsedSpec.spec,
+        thickness: originalParsedSpec.thickness ? String(originalParsedSpec.thickness) : "",
+      }),
+    [originalParsedSpec.spec, originalParsedSpec.thickness, parseStrategy]
+  );
+
+  // ✅ 真实用户定位（用于地图连线 & fitView）
+  const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!navigator?.geolocation) return;
+
+    let done = false;
+
+    const tryGet = () => {
+      if (done) return;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          done = true;
+          const lat = finiteNum(pos?.coords?.latitude);
+          const lng = finiteNum(pos?.coords?.longitude);
+          if (lat != null && lng != null) setUserPos({ lat, lng });
+        },
+        () => {
+          done = true;
+          setUserPos(null);
+        },
+        { enableHighAccuracy: false, timeout: 2500, maximumAge: 60_000 }
+      );
+    };
+
+    const t = window.setTimeout(tryGet, 800);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  const mainImage = useMemo(() => {
+    // 优先使用缩略图，回退到主图
+    const thumb = (product.main_image_thumb || "").trim();
+    const main = (product.main_image || "").trim();
+    const image = isValidImageUrl(thumb) ? thumb : isValidImageUrl(main) ? main : "";
+    return image;
+  }, [product.main_image, product.main_image_thumb]);
+
+  const validExtraImages = useMemo(() => {
+    const m = mainImage;
+    const extras = (Array.isArray(product.gallery) ? product.gallery : [])
+      .map((s: string) => (s || "").trim())
+      .filter(isValidImageUrl)
+      .filter((s: string) => s !== m);
+    return extras.filter((v: string, i: number) => extras.indexOf(v) === i);
+  }, [product.gallery, mainImage]);
+
+  const gallery = useMemo(
+    () => [mainImage, ...validExtraImages].filter(Boolean),
+    [mainImage, validExtraImages]
+  );
+
+  useEffect(() => {
+    if (activeIndex > gallery.length - 1) setActiveIndex(0);
+  }, [gallery.length, activeIndex]);
+
+  const originalSpec = useMemo(() => strOrEmpty(product.spec || ""), [product.spec]);
+  const originalMat = useMemo(() => normalizeMat(product.material || ""), [product.material]);
+  const materialDisplay =
+    selectedMaterial || initialSmartPrice?.material || product.material || "Q235/Q355";
+  const modelText = useMemo(() => {
+    if (manualSpecOverride && selectedSpec) return selectedSpec;
+    return originalSpec || selectedSpec || "多规格可选";
+  }, [manualSpecOverride, originalSpec, selectedSpec]);
+
+  const initialPriceState = useMemo<PriceState>(() => {
+    const fallbackTax =
+      typeof product.price === "number" && product.price > 0 ? product.price : null;
+
+    const tax = initialSmartPrice?.priceTax ?? fallbackTax ?? null;
+    const net =
+      initialSmartPrice?.priceNet ??
+      (typeof tax === "number" && tax > 0 ? toNetFromTax(tax) : null);
+
+    return {
+      loading: false,
+      err: null,
+      hint: null,
+
+      taxIncluded: tax,
+      net,
+      updatedAt:
+        initialSmartPrice?.updatedAt ||
+        (product as ProductProps & { updatedAt?: string })?.updatedAt ||
+        null,
+      unit: product.unit || "吨",
+
+      warehouseName: initialSmartPrice?.warehouseName || product.origin || "天津",
+      latitude: initialSmartPrice?.latitude ?? null,
+      longitude: initialSmartPrice?.longitude ?? null,
+
+      key: initialSmartPrice?.key || null,
+    };
+  }, [
+    initialSmartPrice?.key,
+    initialSmartPrice?.latitude,
+    initialSmartPrice?.longitude,
+    initialSmartPrice?.material,
+    initialSmartPrice?.priceNet,
+    initialSmartPrice?.priceTax,
+    initialSmartPrice?.updatedAt,
+    initialSmartPrice?.warehouseName,
+    product.price,
+    product.unit,
+    product.origin,
+  ]);
+
+  const [priceState, setPriceState] = useState<PriceState>(() => initialPriceState);
+  const initialPriceStateRef = useRef<PriceState>(initialPriceState);
+  const [priceTrend, setPriceTrend] = useState<"up" | "down" | null>(null);
+
+  // ✅ 登录态
+  useEffect(() => {
+    let alive = true;
+    const run = async () => {
+      const ok = await apiMe();
+      if (!alive) return;
+      setIsAuthed(ok);
+    };
+    run();
+
+    const onVis = () => run();
+    window.addEventListener("visibilitychange", onVis);
+    window.addEventListener("focus", onVis);
+    return () => {
+      alive = false;
+      window.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", onVis);
+    };
+  }, []);
+
+  const goLoginWithNext = useCallback(() => {
+    const next =
+      typeof window !== "undefined"
+        ? `${window.location.pathname}${window.location.search || ""}`
+        : `/products/${product.slug || ""}`;
+    router.push(`/login?next=${encodeURIComponent(next)}`);
+  }, [router, product.slug]);
+
+  const canSeeNet = isAuthed === true;
+
+  const netPrice = useMemo(() => {
+    if (!canSeeNet) return null;
+    if (typeof priceState.net === "number" && priceState.net > 0) return priceState.net;
+    if (typeof priceState.taxIncluded === "number" && priceState.taxIncluded > 0)
+      return toNetFromTax(priceState.taxIncluded);
+    return null;
+  }, [canSeeNet, priceState.net, priceState.taxIncluded]);
+
+  useEffect(() => {
+    setCurrentDate(new Date().toLocaleDateString());
+    setIsMobile(/Mobi|Android|iPhone/i.test(navigator.userAgent));
+  }, []);
+
+  /* ============================================================
+     ✅ 专用价格查询（更简洁）
+  ============================================================ */
+  const [listLoading, setListLoading] = useState(false);
+  const [listErr, setListErr] = useState<string | null>(null);
+  const [rows, setRows] = useState<UnifiedPriceRow[]>([]);
+  const [total, setTotal] = useState<number>(0);
+
+  const [page, setPage] = useState<number>(1);
+  const pageSize = 12;
+
+  // ✅ 下拉提示数据（quote-options）
+  const [quoteFields, setQuoteFields] = useState<QuoteField[]>([]);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+
+  // ✅ 用于判断“该产品类型是否具备价格查询能力”，无数据则隐藏“规格查询”整块
+  const [checkedPriceAvailability, setCheckedPriceAvailability] = useState(false);
+  const [hasPriceData, setHasPriceData] = useState(true);
+  const [hasQuoteFields, setHasQuoteFields] = useState(true);
+
+  const getField = useCallback(
+    (k: QuoteFieldKey) => quoteFields.find((f) => f.key === k),
+    [quoteFields]
+  );
+
+  // ✅ 输入框（带下拉提示）
+  const [qSpec, setQSpec] = useState<string>("");
+  const [qThk, setQThk] = useState<string>("");
+  const [qMat, setQMat] = useState<string>("");
+  const [clearNonce, setClearNonce] = useState(0);
+
+  const clearQuery = useCallback(() => {
+    setQSpec("");
+    setQThk("");
+    setQMat("");
+    setListErr(null);
+    setRows([]);
+    setTotal(0);
+    setPage(1);
+  }, []);
+
+  const fetchQuoteFields = useCallback(async () => {
+    if (!currentProductType) return;
+
+    setQuoteLoading(true);
+    const res = await apiQuoteOptions(currentProductType);
+    setQuoteLoading(false);
+
+    if (!res.ok) {
+      setQuoteFields([]);
+      setHasQuoteFields(false);
+      return;
+    }
+
+    const fields = res.fields || [];
+    setQuoteFields(fields);
+    setHasQuoteFields(fields.length > 0);
+  }, [currentProductType]);
+
+  const buildFinalQ = useCallback(() => {
+    return buildQueryFromInputs({
+      parseStrategy,
+      spec: qSpec,
+      thickness: qThk,
+      material: qMat,
+    });
+  }, [parseStrategy, qSpec, qThk, qMat]);
+
+  const applyRowToCard = useCallback(
+    (
+      row: UnifiedPriceRow,
+      opts?: {
+        mode?: "manual" | "auto";
+        fillInputs?: boolean; // ✅ 是否回填查询输入框
+        updateDisplaySpec?: boolean;
+        updateDisplayMaterial?: boolean;
+      }
+    ) => {
+      const mode = opts?.mode || "manual";
+      const fillInputs = opts?.fillInputs !== false; // 默认 true（手动/自动都回填，除非明确关）
+      const updateDisplaySpec =
+        typeof opts?.updateDisplaySpec === "boolean"
+          ? opts.updateDisplaySpec
+          : mode === "manual"
+            ? true
+            : !originalSpec;
+      const updateDisplayMaterial =
+        typeof opts?.updateDisplayMaterial === "boolean"
+          ? opts.updateDisplayMaterial
+          : mode === "manual"
+            ? true
+            : !originalMat;
+
+      const rr = normalizeRow(row);
+      const tax = typeof rr.priceTax === "number" ? rr.priceTax : null;
+      const net =
+        typeof rr.priceNet === "number"
+          ? rr.priceNet
+          : typeof tax === "number" && tax > 0
+            ? toNetFromTax(tax)
+            : null;
+
+      const rawSpec = strOrEmpty(rr.spec);
+      const rawThk = rr.thickness != null ? strOrEmpty(rr.thickness) : "";
+      const rowMat = strOrEmpty(rr.material);
+
+      // --- 厚度兜底 ---
+      const thkFromSpec = deriveThicknessFromSpec(rawSpec);
+      const thkFromKey = deriveThicknessFromKey(rr.key);
+
+      let finalThk = rawThk || thkFromSpec || thkFromKey || null;
+
+      // --- 规格兜底 ---
+      let finalSpec = rawSpec || modelText || "—";
+
+      // ======================================================
+      // ✅ 关键 1：回填到“查询输入框”（可被 clear/search 控制）
+      // ======================================================
+      if (fillInputs) {
+        // 材质：有就回填
+        if (rowMat) setQMat(rowMat);
+
+        if (parseStrategy === "MODEL_THICKNESS") {
+          // C/Z：输入框回填“型号 + 厚度”两段式
+          const modelOnly = normSpecSep(finalSpec);
+          setQSpec(modelOnly);
+          setQThk(finalThk ? String(finalThk) : "");
+
+          // 右侧卡片展示：型号*厚度
+          const displayModel = finalThk ? `${modelOnly}*${String(finalThk)}` : modelOnly;
+          finalSpec = displayModel || finalSpec;
+        } else if (parseStrategy === "WT") {
+          // 带钢/卷板：输入框回填“宽度 + 厚度”
+          const s = normSpecSep(finalSpec);
+          if (s.includes("*")) {
+            const parts = s.split("*").filter(Boolean);
+            if (parts.length >= 2) {
+              const a = Number(parts[0]);
+              const b = Number(parts[1]);
+              if (Number.isFinite(a) && Number.isFinite(b)) {
+                const width = String(Math.max(a, b));
+                const thk = String(Math.min(a, b));
+                setQSpec(width);
+                setQThk(thk);
+                finalThk = thk;
+                finalSpec = `${width}*${thk}`; // 右侧展示保持“宽*厚”
+              } else {
+                setQSpec(parts[0] || "");
+                setQThk(parts[1] || (finalThk ? String(finalThk) : ""));
+              }
+            }
+          } else {
+            setQSpec(strOrEmpty(finalSpec));
+            setQThk(finalThk ? String(finalThk) : "");
+            if (finalThk) finalSpec = `${strOrEmpty(finalSpec)}*${String(finalThk)}`;
+          }
+        } else if (parseStrategy === "ABC_T") {
+          setQSpec(normSpecSep(finalSpec));
+          setQThk(finalThk ? String(finalThk) : "");
+        } else {
+          setQSpec(strOrEmpty(finalSpec));
+          setQThk(finalThk ? String(finalThk) : "");
+        }
+      }
+
+      // ======================================================
+      // ✅ 关键 2：右侧价格卡片（priceState）更新
+      // ======================================================
+      setPriceState((s) => ({
+        ...s,
+        loading: false,
+        err: null,
+        taxIncluded: tax ?? s.taxIncluded,
+        net: net ?? s.net,
+        warehouseName: strOrEmpty(rr.warehouseName) || s.warehouseName,
+        latitude: finiteNum(rr.latitude) ?? s.latitude ?? null,
+        longitude: finiteNum(rr.longitude) ?? s.longitude ?? null,
+        updatedAt: rr.updatedAt ?? s.updatedAt,
+        key: rr.key ?? s.key,
+      }));
+
+      // 右侧“型号/规格”展示
+      if (updateDisplaySpec && finalSpec && finalSpec !== "—") {
+        setSelectedSpec(finalSpec);
+        if (mode === "manual" || !originalSpec) {
+          setManualSpecOverride(true);
+        }
+      }
+
+      // 材质展示
+      if (updateDisplayMaterial && rowMat) setSelectedMaterial(rowMat);
+    },
+    [originalMat, originalSpec, parseStrategy, setManualSpecOverride]
+  );
+
+  const fetchBoardPrice = useCallback(
+    async (opts?: { mode?: "init" | "search" | "clear"; spec?: string; thickness?: string }) => {
+      const mode = opts?.mode || "init";
+      const qSpec = opts?.spec ?? originalBoardQuery.spec;
+      const qThk = opts?.thickness ?? originalBoardQuery.thickness;
+      const material = normalizeMat(product.material || "");
+
+      setPriceState((p) => ({ ...p, loading: true, err: null, hint: null }));
+
+      const tryFetch = async (spec?: string, thickness?: string) =>
+        apiPublicBestPrice({
+          productType: currentProductType,
+          spec,
+          thickness,
+          material,
+          canSeeNet: canSeeNet,
+        });
+
+      const res = await tryFetch(qSpec, qThk);
+
+      if (res.ok && res.data) {
+        applyRowToCard(res.data, {
+          mode: mode === "search" ? "manual" : "auto",
+          fillInputs: mode === "search",
+          updateDisplaySpec: true,
+          updateDisplayMaterial: true,
+        });
+        return true;
+      }
+
+      if (parseStrategy === "MODEL_THICKNESS" && qSpec) {
+        const altSpec = qSpec.replace(/^[A-Za-z]+/i, "");
+        if (altSpec && altSpec !== qSpec) {
+          const altRes = await tryFetch(altSpec, qThk);
+          if (altRes.ok && altRes.data) {
+            applyRowToCard(altRes.data, {
+              mode: mode === "search" ? "manual" : "auto",
+              fillInputs: mode === "search",
+              updateDisplaySpec: true,
+              updateDisplayMaterial: true,
+            });
+            return true;
+          }
+        }
+      }
+
+      setPriceState((s) => ({
+        ...s,
+        loading: false,
+        err: null,
+        hint: null,
+      }));
+      return false;
+    },
+    [
+      applyRowToCard,
+      canSeeNet,
+      currentProductType,
+      originalBoardQuery.spec,
+      originalBoardQuery.thickness,
+      parseStrategy,
+      product.material,
+    ]
+  );
+
+  // ✅ 首屏冷启动：看板单独拉最佳价（不依赖列表）
+  const didColdFetchRef = useRef(false);
+  useEffect(() => {
+    if (didColdFetchRef.current) return;
+    didColdFetchRef.current = true;
+
+    const run = async () => {
+      if (priceState.taxIncluded != null && priceState.taxIncluded > 0) return;
+      const ok = await fetchBoardPrice({ mode: "init" });
+      if (!ok) {
+        const fallbackTax =
+          typeof product.price === "number" && product.price > 0 ? product.price : null;
+
+        setPriceState((s) => ({
+          ...s,
+          loading: false,
+          err: null,
+          taxIncluded: fallbackTax ?? null,
+          net: fallbackTax ? toNetFromTax(fallbackTax) : null,
+        }));
+      }
+    };
+
+    run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const didAuthRefetchRef = useRef(false);
+  useEffect(() => {
+    if (isAuthed !== true) return;
+    if (didAuthRefetchRef.current) return;
+    if (manualSpecOverride) return;
+    if (priceState.taxIncluded == null) return;
+    if (priceState.net != null) return;
+    didAuthRefetchRef.current = true;
+    void fetchBoardPrice({ mode: "init" });
+  }, [fetchBoardPrice, isAuthed, manualSpecOverride, priceState.net, priceState.taxIncluded]);
+
+  const fetchList = useCallback(
+    async (opts?: { reset?: boolean; nextPage?: number }) => {
+      if (!currentProductType) return;
+
+      const next = opts?.nextPage ?? page;
+      const reset = !!opts?.reset;
+
+      setListLoading(true);
+      setListErr(null);
+
+      const finalQ = buildFinalQ();
+      const res = await apiPublicMatrixList({
+        productType: currentProductType,
+        q: finalQ ? finalQ : undefined,
+        page: next,
+        pageSize,
+      });
+
+      setListLoading(false);
+
+      const isProbeFirstPage = reset && next === 1;
+
+      if (!res.ok) {
+        setListErr(res.error || "查询失败");
+
+        if (isProbeFirstPage) {
+          setHasPriceData(false);
+          setCheckedPriceAvailability(true);
+        }
+        return;
+      }
+
+      const normalized = (res.rows || []).map(normalizeRow);
+      let normalizedWithFav = normalized;
+      if (isAuthed === true) {
+        const favSet = await apiCheckFavoriteBatch(
+          normalized.map((r) => String(r.key || "").trim()).filter(Boolean)
+        );
+        if (favSet) {
+          normalizedWithFav = normalized.map((r) => {
+            const k = String(r.key || "").trim();
+            if (!k) return r;
+            return { ...r, is_favorite: !!favSet[k] };
+          });
+        }
+      }
+      setTotal(res.total || 0);
+      setPage(next);
+
+      if (isProbeFirstPage) {
+        const okHasData = (res.total || 0) > 0 || normalized.length > 0;
+        setHasPriceData(okHasData);
+        setCheckedPriceAvailability(true);
+      }
+
+      if (reset) {
+        setRows(normalizedWithFav);
+
+      } else {
+        setRows((prev) => [...prev, ...normalizedWithFav]);
+      }
+    },
+    [
+      buildFinalQ,
+      currentProductType,
+      isAuthed,
+      page,
+    ]
+  );
+
+  // ✅ 列表展示：固定按“最优到厂价”（含税价从低到高）
+  const displayRows = useMemo(() => {
+    const copy = [...rows];
+    copy.sort((a, b) => {
+      const pa = typeof a.priceTax === "number" ? a.priceTax : 9e15;
+      const pb = typeof b.priceTax === "number" ? b.priceTax : 9e15;
+      return pa - pb;
+    });
+    return copy;
+  }, [rows]);
+
+  // ✅ 是否显示“规格查询”整块
+  const showPriceQuery = useMemo(() => {
+    if (!checkedPriceAvailability) return true;
+    return hasPriceData || hasQuoteFields;
+  }, [checkedPriceAvailability, hasPriceData, hasQuoteFields]);
+
+  useEffect(() => {
+    let aborted = false;
+    async function loadTrend() {
+      try {
+        if (!currentProductType) return;
+        const warehouseName = priceState.warehouseName || product.origin || "";
+        const qs = new URLSearchParams({
+          productType: String(currentProductType),
+        });
+        if (warehouseName) qs.set("warehouseName", warehouseName);
+        const res = await fetch(`/api/public/market-delta?${qs.toString()}`, {
+          cache: "no-store",
+        });
+        const data = await res.json().catch(() => null);
+        if (aborted) return;
+        if (!data?.ok || !data?.hasToday) {
+          setPriceTrend(null);
+          return;
+        }
+        const delta = Number(data.delta ?? 0);
+        if (!Number.isFinite(delta) || delta === 0) {
+          setPriceTrend(null);
+          return;
+        }
+        setPriceTrend(delta > 0 ? "up" : "down");
+      } catch {
+        if (!aborted) setPriceTrend(null);
+      }
+    }
+    loadTrend();
+    return () => {
+      aborted = true;
+    };
+  }, [currentProductType, priceState.warehouseName, product.origin]);
+
+  // ✅ 初次加载：先把“发布时的型号/材质”放进输入框，然后拉选项 + 拉一页
+  // 目的：列表可直接展示相关规格，右侧看板独立取价
+  const didInitListRef = useRef(false);
+  useEffect(() => {
+    if (didInitListRef.current) return;
+    if (!currentProductType) return;
+    if (isAuthed == null) return;
+    didInitListRef.current = true;
+
+    // 1) 初始化输入框（只做一次）
+    const initMat = normalizeMat(product.material || "");
+    if (initMat) setQMat(initMat);
+
+    const parsed = parseSpecForBestPrice(currentProductType, product.spec);
+
+    if (parseStrategy === "WT") {
+      // parsed.spec: "295*2.5"（宽*厚）或其它
+      const s = normSpecSep(parsed.spec || "");
+      if (s.includes("*")) {
+        const parts = s.split("*").filter(Boolean);
+        if (parts.length >= 2) {
+          const a = Number(parts[0]);
+          const b = Number(parts[1]);
+          if (Number.isFinite(a) && Number.isFinite(b)) {
+            setQSpec(String(Math.max(a, b)));
+            setQThk(String(Math.min(a, b)));
+          } else {
+            setQSpec(parts[0] || "");
+            setQThk(parts[1] || "");
+          }
+        }
+      } else {
+        // 只有一个值：当作宽
+        if (s) setQSpec(s);
+        if (parsed.thickness) setQThk(String(parsed.thickness));
+      }
+    } else if (parseStrategy === "MODEL_THICKNESS") {
+      // C/Z：spec=型号（不拆），厚度通常在输入框里单独填
+      const s = normSpecSep(parsed.spec || "");
+      if (s) setQSpec(s);
+      // thickness 如果产品表里存了，可在这里补；否则留空让用户选
+    } else if (parseStrategy === "ABC_T") {
+      const s = normSpecSep(parsed.spec || "");
+      if (s) setQSpec(s);
+      if (parsed.thickness) setQThk(String(parsed.thickness));
+    } else {
+      const s = normSpecSep(parsed.spec || "");
+      if (s) setQSpec(s);
+      if (parsed.thickness) setQThk(String(parsed.thickness));
+    }
+
+    // 2) 拉下拉选项 + 拉列表（会触发“推荐行覆盖卡片并回填输入框”）
+    fetchQuoteFields();
+    fetchList({ reset: true, nextPage: 1 });
+
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentProductType, isAuthed]);
+
+  // ✅ 产品类型变化时重置
+  const lastTypeRef = useRef<string>("");
+  useEffect(() => {
+    const t = String(currentProductType || "");
+    if (!t) return;
+
+    if (lastTypeRef.current && lastTypeRef.current !== t) {
+      setQuoteFields([]);
+      setQSpec("");
+      setQThk("");
+      setQMat("");
+      setRows([]);
+      setTotal(0);
+      setPage(1);
+      setCheckedPriceAvailability(false);
+      setHasPriceData(true);
+      setHasQuoteFields(true);
+
+      fetchQuoteFields();
+      fetchList({ reset: true, nextPage: 1 });
+    }
+    lastTypeRef.current = t;
+
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentProductType]);
+
+  const toggleFav = useCallback(
+    async (row: UnifiedPriceRow) => {
+      if (isAuthed !== true) {
+        goLoginWithNext();
+        return;
+      }
+
+      const rowKey = String(row.key || "").trim();
+      if (!rowKey) return;
+
+      const cur = !!row.is_favorite;
+
+      setRows((prev) =>
+        prev.map((r) => (String(r.key || "") === rowKey ? { ...r, is_favorite: !cur } : r))
+      );
+
+      const res = await apiToggleFavorite({
+        productId: product.id,
+        key: rowKey,
+        on: !cur,
+        warehouseName: row.warehouseName || row.factory || null,
+      });
+
+      if (!res.ok) {
+        setRows((prev) =>
+          prev.map((r) => (String(r.key || "") === rowKey ? { ...r, is_favorite: cur } : r))
+        );
+      }
+    },
+    [goLoginWithNext, isAuthed, product.id]
+  );
+
+  /* ============================================================
+   ✅ SEO：JSON-LD（Hydration-safe）
+============================================================ */
+  const seoOfferPrice = useMemo(() => {
+    const p = priceState.taxIncluded;
+    return typeof p === "number" && p > 0 ? p : null;
+  }, [priceState.taxIncluded]);
+
+  const seoWarehouse = useMemo(
+    () => (priceState.warehouseName || product.origin || "天津").trim(),
+    [priceState.warehouseName, product.origin]
+  );
+  const seoSpec = useMemo(() => (modelText || "").trim() || "多规格", [modelText]);
+  const seoMaterial = useMemo(
+    () => (materialDisplay || "").trim() || "Q235/Q355",
+    [materialDisplay]
+  );
+
+  const seoUpdated = useMemo(() => {
+    const u = (priceState.updatedAt || "").trim();
+    if (!u) return currentDate || "";
+    return u;
+  }, [priceState.updatedAt, currentDate]);
+
+  const seoJsonLd = useMemo(() => {
+    const CANONICAL = "https://gangxintong.com";
+    const url = `${CANONICAL}/products/${product.slug || product.id}`;
+
+    const sellerName = companyName;
+
+    const img =
+      mainImage && isValidImageUrl(mainImage)
+        ? mainImage.startsWith("http")
+          ? mainImage
+          : `${CANONICAL}${mainImage}`
+        : `${CANONICAL}/images/default-product.webp`;
+
+    const name = `${product.name} ${seoMaterial} ${seoSpec}`;
+    const desc = [
+      `${sellerName}现货供应${product.name}，仓库/货源：${seoWarehouse}。`,
+      `常用规格：${seoSpec}，材质：${seoMaterial}，执行标准：${product.standard || "GB/T 国标"}。`,
+      seoOfferPrice
+        ? `今日含税参考价：¥${formatCNY(seoOfferPrice)}/${priceState.unit || "吨"}（以实际订单为准）。`
+        : `支持按规格快速询价，含税报价随行情实时更新。`,
+      `产品ID：${product.id}，更新时间：${seoUpdated || currentDate || ""}。`,
+      `关键词：天津大邱庄钢材、${product.name}价格、含税报价、现货供应、工程用钢。`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    const offers: Record<string, unknown> = seoOfferPrice
+      ? {
+          "@type": "Offer",
+          priceCurrency: "CNY",
+          price: String(seoOfferPrice),
+          availability: "https://schema.org/InStock",
+          itemCondition: "https://schema.org/NewCondition",
+          url,
+          seller: { "@type": "Organization", name: sellerName },
+        }
+      : {
+          "@type": "Offer",
+          priceCurrency: "CNY",
+          availability: "https://schema.org/InStock",
+          url,
+          seller: { "@type": "Organization", name: sellerName },
+        };
+
+    return {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name,
+      description: desc,
+      sku: String(product.id),
+      mpn: String(product.id),
+      brand: { "@type": "Brand", name: "Steel Xintong" },
+      image: [img],
+      offers,
+    };
+  }, [
+    product.id,
+    product.name,
+    product.slug,
+    product.standard,
+    seoWarehouse,
+    seoSpec,
+    seoMaterial,
+    seoOfferPrice,
+    seoUpdated,
+    currentDate,
+    priceState.unit,
+    mainImage,
+  ]);
+
+  /* ============================================================
+     ✅ 移动端：自定义建议下拉（解决 datalist 二次点击无法选）
+============================================================ */
+  const [focusKey, setFocusKey] = useState<null | "spec" | "thk" | "mat">(null);
+
+  const specOptions = useMemo(() => {
+    const base = (getField("width")?.options || getField("model")?.options || []).map((o) =>
+      String(o)
+    );
+    const uniq = Array.from(new Set(base)).slice(0, 200);
+    return uniq;
+  }, [getField]);
+
+  const thkOptions = useMemo(() => {
+    const base = (getField("thickness")?.options || []).map((o) => String(o));
+    const uniq = Array.from(new Set(base)).slice(0, 200);
+    return uniq;
+  }, [getField]);
+
+  const matOptions = useMemo(() => {
+    const base = (getField("material")?.options || []).map((o) => String(o));
+    const uniq = Array.from(new Set(base)).slice(0, 200);
+    return uniq;
+  }, [getField]);
+
+  const filterOptions = useCallback((opts: string[], q: string) => {
+    const qq = strOrEmpty(q);
+    if (!qq) return opts.slice(0, 30);
+    const low = qq.toLowerCase();
+    const hit = opts.filter((x) => x.toLowerCase().includes(low));
+    return hit.slice(0, 30);
+  }, []);
+
+  const mobileSuggest = useMemo(() => {
+    if (!isMobile) return { spec: [] as string[], thk: [] as string[], mat: [] as string[] };
+    return {
+      spec: filterOptions(specOptions, qSpec),
+      thk: filterOptions(thkOptions, qThk),
+      mat: filterOptions(matOptions, qMat),
+    };
+  }, [filterOptions, isMobile, matOptions, qMat, qSpec, qThk, specOptions, thkOptions]);
+
+  const closeSuggestSoon = useCallback(() => {
+    window.setTimeout(() => setFocusKey(null), 120);
+  }, []);
+
+  // ✅ 地图传参：保证 number 且有限值，避免 fitView 拉爆
+  const warehouseLat = useMemo(() => finiteNum(priceState.latitude), [priceState.latitude]);
+  const warehouseLng = useMemo(() => finiteNum(priceState.longitude), [priceState.longitude]);
+
+  return (
+    <div className="bg-[#f8f9fa] min-h-screen font-sans">
+      <div className="max-w-7xl mx-auto px-4 py-6 lg:py-8 relative">
+        {/* ✅ 拆：面包屑 */}
+        <ProductBreadcrumb productName={product.name} />
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 mb-10 items-stretch">
+          {/* Left */}
+          <ProductHeroGallery
+            productName={product.name}
+            materialDisplay={materialDisplay}
+            gallery={gallery}
+            activeIndex={activeIndex}
+            onChangeIndex={(i) => setActiveIndex(i)}
+            mainImageThumb={product.main_image_thumb || null}
+          />
+
+          {/* Right ✅ 拆：右侧整块 */}
+          <div className="lg:col-span-5 flex flex-col h-full">
+            <ProductRightPanel
+              productId={product.id}
+              productName={product.name}
+              productType={currentProductType} // ✅ 新增：产品词典 code
+              currentDate={currentDate}
+              modelText={modelText}
+              materialDisplay={materialDisplay}
+              // ✅ 执行标准：展示用 code，跳转用 slug，tooltip 用 title
+              standardText={
+                (
+                  product as ProductProps & {
+                    standardTitle?: string;
+                    standard?: string;
+                    standardCodeRef?: string;
+                  }
+                )?.standardTitle ||
+                (product as ProductProps & { standard?: string; standardCodeRef?: string })
+                  ?.standard ||
+                (product as ProductProps & { standardCodeRef?: string })?.standardCodeRef ||
+                "GB/T 国标"
+              }
+              standardCode={
+                (product as ProductProps & { standardCodeRef?: string; standard?: string })
+                  ?.standardCodeRef ||
+                (product as ProductProps & { standard?: string })?.standard ||
+                null
+              }
+              standardSlug={
+                (product as ProductProps & { standardSlug?: string })?.standardSlug || null
+              }
+              standardTitle={
+                (product as ProductProps & { standardTitle?: string })?.standardTitle || null
+              }
+              materialText={materialDisplay || "Q235/Q355"}
+              warehouseText={priceState.warehouseName || product.origin || "天津"}
+              priceState={{
+                loading: priceState.loading,
+                taxIncluded: priceState.taxIncluded,
+                net: priceState.net,
+                updatedAt: priceState.updatedAt,
+                unit: priceState.unit,
+                warehouseName: priceState.warehouseName,
+                latitude: priceState.latitude,
+                longitude: priceState.longitude,
+              }}
+              priceTrend={priceTrend}
+              canSeeNet={canSeeNet}
+              netPrice={netPrice}
+              isAuthed={isAuthed}
+              onLoginClick={goLoginWithNext}
+              warehouseLat={warehouseLat}
+              warehouseLng={warehouseLng}
+              userLat={userPos?.lat ?? null}
+              userLng={userPos?.lng ?? null}
+              onCallClick={() => {
+                trackCall(product.id, product.name);
+                void (isMobile ? (window.location.href = `tel:${phoneTel}`) : setShowPhone(true));
+              }}
+              onWechatClick={() => {
+                setShowQR(true);
+                trackWechatOpen(product.id, product.name, product.spec || "");
+              }}
+              showPhone={showPhone}
+              setShowPhone={setShowPhone}
+              showQR={showQR}
+              setShowQR={setShowQR}
+              isMobile={isMobile}
+            />
+          </div>
+        </div>
+
+        {/* ✅ 规格查询：改为使用你已完成的 PriceQuerySection */}
+        <PriceQuerySection
+          show={showPriceQuery}
+          quoteLoading={quoteLoading}
+          total={total}
+          rowsCount={rows.length}
+          parseStrategy={parseStrategy}
+          qSpec={qSpec}
+          setQSpec={setQSpec}
+          qThk={qThk}
+          setQThk={setQThk}
+          qMat={qMat}
+          setQMat={setQMat}
+          isMobile={isMobile}
+          focusKey={focusKey}
+          setFocusKey={setFocusKey}
+          closeSuggestSoon={closeSuggestSoon}
+          specOptions={specOptions}
+          thkOptions={thkOptions}
+          matOptions={matOptions}
+          mobileSuggest={mobileSuggest}
+          finalQText={buildFinalQ()}
+          listLoading={listLoading}
+          listErr={listErr}
+          displayRows={displayRows}
+          canSeeNet={canSeeNet}
+          onSearch={() => {
+            // ✅ 搜索：看板独立取价（最优到厂价），列表单独刷新
+            setManualSpecOverride(false);
+            const boardQuery = buildBoardQueryFromInputs({
+              parseStrategy,
+              spec: qSpec,
+              thickness: qThk,
+            });
+            void fetchBoardPrice({
+              mode: "search",
+              spec: boardQuery.spec,
+              thickness: boardQuery.thickness,
+            });
+            fetchList({ reset: true, nextPage: 1 });
+          }}
+          onClear={() => {
+            // ✅ 清空：不回填输入框，卡片回到发布型号对应价格
+            setClearNonce((n) => n + 1);
+            clearQuery();
+            setFocusKey(null);
+            setSelectedSpec(null);
+            setSelectedMaterial(null);
+            setManualSpecOverride(false);
+
+            // ✅ 清空后仍展示一页默认列表（不回填输入框）
+            void fetchBoardPrice({ mode: "clear" });
+            fetchList({ reset: true, nextPage: 1 });
+          }}
+          onLoadMore={() => fetchList({ reset: false, nextPage: page + 1 })}
+          disableLoadMore={listLoading || (total > 0 ? rows.length >= total : false)}
+          onRowClick={(row: UnifiedPriceRow) =>
+            applyRowToCard(row, { mode: "manual", fillInputs: true })
+          }
+          onToggleFav={toggleFav}
+          clearNonce={clearNonce}
+        />
+
+        {/* bottom detail */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="w-full flex flex-col">
+            {/* ✅ 拆：详情头部 */}
+            <ProductDetailHeader />
+
+            <div className="p-6 lg:p-8 overflow-y-auto custom-scrollbar flex-1 bg-white">
+              <div className="prose prose-slate max-w-none text-gray-600 leading-relaxed text-sm">
+                {product.description && product.description.trim().length > 0 ? (
+                  <p className="whitespace-pre-line">{product.description}</p>
+                ) : (
+                  <DefaultDescription
+                    product={product}
+                    modelText={modelText}
+                    materialDisplay={materialDisplay}
+                  />
+                )}
+
+                <div className="mt-10 p-5 rounded-2xl border border-gray-100 bg-slate-50/40">
+                  <h4 className="text-sm font-extrabold text-gray-900 mb-2">
+                    天津大邱庄 {product.name} 含税报价参考（实时更新）
+                  </h4>
+                  <p className="text-xs text-gray-600 leading-6">
+                    本页面展示的价格为<strong className="text-gray-900">含税参考价</strong>
+                    （默认含13%专票）。 当前查询产品为：
+                    <span className="font-semibold text-gray-900"> {product.name}</span>
+                    ，常用规格 <span className="font-semibold text-gray-900">{seoSpec}</span>
+                    ，材质 <span className="font-semibold text-gray-900">{seoMaterial}</span>
+                    ，仓库/货源 <span className="font-semibold text-gray-900">{seoWarehouse}</span>
+                    。
+                    {seoOfferPrice ? (
+                      <>
+                        {" "}
+                        今日含税参考价约为{" "}
+                        <span className="font-extrabold text-red-600">
+                          ¥{formatCNY(seoOfferPrice)}
+                        </span>
+                        /{priceState.unit || "吨"}，更新时间{" "}
+                        <span className="font-mono text-gray-800">{seoUpdated || currentDate}</span>
+                        。
+                      </>
+                    ) : (
+                      <> 当前为“按规格询价”状态，可在上方输入规格/厚度快速查询含税价。</>
+                    )}
+                    <br />
+                    <span className="text-[11px] text-gray-500">
+                    </span>
+                  </p>
+                </div>
+
+                <script
+                  type="application/ld+json"
+                  dangerouslySetInnerHTML={{ __html: JSON.stringify(seoJsonLd) }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <Modal isOpen={showPhone} onClose={() => setShowPhone(false)}>
+          <div className="bg-amber-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 border-4 border-amber-100">
+            <Phone size={32} className="text-amber-500" />
+          </div>
+          <p className="text-gray-900 text-2xl font-bold font-mono tracking-tight">
+            {phoneRaw}
+          </p>
+          <p className="text-gray-500 text-xs mt-2 font-medium">{companyName}</p>
+          <a
+            href={`tel:${phoneTel}`}
+            className="mt-6 block w-full bg-amber-500 text-white py-3 rounded-xl font-bold hover:bg-amber-600 transition shadow-lg shadow-amber-200"
+          >
+            立即呼叫
+          </a>
+        </Modal>
+
+        <Modal isOpen={showQR} onClose={() => setShowQR(false)}>
+          <div className="p-2 border border-gray-100 rounded-xl inline-block bg-white shadow-sm">
+            <Image
+              src={wechatQrSrc}
+              alt="微信二维码"
+              width={200}
+              height={200}
+              className="rounded-lg"
+            />
+          </div>
+          <p className="text-gray-800 font-bold mt-4 text-lg">扫码添加业务经理</p>
+        </Modal>
+      </div>
+    </div>
+  );
+}

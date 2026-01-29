@@ -1,0 +1,346 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+export default function AdminSettingsPage() {
+  const [form, setForm] = useState({
+    company_name: "",
+    slogan: "",
+    contact_phone: "",
+    contact_wechat: "",
+    about_us: "",
+  });
+
+  const [logo, setLogo] = useState<File | null>(null);
+  const [banner, setBanner] = useState<File | null>(null);
+  const [wechatQr, setWechatQr] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [bannerPreview, setBannerPreview] = useState<string | null>(null);
+  const [wechatQrPreview, setWechatQrPreview] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [logoRemoved, setLogoRemoved] = useState(false);
+  const [bannerRemoved, setBannerRemoved] = useState(false);
+  const [wechatRemoved, setWechatRemoved] = useState(false);
+
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const bannerInputRef = useRef<HTMLInputElement>(null);
+  const wechatInputRef = useRef<HTMLInputElement>(null);
+
+  // ✅ 页面加载时自动从数据库读取
+  useEffect(() => {
+    async function fetchSettings() {
+      try {
+        const res = await fetch("/api/admin/settings");
+        const result = await res.json();
+        if (result.ok && result.data) {
+          setForm({
+            company_name: result.data.company_name || result.data.site_name || "",
+            slogan: result.data.slogan || "",
+            contact_phone: result.data.contact_phone || result.data.phone || "",
+            contact_wechat: result.data.contact_wechat || result.data.email || "",
+            about_us: result.data.about_us || result.data.seo_desc || "",
+          });
+          setLogoPreview(result.data.logo_url || null);
+          setBannerPreview(result.data.banner_url || null);
+          setWechatQrPreview(result.data.wechat_qrcode_url || null);
+          setLogoRemoved(false);
+          setBannerRemoved(false);
+          setWechatRemoved(false);
+        }
+      } catch (err) {
+        console.error("❌ 加载网站设置失败:", err);
+      }
+    }
+    fetchSettings();
+  }, []);
+
+  // 表单变化
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  // 图片变化 + 预览
+  const handleImageChange = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    type: "logo" | "banner" | "wechat_qr"
+  ) => {
+    const file = e.target.files?.[0] || null;
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    if (type === "logo") {
+      setLogo(file);
+      setLogoPreview(url);
+      setLogoRemoved(false);
+    } else if (type === "banner") {
+      setBanner(file);
+      setBannerPreview(url);
+      setBannerRemoved(false);
+    } else {
+      setWechatQr(file);
+      setWechatQrPreview(url);
+      setWechatRemoved(false);
+    }
+  };
+
+  // 保存设置
+  const handleSubmit = async () => {
+    setSaving(true);
+    setMessage(null);
+
+    try {
+      const fd = new FormData();
+      Object.entries(form).forEach(([k, v]) => fd.append(k, v));
+      if (logo) fd.append("logo", logo);
+      if (banner) fd.append("banner", banner);
+      if (wechatQr) fd.append("wechat_qr", wechatQr);
+      if (logoRemoved) fd.append("logo_remove", "1");
+      if (bannerRemoved) fd.append("banner_remove", "1");
+      if (wechatRemoved) fd.append("wechat_qr_remove", "1");
+
+      const res = await fetch("/api/admin/settings", {
+        method: "POST",
+        body: fd,
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setMessage("✅ 网站设置已保存！");
+      } else {
+        setMessage(`❌ 保存失败: ${data.message || "未知错误"}`);
+      }
+    } catch (err) {
+      console.error(err);
+      setMessage("❌ 网络错误，请稍后再试。");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <main className="min-h-screen bg-gray-50 px-8 py-10">
+      <h1 className="text-2xl font-bold text-gray-800 mb-8">网站设置</h1>
+
+      {/* 内容区 */}
+      <div className="grid md:grid-cols-2 gap-8">
+        {/* 左侧：公司信息 */}
+        <div className="bg-white rounded-2xl shadow-sm border p-6 space-y-5">
+          <h2 className="text-lg font-semibold text-gray-700 border-b pb-2">公司信息</h2>
+
+          <div className="space-y-3">
+            <input
+              name="company_name"
+              placeholder="公司名称"
+              value={form.company_name}
+              onChange={handleChange}
+              className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-400 focus:border-green-400 outline-none"
+            />
+            <input
+              name="slogan"
+              placeholder="宣传语"
+              value={form.slogan}
+              onChange={handleChange}
+              className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-400 focus:border-green-400 outline-none"
+            />
+            <input
+              name="contact_phone"
+              placeholder="联系电话"
+              value={form.contact_phone}
+              onChange={handleChange}
+              className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-400 focus:border-green-400 outline-none"
+            />
+            <input
+              name="contact_wechat"
+              placeholder="微信号"
+              value={form.contact_wechat}
+              onChange={handleChange}
+              className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-400 focus:border-green-400 outline-none"
+            />
+            <textarea
+              name="about_us"
+              placeholder="公司简介"
+              value={form.about_us}
+              onChange={handleChange}
+              className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm h-28 resize-none focus:ring-2 focus:ring-green-400 focus:border-green-400 outline-none"
+            />
+          </div>
+
+          <button
+            onClick={handleSubmit}
+            disabled={saving}
+            className={`w-full mt-4 py-2.5 rounded-lg text-white font-semibold transition ${
+              saving
+                ? "bg-gray-400 cursor-not-allowed"
+                : "bg-green-600 hover:bg-green-700 active:scale-[0.98]"
+            }`}
+          >
+            {saving ? "保存中..." : "💾 保存设置"}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setForm((prev) => ({
+                ...prev,
+                slogan: "",
+                about_us: "",
+              }))
+            }
+            className="w-full mt-2 py-2.5 rounded-lg text-gray-700 font-semibold border border-gray-200 hover:bg-gray-50 active:scale-[0.98]"
+          >
+            🧹 清空文案（回退默认）
+          </button>
+
+          {message && (
+            <div
+              className={`mt-3 text-sm p-2 text-center rounded-lg ${
+                message.startsWith("✅")
+                  ? "bg-green-50 text-green-700 border border-green-200"
+                  : "bg-red-50 text-red-700 border border-red-200"
+              }`}
+            >
+              {message}
+            </div>
+          )}
+        </div>
+
+        {/* 右侧：图片上传区 */}
+        <div className="space-y-6">
+          {/* Logo */}
+          <div className="bg-white rounded-2xl shadow-sm border p-6 text-center">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-gray-700">上传 Logo</h2>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => logoInputRef.current?.click()}
+                  className="px-3 py-1 text-xs font-semibold rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50"
+                >
+                  编辑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLogo(null);
+                    setLogoPreview(null);
+                    setLogoRemoved(true);
+                  }}
+                  className="px-3 py-1 text-xs font-semibold rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
+                >
+                  删除
+                </button>
+              </div>
+            </div>
+            <label className="block border-2 border-dashed border-gray-300 rounded-xl p-6 cursor-pointer hover:border-green-400 transition">
+              <input
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp"
+                className="hidden"
+                ref={logoInputRef}
+                onChange={(e) => handleImageChange(e, "logo")}
+              />
+              {logoPreview ? (
+                <img
+                  src={logoPreview}
+                  alt="Logo Preview"
+                  className="w-28 h-28 object-contain mx-auto rounded-xl border"
+                />
+              ) : (
+                <p className="text-gray-500 text-sm">点击选择或拖拽上传（.png / .jpg / .webp）</p>
+              )}
+            </label>
+          </div>
+
+          {/* Banner */}
+          <div className="bg-white rounded-2xl shadow-sm border p-6 text-center">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-gray-700">上传 Banner</h2>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => bannerInputRef.current?.click()}
+                  className="px-3 py-1 text-xs font-semibold rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50"
+                >
+                  编辑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBanner(null);
+                    setBannerPreview(null);
+                    setBannerRemoved(true);
+                  }}
+                  className="px-3 py-1 text-xs font-semibold rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
+                >
+                  删除
+                </button>
+              </div>
+            </div>
+            <label className="block border-2 border-dashed border-gray-300 rounded-xl p-6 cursor-pointer hover:border-green-400 transition">
+              <input
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp"
+                className="hidden"
+                ref={bannerInputRef}
+                onChange={(e) => handleImageChange(e, "banner")}
+              />
+              {bannerPreview ? (
+                <img
+                  src={bannerPreview}
+                  alt="Banner Preview"
+                  className="w-full h-36 object-cover rounded-xl border"
+                />
+              ) : (
+                <p className="text-gray-500 text-sm">点击选择或拖拽上传（.png / .jpg / .webp）</p>
+              )}
+            </label>
+          </div>
+
+          {/* 微信二维码 */}
+          <div className="bg-white rounded-2xl shadow-sm border p-6 text-center">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-gray-700">上传微信二维码</h2>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => wechatInputRef.current?.click()}
+                  className="px-3 py-1 text-xs font-semibold rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50"
+                >
+                  编辑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWechatQr(null);
+                    setWechatQrPreview(null);
+                    setWechatRemoved(true);
+                  }}
+                  className="px-3 py-1 text-xs font-semibold rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
+                >
+                  删除
+                </button>
+              </div>
+            </div>
+            <label className="block border-2 border-dashed border-gray-300 rounded-xl p-6 cursor-pointer hover:border-green-400 transition">
+              <input
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp"
+                className="hidden"
+                ref={wechatInputRef}
+                onChange={(e) => handleImageChange(e, "wechat_qr")}
+              />
+              {wechatQrPreview ? (
+                <img
+                  src={wechatQrPreview}
+                  alt="微信二维码预览"
+                  className="w-28 h-28 object-contain mx-auto rounded-xl border"
+                />
+              ) : (
+                <p className="text-gray-500 text-sm">点击选择或拖拽上传（.png / .jpg / .webp）</p>
+              )}
+            </label>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}

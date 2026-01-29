@@ -1,0 +1,494 @@
+"use client";
+
+import { useEffect, useState, useRef } from "react";
+import { Save, RefreshCw, Plus, Trash2, MapPin } from "lucide-react";
+import MapPicker from "@/components/common/MapPicker";
+import SteelMatrixList from "./SteelMatrixList";
+
+// =========================================================================
+// 1. 产品词典
+// =========================================================================
+const PRODUCT_CATALOG = [
+  { code: "angle_steel", label: "角钢", category: "型钢" },
+  { code: "channel_steel", label: "槽钢", category: "型钢" },
+  { code: "i_beam", label: "工字钢", category: "型钢" },
+  { code: "h_beam", label: "H型钢", category: "型钢" },
+  { code: "flat_bar", label: "扁钢", category: "型钢" },
+  { code: "gi_angle", label: "镀锌角钢", category: "型钢" },
+  { code: "gi_channel", label: "镀锌槽钢", category: "型钢" },
+];
+
+const STEEL_PRODUCTS = PRODUCT_CATALOG.filter((p) => p.category === "型钢");
+
+type SteelRow = {
+  id?: number;
+  spec: string;
+  weightPerMeter: string;
+  priceTax: string;
+};
+
+export default function SteelProfileMatrixCard() {
+  const [profileType, setProfileType] = useState<string>(STEEL_PRODUCTS[0].code);
+  const [factory, setFactory] = useState("");
+  const [warehouseName, setWarehouseName] = useState("");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
+
+  const [discountRate, setDiscountRate] = useState("0.08");
+  const [profitWithTax, setProfitWithTax] = useState("60");
+  const [profitWithoutTax, setProfitWithoutTax] = useState("40");
+
+  // ⭐ 新增：含税状态
+  const [includeTax, setIncludeTax] = useState(true);
+
+  const [rows, setRows] = useState<SteelRow[]>([]);
+  const [newSpec, setNewSpec] = useState("");
+  const [newWeight, setNewWeight] = useState("");
+  const [newPrice, setNewPrice] = useState("");
+  const [delta, setDelta] = useState("");
+
+  const [loading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [showMap, setShowMap] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false); // 标记编辑模式
+
+  const listRef = useRef<unknown>(null);
+
+  useEffect(() => {
+    setMessage(null);
+    setDelta("");
+  }, [profileType]);
+
+  // 重置表单
+  const resetForm = () => {
+    setFactory("");
+    setWarehouseName("");
+    setLatitude("");
+    setLongitude("");
+    setRows([]);
+    setDelta("");
+    setIncludeTax(true);
+    setIsEditMode(false);
+    setMessage(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleProfileChange = (val: string) => {
+    setProfileType(val);
+    resetForm();
+  };
+
+  const handleLoadConfig = (data: any) => {
+    if (!confirm(`当前编辑内容将被覆盖，确定加载【${data.factory}】吗？`)) return;
+
+    if (data.productType || data.profileType) {
+      setProfileType(data.productType || data.profileType);
+    }
+    setFactory(data.factory || "");
+    setWarehouseName(data.warehouseName || "");
+    if (data.latitude) setLatitude(String(data.latitude));
+    if (data.longitude) setLongitude(String(data.longitude));
+
+    if (data.discountRate !== undefined) setDiscountRate(String(data.discountRate));
+    if (data.profitWithTax !== undefined) setProfitWithTax(String(data.profitWithTax));
+    if (data.profitWithoutTax !== undefined) setProfitWithoutTax(String(data.profitWithoutTax));
+
+    // ⭐ 回显含税状态
+    setIncludeTax(data.includeTax !== false);
+
+    let targetRows: SteelRow[] = [];
+    if (data.rows && Array.isArray(data.rows) && data.rows.length > 0) {
+      targetRows = data.rows.map((r: any, idx: number) => ({
+        id: r.id || Date.now() + idx,
+        spec: r.spec,
+        weightPerMeter: String(r.weightPerMeter),
+        priceTax: String(r.priceTax),
+      }));
+    } else if (data.items && Array.isArray(data.items) && data.items.length > 0) {
+      targetRows = data.items.map((i: any) => ({
+        id: i.id,
+        spec: i.spec,
+        weightPerMeter: String(i.weightPerMeter),
+        priceTax: String(i.priceTax),
+      }));
+    }
+
+    if (targetRows.length > 0) {
+      setRows(targetRows);
+      setIsEditMode(true);
+      setMessage(`✅ 已加载【${data.factory || "未知厂家"}】配置`);
+    } else {
+      setRows([]);
+      setMessage(`⚠️ 加载成功，但该记录没有价格明细`);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleAddRow = () => {
+    if (!newSpec) return setMessage("⚠️ 规格不能为空");
+    if (!newWeight || !newPrice) return setMessage("⚠️ 支重和价格不能为空");
+    const newRow: SteelRow = { spec: newSpec, weightPerMeter: newWeight, priceTax: newPrice };
+    setRows([newRow, ...rows]);
+    setNewSpec("");
+    setNewWeight("");
+    setNewPrice("");
+    setMessage(null);
+  };
+
+  const handleRemoveRow = (index: number) => {
+    const next = [...rows];
+    next.splice(index, 1);
+    setRows(next);
+  };
+
+  const handleRowChange = (index: number, field: keyof SteelRow, val: string) => {
+    const next = [...rows];
+    next[index] = { ...next[index], [field]: val };
+    setRows(next);
+  };
+
+  const applyDelta = () => {
+    const d = parseFloat(delta);
+    if (isNaN(d) || d === 0) return;
+    const nextRows = rows.map((row) => ({
+      ...row,
+      priceTax: String((parseFloat(row.priceTax) || 0) + d),
+    }));
+    setRows(nextRows);
+    setMessage(`✅ 已应用 ${d}`);
+  };
+
+  const handleSave = async () => {
+    if (!factory) return setMessage("⚠️ 请填写厂家名称");
+    if (rows.length === 0) return setMessage("⚠️ 请至少添加一行数据");
+
+    setSaving(true);
+    setMessage(null);
+
+    try {
+      const payload = {
+        profileType,
+        factory,
+        warehouseName,
+        latitude: latitude ? Number(latitude) : null,
+        longitude: longitude ? Number(longitude) : null,
+        discountRate: Number(discountRate),
+        profitWithTax: Number(profitWithTax),
+        profitWithoutTax: Number(profitWithoutTax),
+        includeTax, // ⭐ 传给后端
+        rows: rows.map((r) => ({
+          spec: r.spec,
+          weightPerMeter: Number(r.weightPerMeter),
+          priceTax: Number(r.priceTax),
+        })),
+      };
+
+      const res = await fetch("/api/admin/steel-profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error);
+
+      alert("✅ 保存成功！");
+      if (listRef.current as any) (listRef.current as any).refreshList();
+    } catch (e: unknown) {
+      console.error(e);
+      setMessage(`❌ 保存失败: ${(e as any).message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const inputClass =
+    "h-8 w-full rounded-md border border-gray-300 px-2 py-1 text-xs shadow-sm focus:border-blue-500 outline-none";
+  const labelClass = "mb-1 block text-xs font-medium text-gray-500";
+
+  return (
+    <>
+      <MapPicker
+        visible={showMap}
+        onClose={() => setShowMap(false)}
+        onSelect={(lat, lng) => {
+          setLatitude(String(lat));
+          setLongitude(String(lng));
+        }}
+        onAddressChange={(addr) => !warehouseName && setWarehouseName(addr)}
+      />
+
+      <div className="space-y-5 rounded-xl border bg-white p-5 shadow-sm">
+        {/* 顶部标题 */}
+        <div className="flex justify-between border-b pb-3">
+          <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2">
+            <span
+              className={`h-4 w-1 rounded-full ${isEditMode ? "bg-orange-500" : "bg-orange-500"}`}
+            ></span>
+            {isEditMode ? `正在编辑：${factory}` : "型钢价格矩阵"}
+          </h3>
+          <button
+            onClick={resetForm}
+            className="flex items-center gap-1 text-xs text-gray-500 hover:text-blue-600"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> 重置 / 清空
+          </button>
+        </div>
+
+        {/* 基础信息 */}
+        <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-2">
+            <label className={labelClass}>品类</label>
+            <select
+              className={inputClass}
+              value={profileType}
+              onChange={(e) => handleProfileChange(e.target.value)}
+            >
+              {STEEL_PRODUCTS.map((p) => (
+                <option key={p.code} value={p.code}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="lg:col-span-2">
+            <label className={labelClass}>厂家</label>
+            <input
+              className={inputClass}
+              value={factory}
+              onChange={(e) => setFactory(e.target.value)}
+              placeholder="如：唐山大钢"
+            />
+          </div>
+          <div className="lg:col-span-3">
+            <label className={labelClass}>仓库</label>
+            <input
+              className={inputClass}
+              value={warehouseName}
+              onChange={(e) => setWarehouseName(e.target.value)}
+              placeholder="如：大邱庄库"
+            />
+          </div>
+          <div className="lg:col-span-5">
+            <label className={labelClass}>坐标</label>
+            <div className="flex gap-2">
+              <input
+                className={inputClass}
+                placeholder="纬度"
+                value={latitude}
+                onChange={(e) => setLatitude(e.target.value)}
+              />
+              <input
+                className={inputClass}
+                placeholder="经度"
+                value={longitude}
+                onChange={(e) => setLongitude(e.target.value)}
+              />
+              <button
+                onClick={() => setShowMap(true)}
+                className="whitespace-nowrap px-2 text-xs bg-purple-50 text-purple-600 rounded hover:bg-purple-100 border border-purple-100"
+              >
+                <MapPin className="inline w-3 h-3" /> 选点
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* 利润与含税 */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-gray-50 p-3 rounded border border-gray-100">
+          <div>
+            <label className="text-xs text-gray-500">税点下浮</label>
+            <input
+              className={inputClass}
+              value={discountRate}
+              onChange={(e) => setDiscountRate(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="text-xs text-gray-500">含税利</label>
+            <input
+              type="number"
+              className={inputClass}
+              value={profitWithTax}
+              onChange={(e) => setProfitWithTax(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="text-xs text-gray-500">不含税利</label>
+            <input
+              type="number"
+              className={inputClass}
+              value={profitWithoutTax}
+              onChange={(e) => setProfitWithoutTax(e.target.value)}
+            />
+          </div>
+
+          {/* ⭐ 进价含税勾选框 */}
+          <div className="flex items-center h-full pt-4">
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <div
+                className={`w-4 h-4 border rounded flex items-center justify-center transition-colors ${includeTax ? "bg-orange-600 border-orange-600" : "bg-white border-gray-300"}`}
+              >
+                {includeTax && (
+                  <svg
+                    className="w-3 h-3 text-white"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={3}
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                )}
+              </div>
+              <input
+                type="checkbox"
+                className="hidden"
+                checked={includeTax}
+                onChange={(e) => setIncludeTax(e.target.checked)}
+              />
+              <span className="text-xs font-medium text-gray-700">进价已含税</span>
+            </label>
+          </div>
+        </div>
+
+        {/* 快捷操作 */}
+        <div className="flex flex-wrap gap-4 items-end bg-orange-50/50 p-3 rounded border border-orange-100">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold text-orange-600">⚡ 今日快调：</span>
+            <input
+              className="w-16 h-7 border rounded text-center text-xs"
+              placeholder="+/-"
+              value={delta}
+              onChange={(e) => setDelta(e.target.value)}
+            />
+            <button
+              onClick={applyDelta}
+              className="px-3 py-1 bg-orange-100 text-orange-700 text-xs rounded hover:bg-orange-200 border border-orange-200"
+            >
+              应用
+            </button>
+          </div>
+          <div className="flex-1"></div>
+          <div className="flex gap-2 items-center">
+            <input
+              className="w-24 h-8 border rounded px-2 text-xs"
+              placeholder="规格 (如 2.5#*4.5-5)"
+              value={newSpec}
+              onChange={(e) => setNewSpec(e.target.value)}
+            />
+            <input
+              className="w-20 h-8 border rounded px-2 text-xs"
+              placeholder="支重 kg/m"
+              type="number"
+              value={newWeight}
+              onChange={(e) => setNewWeight(e.target.value)}
+            />
+            <input
+              className="w-20 h-8 border rounded px-2 text-xs"
+              placeholder="含税价"
+              type="number"
+              value={newPrice}
+              onChange={(e) => setNewPrice(e.target.value)}
+            />
+            <button
+              onClick={handleAddRow}
+              className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 text-white text-xs rounded hover:bg-blue-700 shadow-sm"
+            >
+              <Plus className="w-3.5 h-3.5" /> 添加
+            </button>
+          </div>
+        </div>
+
+        {/* 表格 */}
+        <div className="overflow-x-auto border rounded shadow-sm max-h-[500px]">
+          <table className="min-w-full text-xs">
+            <thead className="bg-gray-100 text-gray-700 sticky top-0 z-10">
+              <tr>
+                <th className="px-4 py-2 text-left border-b w-1/3">规格 (可填范围)</th>
+                <th className="px-4 py-2 text-left border-b w-1/3">参考支重 (kg/m)</th>
+                <th className="px-4 py-2 text-left border-b w-1/3">含税价 (元/吨)</th>
+                <th className="px-4 py-2 text-center border-b w-16">操作</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="py-8 text-center text-gray-400">
+                    暂无数据，请在上方添加
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row, idx) => (
+                  <tr key={idx} className="group hover:bg-blue-50/50">
+                    <td className="px-2 py-1">
+                      <input
+                        className="w-full bg-transparent border-b border-transparent focus:border-blue-300 outline-none py-1 px-2"
+                        value={row.spec}
+                        onChange={(e) => handleRowChange(idx, "spec", e.target.value)}
+                      />
+                    </td>
+                    <td className="px-2 py-1">
+                      <input
+                        type="number"
+                        className="w-full bg-transparent border-b border-transparent focus:border-blue-300 outline-none py-1 px-2"
+                        value={row.weightPerMeter}
+                        onChange={(e) => handleRowChange(idx, "weightPerMeter", e.target.value)}
+                      />
+                    </td>
+                    <td className="px-2 py-1">
+                      <input
+                        type="number"
+                        className="w-full bg-transparent border-b border-transparent focus:border-blue-300 outline-none py-1 px-2 font-medium text-gray-900"
+                        value={row.priceTax}
+                        onChange={(e) => handleRowChange(idx, "priceTax", e.target.value)}
+                      />
+                    </td>
+                    <td className="text-center px-2">
+                      <button
+                        onClick={() => handleRemoveRow(idx)}
+                        className="text-gray-300 hover:text-red-500 p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* 底部按钮 */}
+        <div className="flex justify-between items-center pt-2 border-t mt-4">
+          <div className="text-xs">
+            {message && (
+              <span
+                className={`font-medium ${message.includes("失败") ? "text-red-600" : "text-emerald-600"}`}
+              >
+                {message}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            {loading && <span className="text-xs text-gray-400 animate-pulse">正在加载...</span>}
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className={`flex items-center gap-2 px-6 py-2.5 rounded text-white text-sm font-medium shadow ${saving ? "bg-orange-300 cursor-not-allowed" : "bg-orange-600 hover:bg-orange-700 hover:shadow-lg"}`}
+            >
+              <Save className="w-4 h-4" /> {saving ? "保存中..." : "保存型钢矩阵"}
+            </button>
+          </div>
+        </div>
+
+        <SteelMatrixList ref={listRef} onLoad={handleLoadConfig} />
+      </div>
+    </>
+  );
+}

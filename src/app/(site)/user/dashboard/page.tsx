@@ -34,6 +34,12 @@ export default function DashboardPage() {
           cache: "no-store",
         });
 
+        if (res.status === 401) {
+          if (!alive) return;
+          const next = getCurrentPathWithQuery();
+          router.replace(`/login?next=${encodeURIComponent(next)}`);
+          return;
+        }
         const data = (await res.json().catch(() => ({}))) as MeResp;
         if (!alive) return;
 

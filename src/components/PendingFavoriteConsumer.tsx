@@ -14,6 +14,11 @@ function useAuthMe() {
     const check = async () => {
       try {
         const r = await fetch("/api/auth/me", { credentials: "include", cache: "no-store" });
+        if (r.status === 401) {
+          if (!alive) return;
+          setLoggedIn(false);
+          return;
+        }
         const d = await r.json().catch(() => ({}));
         if (!alive) return;
         setLoggedIn(!!(d as any)?.loggedIn);

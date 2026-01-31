@@ -94,6 +94,11 @@ export default function MePage() {
           credentials: "include",
           cache: "no-store",
         });
+        if (res.status === 401) {
+          if (!alive) return;
+          window.location.href = "/login?next=" + encodeURIComponent("/me");
+          return;
+        }
         const data = await res.json().catch(() => ({}));
 
         if (!alive) return;

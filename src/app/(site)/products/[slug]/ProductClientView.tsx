@@ -321,6 +321,7 @@ function isValidImageUrl(u: string) {
 async function apiMe(): Promise<boolean> {
   try {
     const res = await fetch("/api/auth/me", { credentials: "include", cache: "no-store" });
+    if (res.status === 401) return false;
     const data = await res.json().catch(() => null);
     return !!data?.ok;
   } catch {

@@ -1,7 +1,6 @@
 // src/app/products/[slug]/page.tsx
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import ProductClientView from "./ProductClientView";
 import { signUrlFromOssUrl } from "@/utils/oss";
@@ -126,8 +125,8 @@ function parseSignedId(raw: string): number | null {
   return neg ? -n : n;
 }
 
-/** ✅ DB 查询缓存：支持 id / slug / p-33 / product-33 / -+数字 */
-const getProductBySlug = cache(async (slug: string) => {
+/** ✅ DB 查询（生产环境避免缓存导致发布后图片不更新） */
+const getProductBySlug = async (slug: string) => {
   const key = String(slug || "").trim();
   if (!key) return null;
 
@@ -232,7 +231,7 @@ const getProductBySlug = cache(async (slug: string) => {
     },
   });
   return product;
-});
+};
 
 /** ✅ 从 product_standard 补齐：slug/title/code（不依赖 Prisma model 命名） */
 async function getStandardMetaByCode(code: string | null | undefined) {

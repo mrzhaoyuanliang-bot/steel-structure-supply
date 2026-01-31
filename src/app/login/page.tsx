@@ -67,6 +67,11 @@ export default function LoginPage() {
           cache: "no-store",
         });
 
+        if (res.status === 401) {
+          if (!alive) return;
+          setLoggedIn(false);
+          return;
+        }
         const data = (await res.json().catch(() => ({}))) as Partial<MeResp>;
         if (!alive) return;
 

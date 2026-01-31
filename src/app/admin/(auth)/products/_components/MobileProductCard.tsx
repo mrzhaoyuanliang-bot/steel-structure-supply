@@ -4,7 +4,6 @@
 
 import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";
-import Image from "next/image";
 import { getProductImageUrl } from "@/utils/image-utils";
 
 // 兜底图片常量
@@ -27,8 +26,9 @@ export default function MobileProductCard({
 }: MobileProductCardProps) {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
 
-  // 缩略图优先级：thumb -> main_image -> 默认图
+  // 主图优先级：main_image -> thumb -> 默认图
   const thumb = getProductImageUrl(product);
+
 
   // 更新时间格式化
   const updatedLabel = product.updatedAt
@@ -43,11 +43,11 @@ export default function MobileProductCard({
       <div className="flex gap-3">
         {/* 左侧：缩略图 */}
         <div className="relative w-16 h-16 flex-shrink-0 overflow-hidden rounded-lg border bg-gray-50">
-          <Image
+          <img
             src={thumb}
             alt={product.name || ""}
-            fill
-            className="object-cover"
+            className="absolute inset-0 w-full h-full object-cover"
+            loading="lazy"
             onError={(e) => {
               const img = e.currentTarget as HTMLImageElement;
               if (img?.src && img.src !== FALLBACK_IMG) {

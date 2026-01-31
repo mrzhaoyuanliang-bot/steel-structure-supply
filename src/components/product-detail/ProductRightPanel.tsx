@@ -135,11 +135,16 @@ export default function ProductRightPanel(props: {
 
   const stdTooltip = stdTitle || stdTextRaw || stdCodeRaw || "点击查看执行标准说明";
 
-  const weight = getWeightDisplayForCard({
-    productCode: productType,
-    spec: modelText,
-    defaultPipeLengthM: 6,
-  });
+  let weight = { ok: false, reason: "无法计算" } as ReturnType<typeof getWeightDisplayForCard>;
+  try {
+    weight = getWeightDisplayForCard({
+      productCode: productType,
+      spec: modelText,
+      defaultPipeLengthM: 6,
+    });
+  } catch (err) {
+    console.warn("Weight calc failed (stripWidth missing):", err);
+  }
 
   const weightHref = "/weights/universal";
 

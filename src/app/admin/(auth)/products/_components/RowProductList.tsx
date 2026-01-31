@@ -1,7 +1,6 @@
 // src/app/admin/(auth)/products/_components/RowProductList.tsx
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { getProductImageUrl } from "@/utils/image-utils";
@@ -55,6 +54,7 @@ export default function RowProductList({
       {products.map((product, index) => {
         const thumb = getProductImageUrl(product);
 
+
         const prevProduct = index > 0 ? products[index - 1] : null;
         const showProductName = prevProduct?.name !== product.name;
         const galleryCount = Array.isArray(product.gallery) ? product.gallery.length : 0;
@@ -106,11 +106,11 @@ export default function RowProductList({
           >
             <div className="flex-shrink-0">
               <div className="relative w-20 h-20 overflow-hidden rounded-lg border bg-gray-50">
-                <Image
+                <img
                   src={thumb}
                   alt={product.name}
-                  fill
-                  className="object-cover"
+                  className="absolute inset-0 w-full h-full object-cover"
+                  loading="lazy"
                   onError={(e) => {
                     const img = e.currentTarget as HTMLImageElement;
                     if (img?.src && img.src !== FALLBACK_IMG) {

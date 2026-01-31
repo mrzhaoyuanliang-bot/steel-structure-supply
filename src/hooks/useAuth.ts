@@ -8,9 +8,12 @@ export function useAuth() {
 
   useEffect(() => {
     fetch("/api/auth/me")
-      .then((res) => res.json())
+      .then((res) => {
+        if (res.status === 401) return null;
+        return res.json().catch(() => null);
+      })
       .then((data) => {
-        if (data.ok) setUser(data.user);
+        if (data?.ok) setUser(data.user);
       })
       .finally(() => setLoading(false));
   }, []);

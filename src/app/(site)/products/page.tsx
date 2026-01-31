@@ -1,21 +1,11 @@
 // src/app/(site)/products/page.tsx
 import { Metadata } from "next";
-import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import ProductsClient from "./ProductsClient";
 
 // 强制页面为动态渲染，确保报价和关键词实时
 export const dynamic = "force-dynamic";
 
-/**
- * ✅ 缓存产品查询逻辑
- * 确保 generateMetadata 和 ProductsPage 共享同一份数据，不增加数据库负担
- */
-const getInitialProducts = cache(async () => {
-  return await prisma.product.findMany({
-    orderBy: { id: "desc" },
-  });
-});
 
 function getSiteBaseUrl() {
   const raw = process.env.NEXT_PUBLIC_BASE_URL || "https://www.gangxintong.com";
@@ -77,8 +67,10 @@ export async function generateMetadata(): Promise<Metadata> {
 🏙️ 页面组件：ProductsPage
 ============================================================ */
 export default async function ProductsPage() {
-  // 1. 服务端获取初始产品数据 (受 cache 保护)
-  const productsRaw = await getInitialProducts();
+  // 1. 服务端获取初始产品数据（生产环境避免缓存导致发布后图片不更新）
+  const productsRaw = await prisma.product.findMany({
+    orderBy: { id: "desc" },
+  });
 
   // ✅ 2. 已切换到本地 /uploads 方案：不再做 OSS 签名
   // 只做序列化，避免 Client Component 报错

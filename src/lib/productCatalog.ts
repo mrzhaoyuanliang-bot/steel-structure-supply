@@ -76,7 +76,7 @@ const CZ_SIZE_TO_STRIP_WIDTH: Record<string, number> = {
   "280*80*20": 455,
 };
 
-const CZ_THICKNESSES = [1.5, 2.0, 2.5, 2.75, 3.0];
+const CZ_THICKNESSES = [1.5, 1.8, 2.0, 2.5, 2.75, 3.0];
 
 const CZ_MODELS = Object.keys(CZ_SIZE_TO_STRIP_WIDTH);
 const CZ_WIDTHS = CZ_MODELS.map((m) => CZ_SIZE_TO_STRIP_WIDTH[m]);

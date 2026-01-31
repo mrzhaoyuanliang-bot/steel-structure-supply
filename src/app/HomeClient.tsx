@@ -150,6 +150,12 @@ function useIsLoggedIn() {
           credentials: "include",
           cache: "no-store",
         });
+        if (r.status === 401) {
+          if (!alive) return;
+          setIsLoggedIn(false);
+          setAuthReady(true);
+          return;
+        }
         const d = await r.json().catch(() => ({}));
         if (!alive) return;
         setIsLoggedIn(!!(d as any)?.loggedIn);

@@ -2,7 +2,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { motion } from "framer-motion";
 import useProductClick from "@/hooks/useProductClick";
 import { MapPin } from "lucide-react";
@@ -42,6 +41,7 @@ export default function ProductCard({ product }: ProductCardProps) {
 
   const hasPrice =
     product.price !== null && product.price !== undefined && Number(product.price) > 0;
+  const imageSrc = getProductImageUrl(product);
 
   return (
     <motion.div
@@ -50,15 +50,13 @@ export default function ProductCard({ product }: ProductCardProps) {
       onClick={handleClick}
     >
       <Link href={`/products/${product.slug || product.id}`}>
-        {/* ✅ 图片区域：使用规范的图片URL，优先缩略图回退主图 */}
+        {/* ✅ 图片区域：使用规范的图片URL，优先主图回退缩略图 */}
         <div className="relative w-full h-40 bg-gray-100">
-          <Image
-            src={getProductImageUrl(product)}
+          <img
+            src={imageSrc}
             alt={product.name}
-            fill
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 20vw"
-            className="object-cover group-hover:scale-105 transition-transform duration-500"
-            priority={false}
+            className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            loading="lazy"
           />
 
           {product.distance ? (

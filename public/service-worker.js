@@ -1,5 +1,5 @@
 /* =======================================================
-   📡 钢信通 Service Worker v1.2
+   📡 钢信通 Service Worker v1.3
    功能：离线缓存 + 推送提醒 + 通知点击跳转
    ======================================================= */
 
@@ -7,7 +7,7 @@
 self.addEventListener("install", (event) => {
   console.log("⚙️ [Service Worker] 已安装。");
   event.waitUntil(
-    caches.open("sxt-cache-v1").then((cache) => {
+    caches.open("sxt-cache-v2").then((cache) => {
       return cache.addAll([
         "/",
         "/index.html",
@@ -26,7 +26,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
-        cacheNames.filter((name) => name !== "sxt-cache-v1").map((name) => caches.delete(name))
+        cacheNames.filter((name) => name !== "sxt-cache-v2").map((name) => caches.delete(name))
       );
     })
   );
@@ -35,6 +35,18 @@ self.addEventListener("activate", (event) => {
 
 // ✅ 拦截网络请求并缓存资源（离线访问）
 self.addEventListener("fetch", (event) => {
+  // 不缓存 Next 产物与上传资源，避免更新后仍命中旧缓存
+  try {
+    const url = new URL(event.request.url);
+    if (event.request.method !== "GET") return;
+    if (url.pathname.startsWith("/_next/") || url.pathname.startsWith("/uploads/")) {
+      event.respondWith(fetch(event.request));
+      return;
+    }
+  } catch {
+    // ignore
+  }
+
   event.respondWith(
     caches.match(event.request).then((response) => {
       // 如果缓存中有，就用缓存；否则请求网络并缓存
@@ -43,7 +55,7 @@ self.addEventListener("fetch", (event) => {
         fetch(event.request)
           .then((res) => {
             const resClone = res.clone();
-            caches.open("sxt-cache-v1").then((cache) => {
+            caches.open("sxt-cache-v2").then((cache) => {
               cache.put(event.request, resClone);
             });
             return res;

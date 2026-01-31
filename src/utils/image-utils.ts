@@ -14,11 +14,12 @@ export function normalizePath(imagePath: string | null | undefined): string {
 }
 
 /**
- * 获取产品图片的最终显示路径，优先使用缩略图，回退到主图，最后使用默认图
+ * 获取产品图片的最终显示路径，优先使用主图，回退到缩略图，最后使用默认图
  */
 export function getProductImageUrl(product: {
   main_image_thumb?: string | null;
   main_image?: string | null;
 }): string {
-  return normalizePath(product.main_image_thumb || product.main_image);
+  // 现阶段：优先使用主图，缩略图只做兜底
+  return normalizePath(product.main_image || product.main_image_thumb);
 }

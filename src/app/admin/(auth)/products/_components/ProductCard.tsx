@@ -1,7 +1,6 @@
 // src/app/admin/(auth)/products/_components/ProductCard.tsx
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { getProductImageUrl } from "@/utils/image-utils";
@@ -52,9 +51,10 @@ export default function ProductCard({
   onDelete,
   onOpenMatrix, // ⭐新增
 }: ProductCardProps) {
-  // ⭐ 图片兜底：优先使用缩略图，回退到主图，最后使用默认图
+  // ⭐ 图片兜底：优先使用主图，回退到缩略图，最后使用默认图
   const thumb = getProductImageUrl(data);
   const galleryCount = Array.isArray(data.gallery) ? data.gallery.length : 0;
+
 
   // 统计页按 id，不变
   const statsPath = `/admin/products/stats/${data.id}`;
@@ -82,11 +82,11 @@ export default function ProductCard({
       <div className="flex items-center gap-3 flex-1 min-w-0">
         {/* 主图 */}
         <div className="relative w-16 h-16 flex-shrink-0 overflow-hidden rounded-xl border bg-gray-50">
-          <Image
+          <img
             src={thumb}
             alt={data.name}
-            fill
-            className="object-cover"
+            className="absolute inset-0 w-full h-full object-cover"
+            loading="lazy"
             onError={(e) => {
               const img = e.currentTarget as HTMLImageElement;
               if (img?.src && img.src !== FALLBACK_IMG) {

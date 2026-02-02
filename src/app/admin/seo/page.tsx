@@ -24,7 +24,9 @@ interface SeoLog {
 export default function SeoAdminPage() {
   const [logData, setLogData] = useState<SeoLog | null>(null);
   const [chartData, setChartData] = useState<{ time: string; keywordCount: number }[]>([]);
-  const [seoMeta, setSeoMeta] = useState<any>(null);
+  const [seoMeta, setSeoMeta] = useState<{
+    home?: { title?: string; description?: string; keywords?: string[]; lastUpdate?: string };
+  } | null>(null);
   const [loading, setLoading] = useState(true);
 
   // ===== 加载 SEO 日志 & 元数据 =====

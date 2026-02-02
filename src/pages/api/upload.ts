@@ -37,19 +37,25 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(500).json({ ok: false, msg: "上传失败" });
       }
 
-      const productId = Number(fields.productId?.[0] || fields.productId);
-      const uploadType = fields.type?.[0] || fields.type || "main";
+      const productId = Number(
+        Array.isArray(fields.productId) ? fields.productId[0] : fields.productId
+      );
+      const uploadType = Array.isArray(fields.type) ? fields.type[0] : fields.type || "main";
 
       if (!productId) {
         return res.status(400).json({ ok: false, msg: "缺少产品 ID" });
       }
 
-      const fileList = Array.isArray(files.file) ? files.file : [files.file];
+      const fileList = Array.isArray(files.file)
+        ? files.file
+        : files.file
+          ? [files.file]
+          : [];
       const urls: string[] = [];
 
       for (const file of fileList) {
         if (!file) continue;
-        const fileName = path.basename((file as any).filepath);
+        const fileName = path.basename(file.filepath);
         const fileUrl = `/uploads/products/${fileName}`;
         urls.push(fileUrl);
       }
@@ -66,7 +72,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         });
       } else {
         const product = await prisma.product.findUnique({ where: { id: productId } });
-        const oldGallery = ((product as any).gallery as string[]) || [];
+        const oldGallery = (product?.gallery as string[]) || [];
         const updatedGallery = [...oldGallery, ...urls];
 
         await prisma.product.update({

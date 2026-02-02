@@ -392,12 +392,12 @@ export function getCatalogItem(code?: string | null): ProductCatalogItem | null 
 
 export function getProductLabel(code?: string | null): string {
   const it = getCatalogItem(code);
-  return (it as any).label || String(code || "");
+  return it?.label || String(code || "");
 }
 
 export function getProductCategory(code?: string | null): string {
   const it = getCatalogItem(code);
-  return (it as any).category || "";
+  return it?.category || "";
 }
 
 export function getParseStrategy(code?: string | null) {
@@ -417,13 +417,13 @@ export function resolveProductCode(input?: string | null): string | null {
 
   const hit = PRODUCT_CATALOG.find((p) => {
     if (p.label === s) return true;
-    if ((p.alias as any).includes(s)) return true;
+    if (p.alias.includes(s)) return true;
     if (p.label && s.includes(p.label)) return true;
-    if ((p.alias as any).some((a: any) => a && s.includes(a))) return true;
+    if (p.alias.some((a) => a && s.includes(a))) return true;
     return false;
   });
 
-  return (hit as any).code || null;
+  return hit?.code || null;
 }
 
 export function resolveProductLabel(input?: string | null): string {

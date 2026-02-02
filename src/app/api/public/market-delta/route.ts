@@ -90,10 +90,10 @@ export async function GET(req: NextRequest) {
       prevAt: prev.snapshotAt,
       delta,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("market-delta error:", err);
     return NextResponse.json(
-      { ok: false, msg: (err as Error)?.message || "服务器错误" },
+      { ok: false, msg: err instanceof Error ? err.message : "服务器错误" },
       { status: 500 }
     );
   }

@@ -1,7 +1,7 @@
 // src/app/admin/(auth)/sales-leads/page.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
 type Lead = {
@@ -34,7 +34,7 @@ export default function SalesLeadsPage() {
     status: "new",
   });
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     const params = new URLSearchParams();
     if (q.trim()) params.set("q", q.trim());
@@ -45,11 +45,11 @@ export default function SalesLeadsPage() {
     const data = await res.json().catch(() => ({}));
     setRows((data?.rows || []) as Lead[]);
     setLoading(false);
-  };
+  }, [q, status]);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const statusLabel = (s?: string | null) => {
     if (s === "quoted") return "已报价";

@@ -24,6 +24,7 @@ export interface KeyValidationResult {
  */
 export function generateFavoriteKey(components: FavoriteKeyComponents): string {
   const { productType, spec, thickness, material, factory } = components;
+  const toTrim = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
   // 验证必要字段
   if (!productType || !spec) {
@@ -33,9 +34,9 @@ export function generateFavoriteKey(components: FavoriteKeyComponents): string {
   const parts = [
     productType.trim(),
     spec.trim(),
-    (thickness as any).trim() || "",
-    (material as any).trim() || "",
-    (factory as any).trim() || "",
+    toTrim(thickness) || "",
+    toTrim(material) || "",
+    toTrim(factory) || "",
   ];
 
   return parts.join("|");
@@ -174,7 +175,7 @@ export function getDisplayName(key: string): string {
     return key;
   }
 
-  const { productType, spec, thickness, material, factory } = parsed.components!;
+  const { spec, thickness, material, factory } = parsed.components!;
 
   let display = spec;
   if (thickness && !spec.includes(thickness)) {

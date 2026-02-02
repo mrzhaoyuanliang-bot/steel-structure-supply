@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import React, { useRef, useState } from "react";
 
 type Props = {
@@ -79,9 +80,11 @@ export default function ProductGalleryUploader({
         <div className="grid grid-cols-3 md:grid-cols-4 gap-3">
           {value.map((url, i) => (
             <div key={url + i} className="relative group">
-              <img
+              <Image
                 src={url}
                 alt={`gallery-${i}`}
+                width={240}
+                height={112}
                 className="w-full h-28 object-cover rounded-lg border"
               />
               <button

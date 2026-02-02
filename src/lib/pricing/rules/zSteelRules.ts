@@ -8,8 +8,10 @@ export default function zSteelRules(spec: unknown, rules: PriceRuleRow[]) {
   let total = 0;
   const hits: PriceRuleRow[] = [];
 
-  const model = String((spec as any).model ?? (spec as any).spec ?? "").trim();
-  const thickness = String((spec as any).thickness ?? "").trim();
+  const specRecord =
+    spec && typeof spec === "object" ? (spec as Record<string, unknown>) : {};
+  const model = String(specRecord.model ?? specRecord.spec ?? "").trim();
+  const thickness = String(specRecord.thickness ?? "").trim();
 
   for (const r of rules) {
     if (r.ruleType === "model" && model && model === String(r.condition).trim()) {

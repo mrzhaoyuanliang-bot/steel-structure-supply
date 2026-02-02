@@ -6,12 +6,11 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
   try {
     await prisma.news.delete({ where: { id: Number(params.id) } });
     return NextResponse.json({ success: true });
-  } catch (err: any) {
+  } catch (err) {
     console.error("❌ 删除新闻失败:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error ? (err instanceof Error ? err.message : String(err)) : "未知错误",
+        error: err instanceof Error ? err.message : "未知错误",
       },
       { status: 500 }
     );
@@ -34,12 +33,11 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
       },
     });
     return NextResponse.json(updated);
-  } catch (err: any) {
+  } catch (err) {
     console.error("❌ 更新新闻失败:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error ? (err instanceof Error ? err.message : String(err)) : "未知错误",
+        error: err instanceof Error ? err.message : "未知错误",
       },
       { status: 500 }
     );

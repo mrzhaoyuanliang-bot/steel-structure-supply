@@ -231,7 +231,7 @@ export async function runFavoritePriceAlert() {
   });
   const flatBest = new Map<string, FlatQuote>();
   for (const r of flatRows) {
-    const k = String((r as any)?.key || "").trim();
+    const k = String(r?.key || "").trim();
     if (!k) continue;
     const prev = flatBest.get(k);
     if (!prev || Number(r.priceTax || 0) < Number(prev.priceTax || 0)) {

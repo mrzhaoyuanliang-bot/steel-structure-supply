@@ -14,7 +14,9 @@ export async function GET(req: Request) {
     let isLoggedIn = false;
     try {
       const u = await getUserFromRequest();
-      isLoggedIn = !!(u as any)?.id;
+      const userId =
+        typeof u === "object" && u !== null ? (u as Record<string, unknown>).id : undefined;
+      isLoggedIn = !!userId;
     } catch {
       const cookie = req.headers.get("cookie") || "";
       isLoggedIn = cookie.split(";").some((c) => c.trim().startsWith("gxt_user="));
@@ -28,7 +30,7 @@ export async function GET(req: Request) {
       FROM ProductPrice
     `;
 
-    const params: any[] = [];
+    const params: unknown[] = [];
 
     if (product) {
       sql += `
@@ -40,15 +42,16 @@ export async function GET(req: Request) {
 
     sql += ` ORDER BY update_time DESC LIMIT 100`;
 
-    const [rows]: any = await db.query(sql, params);
+    const result = (await db.query(sql, params)) as unknown;
+    const rows = Array.isArray(result) ? result[0] : null;
     await db.end();
 
-    const safeRows = Array.isArray(rows) ? rows : [];
+    const safeRows = Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [];
 
     // ✅ 未登录：不含税价置空（前端就不会显示）
     if (!isLoggedIn) {
       return NextResponse.json(
-        safeRows.map((r: any) => ({
+        safeRows.map((r) => ({
           ...r,
           net_price: null,
         }))
@@ -56,8 +59,11 @@ export async function GET(req: Request) {
     }
 
     return NextResponse.json(safeRows);
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("❌ 获取价格表出错:", error);
-    return NextResponse.json({ error: "服务器错误", detail: String(error) }, { status: 500 });
+    return NextResponse.json(
+      { error: "服务器错误", detail: error instanceof Error ? error.message : String(error) },
+      { status: 500 }
+    );
   }
 }

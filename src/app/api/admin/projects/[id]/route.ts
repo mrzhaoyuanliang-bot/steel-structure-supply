@@ -10,8 +10,8 @@ type ParamsLike = { id?: string } | Promise<{ id?: string }>;
 
 async function readId(params: ParamsLike) {
   const p = await Promise.resolve(params);
-  const raw = Array.isArray((p as any).id) ? p.id[0] : (p as any).id;
-  const id = Number(String(raw || "").trim()) as any;
+  const rawId = Array.isArray(p?.id) ? p.id[0] : p?.id;
+  const id = Number(String(rawId || "").trim());
   if (!Number.isFinite(id) || id <= 0) return null;
   return id;
 }
@@ -42,10 +42,13 @@ function toArray(value: unknown): string[] {
 function toThumbPairs(value: unknown): Array<{ original: string; thumbnail: string }> {
   if (!Array.isArray(value)) return [];
   return value
-    .map((v) => ({
-      original: String((v as any)?.original || "").trim(),
-      thumbnail: String((v as any)?.thumbnail || "").trim(),
-    }))
+    .map((v) => {
+      const obj = typeof v === "object" && v !== null ? (v as Record<string, unknown>) : null;
+      return {
+        original: String(obj?.original || "").trim(),
+        thumbnail: String(obj?.thumbnail || "").trim(),
+      };
+    })
     .filter((v) => v.original || v.thumbnail);
 }
 
@@ -66,22 +69,20 @@ export async function PUT(req: NextRequest, ctx: { params: ParamsLike }) {
   const oldRow = await prisma.project.findUnique({ where: { id } });
   if (!oldRow) return NextResponse.json({ ok: false, error: "not found" }, { status: 404 });
 
-  const body = await req.json().catch(() => ({}));
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
 
   // ✅ 只接收允许更新的字段（避免被乱写）
   const data: Record<string, unknown> = {
-    code: String((body as any).code || "").trim(),
-    title: String((body as any).title || "").trim(),
-    summary: (body as any).summary ? String(body.summary) : null,
-    heroImage: (body as any).heroImage ? String(body.heroImage) : null,
-    heroImageThumb: (body as any).heroImageThumb ? String(body.heroImageThumb) : null,
-    contentMd: (body as any).contentMd ? String(body.contentMd) : null,
-    sort: Number((body as any).sort) || 100,
-    isPublished: Boolean((body as any).isPublished),
-    ...((body as any).galleryJson !== undefined ? { galleryJson: body.galleryJson } : {}),
-    ...((body as any).galleryThumbJson !== undefined
-      ? { galleryThumbJson: body.galleryThumbJson }
-      : {}),
+    code: getString(body, "code"),
+    title: getString(body, "title"),
+    summary: getNullableString(body, "summary"),
+    heroImage: getNullableString(body, "heroImage"),
+    heroImageThumb: getNullableString(body, "heroImageThumb"),
+    contentMd: getNullableString(body, "contentMd"),
+    sort: getNumber(body, "sort", 100),
+    isPublished: getBoolean(body, "isPublished"),
+    ...(body.galleryJson !== undefined ? { galleryJson: body.galleryJson } : {}),
+    ...(body.galleryThumbJson !== undefined ? { galleryThumbJson: body.galleryThumbJson } : {}),
   };
 
   if (!data.code || !data.title) {
@@ -92,11 +93,11 @@ export async function PUT(req: NextRequest, ctx: { params: ParamsLike }) {
 
   // 删除已移除的图片（保存后生效）
   try {
-    const oldGallery = toArray((oldRow as any).galleryJson);
-    const newGallery = toArray((body as any).galleryJson);
+    const oldGallery = toArray(oldRow.galleryJson);
+    const newGallery = toArray(body.galleryJson);
 
-    const oldThumbPairs = toThumbPairs((oldRow as any).galleryThumbJson);
-    const newThumbPairs = toThumbPairs((body as any).galleryThumbJson);
+    const oldThumbPairs = toThumbPairs(oldRow.galleryThumbJson);
+    const newThumbPairs = toThumbPairs(body.galleryThumbJson);
 
     const removedGallery = oldGallery.filter((u) => !newGallery.includes(u));
     const removedThumbs = oldThumbPairs.filter(
@@ -107,12 +108,12 @@ export async function PUT(req: NextRequest, ctx: { params: ParamsLike }) {
 
     const imagesToDelete = new Set<string>();
 
-    const oldHero = String((oldRow as any).heroImage || "").trim();
-    const newHero = String((body as any).heroImage || "").trim();
+    const oldHero = String(oldRow.heroImage || "").trim();
+    const newHero = getString(body, "heroImage");
     if (oldHero && oldHero !== newHero) imagesToDelete.add(oldHero);
 
-    const oldHeroThumb = String((oldRow as any).heroImageThumb || "").trim();
-    const newHeroThumb = String((body as any).heroImageThumb || "").trim();
+    const oldHeroThumb = String(oldRow.heroImageThumb || "").trim();
+    const newHeroThumb = getString(body, "heroImageThumb");
     if (oldHeroThumb && oldHeroThumb !== newHeroThumb) imagesToDelete.add(oldHeroThumb);
 
     removedGallery.forEach((u) => imagesToDelete.add(u));
@@ -139,10 +140,10 @@ export async function DELETE(_req: NextRequest, ctx: { params: ParamsLike }) {
 
   try {
     const imagesToDelete = new Set<string>();
-    if ((row as any).heroImage) imagesToDelete.add(String((row as any).heroImage));
-    if ((row as any).heroImageThumb) imagesToDelete.add(String((row as any).heroImageThumb));
-    toArray((row as any).galleryJson).forEach((u) => imagesToDelete.add(u));
-    toThumbPairs((row as any).galleryThumbJson).forEach((p) => {
+    if (row.heroImage) imagesToDelete.add(String(row.heroImage));
+    if (row.heroImageThumb) imagesToDelete.add(String(row.heroImageThumb));
+    toArray(row.galleryJson).forEach((u) => imagesToDelete.add(u));
+    toThumbPairs(row.galleryThumbJson).forEach((p) => {
       if (p.original) imagesToDelete.add(p.original);
       if (p.thumbnail) imagesToDelete.add(p.thumbnail);
     });
@@ -154,4 +155,26 @@ export async function DELETE(_req: NextRequest, ctx: { params: ParamsLike }) {
     console.warn("⚠️ 项目图片清理失败:", err);
   }
   return NextResponse.json({ ok: true });
+}
+
+function getString(body: Record<string, unknown>, key: string): string {
+  const value = body[key];
+  return String(value || "").trim();
+}
+
+function getNullableString(body: Record<string, unknown>, key: string): string | null {
+  const value = body[key];
+  if (value === null || value === undefined) return null;
+  const s = String(value).trim();
+  return s ? s : null;
+}
+
+function getNumber(body: Record<string, unknown>, key: string, fallback: number): number {
+  const value = body[key];
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+function getBoolean(body: Record<string, unknown>, key: string): boolean {
+  return Boolean(body[key]);
 }

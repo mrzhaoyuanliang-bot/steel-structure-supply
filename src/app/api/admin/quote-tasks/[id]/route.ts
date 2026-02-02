@@ -18,10 +18,10 @@ export async function GET(req: Request) {
     const row = await prisma.quote_task.findUnique({ where: { id } });
     if (!row) return NextResponse.json({ ok: false, error: "未找到" }, { status: 404 });
     return NextResponse.json({ ok: true, row });
-  } catch (error: any) {
+  } catch (error) {
     console.error("quote-tasks get error:", error);
     return NextResponse.json(
-      { ok: false, error: (error as Error).message || "服务器错误" },
+      { ok: false, error: error instanceof Error ? error.message : "服务器错误" },
       { status: 500 }
     );
   }
@@ -39,10 +39,10 @@ export async function PUT(req: Request) {
       },
     });
     return NextResponse.json({ ok: true, row });
-  } catch (error: any) {
+  } catch (error) {
     console.error("quote-tasks update error:", error);
     return NextResponse.json(
-      { ok: false, error: (error as Error).message || "服务器错误" },
+      { ok: false, error: error instanceof Error ? error.message : "服务器错误" },
       { status: 500 }
     );
   }

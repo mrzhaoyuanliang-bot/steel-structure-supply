@@ -8,16 +8,21 @@ import { PriceRuleRow } from "@/lib/pricing/priceRuleTypes";
  * ✅ Prisma 单例（避免 dev 下多实例造成连接暴涨）
  */
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
-const prisma = globalForPrisma.prisma || (new PrismaClient() as any);
+const prisma = globalForPrisma.prisma || new PrismaClient();
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
 
 export const runtime = "nodejs";
 
-function toStr(v: any): string {
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
+function toStr(v: unknown): string {
   return v ? String(v).trim() : "";
 }
 
-function normalizeSourceName(v: any): string | null {
+function normalizeSourceName(v: unknown): string | null {
   const s = toStr(v);
   return s ? s : null; // ✅ "" -> null
 }
@@ -33,7 +38,7 @@ function sourceWhereForQuery(sourceNameParam: string | null) {
   };
 }
 
-function toNumberOrNull(v: any) {
+function toNumberOrNull(v: unknown) {
   if (v === null || v === undefined) return null;
   const s = String(v).trim();
   if (!s) return null;
@@ -86,11 +91,12 @@ interface ProductPriceRuleRow {
  * - taxRate  : base.discountRate (你系统里就是拿它当 0.08 那个税点/下浮因子用)
  * - includeTax: base.includeTax
  */
-function pickBaseParams(base: any) {
-  const basePrice = toNumberSafe((base as any)?.basePrice || 0, 0) as any;
-  const profitAdd = toNumberSafe((base as any)?.profitWithTax || 0, 0) as any;
-  const taxRate = toNumberSafe((base as any)?.discountRate || 0.08, 0.08) as any;
-  const includeTax = (base as any)?.includeTax || (true as any);
+function pickBaseParams(base: unknown) {
+  const baseRecord = asRecord(base);
+  const basePrice = toNumberSafe(baseRecord?.basePrice ?? 0, 0);
+  const profitAdd = toNumberSafe(baseRecord?.profitWithTax ?? 0, 0);
+  const taxRate = toNumberSafe(baseRecord?.discountRate ?? 0.08, 0.08);
+  const includeTax = baseRecord?.includeTax ?? true;
 
   return { basePrice, profitAdd, taxRate, includeTax };
 }
@@ -98,7 +104,8 @@ function pickBaseParams(base: any) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { productType, basePriceId, rows } = body || ({} as any);
+    const bodyRecord = asRecord(body) || {};
+    const { productType, basePriceId, rows } = bodyRecord;
 
     if (!productType || !Array.isArray(rows)) {
       return NextResponse.json({ ok: false, message: "参数不足" }, { status: 400 });
@@ -133,9 +140,9 @@ export async function POST(req: Request) {
       id: r.id,
       productType: r.productType,
       ruleType: r.ruleType,
-      condition: (r.condition || "").toString() as any,
+      condition: (r.condition || "").toString(),
       adjustValue: r.adjustValue,
-      remark: r.remark || (null as any),
+      remark: r.remark || null,
       isActive: r.isActive,
       updatedAt: r.updatedAt,
     }));
@@ -145,29 +152,30 @@ export async function POST(req: Request) {
 
     // ③ 批量审计
     const results = rows.map((row: unknown, idx: number) => {
+      const rowRecord = asRecord(row) || {};
       // -------------------------
       // A) 从快照行提取字段（对齐你 specJson 的结构）
       // -------------------------
-      const thickness = (row as any)?.thickness || (null as any);
+      const thickness = rowRecord.thickness ?? null;
 
       // C/Z：你 specJson 里 width 是"展开宽字符串"，同时也有 stripWidth number
-      const stripWidth =
-        (row as any)?.stripWidth || (row as any)?.strip_width || (null as any as any);
-      const widthRaw = (row as any)?.width || (row as any)?.w || (null as any as any);
+      const stripWidth = rowRecord.stripWidth ?? rowRecord.strip_width ?? null;
+      const widthRaw = rowRecord.width ?? rowRecord.w ?? null;
 
-      const material = (row as any)?.material || (row as any)?.m || (null as any as any);
+      const material = rowRecord.material ?? rowRecord.m ?? null;
 
       // 型号字段（你 specJson 里通常是 specification / model）
+      const specValue = rowRecord.spec;
       const model =
-        (row as any)?.model ||
-        (row as any).specification ||
-        (row as any)?.size ||
-        (typeof (row as any).spec === "string" ? (row as any).spec.split("*")[0] : null) ||
+        rowRecord.model ||
+        rowRecord.specification ||
+        rowRecord.size ||
+        (typeof specValue === "string" ? specValue.split("*")[0] : null) ||
         null;
 
       // 完整规格（含厚度）字段
       const specFull =
-        ((row as any)?.spec as any) ||
+        (specValue as unknown) ||
         (model && thickness != null ? `${model}*${String(thickness)}` : model) ||
         null;
 
@@ -225,17 +233,17 @@ export async function POST(req: Request) {
       // E) 取快照行里存的值（已经 steelRound 过）
       // -------------------------
       const snapshotTax = toNumberSafe(
-        (row as any)?.costTaxIncluded ||
-          (row as any)?.taxPrice ||
-          (row as any)?.costTax ||
-          (row as any)?.priceTax ||
-          (0 as any as any as any as any),
+        rowRecord.costTaxIncluded ||
+          rowRecord.taxPrice ||
+          rowRecord.costTax ||
+          rowRecord.priceTax ||
+          0,
         0
       );
       const snapshotNet = toNumberSafe(
-        (row as any)?.costNet || (row as any)?.netPrice || (row as any)?.priceNet || 0,
+        rowRecord.costNet || rowRecord.netPrice || rowRecord.priceNet || 0,
         0
-      ) as any as any as any;
+      );
 
       const passTax = nearlyEqual(expectedTax, snapshotTax, 0.51);
       const passNet = nearlyEqual(expectedNet, snapshotNet, 0.51);
@@ -262,9 +270,9 @@ export async function POST(req: Request) {
         snapshot: {
           tax: snapshotTax,
           net: snapshotNet,
-          ruleAdd: toNumberSafe((row as any)?.ruleAdd || 0, 0) as any,
-          profitAdd: toNumberSafe((row as any)?.profitAdd || 0, 0) as any,
-          ruleHits: (row as any)?.ruleHits || ([] as any),
+          ruleAdd: toNumberSafe(rowRecord.ruleAdd || 0, 0),
+          profitAdd: toNumberSafe(rowRecord.profitAdd || 0, 0),
+          ruleHits: rowRecord.ruleHits || [],
         },
 
         diff: {
@@ -273,12 +281,12 @@ export async function POST(req: Request) {
         },
 
         debugSpec: {
-          thickness: (specForRules as any)?.thickness,
-          width: (specForRules as any)?.width,
-          stripWidth: (specForRules as any)?.stripWidth,
-          model: (specForRules as any)?.model,
-          spec: (specForRules as any)?.spec,
-          material: (specForRules as any)?.material,
+          thickness: (specForRules as { thickness?: unknown })?.thickness,
+          width: (specForRules as { width?: unknown })?.width,
+          stripWidth: (specForRules as { stripWidth?: unknown })?.stripWidth,
+          model: (specForRules as { model?: unknown })?.model,
+          spec: (specForRules as { spec?: unknown })?.spec,
+          material: (specForRules as { material?: unknown })?.material,
         },
       };
     });
@@ -299,10 +307,10 @@ export async function POST(req: Request) {
       },
       results,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error("❌ spec-audit 错误：", err);
     return NextResponse.json(
-      { ok: false, message: (err as any)?.message || "server error" },
+      { ok: false, message: err instanceof Error ? err.message : "server error" },
       { status: 500 }
     );
   }

@@ -15,8 +15,10 @@ export async function POST(req: Request) {
     const formData = await req.formData();
 
     // 文件对象
-    const logo = formData.get("logo") as File | null;
-    const banner = formData.get("banner") as File | null;
+    const logoValue = formData.get("logo");
+    const logo = logoValue instanceof File ? logoValue : null;
+    const bannerValue = formData.get("banner");
+    const banner = bannerValue instanceof File ? bannerValue : null;
 
     // 上传目录
     const uploadDir = path.join(process.cwd(), "public", "uploads", "site");
@@ -56,16 +58,26 @@ export async function POST(req: Request) {
     }
 
     // ✅ 文字内容
-    const site_name = formData.get("company_name")?.toString() || "";
-    const seo_title = formData.get("slogan")?.toString() || "";
-    const phone = formData.get("contact_phone")?.toString() || "";
-    const email = formData.get("contact_wechat")?.toString() || "";
-    const seo_desc = formData.get("about_us")?.toString() || "";
-    // ✅ 检查数据库中是否已有记录
-    const [rows]: any = await db.query("SELECT id FROM SiteSettings LIMIT 1");
+    const companyValue = formData.get("company_name");
+    const sloganValue = formData.get("slogan");
+    const phoneValue = formData.get("contact_phone");
+    const emailValue = formData.get("contact_wechat");
+    const aboutValue = formData.get("about_us");
 
-    if (rows.length > 0) {
-      const id = rows[0].id;
+    const site_name = typeof companyValue === "string" ? companyValue : "";
+    const seo_title = typeof sloganValue === "string" ? sloganValue : "";
+    const phone = typeof phoneValue === "string" ? phoneValue : "";
+    const email = typeof emailValue === "string" ? emailValue : "";
+    const seo_desc = typeof aboutValue === "string" ? aboutValue : "";
+    // ✅ 检查数据库中是否已有记录
+    const result = (await db.query("SELECT id FROM SiteSettings LIMIT 1")) as unknown;
+    const rows = Array.isArray(result) ? result[0] : null;
+
+    if (Array.isArray(rows) && rows.length > 0) {
+      const id =
+        typeof (rows[0] as Record<string, unknown>).id === "number"
+          ? (rows[0] as Record<string, unknown>).id
+          : Number((rows[0] as Record<string, unknown>).id);
       await db.query(
         `UPDATE SiteSettings 
    SET site_name=?, seo_title=?, phone=?, email=?, seo_desc=?,
@@ -87,10 +99,10 @@ export async function POST(req: Request) {
     await db.end();
 
     return NextResponse.json({ message: "✅ 网站设置更新成功" });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("❌ 更新失败:", error);
     return NextResponse.json(
-      { message: "❌ 更新失败", error: (error as Error).message },
+      { message: "❌ 更新失败", error: error instanceof Error ? error.message : String(error) },
       { status: 500 }
     );
   }
@@ -100,10 +112,11 @@ export async function POST(req: Request) {
 export async function GET() {
   try {
     const db = await getDB();
-    const [rows]: any = await db.query("SELECT * FROM SiteSettings ORDER BY id DESC LIMIT 1");
+    const result = (await db.query("SELECT * FROM SiteSettings ORDER BY id DESC LIMIT 1")) as unknown;
+    const rows = Array.isArray(result) ? result[0] : null;
     await db.end();
 
-    return NextResponse.json(rows[0] || {});
+    return NextResponse.json(Array.isArray(rows) ? rows[0] || {} : {});
   } catch (error) {
     console.error("❌ 获取 SiteSettings 出错：", error);
     return NextResponse.json({ error: "获取失败" }, { status: 500 });

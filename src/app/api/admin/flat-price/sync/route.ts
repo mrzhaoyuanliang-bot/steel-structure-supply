@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
       productType,
       updatedAt: new Date().toISOString(),
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("❌ POST /api/admin/flat-price/sync 错误:", error);
     return NextResponse.json({ ok: false, msg: "同步失败" }, { status: 500 });
   }

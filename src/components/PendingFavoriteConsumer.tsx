@@ -19,9 +19,11 @@ function useAuthMe() {
           setLoggedIn(false);
           return;
         }
-        const d = await r.json().catch(() => ({}));
+        const d = (await r.json().catch(() => ({}))) as unknown;
+        const record =
+          typeof d === "object" && d !== null ? (d as Record<string, unknown>) : null;
         if (!alive) return;
-        setLoggedIn(!!(d as any)?.loggedIn);
+        setLoggedIn(!!record?.loggedIn);
       } catch {
         if (!alive) return;
         setLoggedIn(false);
@@ -38,8 +40,8 @@ function useAuthMe() {
 
     // 兼容你项目里可能派发的事件
     const onLogin = () => check();
-    window.addEventListener("gxt_login", onLogin as any);
-    window.addEventListener("gxt_logout", onLogin as any);
+    window.addEventListener("gxt_login", onLogin);
+    window.addEventListener("gxt_logout", onLogin);
 
     const onStorage = (e: StorageEvent) => {
       if (e.key === "gxt_user_login" || e.key === "gxt_user_logout") check();
@@ -50,8 +52,8 @@ function useAuthMe() {
       alive = false;
       window.removeEventListener("focus", check);
       document.removeEventListener("visibilitychange", onVis);
-      window.removeEventListener("gxt_login", onLogin as any);
-      window.removeEventListener("gxt_logout", onLogin as any);
+      window.removeEventListener("gxt_login", onLogin);
+      window.removeEventListener("gxt_logout", onLogin);
       window.removeEventListener("storage", onStorage);
     };
   }, []);
@@ -105,7 +107,9 @@ export default function PendingFavoriteConsumer() {
         }
 
         // 你如果希望同步刷新收藏列表，可以派发事件
-        if ((res as any)?.ok) {
+        const resData =
+          typeof res === "object" && res !== null ? (res as Record<string, unknown>) : null;
+        if (resData?.ok) {
           window.dispatchEvent(new CustomEvent("gxt_favorite_changed"));
         }
       } catch {

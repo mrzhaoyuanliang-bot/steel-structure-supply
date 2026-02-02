@@ -11,13 +11,13 @@ function pickFirstIp(raw: string | null) {
   return raw.split(",")[0]?.trim() || "unknown";
 }
 
-function toNumberOrNull(v: any) {
+function toNumberOrNull(v: unknown) {
   if (v === null || v === undefined || v === "") return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
 
-function toStringOrNull(v: any) {
+function toStringOrNull(v: unknown) {
   if (v === null || v === undefined) return null;
   const s = String(v).trim();
   return s ? s : null;
@@ -29,7 +29,7 @@ function minuteKey() {
   return d.toISOString().slice(0, 16);
 }
 
-function buildRateKey(ip: string, userId: string, behavior: string, page: string, productId: any) {
+function buildRateKey(ip: string, userId: string, behavior: string, page: string, productId: unknown) {
   const pid = productId ?? "";
   return `${minuteKey()}|${ip}|${userId}|${behavior}|${page}|${pid}`;
 }
@@ -106,9 +106,7 @@ export async function POST(req: Request) {
     const detail = toStringOrNull(body.detail) || "";
     const value = toNumberOrNull(body.value);
 
-    const duration = (toNumberOrNull(body.duration) ||
-      toNumberOrNull(body.staySeconds) ||
-      null) as any;
+    const duration = toNumberOrNull(body.duration) || toNumberOrNull(body.staySeconds) || null;
 
     const productId = toNumberOrNull(body.productId);
     const productName = toStringOrNull(body.productName);
@@ -172,11 +170,11 @@ export async function POST(req: Request) {
     `;
 
     return NextResponse.json({ ok: true });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("❌ Behavior Save Error:", err);
-    const error = err as Error;
+    const error = err instanceof Error ? err : new Error("unknown error");
     return NextResponse.json(
-      { ok: false, error: "行为记录失败", message: (error as Error)?.message || "unknown error" },
+      { ok: false, error: "行为记录失败", message: error.message || "unknown error" },
       { status: 500 }
     );
   }

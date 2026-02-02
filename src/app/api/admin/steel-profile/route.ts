@@ -1,13 +1,26 @@
 // src/app/api/admin/steel-profile/route.ts
 
 import { NextResponse, NextRequest } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 
 // 建议从 lib 导入全局实例
 // import { prisma } from "@/lib/prisma";
 const prisma = new PrismaClient();
 
 export const runtime = "nodejs";
+
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
+const toNumber = (value: unknown, fallback = 0) => {
+  const num = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(num) ? num : fallback;
+};
+
+const toStringSafe = (value: unknown, fallback = "") =>
+  typeof value === "string" ? value : value == null ? fallback : String(value);
 
 /**
  * 🛠️ 辅助函数：钢铁行业取整规则
@@ -27,6 +40,7 @@ function steelRound(num: number): number {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
+    const bodyRecord = asRecord(body) || {};
     const {
       profileType,
       factory,
@@ -38,36 +52,51 @@ export async function POST(req: Request) {
       profitWithTax,
       profitWithoutTax,
       includeTax, // ⭐ 新增：进价是否含税 (true/false)
-    } = body;
+    } = bodyRecord;
 
-    if (!profileType || !factory) {
+    const profileTypeStr = toStringSafe(profileType).trim();
+    const factoryStr = toStringSafe(factory).trim();
+    const warehouseNameStr = toStringSafe(warehouseName).trim();
+    const warehouseNameValue = warehouseNameStr || null;
+    const latitudeNum = latitude != null ? toNumber(latitude) : null;
+    const longitudeNum = longitude != null ? toNumber(longitude) : null;
+
+    if (!profileTypeStr || !factoryStr) {
       return NextResponse.json({ ok: false, error: "缺少必要字段" }, { status: 400 });
     }
 
     // 格式化数值
-    const taxRate = discountRate ? Number(discountRate) : 0.08;
-    const profitTax = profitWithTax ? Number(profitWithTax) : 0;
-    const profitNoTax = profitWithoutTax ? Number(profitWithoutTax) : 0;
+    const taxRate = discountRate ? toNumber(discountRate) : 0.08;
+    const profitTax = profitWithTax ? toNumber(profitWithTax) : 0;
+    const profitNoTax = profitWithoutTax ? toNumber(profitWithoutTax) : 0;
     const isInputTaxIncluded = includeTax !== false; // 默认为 true (含税进价)
     const SURCHARGE_RATE = 1.0033; // 系数
 
     await prisma.$transaction(async (tx) => {
       // 1. 维护供应商
-      let supplier = await tx.supplier.findFirst({ where: { name: factory } });
+      let supplier = await tx.supplier.findFirst({ where: { name: factoryStr } });
       if (!supplier) {
         supplier = await tx.supplier.create({
-          data: { name: factory, shortName: factory, warehouseName, latitude, longitude },
+          data: {
+            name: factoryStr,
+            shortName: factoryStr,
+            warehouseName: warehouseNameValue,
+            latitude: latitudeNum,
+            longitude: longitudeNum,
+          },
         });
       } else {
         await tx.supplier.update({
           where: { id: supplier.id },
-          data: { warehouseName, latitude, longitude },
+          data: { warehouseName: warehouseNameValue, latitude: latitudeNum, longitude: longitudeNum },
         });
       }
 
       // 2. 维护规则
       await tx.supplierRule.upsert({
-        where: { supplierId_productType: { supplierId: supplier.id, productType: profileType } },
+        where: {
+          supplierId_productType: { supplierId: supplier.id, productType: profileTypeStr },
+        },
         update: {
           discountRateOverride: taxRate,
           profitWithTaxOverride: profitTax,
@@ -75,7 +104,7 @@ export async function POST(req: Request) {
         },
         create: {
           supplierId: supplier.id,
-          productType: profileType,
+          productType: profileTypeStr,
           discountRateOverride: taxRate,
           profitWithTaxOverride: profitTax,
           profitWithoutTaxOverride: profitNoTax,
@@ -84,12 +113,13 @@ export async function POST(req: Request) {
 
       // 3. 维护价格行 (先删后加)
       await tx.steelProfilePrice.deleteMany({
-        where: { profileType, factory },
+        where: { profileType: profileTypeStr, factory: factoryStr },
       });
 
       // 🔥 核心：计算每行价格
-      const calculatedRows = (rows || []).map((r: any) => {
-        const inputPrice = Number(r.priceTax || 0); // 前端填写的“进价”
+      const calculatedRows = (Array.isArray(rows) ? rows : []).map((row) => {
+        const rowRecord = asRecord(row) || {};
+        const inputPrice = toNumber(rowRecord.priceTax); // 前端填写的“进价”
 
         let rawTaxIncluded = 0;
         let rawNet = 0;
@@ -113,18 +143,18 @@ export async function POST(req: Request) {
         const finalPriceNet = steelRound(rawNet);
 
         return {
-          profileType,
-          factory,
-          spec: r.spec,
-          weightPerMeter: Number(r.weightPerMeter),
+          profileType: profileTypeStr,
+          factory: factoryStr,
+          spec: toStringSafe(rowRecord.spec, ""),
+          weightPerMeter: toNumber(rowRecord.weightPerMeter),
 
           // ⭐ 存入计算后的最终价格
           priceTax: finalPriceTax,
           priceNet: finalPriceNet,
 
-          warehouseName,
-          latitude,
-          longitude,
+          warehouseName: warehouseNameValue,
+          latitude: latitudeNum,
+          longitude: longitudeNum,
         };
       });
 
@@ -138,26 +168,29 @@ export async function POST(req: Request) {
       // 为了前端回显方便，我们把原始输入值(body)存进去
       // 为了预览方便，我们也把计算结果(calculatedRows)存进去
       const snapshotPayload = {
-        ...body,
+        ...bodyRecord,
         calculatedRows,
-      };
+      } as Prisma.InputJsonValue;
 
       await tx.steelSnapshot.create({
         data: {
-          profileType,
-          factory,
-          warehouseName,
-          latitude,
-          longitude,
+          profileType: profileTypeStr,
+          factory: factoryStr,
+          warehouseName: warehouseNameValue,
+          latitude: latitudeNum,
+          longitude: longitudeNum,
           snapshotJson: snapshotPayload,
         },
       });
     });
 
     return NextResponse.json({ ok: true, message: "保存并计算成功" });
-  } catch (err: any) {
+  } catch (err) {
     console.error(err);
-    return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "服务器错误" },
+      { status: 500 }
+    );
   }
 }
 

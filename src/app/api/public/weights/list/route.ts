@@ -13,10 +13,10 @@ export async function GET() {
       ORDER BY updatedAt DESC, id DESC
       LIMIT 200
     `;
-    return NextResponse.json({ ok: true, rows: rows || [] });
-  } catch (e: any) {
+    return NextResponse.json({ ok: true, rows: Array.isArray(rows) ? rows : [] });
+  } catch (e: unknown) {
     return NextResponse.json(
-      { ok: false, msg: (e as any).message ? String(e.message) : "list failed" },
+      { ok: false, msg: e instanceof Error ? String(e.message) : "list failed" },
       { status: 500 }
     );
   }

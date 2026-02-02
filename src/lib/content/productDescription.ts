@@ -47,7 +47,7 @@ function safeOrigin(origin?: string | null) {
 // 从句库里“尽量不重复”挑 N 条
 // -----------------------------
 function pickNUnique(arr: string[], seed: number, n: number) {
-  if (!(arr as any).length) return [];
+  if (!Array.isArray(arr) || arr.length === 0) return [];
   const out: string[] = [];
   const used = new Set<number>();
 
@@ -238,7 +238,7 @@ export function buildProductDescription(input: DescInput) {
     ].join("|")
   );
 
-  const { use, process, commonUse, commonProcess } = scenarioBank(kind);
+  const { use, process, commonProcess } = scenarioBank(kind);
 
   const openers = [
     `【${name}】${spec}，现货资源优先匹配，支持按需配货与加工，报价随行情实时更新。`,

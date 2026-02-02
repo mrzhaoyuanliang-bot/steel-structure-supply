@@ -31,13 +31,13 @@ export function generateSpecs(product: CatalogItem) {
 
   // 没有 specList 就直接空（但我们会在 API 里给出明确报错）
   return rows
-    .filter((r) => (r as any).size && (r as any).thickness)
+    .filter((r) => r.size && r.thickness)
     .map((r) => {
       const size = String(r.size).trim(); // ✅ 80*40*20（型号）
       const thickness = Number(r.thickness); // ✅ 厚度（数值）
       const stripWidth = r.stripWidth == null ? null : Number(r.stripWidth); // ✅ 展开宽（数值）
 
-      const out: any = {
+      const out: Record<string, unknown> = {
         // ✅ ✅ ✅ 关键：明确提供 spec 字段（很多地方优先读 spec）
         // 这样不会兜底去拿 width=展开宽 当“型号”
         spec: size,

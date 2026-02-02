@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 
-export default function LoginDialog({ open, onClose, onSuccess }: any) {
+type LoginDialogProps = {
+  open: boolean;
+  onClose: () => void;
+  onSuccess: (user: unknown) => void;
+};
+
+export default function LoginDialog({ open, onClose, onSuccess }: LoginDialogProps) {
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);

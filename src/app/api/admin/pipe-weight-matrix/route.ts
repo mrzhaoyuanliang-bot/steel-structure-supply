@@ -4,6 +4,17 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 export const runtime = "nodejs";
 
+type WeightRow = {
+  side?: unknown;
+  thickness?: unknown;
+  weightPerMeter?: unknown;
+};
+
+const toNumber = (value: unknown, fallback = 0) => {
+  const num = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(num) ? num : fallback;
+};
+
 /* ======================================================
    POST：批量保存支重矩阵
    逻辑：
@@ -43,24 +54,24 @@ export async function POST(req: Request) {
       // Step B: 批量写入新数据
       // 注意：Prisma 的 createMany 非常快
       await tx.pipeWeightMatrix.createMany({
-        data: rows.map((r: any) => ({
+        data: (rows as WeightRow[]).map((r) => ({
           productType,
-          side: Number((r as any).side), // 确保是数字
-          thickness: Number((r as any).thickness), // 确保是数字
-          weightPerMeter: Number((r as any).weightPerMeter), // 确保是数字
+          side: toNumber(r.side),
+          thickness: toNumber(r.thickness),
+          weightPerMeter: toNumber(r.weightPerMeter),
         })),
       });
     });
 
     console.log("[WeightMatrix] 保存成功");
     return NextResponse.json({ ok: true, message: "支重保存成功" });
-  } catch (err: any) {
+  } catch (err) {
     console.error("❌ [WeightMatrix] 保存失败:", err);
     return NextResponse.json(
       {
         ok: false,
         error:
-          err instanceof Error ? (err instanceof Error ? err.message : String(err)) : "未知错误",
+          err instanceof Error ? err.message : "未知错误",
       },
       { status: 500 }
     );

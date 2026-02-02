@@ -19,7 +19,7 @@ function uniqSortNumbersAsStrings(list: unknown[]): string[] {
   return uniq;
 }
 
-function show(v: any) {
+function show(v: unknown) {
   if (v === null || v === undefined || v === "") return "-";
   return String(v);
 }
@@ -32,7 +32,7 @@ export default function PriceCalculator({ productType }: { productType: string }
   const [selectedThickness, setSelectedThickness] = useState<string>("");
 
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<Record<string, unknown> | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   // ✅ 防止旧请求覆盖新请求
@@ -67,7 +67,7 @@ export default function PriceCalculator({ productType }: { productType: string }
         if (!alive) return;
         if (rid !== specsReqId.current) return;
         setSpecs([]);
-        setErr((e as any)?.message || "加载规格失败");
+        setErr(e instanceof Error ? e.message : "加载规格失败");
       }
     }
 
@@ -101,7 +101,7 @@ export default function PriceCalculator({ productType }: { productType: string }
         if (!alive) return;
         if (rid !== thickReqId.current) return;
         setThicknesses([]);
-        setErr((e as any)?.message || "加载厚度失败");
+        setErr(e instanceof Error ? e.message : "加载厚度失败");
       }
     }
 
@@ -127,12 +127,16 @@ export default function PriceCalculator({ productType }: { productType: string }
 
     try {
       const thickNum = Number(selectedThickness);
-      const res = await calculatePrice(productType, selectedSpec, thickNum);
+      const res = (await calculatePrice(
+        productType,
+        selectedSpec,
+        thickNum
+      )) as Record<string, unknown>;
       setResult(res);
 
-      if (!res?.ok) setErr(res?.error || "暂无报价");
+      if (!res?.ok) setErr(typeof res?.error === "string" ? res.error : "暂无报价");
     } catch (e: unknown) {
-      setErr((e as any)?.message || "计算失败");
+      setErr(e instanceof Error ? e.message : "计算失败");
     } finally {
       setLoading(false);
     }
@@ -200,12 +204,18 @@ export default function PriceCalculator({ productType }: { productType: string }
         <div className="mt-4 rounded-xl bg-gray-50 border border-gray-200 p-3 text-sm">
           <div className="font-semibold mb-2">推荐报价</div>
           <div className="grid grid-cols-2 gap-2 text-xs text-gray-700">
-            <div>含税价：{show(result.data.priceTax)}</div>
-            <div>支重(kg/m)：{show(result.data.weightPerMeter)}</div>
-            <div>每支价：{show(result.data.pricePerPiece)}</div>
-            <div>库存：{show(result.data.inventory)}</div>
-            <div>仓库：{show(result.data.warehouseName)}</div>
-            <div>距离：{show(result.data.distance)} km</div>
+            <div>
+              含税价：{show((result.data as Record<string, unknown>).priceTax)}
+            </div>
+            <div>
+              支重(kg/m)：{show((result.data as Record<string, unknown>).weightPerMeter)}
+            </div>
+            <div>
+              每支价：{show((result.data as Record<string, unknown>).pricePerPiece)}
+            </div>
+            <div>库存：{show((result.data as Record<string, unknown>).inventory)}</div>
+            <div>仓库：{show((result.data as Record<string, unknown>).warehouseName)}</div>
+            <div>距离：{show((result.data as Record<string, unknown>).distance)} km</div>
           </div>
         </div>
       )}

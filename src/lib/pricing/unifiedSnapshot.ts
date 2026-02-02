@@ -84,29 +84,36 @@ export type PickRowsOptions = {
   dropInvalidPrice?: boolean;
 };
 
-function toStr(v: any): string {
+type AnyRecord = Record<string, unknown>;
+
+const asRecord = (v: unknown): AnyRecord => (v && typeof v === "object" ? (v as AnyRecord) : {});
+
+function toStr(v: unknown): string {
   return String(v ?? "").trim();
 }
-function toNum(v: any): number | null {
+function toNum(v: unknown): number | null {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
-function toISO(d: any): string {
-  const dt = d instanceof Date ? d : new Date(d);
+function toISO(d: unknown): string {
+  const dt =
+    d instanceof Date
+      ? d
+      : new Date(typeof d === "string" || typeof d === "number" ? d : String(d ?? ""));
   return Number.isFinite(dt.getTime()) ? dt.toISOString() : new Date().toISOString();
 }
 function normSep(s: string) {
   return toStr(s).replace(/[×xX]/g, "*").replace(/\s+/g, "");
 }
-function normUpper(s: any) {
+function normUpper(s: unknown) {
   const v = toStr(s);
   return v ? v.toUpperCase() : "";
 }
-function normLower(s: any) {
+function normLower(s: unknown) {
   const v = toStr(s);
   return v ? v.toLowerCase() : "";
 }
-function normWarehouseKey(v: any) {
+function normWarehouseKey(v: unknown) {
   // ✅ 仓库用于“展示列表去重”的维度：尽量稳定
   const s = toStr(v);
   if (!s) return "UNKNOWN";
@@ -118,7 +125,7 @@ function normWarehouseKey(v: any) {
       .replace(/[-_]/g, "")
   );
 }
-function normSourceKey(v: any) {
+function normSourceKey(v: unknown) {
   // ✅ 来源用于“展示列表去重”的维度：尽量稳定
   const s = toStr(v);
   if (!s) return "UNKNOWN";
@@ -304,7 +311,7 @@ function parseSteelSpecAndWeight(specRaw: string): { spec: string; weight: numbe
 /**
  * ✅ 兼容旧 snapshotReader：导出 normalizeNumericTokens
  */
-export function normalizeNumericTokens(input: any): number[] {
+export function normalizeNumericTokens(input: unknown): number[] {
   const s = String(input ?? "").trim();
   if (!s) return [];
 
@@ -318,33 +325,36 @@ export function normalizeNumericTokens(input: any): number[] {
 /**
  * 兼容 specJson / snapshotJson 可能的 rows/data/array 结构
  */
-function pickRows(input: any): unknown[] {
+function pickRows(input: unknown): unknown[] {
   if (!input) return [];
   if (Array.isArray(input)) return input;
-  if (Array.isArray((input as any).calculatedRows)) return input.calculatedRows; // ✅ 优先
-  if (Array.isArray((input as any).rows)) return input.rows;
-  if (Array.isArray((input as any).data)) return input.data;
+  const row = asRecord(input);
+  if (Array.isArray(row["calculatedRows"])) return row["calculatedRows"]; // ✅ 优先
+  if (Array.isArray(row["rows"])) return row["rows"];
+  if (Array.isArray(row["data"])) return row["data"];
   return [];
 }
 
 /** Base 矩阵：把 width/thickness 拼成 spec（仅作为兜底） */
-function buildSpecFromWidthThickness(row: any): string | null {
-  const w = toNum((row as any).width);
-  const t = toNum((row as any).thickness);
+function buildSpecFromWidthThickness(row: unknown): string | null {
+  const r = asRecord(row);
+  const w = toNum(r["width"]);
+  const t = toNum(r["thickness"]);
   if (w && t && w > 0 && t > 0) return `${w}*${t}`;
   return null;
 }
 
 /** 统一提取“含税价”字段名 */
-function pickPriceTax(row: any): number | null {
+function pickPriceTax(row: unknown): number | null {
+  const r = asRecord(row);
   const candidates = [
-    (row as any).priceTax,
-    (row as any).price_tax,
-    (row as any).priceTaxIncluded,
-    (row as any).costTaxIncluded,
-    (row as any).taxPrice,
-    (row as any).price,
-    (row as any).price_with_tax,
+    r["priceTax"],
+    r["price_tax"],
+    r["priceTaxIncluded"],
+    r["costTaxIncluded"],
+    r["taxPrice"],
+    r["price"],
+    r["price_with_tax"],
   ];
   for (const v of candidates) {
     const n = toNum(v);
@@ -354,13 +364,14 @@ function pickPriceTax(row: any): number | null {
 }
 
 /** 统一提取“不含税价”字段名 */
-function pickPriceNet(row: any): number | null {
+function pickPriceNet(row: unknown): number | null {
+  const r = asRecord(row);
   const candidates = [
-    (row as any).priceNet,
-    (row as any).price_no_tax,
-    (row as any).priceNoTax,
-    (row as any).costNet,
-    (row as any).price_without_tax,
+    r["priceNet"],
+    r["price_no_tax"],
+    r["priceNoTax"],
+    r["costNet"],
+    r["price_without_tax"],
   ];
   for (const v of candidates) {
     const n = toNum(v);
@@ -370,14 +381,15 @@ function pickPriceNet(row: any): number | null {
 }
 
 /** ✅ 统一提取“米重 kg/m” */
-function pickWeightPerMeter(row: any): number | null {
+function pickWeightPerMeter(row: unknown): number | null {
+  const r = asRecord(row);
   const candidates = [
-    (row as any).weightPerMeter,
-    (row as any).weight_per_meter,
-    (row as any).meterWeight,
-    (row as any).kgPerMeter,
-    (row as any).kg_per_meter,
-    (row as any).weight, // ✅ Base 矩阵里你现在用 weight 表示米重（kg/m）
+    r["weightPerMeter"],
+    r["weight_per_meter"],
+    r["meterWeight"],
+    r["kgPerMeter"],
+    r["kg_per_meter"],
+    r["weight"], // ✅ Base 矩阵里你现在用 weight 表示米重（kg/m）
   ];
   for (const v of candidates) {
     const n = toNum(v);
@@ -387,12 +399,13 @@ function pickWeightPerMeter(row: any): number | null {
 }
 
 /** ✅ 统一提取“支重 kg/支” */
-function pickWeightPerPiece(row: any): number | null {
+function pickWeightPerPiece(row: unknown): number | null {
+  const r = asRecord(row);
   const candidates = [
-    (row as any).weightPerPiece,
-    (row as any).weight_per_piece,
-    (row as any).pieceWeight,
-    (row as any).piece_weight,
+    r["weightPerPiece"],
+    r["weight_per_piece"],
+    r["pieceWeight"],
+    r["piece_weight"],
   ];
   for (const v of candidates) {
     const n = toNum(v);
@@ -402,13 +415,14 @@ function pickWeightPerPiece(row: any): number | null {
 }
 
 /** ✅ 统一提取“支长（米）” */
-function pickPieceLengthM(row: any): number | null {
+function pickPieceLengthM(row: unknown): number | null {
+  const r = asRecord(row);
   const candidates = [
-    (row as any).pieceLengthM,
-    (row as any).piece_length_m,
-    (row as any).lengthM,
-    (row as any).length_m,
-    (row as any).pieceLength,
+    r["pieceLengthM"],
+    r["piece_length_m"],
+    r["lengthM"],
+    r["length_m"],
+    r["pieceLength"],
   ];
   for (const v of candidates) {
     const n = toNum(v);
@@ -418,12 +432,13 @@ function pickPieceLengthM(row: any): number | null {
 }
 
 /** ✅ 统一提取 inventory */
-function pickInventory(row: any): string | null {
+function pickInventory(row: unknown): string | null {
+  const r = asRecord(row);
   const candidates = [
-    (row as any).inventory,
-    (row as any).stock,
-    (row as any).hasStock,
-    (row as any).available,
+    r["inventory"],
+    r["stock"],
+    r["hasStock"],
+    r["available"],
   ];
   for (const v of candidates) {
     const s = toStr(v);
@@ -433,8 +448,9 @@ function pickInventory(row: any): string | null {
 }
 
 /** ✅ 统一提取 remark */
-function pickRemark(row: any): string | null {
-  const candidates = [(row as any).remark, (row as any).note, (row as any).memo];
+function pickRemark(row: unknown): string | null {
+  const r = asRecord(row);
+  const candidates = [r["remark"], r["note"], r["memo"]];
   for (const v of candidates) {
     const s = toStr(v);
     if (s) return s;
@@ -443,11 +459,13 @@ function pickRemark(row: any): string | null {
 }
 
 /** ✅ 统一提取 lat/lng：row 优先，其次表头 */
-function pickLat(row: unknown, fallback: any): number | null {
-  return toNum((row as any).latitude) ?? toNum((row as any).lat) ?? toNum(fallback);
+function pickLat(row: unknown, fallback: unknown): number | null {
+  const r = asRecord(row);
+  return toNum(r["latitude"]) ?? toNum(r["lat"]) ?? toNum(fallback);
 }
-function pickLng(row: unknown, fallback: any): number | null {
-  return toNum((row as any).longitude) ?? toNum((row as any).lng) ?? toNum(fallback);
+function pickLng(row: unknown, fallback: unknown): number | null {
+  const r = asRecord(row);
+  return toNum(r["longitude"]) ?? toNum(r["lng"]) ?? toNum(fallback);
 }
 
 /** ✅ 兼容旧逻辑：weight（单字段）尽量给个“最有意义”的值 */
@@ -464,7 +482,7 @@ function pickWeightCompat(
   const wm = pickWeightPerMeter(row);
   if (wm != null) return wm;
 
-  const candidates = [(row as any).weight];
+  const candidates = [asRecord(row)["weight"]];
   for (const v of candidates) {
     const n = toNum(v);
     if (n != null && n > 0) return n;
@@ -735,30 +753,32 @@ export function normalizeBaseMatrixRows(
 ): UnifiedQuoteRow[] {
   const dropInvalidPrice = opt.dropInvalidPrice !== false;
 
-  const rows = pickRows((baseRow as any).specJson);
+  const base = asRecord(baseRow);
+  const rows = pickRows(base["specJson"]);
 
-  const factory = toStr((baseRow as any).factory) || null;
-  const warehouseName = toStr((baseRow as any).warehouseName) || null;
-  const updatedAt = toISO((baseRow as any).updatedAt);
+  const factory = toStr(base["factory"]) || null;
+  const warehouseName = toStr(base["warehouseName"]) || null;
+  const updatedAt = toISO(base["updatedAt"]);
 
   // ✅ 来源字段（Base）
-  const sourceType = toStr((baseRow as any).sourceType) || (factory ? "FACTORY" : null);
-  const sourceName = toStr((baseRow as any).sourceName) || factory || null;
+  const sourceType = toStr(base["sourceType"]) || (factory ? "FACTORY" : null);
+  const sourceName = toStr(base["sourceName"]) || factory || null;
   const sourceKey =
-    toStr((baseRow as any).sourceKey) || (sourceName ? `FACTORY:${sourceName}` : null);
+    toStr(base["sourceKey"]) || (sourceName ? `FACTORY:${sourceName}` : null);
 
   const out: UnifiedQuoteRow[] = [];
   for (const r of rows) {
+    const row = asRecord(r);
     const strategy = getParseStrategy(productType);
 
     // 1) 展示规格（优先 r.spec）
     const displaySpec = toStr(
-      (r as any).spec ||
-        (r as any).model ||
-        (r as any).specification ||
-        (r as any).name ||
-        (r as any).size ||
-        (r as any).specRaw ||
+      row["spec"] ||
+        row["model"] ||
+        row["specification"] ||
+        row["name"] ||
+        row["size"] ||
+        row["specRaw"] ||
         buildSpecFromWidthThickness(r) ||
         "标准规格"
     )
@@ -770,25 +790,25 @@ export function normalizeBaseMatrixRows(
 
     if (strategy === "MODEL_THICKNESS") {
       const model = toStr(
-        (r as any).model ||
-          (r as any).spec ||
-          (r as any).specification ||
-          (r as any).specRaw ||
-          (r as any).name ||
-          (r as any).size ||
+        row["model"] ||
+          row["spec"] ||
+          row["specification"] ||
+          row["specRaw"] ||
+          row["name"] ||
+          row["size"] ||
           ""
       );
-      const t = toStr((r as any).thickness || (r as any).thk || (r as any).t || "");
+      const t = toStr(row["thickness"] || row["thk"] || row["t"] || "");
       parseSource = model && t ? `${model}*${t}` : model;
     } else {
       parseSource = toStr(
-        (r as any).specFull ||
-          (r as any).stripSpec ||
-          (r as any).specRaw ||
+        row["specFull"] ||
+          row["stripSpec"] ||
+          row["specRaw"] ||
           buildSpecFromWidthThickness(r) ||
-          (r as any).spec ||
-          (r as any).model ||
-          (r as any).name ||
+          row["spec"] ||
+          row["model"] ||
+          row["name"] ||
           ""
       );
     }
@@ -796,24 +816,24 @@ export function normalizeBaseMatrixRows(
     const parsed = parseByStrategy(productType, parseSource || displaySpec);
 
     // 3) thickness：优先 row.thickness
-    const tRowNum = toNum((r as any).thickness);
+    const tRowNum = toNum(row["thickness"]);
     const thickness =
       tRowNum != null
         ? String(tRowNum)
-        : ((toStr((r as any).thickness) || null) ?? parsed.thickness ?? null);
+        : ((toStr(row["thickness"]) || null) ?? parsed.thickness ?? null);
 
     // 4) width：优先 row.width（数值）
-    let width = toNum((r as any).width);
+    let width = toNum(row["width"]);
     if (width == null) width = parsed.width;
 
-    const material = toStr((r as any).material) || null;
+    const material = toStr(row["material"]) || null;
 
     const priceTax = pickPriceTax(r);
     const priceNet = pickPriceNet(r);
     if (dropInvalidPrice && (priceTax == null || priceTax <= 0)) continue;
 
-    const lat = pickLat(r, (baseRow as any).latitude);
-    const lng = pickLng(r, (baseRow as any).longitude);
+    const lat = pickLat(r, base["latitude"]);
+    const lng = pickLng(r, base["longitude"]);
 
     const weightPerMeter = pickWeightPerMeter(r);
     const weightPerPiece = pickWeightPerPiece(r);
@@ -890,11 +910,12 @@ export function normalizePipeSnapshotRows(
 ): UnifiedQuoteRow[] {
   const dropInvalidPrice = opt.dropInvalidPrice !== false;
 
-  const rows = pickRows((snap as any).snapshotJson);
+  const snapRow = asRecord(snap);
+  const rows = pickRows(snapRow["snapshotJson"]);
 
-  const factory = toStr((snap as any).factory) || null;
-  const warehouseName = toStr((snap as any).warehouseName) || null;
-  const updatedAt = toISO((snap as any).createdAt);
+  const factory = toStr(snapRow["factory"]) || null;
+  const warehouseName = toStr(snapRow["warehouseName"]) || null;
+  const updatedAt = toISO(snapRow["createdAt"]);
 
   // ✅ 最小改法：Pipe/Steel 暂无供应商表，先用 factory 作为来源
   const sourceType = factory ? "FACTORY" : null;
@@ -903,11 +924,12 @@ export function normalizePipeSnapshotRows(
 
   const out: UnifiedQuoteRow[] = [];
   for (const r of rows) {
+    const row = asRecord(r);
     const rawSpec =
-      toStr((r as any).specRaw) ||
-      toStr((r as any).spec) ||
-      ((r as any).side != null && (r as any).thickness != null
-        ? `${toStr((r as any).side)}*${toStr((r as any).thickness)}`
+      toStr(row["specRaw"]) ||
+      toStr(row["spec"]) ||
+      (row["side"] != null && row["thickness"] != null
+        ? `${toStr(row["side"])}*${toStr(row["thickness"])}`
         : "") ||
       "标准规格";
 
@@ -915,20 +937,20 @@ export function normalizePipeSnapshotRows(
 
     const thickness =
       parsed.thickness ??
-      (toNum((r as any).thickness) != null ? String(toNum((r as any).thickness)) : null);
+      (toNum(row["thickness"]) != null ? String(toNum(row["thickness"])) : null);
 
-    let width: number | null = toNum((r as any).width);
-    if (width == null) width = toNum((r as any).side);
+    let width: number | null = toNum(row["width"]);
+    if (width == null) width = toNum(row["side"]);
     if (width == null) width = parsed.width;
 
-    const material = toStr((r as any).material) || null;
+    const material = toStr(row["material"]) || null;
 
     const priceTax = pickPriceTax(r);
     const priceNet = pickPriceNet(r);
     if (dropInvalidPrice && (priceTax == null || priceTax <= 0)) continue;
 
-    const lat = pickLat(r, (snap as any).latitude);
-    const lng = pickLng(r, (snap as any).longitude);
+    const lat = pickLat(r, snapRow["latitude"]);
+    const lng = pickLng(r, snapRow["longitude"]);
 
     const weightPerMeter = pickWeightPerMeter(r);
     const weightPerPiece = pickWeightPerPiece(r);
@@ -1003,11 +1025,12 @@ export function normalizeSteelSnapshotRows(
 ): UnifiedQuoteRow[] {
   const dropInvalidPrice = opt.dropInvalidPrice !== false;
 
-  const rows = pickRows((snap as any).snapshotJson);
+  const snapRow = asRecord(snap);
+  const rows = pickRows(snapRow["snapshotJson"]);
 
-  const factory = toStr((snap as any).factory) || null;
-  const warehouseName = toStr((snap as any).warehouseName) || null;
-  const updatedAt = toISO((snap as any).createdAt);
+  const factory = toStr(snapRow["factory"]) || null;
+  const warehouseName = toStr(snapRow["warehouseName"]) || null;
+  const updatedAt = toISO(snapRow["createdAt"]);
 
   // ✅ 最小改法：Pipe/Steel 暂无供应商表，先用 factory 作为来源
   const sourceType = factory ? "FACTORY" : null;
@@ -1016,7 +1039,8 @@ export function normalizeSteelSnapshotRows(
 
   const out: UnifiedQuoteRow[] = [];
   for (const r of rows) {
-    const rawSpec = toStr((r as any).spec || (r as any).specRaw) || "标准规格";
+    const row = asRecord(r);
+    const rawSpec = toStr(row["spec"] || row["specRaw"]) || "标准规格";
     const strategy = getParseStrategy(productType);
 
     let spec = "标准规格";
@@ -1034,14 +1058,14 @@ export function normalizeSteelSnapshotRows(
       thickness = parsed.thickness;
     }
 
-    const material = toStr((r as any).material) || null;
+    const material = toStr(row["material"]) || null;
 
     const priceTax = pickPriceTax(r);
     const priceNet = pickPriceNet(r);
     if (dropInvalidPrice && (priceTax == null || priceTax <= 0)) continue;
 
-    const lat = pickLat(r, (snap as any).latitude);
-    const lng = pickLng(r, (snap as any).longitude);
+    const lat = pickLat(r, snapRow["latitude"]);
+    const lng = pickLng(r, snapRow["longitude"]);
 
     const weightPerMeter = pickWeightPerMeter(r);
     const weightPerPiece = pickWeightPerPiece(r);
@@ -1104,7 +1128,7 @@ export function normalizeSteelSnapshotRows(
 export function uniqByKey(rows: UnifiedQuoteRow[], take?: number): UnifiedQuoteRow[] {
   const m = new Map<string, UnifiedQuoteRow>();
   for (const r of rows) {
-    let dedupKey = String((r as any).key || "").trim();
+    let dedupKey = String(r.key || "").trim();
     try {
       const meta = splitUnifiedKey(dedupKey);
       dedupKey = buildRowKey({
@@ -1160,9 +1184,9 @@ export function uniqByKeyWithWarehouseAndSource(
       warehouseName: r.warehouseName ?? null,
       factory: r.factory ?? null,
 
-      sourceType: (r as any).sourceType ?? null,
-      sourceKey: (r as any).sourceKey ?? null,
-      sourceName: (r as any).sourceName ?? null,
+      sourceType: r.sourceType ?? null,
+      sourceKey: r.sourceKey ?? null,
+      sourceName: r.sourceName ?? null,
     });
     if (!m.has(dedupKey)) m.set(dedupKey, r);
   }

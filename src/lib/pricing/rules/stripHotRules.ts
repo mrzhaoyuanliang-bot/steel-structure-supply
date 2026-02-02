@@ -1,14 +1,25 @@
 //src/lib/pricing/rules/stripHotRules.ts
-import { PriceRuleRow } from "../priceRuleTypes";
+type LooseRecord = Record<string, unknown>;
 
-export default function stripHotRules(spec: unknown, rules: any[]) {
+type RuleRow = {
+  id?: number | string | null;
+  ruleType?: string | null;
+  condition?: string | null;
+  adjustValue?: number | null;
+};
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
+export default function stripHotRules(spec: unknown, rules: RuleRow[]) {
   let total = 0;
   const hits: unknown[] = [];
 
+  const specRecord = asRecord(spec) || {};
   // ✅ thickness/width 兜底：优先 toNum，其次提取字符串内数字
-  const t = toNum((spec as any).thickness) ?? extractFirstNumber((spec as any).thickness);
-  const w = toNum((spec as any).width) ?? extractFirstNumber((spec as any).width);
-  const m = normText((spec as any).material).toUpperCase();
+  const t = toNum(specRecord.thickness) ?? extractFirstNumber(specRecord.thickness);
+  const w = toNum(specRecord.width) ?? extractFirstNumber(specRecord.width);
+  const m = normText(specRecord.material).toUpperCase();
 
   // ✅ 可控 debug（需要时你再开）
   const DEBUG = process.env.PRICE_RULE_DEBUG === "1";
@@ -17,9 +28,12 @@ export default function stripHotRules(spec: unknown, rules: any[]) {
     console.log("[stripHotRules] spec:", { t, w, m, raw: spec });
   }
 
-  for (const r of rules || []) {
-    const ruleType = normText((r as any).ruleType);
-    const condRaw = normText((r as any).condition);
+  const ruleList = Array.isArray(rules) ? rules : [];
+
+  for (const r of ruleList) {
+    const ruleType = normText(r?.ruleType);
+    const condRaw = normText(r?.condition);
+    const adjustValue = Number(r?.adjustValue || 0);
 
     /* -----------------------
      * 厚度加价规则
@@ -28,12 +42,12 @@ export default function stripHotRules(spec: unknown, rules: any[]) {
      * ----------------------- */
     if (ruleType === "thickness") {
       if (t !== null && matchNumberCondition(t, condRaw)) {
-        total += Number((r as any).adjustValue || 0);
+        total += adjustValue;
         hits.push({
-          id: (r as any).id,
+          id: r?.id,
           ruleType: "thickness",
           condition: condRaw,
-          adjustValue: Number((r as any).adjustValue || 0),
+          adjustValue,
         });
       }
     }
@@ -45,12 +59,12 @@ export default function stripHotRules(spec: unknown, rules: any[]) {
      * ----------------------- */
     if (ruleType === "width") {
       if (w !== null && matchNumberCondition(w, condRaw)) {
-        total += Number((r as any).adjustValue || 0);
+        total += adjustValue;
         hits.push({
-          id: (r as any).id,
+          id: r?.id,
           ruleType: "width",
           condition: condRaw,
-          adjustValue: Number((r as any).adjustValue || 0),
+          adjustValue,
         });
       }
       continue;
@@ -62,12 +76,12 @@ export default function stripHotRules(spec: unknown, rules: any[]) {
      * ----------------------- */
     if (ruleType === "material") {
       if (m && m === condRaw.toUpperCase()) {
-        total += Number((r as any).adjustValue || 0);
+        total += adjustValue;
         hits.push({
-          id: (r as any).id,
+          id: r?.id,
           ruleType: "material",
           condition: condRaw,
-          adjustValue: Number((r as any).adjustValue || 0),
+          adjustValue,
         });
       }
       continue;
@@ -79,12 +93,12 @@ export default function stripHotRules(spec: unknown, rules: any[]) {
      * ----------------------- */
     if (ruleType === "custom") {
       if (matchCustomExpression({ t, w, m }, condRaw)) {
-        total += Number((r as any).adjustValue || 0);
+        total += adjustValue;
         hits.push({
-          id: (r as any).id,
+          id: r?.id,
           ruleType: "custom",
           condition: condRaw,
-          adjustValue: Number((r as any).adjustValue || 0),
+          adjustValue,
         });
       }
       continue;
@@ -97,7 +111,7 @@ export default function stripHotRules(spec: unknown, rules: any[]) {
 /* -----------------------------------------------------------
    工具函数：归一化文本（去空格、×转*）
  ----------------------------------------------------------- */
-function normText(v: any) {
+function normText(v: unknown) {
   return String(v ?? "")
     .trim()
     .replace(/[×✕✖]/g, "*");
@@ -107,7 +121,7 @@ function normText(v: any) {
    工具函数：提取首个数字
    用途："50*50" -> 50
  ----------------------------------------------------------- */
-function extractFirstNumber(s: any) {
+function extractFirstNumber(s: unknown) {
   const match = String(s ?? "").match(/\d+/);
   return match ? Number(match[0]) : null;
 }
@@ -115,7 +129,7 @@ function extractFirstNumber(s: any) {
 /* -----------------------------------------------------------
    工具函数：安全转数字（失败兜底为 null）
  ----------------------------------------------------------- */
-function toNum(v: any) {
+function toNum(v: unknown) {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }

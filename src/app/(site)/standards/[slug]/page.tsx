@@ -13,11 +13,11 @@ type Props = {
   params: Promise<{ slug: string }>;
 };
 
-function safeText(v: any) {
+function safeText(v: unknown) {
   return String(v ?? "").trim();
 }
 
-function clampText(v: any, n: number) {
+function clampText(v: unknown, n: number) {
   const s = safeText(v);
   if (!s) return "";
   return s.length > n ? s.slice(0, n - 1) + "…" : s;

@@ -23,10 +23,10 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json({ ok: true, data: rows });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("❌ 获取新闻失败:", err);
     return NextResponse.json(
-      { ok: false, msg: (err as Error)?.message || "获取新闻失败" },
+      { ok: false, msg: err instanceof Error ? err.message : "获取新闻失败" },
       { status: 500 }
     );
   }

@@ -54,6 +54,9 @@ function inListOf(productTypes: string[]) {
   return productTypes.map((x) => `'${x}'`).join(",");
 }
 
+const toStringSafe = (value: unknown, fallback = "") =>
+  typeof value === "string" ? value : value == null ? fallback : String(value);
+
 export async function POST(req: NextRequest) {
   try {
     // ===== 0) 权限校验（上线必须做）=====
@@ -98,9 +101,10 @@ export async function POST(req: NextRequest) {
       basePrice: unknown;
       sourceKey: string;
       sourceName: string;
+      factory?: unknown;
     }>;
 
-    if (!(baseRows as any).length) {
+    if (!baseRows.length) {
       return NextResponse.json({
         ok: true,
         day: dayStr,
@@ -132,10 +136,10 @@ export async function POST(req: NextRequest) {
     await prisma.$transaction(async (tx) => {
       for (const r of baseRows) {
         const baseRow: BasePriceRowWithSource = r as BasePriceRowWithSource;
-        const pt = String(baseRow.productType || "");
-        const wh = String(baseRow.warehouseName || "");
+        const pt = toStringSafe(baseRow.productType);
+        const wh = toStringSafe(baseRow.warehouseName);
         const price = Number(baseRow.basePrice);
-        const factory = String(baseRow.factory);
+        const factory = toStringSafe(baseRow.factory);
 
         const res = await tx.$executeRawUnsafe(
           `
@@ -174,10 +178,10 @@ export async function POST(req: NextRequest) {
       affected,
       msg: "日终快照写入完成",
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error("snapshot-daily POST error:", err);
     return NextResponse.json(
-      { ok: false, error: (err as Error)?.message || "服务器错误" },
+      { ok: false, error: err instanceof Error ? err.message : "服务器错误" },
       { status: 500 }
     );
   }

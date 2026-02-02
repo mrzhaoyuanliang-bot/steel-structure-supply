@@ -9,11 +9,11 @@ export const dynamic = "force-dynamic";
 /** ✅ 站点基准（canonical/og/json-ld 都用它） */
 const SITE_URL = "https://gangxintong.com";
 
-function safeText(v: any) {
+function safeText(v: unknown) {
   return String(v ?? "").trim();
 }
 
-function clampText(v: any, n: number) {
+function clampText(v: unknown, n: number) {
   const s = safeText(v);
   if (!s) return "";
   return s.length > n ? s.slice(0, n - 1) + "…" : s;

@@ -4,20 +4,24 @@ import { normalizeBaseMatrixRows } from "@/lib/pricing/unifiedSnapshot";
 import { Prisma } from "@prisma/client";
 import { getParseStrategy } from "@/lib/productCatalog";
 
-function toStr(v: any) {
+type AnyRecord = Record<string, unknown>;
+
+const asRecord = (v: unknown): AnyRecord => (v && typeof v === "object" ? (v as AnyRecord) : {});
+
+function toStr(v: unknown) {
   return String(v ?? "").trim();
 }
 
-function normSpec(s: any) {
+function normSpec(s: unknown) {
   return toStr(s).replace(/[×xX]/g, "*").replace(/\s+/g, "");
 }
 
-function toNum(v: any): number | null {
+function toNum(v: unknown): number | null {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
 
-function toDecimalOrNull(v: any): Prisma.Decimal | null {
+function toDecimalOrNull(v: unknown): Prisma.Decimal | null {
   const n = toNum(v);
   if (n == null) return null;
   return new Prisma.Decimal(n);
@@ -56,13 +60,14 @@ function chunk<T>(arr: T[], size: number) {
  * - WT：width*thickness
  * - MODEL_THICKNESS：spec(model)*thickness
  */
-function buildSpecFullFromUnified(productType: string, u: any): string {
+function buildSpecFullFromUnified(productType: string, u: unknown): string {
   const strategy = getParseStrategy(productType);
 
-  const spec = normSpec((u as any).spec);
-  const thickness = toStr((u as any).thickness ?? "");
+  const row = asRecord(u);
+  const spec = normSpec(row["spec"]);
+  const thickness = toStr(row["thickness"] ?? "");
 
-  const width = toNum((u as any).width);
+  const width = toNum(row["width"]);
 
   if (strategy === "MODEL_THICKNESS") {
     // model(spec)*thickness
@@ -98,8 +103,8 @@ export async function syncSpecIndexFromBasePrice(
   const productType = toStr(base.productType);
   if (!productType) return { upserts: 0, deletes: 0 };
 
-  const batchSize = Math.max(50, Math.min(500, Number((opts as any).batchSize ?? 200)));
-  const pruneMissing = Boolean((opts as any).pruneMissing);
+  const batchSize = Math.max(50, Math.min(500, Number(opts?.batchSize ?? 200)));
+  const pruneMissing = Boolean(opts?.pruneMissing);
 
   // ✅ 用统一解析器（spec 索引不依赖价格）
   const unifiedRows =
@@ -112,10 +117,10 @@ export async function syncSpecIndexFromBasePrice(
       productType: string;
       specFull: string;
       spec: string;
-      width: any;
-      thickness: any;
+      width: Prisma.Decimal | null;
+      thickness: Prisma.Decimal | null;
       material: string | null;
-      weight: any;
+      weight: Prisma.Decimal | null;
       unit: string;
       rowKey: string;
       searchKey: string;
@@ -124,11 +129,12 @@ export async function syncSpecIndexFromBasePrice(
   >();
 
   for (const u of unifiedRows as unknown[]) {
-    const spec = normSpec((u as any).spec);
+    const row = asRecord(u);
+    const spec = normSpec(row["spec"]);
     if (!spec) continue;
 
-    const thickness = (u as any).thickness != null ? toStr((u as any).thickness) : null;
-    const material = (u as any).material != null ? toStr((u as any).material) : null;
+    const thickness = row["thickness"] != null ? toStr(row["thickness"]) : null;
+    const material = row["material"] != null ? toStr(row["material"]) : null;
 
     const rowKey = buildRowKeyForSpecIndex({
       productType,
@@ -149,9 +155,9 @@ export async function syncSpecIndexFromBasePrice(
     ]);
 
     // width/thickness/weight：落库为 Decimal
-    const widthDec = toDecimalOrNull((u as any).width);
+    const widthDec = toDecimalOrNull(row["width"]);
     const thicknessDec = toDecimalOrNull(thickness);
-    const weightDec = toDecimalOrNull((u as any).weight ?? (u as any).weightPerMeter ?? null);
+    const weightDec = toDecimalOrNull(row["weight"] ?? row["weightPerMeter"] ?? null);
 
     const now = new Date();
 
@@ -230,15 +236,13 @@ export async function syncSpecIndexFromBasePrice(
       });
 
       const keep = new Set(keepKeys);
-      const toDelete = (existing || [])
-        .map((x: any) => x.rowKey)
-        .filter((k: string) => !keep.has(k));
+      const toDelete = (existing || []).map((x) => x.rowKey).filter((k) => !keep.has(k));
 
       for (const delPart of chunk(toDelete, 500)) {
         const res = await tx.specIndex.deleteMany({
           where: { productType, rowKey: { in: delPart } },
         });
-        deletes += Number((res as any).count || 0);
+        deletes += Number(res.count || 0);
       }
     }
   });

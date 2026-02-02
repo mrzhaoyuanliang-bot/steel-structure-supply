@@ -7,16 +7,21 @@ export const dynamic = "force-dynamic";
 
 const prisma = new PrismaClient();
 
-function toStr(v: any) {
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
+function toStr(v: unknown) {
   return (v || "").toString().trim();
 }
-function normSpecSep(s: any) {
+function normSpecSep(s: unknown) {
   return String(s || "")
     .trim()
     .replace(/[×xX]/g, "*")
     .replace(/\s+/g, "");
 }
-function toNumStr(v: any): string | null {
+function toNumStr(v: unknown): string | null {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? String(n) : null;
 }
@@ -47,7 +52,8 @@ function splitWidthThickness(specRaw: string) {
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
-    const productType = toStr(body.productType);
+    const bodyRecord = asRecord(body) || {};
+    const productType = toStr(bodyRecord.productType);
     if (!productType) {
       return NextResponse.json({ ok: false, error: "productType required" }, { status: 400 });
     }
@@ -69,18 +75,19 @@ export async function POST(req: Request) {
     const materialSet = new Set<string>();
 
     for (const r of rows) {
-      const sj = (r as any).specJson as unknown;
+      const rowRecord = asRecord(r) || {};
+      const sj = rowRecord.specJson as unknown;
 
       const candidates: unknown[] = [];
       if (Array.isArray(sj)) candidates.push(...sj);
       else if (sj && typeof sj === "object") candidates.push(sj);
 
       for (const c of candidates) {
+        const cRecord = asRecord(c) || {};
         // ✅ 优先用你矩阵里稳定字段：width/thickness/material
         const widthKeyDirect =
-          toNumStr((c as any).width || (c as any).stripWidth || null) ||
-          toStr((c as any).spec || "");
-        const thicknessDirect = toNumStr((c as any).thickness || null);
+          toNumStr(cRecord.width || cRecord.stripWidth || null) || toStr(cRecord.spec || "");
+        const thicknessDirect = toNumStr(cRecord.thickness || null);
 
         let widthKey: string | null = null;
         let thickness: string | null = null;
@@ -90,9 +97,9 @@ export async function POST(req: Request) {
           thickness = thicknessDirect;
         } else {
           // ✅ 兜底：如果有人把 specFull 写成 "355*2.5"
-          const specFull = toStr((c as any).specFull || "");
+          const specFull = toStr(cRecord.specFull || "");
           const specRaw = toStr(
-            (c as any).spec || (c as any).specification || (c as any).model || ""
+            cRecord.spec || cRecord.specification || cRecord.model || ""
           );
           const candidate = specFull || specRaw;
           if (candidate && candidate.includes("*")) {
@@ -107,7 +114,7 @@ export async function POST(req: Request) {
         if (!map.has(widthKey)) map.set(widthKey, new Set());
         map.get(widthKey)!.add(thickness);
 
-        const mat = toStr((c as any).material || "");
+        const mat = toStr(cRecord.material || "");
         if (mat) materialSet.add(mat);
       }
     }
@@ -128,9 +135,9 @@ export async function POST(req: Request) {
         materials: materials.length ? materials : ["Q195", "Q235", "Q355"],
       },
     });
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { ok: false, error: (e as any).message || "server error" },
+      { ok: false, error: e instanceof Error ? e.message : "server error" },
       { status: 500 }
     );
   }

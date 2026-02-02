@@ -63,7 +63,9 @@ export default async function ProjectDetailPage(ctx: { params: Promise<{ code: s
         heroImage: p.heroImageThumb || p.heroImage || undefined,
         contentMd: p.contentMd || undefined,
         galleryJson: Array.isArray(p.galleryJson) ? (p.galleryJson as string[]) : [],
-        galleryThumbJson: Array.isArray(p.galleryThumbJson) ? (p.galleryThumbJson as any[]) : [],
+        galleryThumbJson: Array.isArray(p.galleryThumbJson)
+          ? (p.galleryThumbJson as Array<{ original: string; thumbnail: string }>)
+          : [],
       }}
     />
   );

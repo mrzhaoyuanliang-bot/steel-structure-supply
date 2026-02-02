@@ -29,7 +29,7 @@ cron.schedule("0 9 * * *", () => {
     writeLog("⚠️ 无效的命令，跳过执行");
     return;
   }
-  exec(command, (error, stdout, stderr) => {
+  exec(command, (error) => {
     if (error) {
       writeLog("❌ 自动更新失败: " + (error as Error).message);
     } else {

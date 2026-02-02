@@ -2,6 +2,9 @@
 import { NextResponse } from "next/server";
 import { ApiResponse } from "@/types/common";
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
 /**
  * 标准错误类型
  */
@@ -116,7 +119,7 @@ export class ErrorHandler {
   /**
    * 处理错误并返回标准化的API响应
    */
-  static handle(error: any): NextResponse<ApiResponse> {
+  static handle(error: unknown): NextResponse<ApiResponse> {
     // 如果是已知的AppError，直接处理
     if (error instanceof AppError) {
       return ErrorHandler.handleAppError(error);
@@ -150,7 +153,7 @@ export class ErrorHandler {
 
     const response: ApiResponse = {
       ok: false,
-      error: (error as Error).message,
+      error: error.message,
       ...(process.env.NODE_ENV === "development" && {
         code: error.code,
         stack: error.stack,
@@ -164,12 +167,16 @@ export class ErrorHandler {
   /**
    * 处理Prisma数据库错误
    */
-  private static handlePrismaError(error: any): NextResponse<ApiResponse> {
+  private static handlePrismaError(error: unknown): NextResponse<ApiResponse> {
     ErrorHandler.logError(error, "Prisma Error");
+    const record = isRecord(error) ? error : {};
+    const code = typeof record.code === "string" ? record.code : undefined;
 
     // Prisma唯一约束错误
-    if (error.code === "P2002") {
-      const field = (error.meta as any).target?.[0] || "字段";
+    if (code === "P2002") {
+      const meta = isRecord(record.meta) ? record.meta : {};
+      const target = (meta as { target?: unknown }).target;
+      const field = Array.isArray(target) && target[0] ? String(target[0]) : "字段";
       return NextResponse.json(
         {
           ok: false,
@@ -181,7 +188,7 @@ export class ErrorHandler {
     }
 
     // Prisma记录未找到
-    if (error.code === "P2025") {
+    if (code === "P2025") {
       return NextResponse.json(
         {
           ok: false,
@@ -193,7 +200,7 @@ export class ErrorHandler {
     }
 
     // Prisma外键约束错误
-    if (error.code === "P2003") {
+    if (code === "P2003") {
       return NextResponse.json(
         {
           ok: false,
@@ -212,8 +219,8 @@ export class ErrorHandler {
         code: ErrorCode.DATABASE_ERROR,
         ...(process.env.NODE_ENV === "development" && {
           details: {
-            prismaCode: error.code,
-            meta: error.meta,
+            prismaCode: code,
+            meta: record.meta,
           },
         }),
       },
@@ -224,10 +231,12 @@ export class ErrorHandler {
   /**
    * 处理JWT错误
    */
-  private static handleJWTError(error: any): NextResponse<ApiResponse> {
+  private static handleJWTError(error: unknown): NextResponse<ApiResponse> {
     ErrorHandler.logError(error, "JWT Error");
+    const record = isRecord(error) ? error : {};
+    const name = typeof record.name === "string" ? record.name : undefined;
 
-    if (error.name === "TokenExpiredError") {
+    if (name === "TokenExpiredError") {
       return NextResponse.json(
         {
           ok: false,
@@ -238,7 +247,7 @@ export class ErrorHandler {
       );
     }
 
-    if (error.name === "JsonWebTokenError") {
+    if (name === "JsonWebTokenError") {
       return NextResponse.json(
         {
           ok: false,
@@ -281,9 +290,9 @@ export class ErrorHandler {
   /**
    * 处理未知错误
    */
-  private static handleUnknownError(error: any): NextResponse<ApiResponse> {
+  private static handleUnknownError(error: unknown): NextResponse<ApiResponse> {
     const errorMessage =
-      error instanceof Error ? (error as Error).message : ErrorHandler.DEFAULT_ERROR_MESSAGE;
+      error instanceof Error ? error.message : ErrorHandler.DEFAULT_ERROR_MESSAGE;
 
     ErrorHandler.logError(error, "Unknown Error");
 
@@ -304,11 +313,9 @@ export class ErrorHandler {
   /**
    * 检查是否为Prisma错误
    */
-  private static isPrismaError(error: any): boolean {
+  private static isPrismaError(error: unknown): boolean {
     return (
-      error &&
-      typeof error === "object" &&
-      "code" in error &&
+      isRecord(error) &&
       typeof error.code === "string" &&
       error.code.startsWith("P")
     );
@@ -317,10 +324,10 @@ export class ErrorHandler {
   /**
    * 检查是否为JWT错误
    */
-  private static isJWTError(error: any): boolean {
+  private static isJWTError(error: unknown): boolean {
     return (
-      error &&
-      typeof error === "object" &&
+      isRecord(error) &&
+      typeof error.name === "string" &&
       ["TokenExpiredError", "JsonWebTokenError"].includes(error.name)
     );
   }
@@ -426,9 +433,10 @@ export function createErrorResponse(
  */
 export function validateInput(data: unknown, rules: ValidationRule[]): void {
   const errors: string[] = [];
+  const record = isRecord(data) ? data : {};
 
   for (const rule of rules) {
-    const value = data[rule.field];
+    const value = record[rule.field];
 
     // 必填验证
     if (rule.required && (value === undefined || value === null || value === "")) {
@@ -452,12 +460,18 @@ export function validateInput(data: unknown, rules: ValidationRule[]): void {
     }
 
     // 范围验证
-    if (rule.min !== undefined && value < rule.min) {
-      errors.push(`${rule.label || rule.field}不能小于${rule.min}`);
+    if (rule.min !== undefined) {
+      const numValue = typeof value === "number" ? value : Number(value);
+      if (Number.isFinite(numValue) && numValue < rule.min) {
+        errors.push(`${rule.label || rule.field}不能小于${rule.min}`);
+      }
     }
 
-    if (rule.max !== undefined && value > rule.max) {
-      errors.push(`${rule.label || rule.field}不能大于${rule.max}`);
+    if (rule.max !== undefined) {
+      const numValue = typeof value === "number" ? value : Number(value);
+      if (Number.isFinite(numValue) && numValue > rule.max) {
+        errors.push(`${rule.label || rule.field}不能大于${rule.max}`);
+      }
     }
 
     // 长度验证
@@ -483,7 +497,7 @@ export interface ValidationRule {
   label?: string;
   required?: boolean;
   type?: "string" | "number" | "boolean" | "email" | "url";
-  validator?: (value: any) => boolean;
+  validator?: (value: unknown) => boolean;
   message?: string;
   min?: number;
   max?: number;

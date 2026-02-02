@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function safeText(v: any) {
+function safeText(v: unknown) {
   return String(v || "").trim();
 }
 

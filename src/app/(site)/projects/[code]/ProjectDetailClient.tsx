@@ -46,8 +46,8 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
 
   // 创建原图到缩略图的映射
   const thumbnailMap = new Map<string, string>();
-  galleryThumbnails.forEach((item: any) => {
-    if (item.original && item.thumbnail) {
+  galleryThumbnails.forEach((item) => {
+    if (item?.original && item?.thumbnail) {
       thumbnailMap.set(item.original, item.thumbnail);
     }
   });
@@ -151,19 +151,22 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
                     {...props}
                   />
                 ),
-                img: ({ ...props }: any) => (
-                  <span className="block my-6">
-                    <Image
-                      src={(props as any).src || ""}
-                      {...(props as any)}
-                      className="rounded-lg border border-gray-200 shadow-sm w-full h-auto"
-                      style={{ maxHeight: "400px", objectFit: "contain" }}
-                      width={800}
-                      height={600}
-                      alt=""
-                    />
-                  </span>
-                ),
+                img: ({ ...props }: React.ComponentProps<"img">) => {
+                  const src = typeof props.src === "string" ? props.src : "";
+                  return (
+                    <span className="block my-6">
+                      <Image
+                        {...props}
+                        src={src}
+                        className="rounded-lg border border-gray-200 shadow-sm w-full h-auto"
+                        style={{ maxHeight: "400px", objectFit: "contain" }}
+                        width={800}
+                        height={600}
+                        alt={props.alt || ""}
+                      />
+                    </span>
+                  );
+                },
                 blockquote: ({ ...props }) => (
                   <blockquote
                     className="border-l-4 border-blue-500 bg-blue-50 p-4 my-4 rounded-lg"

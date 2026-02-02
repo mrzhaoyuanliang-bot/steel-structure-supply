@@ -28,11 +28,11 @@ export async function GET() {
       const [priceTodayRows] = await db.query(`
         SELECT COUNT(*) AS count FROM ProductPrice WHERE DATE(update_time) = CURDATE();
       `);
-      priceToday = (priceTodayRows as Array<{ count: number }>)?.[0]?.count || (0 as any);
+      priceToday = (priceTodayRows as Array<{ count: number }>)?.[0]?.count || 0;
 
       // 收藏统计
       const [favCountRows] = await db.query(`SELECT COUNT(*) AS count FROM favorites;`);
-      favCount = (favCountRows as Array<{ count: number }>)?.[0]?.count || (0 as any);
+      favCount = (favCountRows as Array<{ count: number }>)?.[0]?.count || 0;
 
       // Note: Using connection pool, no need to manually close
     } catch (dbErr) {
@@ -69,7 +69,7 @@ export async function GET() {
         model: process.env.QWEN_MODEL || "qwen-vl-plus",
         messages: [{ role: "user", content: prompt }],
       });
-      aiReport = (res.choices?.[0]?.message as any)?.content || aiReport;
+      aiReport = res.choices?.[0]?.message?.content || aiReport;
     } catch (aiErr) {
       console.warn("⚠️ AI日报分析调用失败：", aiErr);
     }

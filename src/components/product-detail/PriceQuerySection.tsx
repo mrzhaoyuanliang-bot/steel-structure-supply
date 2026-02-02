@@ -117,7 +117,7 @@ function formatCNY(n: number) {
 function toNetFromTax(tax: number) {
   return Math.round(tax / 1.13);
 }
-function strOrEmpty(v: any) {
+function strOrEmpty(v: unknown) {
   return String(v ?? "").trim();
 }
 
@@ -192,8 +192,6 @@ export default function PriceQuerySection(props: {
     specOptions,
     thkOptions,
     matOptions,
-    mobileSuggest,
-
     finalQText,
 
     listLoading,
@@ -261,7 +259,7 @@ export default function PriceQuerySection(props: {
 
   // ✅ 修复“点输入框闪一下就没了”
   // 原因：onBlur 触发的延迟关闭 timer 没取消，导致刚 focus 又被旧 timer 关掉
-  const closeTimer = useRef<any>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function cancelClose() {
     if (closeTimer.current) {

@@ -1,6 +1,7 @@
 // src/app/admin/(auth)/products/_components/ProductCard.tsx
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { getProductImageUrl } from "@/utils/image-utils";
@@ -15,7 +16,7 @@ export type AdminProduct = {
   category: string;
   slug?: string | null; // ⭐ 新增 slug
   spec?: string | null;
-  spec_json?: any | null; // ⭐ 新增结构化规格
+  spec_json?: unknown | null; // ⭐ 新增结构化规格
   material?: string | null;
   standard?: string | null;
   origin?: string | null;
@@ -82,11 +83,12 @@ export default function ProductCard({
       <div className="flex items-center gap-3 flex-1 min-w-0">
         {/* 主图 */}
         <div className="relative w-16 h-16 flex-shrink-0 overflow-hidden rounded-xl border bg-gray-50">
-          <img
+          <Image
             src={thumb}
             alt={data.name}
-            className="absolute inset-0 w-full h-full object-cover"
-            loading="lazy"
+            fill
+            sizes="64px"
+            className="object-cover"
             onError={(e) => {
               const img = e.currentTarget as HTMLImageElement;
               if (img?.src && img.src !== FALLBACK_IMG) {

@@ -105,9 +105,9 @@ export async function POST(req: Request) {
       size: file.size,
       type: file.type,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("❌ Image Upload Error:", error);
-    const errorMessage = error instanceof Error ? (error as Error).message : "上传失败";
+    const errorMessage = error instanceof Error ? error.message : "上传失败";
     return NextResponse.json(
       {
         ok: false,

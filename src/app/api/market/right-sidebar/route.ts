@@ -13,9 +13,9 @@ function safeNum(v: unknown, fallback = 0) {
   return Number.isFinite(n) ? n : fallback;
 }
 
-function fmtDT(d: any): string | null {
+function fmtDT(d: unknown): string | null {
   if (!d) return null;
-  const t = new Date(d as any).getTime();
+  const t = new Date(d as string | number | Date).getTime();
   if (!Number.isFinite(t) || t <= 0) return null;
   return new Date(t).toISOString();
 }
@@ -34,12 +34,14 @@ function normalizeWarehouseKey(raw: unknown) {
   return normalizedDash.endsWith("仓") ? normalizedDash.slice(0, -1) : normalizedDash;
 }
 
-async function safeQuery(db: any, sql: string, params: unknown[] = []) {
+type QueryableDB = { query: (sql: string, params: unknown[]) => Promise<[unknown, unknown?]> };
+
+async function safeQuery(db: QueryableDB, sql: string, params: unknown[] = []) {
   try {
-    const [rows]: any = await db.query(sql, params);
-    return (rows || []) as AnyRow[];
+    const [rows] = await db.query(sql, params);
+    return (Array.isArray(rows) ? rows : []) as AnyRow[];
   } catch (e) {
-    return { __error: e } as any;
+    return { __error: e } as AnyRow;
   }
 }
 
@@ -55,9 +57,9 @@ export async function GET() {
 
     // 仅使用“基础价”品类作为右侧栏的篮子
     const basket = (BASE_PRICE_PRODUCTS || [])
-      .map((p: any) => ({
-        code: String((p as any).code || "").trim(),
-        label: String((p as any).label || "").trim(),
+      .map((p) => ({
+        code: String(p.code || "").trim(),
+        label: String(p.label || "").trim(),
       }))
       .filter((x) => x.code);
 
@@ -92,7 +94,7 @@ export async function GET() {
       [...productTypes]
     );
 
-    if ((latestPerRows as any)?.__error) throw (latestPerRows as any).__error;
+    if ((latestPerRows as AnyRow)?.__error) throw (latestPerRows as AnyRow).__error;
 
     if (!Array.isArray(latestPerRows) || latestPerRows.length === 0) {
       isTodayMode = false;
@@ -108,7 +110,7 @@ export async function GET() {
         [...productTypes]
       );
 
-      if ((latestPerRows as any)?.__error) throw (latestPerRows as any).__error;
+      if ((latestPerRows as AnyRow)?.__error) throw (latestPerRows as AnyRow).__error;
       if (!Array.isArray(latestPerRows) || latestPerRows.length === 0) {
         return NextResponse.json({
           ok: true,
@@ -121,8 +123,13 @@ export async function GET() {
     }
 
     const latestAtMs = latestPerRows
-      .map((r) => (r as any)?.latestAt)
-      .map((d) => (d ? new Date(d).getTime() : 0))
+      .map((r) => (r as AnyRow)?.latestAt)
+      .map((d) => {
+        if (!d) return 0;
+        if (d instanceof Date) return d.getTime();
+        if (typeof d === "string" || typeof d === "number") return new Date(d).getTime();
+        return 0;
+      })
       .filter((t) => Number.isFinite(t) && t > 0);
     const latestAt = latestAtMs.length ? new Date(Math.max(...latestAtMs)) : null;
 
@@ -146,7 +153,7 @@ export async function GET() {
       [...productTypes]
     );
 
-    if ((todayRows as any)?.__error) throw (todayRows as any).__error;
+    if ((todayRows as AnyRow)?.__error) throw (todayRows as AnyRow).__error;
 
     // 3) 取“今日之前”的最近一条作为前值（按产品+仓库）
     const prevSnapshotRows = await safeQuery(
@@ -168,16 +175,16 @@ export async function GET() {
       [...productTypes]
     );
 
-    if ((prevSnapshotRows as any)?.__error) throw (prevSnapshotRows as any).__error;
+    if ((prevSnapshotRows as AnyRow)?.__error) throw (prevSnapshotRows as AnyRow).__error;
 
     const prevMap = new Map<string, { prevPrice: number; prevAt: Date | null }>();
     let latestPrevAt: Date | null = null;
     for (const r of prevSnapshotRows as AnyRow[]) {
-      const pt = String((r as any).productType || "").trim();
-      const wh = String((r as any).warehouseName || "").trim();
+      const pt = String(r.productType || "").trim();
+      const wh = String(r.warehouseName || "").trim();
       const whKey = normalizeWarehouseKey(wh);
-      const prevPrice = safeNum((r as any).prevPrice, 0);
-      const prevAt = (r as any).prevAt ? new Date((r as any).prevAt as any) : null;
+      const prevPrice = safeNum(r.prevPrice, 0);
+      const prevAt = r.prevAt ? new Date(r.prevAt as string | number | Date) : null;
       if (pt && whKey) prevMap.set(`${pt}__${whKey}`, { prevPrice, prevAt });
       if (prevAt && (!latestPrevAt || prevAt > latestPrevAt)) latestPrevAt = prevAt;
     }
@@ -188,7 +195,7 @@ export async function GET() {
 
     const group = new Map<string, AnyRow[]>();
     for (const r of todayRows as AnyRow[]) {
-      const pt = String((r as any).productType || "").trim();
+      const pt = String(r.productType || "").trim();
       if (!pt) continue;
       if (!group.has(pt)) group.set(pt, []);
       group.get(pt)!.push(r);
@@ -201,19 +208,19 @@ export async function GET() {
 
         // 每个品类最多取 6 个仓库（避免右侧太长）
         const sortedRows = [...rows].sort((a, b) => {
-          const wa = normalizeWarehouseKey((a as any).warehouseName || "");
-          const wb = normalizeWarehouseKey((b as any).warehouseName || "");
+          const wa = normalizeWarehouseKey(a.warehouseName || "");
+          const wb = normalizeWarehouseKey(b.warehouseName || "");
           const pa = prevMap.get(`${pt}__${wa}`)?.prevPrice ?? 0;
           const pb = prevMap.get(`${pt}__${wb}`)?.prevPrice ?? 0;
-          const da = safeNum((a as any).todayPrice, 0) - safeNum(pa, 0);
-          const db = safeNum((b as any).todayPrice, 0) - safeNum(pb, 0);
+          const da = safeNum(a.todayPrice, 0) - safeNum(pa, 0);
+          const db = safeNum(b.todayPrice, 0) - safeNum(pb, 0);
           return Math.abs(db) - Math.abs(da);
         });
 
         const warehouses = sortedRows.slice(0, 6).map((r) => {
-          const wh = String((r as any).warehouseName || "").trim() || "—";
+          const wh = String(r.warehouseName || "").trim() || "—";
           const whKey = normalizeWarehouseKey(wh);
-          const todayPrice = safeNum((r as any).todayPrice, 0);
+          const todayPrice = safeNum(r.todayPrice, 0);
           const prev = prevMap.get(`${pt}__${whKey}`) || null;
           const prevPrice = prev ? safeNum(prev.prevPrice, 0) : 0;
           const delta = isTodayMode ? safeNum(todayPrice - prevPrice, 0) : 0;
@@ -245,11 +252,11 @@ export async function GET() {
       const rows = group.get(pt) || [];
       const pctList = rows
         .map((r) => {
-          const wh = String((r as any).warehouseName || "").trim() || "—";
+          const wh = String(r.warehouseName || "").trim() || "—";
           const whKey = normalizeWarehouseKey(wh);
           const prev = prevMap.get(`${pt}__${whKey}`) || null;
           const prevPrice = prev ? safeNum(prev.prevPrice, 0) : 0;
-          const todayPrice = safeNum((r as any).todayPrice, 0);
+          const todayPrice = safeNum(r.todayPrice, 0);
           const delta = isTodayMode ? safeNum(todayPrice - prevPrice, 0) : 0;
           if (prevPrice <= 0) return 0;
           return (delta / prevPrice) * 100;
@@ -285,11 +292,11 @@ export async function GET() {
     );
     if (Array.isArray(indexRows) && indexRows.length > 0) {
       const row = indexRows[0] as AnyRow;
-      const dbPoint = safeNum((row as any).indexPoint, 0);
+      const dbPoint = safeNum(row.indexPoint, 0);
       if (dbPoint > 0) indexPoint = dbPoint;
-      const dbPct = safeNum((row as any).indexPct, NaN);
+      const dbPct = safeNum(row.indexPct, NaN);
       if (Number.isFinite(dbPct)) todayPct = Number(dbPct.toFixed(2));
-      const baseDate = fmtDT((row as any).baseDate);
+      const baseDate = fmtDT(row.baseDate);
       if (baseDate) indexBaseDay = baseDate;
     }
 
@@ -311,10 +318,10 @@ export async function GET() {
           : "未找到历史快照（涨跌对比可能不完整）"
         : "今日无更新，展示最近快照",
     });
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json({
       ok: false,
-      error: (e as Error)?.message || String(e),
+      error: e instanceof Error ? e.message : String(e),
     });
   }
 }

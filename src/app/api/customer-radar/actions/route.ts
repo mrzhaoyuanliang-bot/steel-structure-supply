@@ -190,8 +190,8 @@ export async function POST(req: Request) {
     const daySet = new Set(logs.map((l) => l.createdAt.toISOString().split("T")[0]));
     const visitDays = daySet.size;
 
-    const firstVisit = logs[0]?.createdAt || (null as any);
-    const lastVisit = logs[logs.length - 1]?.createdAt || (null as any);
+    const firstVisit = logs[0]?.createdAt ?? null;
+    const lastVisit = logs[logs.length - 1]?.createdAt ?? null;
 
     const { score, level } = calcScoreAndLevel({
       viewCount,
@@ -259,7 +259,7 @@ export async function POST(req: Request) {
           temperature: 0.6,
         });
 
-        aiComment = (completion.choices[0]?.message as any)?.content?.toString().trim() || "";
+        aiComment = completion.choices?.[0]?.message?.content?.toString().trim() || "";
       }
     } catch (err) {
       console.error("生成 AI 销售动作说明失败：", err);

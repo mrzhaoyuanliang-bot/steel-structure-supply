@@ -187,7 +187,7 @@ function normSpecSep(s: string | number | null | undefined) {
     .replace(/[×xX]/g, "*")
     .replace(/\s+/g, "");
 }
-function strOrEmpty(v: any) {
+function strOrEmpty(v: unknown) {
   return String(v ?? "").trim();
 }
 
@@ -357,8 +357,8 @@ async function apiPublicBestPrice(payload: {
     if (!json?.ok)
       return { ok: false, data: null, error: json?.error || json?.message || "未命中" };
     return { ok: true, data: (json.data as UnifiedPriceRow) || null };
-  } catch (e: any) {
-    return { ok: false, data: null, error: (e as Error)?.message || "请求失败" };
+  } catch (e: unknown) {
+    return { ok: false, data: null, error: getErrorMessage(e) || "请求失败" };
   }
 }
 
@@ -406,12 +406,12 @@ async function apiPublicMatrixList(payload: {
       error: undefined,
       canSeeNet: !!json.canSeeNet,
     };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return {
       ok: false,
       rows: [] as UnifiedPriceRow[],
       total: 0,
-      error: (e as Error)?.message || "请求失败",
+      error: getErrorMessage(e) || "请求失败",
       canSeeNet: false,
     };
   }
@@ -437,8 +437,8 @@ async function apiToggleFavorite(payload: {
     const json = (await res.json().catch(() => null)) as ApiToggleFavoriteResponse | null;
     if (!json?.ok) return { ok: false, error: json?.error || "收藏失败" };
     return { ok: true };
-  } catch (e: any) {
-    return { ok: false, error: (e as Error)?.message || "请求失败" };
+  } catch (e: unknown) {
+    return { ok: false, error: getErrorMessage(e) || "请求失败" };
   }
 }
 
@@ -486,8 +486,8 @@ async function apiQuoteOptions(
     if (!json?.ok)
       return { ok: false, fields: [] as QuoteField[], error: json?.message || "获取失败" };
     return { ok: true, fields: (json.fields || []) as QuoteField[] };
-  } catch (e: any) {
-    return { ok: false, fields: [] as QuoteField[], error: (e as Error)?.message || "请求失败" };
+  } catch (e: unknown) {
+    return { ok: false, fields: [] as QuoteField[], error: getErrorMessage(e) || "请求失败" };
   }
 }
 
@@ -692,9 +692,16 @@ function buildBoardQueryFromInputs(opts: {
   return { spec: combined, thickness: thk };
 }
 
-function finiteNum(v: any): number | null {
+function finiteNum(v: unknown): number | null {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
+}
+
+function getErrorMessage(error: unknown): string | null {
+  if (!error) return null;
+  if (error instanceof Error) return error.message || null;
+  if (typeof error === "string") return error;
+  return null;
 }
 
 export default function ProductClientView({
@@ -855,6 +862,10 @@ export default function ProductClientView({
 
   const [priceState, setPriceState] = useState<PriceState>(() => initialPriceState);
   const initialPriceStateRef = useRef<PriceState>(initialPriceState);
+
+  useEffect(() => {
+    initialPriceStateRef.current = initialPriceState;
+  }, [initialPriceState]);
   const [priceTrend, setPriceTrend] = useState<"up" | "down" | null>(null);
 
   // ✅ 登录态
@@ -1092,7 +1103,7 @@ export default function ProductClientView({
       // 材质展示
       if (updateDisplayMaterial && rowMat) setSelectedMaterial(rowMat);
     },
-    [originalMat, originalSpec, parseStrategy, setManualSpecOverride]
+    [modelText, originalMat, originalSpec, parseStrategy, setManualSpecOverride]
   );
 
   const fetchBoardPrice = useCallback(
@@ -1516,6 +1527,7 @@ export default function ProductClientView({
       offers,
     };
   }, [
+    companyName,
     product.id,
     product.name,
     product.slug,

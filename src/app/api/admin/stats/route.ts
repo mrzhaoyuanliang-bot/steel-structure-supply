@@ -42,17 +42,13 @@ export async function GET() {
       product_count: productCount,
       favorite_count: favoriteCount,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error("❌ /api/admin/stats error:", err);
     return NextResponse.json(
       {
         ok: false,
         msg:
-          err instanceof Error
-            ? err instanceof Error
-              ? err.message
-              : String(err)
-            : "统计接口错误",
+          err instanceof Error ? err.message : "统计接口错误",
         today_uploads: 0,
         product_count: 0,
         favorite_count: 0,

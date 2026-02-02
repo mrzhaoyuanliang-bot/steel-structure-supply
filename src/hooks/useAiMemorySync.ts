@@ -9,7 +9,7 @@ export function useAiMemorySync() {
         const nodes = Array.from(m.addedNodes);
         for (const node of nodes) {
           if (node.nodeType === Node.TEXT_NODE) {
-            const text = (node.textContent as any).trim();
+            const text = normalizeText(node.textContent);
             if (text && text.length > 5 && !text.startsWith("http")) {
               saveMemory(text);
             }
@@ -45,4 +45,8 @@ async function saveMemory(content: string) {
   } catch (err) {
     console.error("❌ Memory save error:", err);
   }
+}
+
+function normalizeText(value: string | null): string {
+  return typeof value === "string" ? value.trim() : "";
 }

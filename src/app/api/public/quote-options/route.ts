@@ -19,11 +19,11 @@ function clip(s: string | null, max = 80) {
   const t = String(s).trim();
   return t.length > max ? t.slice(0, max) : t;
 }
-function normStr(v: any) {
+function normStr(v: unknown) {
   if (v === null || v === undefined) return "";
   return String(v).trim();
 }
-function toNum(v: any): number | null {
+function toNum(v: unknown): number | null {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
@@ -90,12 +90,12 @@ export async function GET(req: Request) {
 
     if (!rows.length) {
       return NextResponse.json(
-        { ok: true, code, label: (item as any).label || code, fields: [] },
+        { ok: true, code, label: item?.label || code, fields: [] },
         { headers: NO_STORE_HEADERS }
       );
     }
 
-    const category = (item as any).category || "";
+    const category = item?.category || "";
 
     // A) 带钢/板卷：直接取 row.width/row.thickness；material 取 row.material
     // ✅ 你现在 spec=宽度（展示），不能再 parseSpecWT(spec)
@@ -106,13 +106,14 @@ export async function GET(req: Request) {
 
       for (const r of rows as unknown[]) {
         // ✅ width/thickness 优先读字段（你矩阵/统一快照已经稳定输出）
-        const w = toNum((r as any).width || (r as any).stripWidth || null);
-        const t = toNum((r as any).thickness || null);
+        const rr = r && typeof r === "object" ? (r as Record<string, unknown>) : {};
+        const w = toNum(rr.width || rr.stripWidth || null);
+        const t = toNum(rr.thickness || null);
 
         if (w != null && w > 0) widths.push(w);
         if (t != null && t > 0) thicks.push(t);
 
-        const m = normStr((r as any).material);
+        const m = normStr(rr.material);
         if (m) mats.push(m);
       }
 
@@ -121,16 +122,18 @@ export async function GET(req: Request) {
       pushField(fields, "material", "材质", sortStringsSafe(mats));
 
       return NextResponse.json(
-        { ok: true, code, label: (item as any).label || code, fields },
+        { ok: true, code, label: item?.label || code, fields },
         { headers: NO_STORE_HEADERS }
       );
     }
 
     // B) 管材：model=spec；thickness 取 row.thickness
     if (category === "管材") {
-      const models = (rows as unknown[]).map((r) => (r as any).spec);
+      const models = (rows as unknown[]).map((r) =>
+        r && typeof r === "object" ? (r as Record<string, unknown>).spec : null
+      );
       const thicks = (rows as unknown[])
-        .map((r) => (r as any).thickness)
+        .map((r) => (r && typeof r === "object" ? (r as Record<string, unknown>).thickness : null))
         .map((x) => toNum(x))
         .filter((x): x is number => x != null);
 
@@ -138,34 +141,36 @@ export async function GET(req: Request) {
       pushField(fields, "thickness", "厚度", sortNumbersSafe(thicks));
 
       return NextResponse.json(
-        { ok: true, code, label: (item as any).label || code, fields },
+        { ok: true, code, label: item?.label || code, fields },
         { headers: NO_STORE_HEADERS }
       );
     }
 
     // C) 型钢：model=spec（C/Z 如果你要厚度下拉，也可以在这里加 thickness）
     if (category === "型钢") {
-      const models = (rows as unknown[]).map((r) => (r as any).spec);
+      const models = (rows as unknown[]).map((r) =>
+        r && typeof r === "object" ? (r as Record<string, unknown>).spec : null
+      );
       const thicks = (rows as unknown[])
-        .map((r) => (r as any).thickness)
+        .map((r) => (r && typeof r === "object" ? (r as Record<string, unknown>).thickness : null))
         .map((x) => toNum(x))
         .filter((x): x is number => x != null);
 
       pushField(fields, "model", "型号", sortStringsSafe(models));
       pushField(fields, "thickness", "厚度", sortNumbersSafe(thicks));
       return NextResponse.json(
-        { ok: true, code, label: (item as any).label || code, fields },
+        { ok: true, code, label: item?.label || code, fields },
         { headers: NO_STORE_HEADERS }
       );
     }
 
     return NextResponse.json(
-      { ok: true, code, label: (item as any).label || code, fields: [] },
+      { ok: true, code, label: item?.label || code, fields: [] },
       { headers: NO_STORE_HEADERS }
     );
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { ok: false, message: (e as any).message || "Server error" },
+      { ok: false, message: e instanceof Error ? e.message : "Server error" },
       { status: 500, headers: NO_STORE_HEADERS }
     );
   }

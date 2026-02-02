@@ -191,7 +191,7 @@ export default function PipeMatrixConfig() {
 
         if (d.rows && Array.isArray(d.rows)) {
           setMatrixRows(
-            d.rows.map((r: any) => ({
+            d.rows.map((r: Record<string, unknown>) => ({
               id: generateId(),
               spec: r.spec || r.specRaw || "",
               thickness: String(r.thickness),

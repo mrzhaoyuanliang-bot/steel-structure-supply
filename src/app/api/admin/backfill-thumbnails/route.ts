@@ -36,12 +36,13 @@ export async function POST() {
       message: "缩略图补齐完成",
       output: stdout,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("❌ 缩略图补齐失败:", error);
+    const message = error instanceof Error ? error.message : "执行失败";
     return NextResponse.json(
       {
         ok: false,
-        error: error.message || "执行失败",
+        error: message,
       },
       { status: 500 }
     );

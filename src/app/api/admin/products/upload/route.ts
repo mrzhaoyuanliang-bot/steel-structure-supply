@@ -94,10 +94,10 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ ok: true, url });
-  } catch (err: any) {
+  } catch (err) {
     console.error("❌ Upload API error:", err);
     return NextResponse.json(
-      { ok: false, msg: (err as any)?.message || "上传失败" },
+      { ok: false, msg: err instanceof Error ? err.message : "上传失败" },
       { status: 500 }
     );
   }

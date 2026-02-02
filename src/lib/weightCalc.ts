@@ -104,7 +104,7 @@ function getCZStripWidthFromCatalog(productCode: string, model: string): number 
   // 1) 优先 specList 映射（你现在已经在 productCatalog 里做了）
   if (Array.isArray(it.specList) && it.specList.length) {
     const hit = it.specList.find((x) => normalizeSizeKey(String(x.size || "")) === key);
-    const sw = (hit as any).stripWidth;
+    const sw = (hit as { stripWidth?: number | null }).stripWidth;
     if (typeof sw === "number" && Number.isFinite(sw) && sw > 0) return sw;
   }
 

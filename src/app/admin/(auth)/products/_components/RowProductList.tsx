@@ -1,40 +1,13 @@
 // src/app/admin/(auth)/products/_components/RowProductList.tsx
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { getProductImageUrl } from "@/utils/image-utils";
+import type { AdminProduct } from "./ProductCard";
 
 const FALLBACK_IMG = "/images/default-product.webp";
-
-export type AdminProduct = {
-  id: number;
-  name: string;
-  category: string;
-  slug?: string | null;
-  spec?: string | null;
-  spec_json?: Record<string, unknown> | null;
-  material?: string | null;
-  standard?: string | null;
-  origin?: string | null;
-  features?: string | null;
-  description?: string | null;
-
-  main_image?: string | null;
-  main_image_thumb?: string | null;
-  gallery?: string[] | null;
-
-  price?: number | null;
-  price_no_tax?: number | null;
-
-  updatedAt?: string | Date | null;
-
-  quote?: {
-    price: number;
-    remark?: string | null;
-    createdAt?: string | Date;
-  }[];
-};
 
 type RowProductListProps = {
   products: AdminProduct[];
@@ -51,12 +24,10 @@ export default function RowProductList({
 }: RowProductListProps) {
   return (
     <div className="space-y-2">
-      {products.map((product, index) => {
+      {products.map((product) => {
         const thumb = getProductImageUrl(product);
 
 
-        const prevProduct = index > 0 ? products[index - 1] : null;
-        const showProductName = prevProduct?.name !== product.name;
         const galleryCount = Array.isArray(product.gallery) ? product.gallery.length : 0;
 
         const updatedLabel = product.updatedAt
@@ -106,11 +77,12 @@ export default function RowProductList({
           >
             <div className="flex-shrink-0">
               <div className="relative w-20 h-20 overflow-hidden rounded-lg border bg-gray-50">
-                <img
+                <Image
                   src={thumb}
                   alt={product.name}
-                  className="absolute inset-0 w-full h-full object-cover"
-                  loading="lazy"
+                  fill
+                  sizes="80px"
+                  className="object-cover"
                   onError={(e) => {
                     const img = e.currentTarget as HTMLImageElement;
                     if (img?.src && img.src !== FALLBACK_IMG) {

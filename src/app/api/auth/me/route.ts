@@ -8,10 +8,10 @@ const prisma = new PrismaClient();
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type JwtPayload = {
-  id: number;
-  phone?: string;
-};
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
 
 export async function GET() {
   try {
@@ -24,9 +24,10 @@ export async function GET() {
     }
 
     // ✅ 你要的写法：payload.id
-    const payload = verifyToken(token) as JwtPayload;
-
-    const userId = Number((payload as any).id);
+    const payload = verifyToken(token) as unknown;
+    const payloadRecord = asRecord(payload);
+    const rawId = payloadRecord?.id;
+    const userId = typeof rawId === "number" ? rawId : Number(rawId);
     if (!Number.isFinite(userId) || userId <= 0) {
       return NextResponse.json({ ok: false, loggedIn: false, user: null }, { status: 401 });
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
 export default function AdminSettingsPage() {
@@ -239,9 +240,11 @@ export default function AdminSettingsPage() {
                 onChange={(e) => handleImageChange(e, "logo")}
               />
               {logoPreview ? (
-                <img
+                <Image
                   src={logoPreview}
                   alt="Logo Preview"
+                  width={112}
+                  height={112}
                   className="w-28 h-28 object-contain mx-auto rounded-xl border"
                 />
               ) : (
@@ -284,9 +287,11 @@ export default function AdminSettingsPage() {
                 onChange={(e) => handleImageChange(e, "banner")}
               />
               {bannerPreview ? (
-                <img
+                <Image
                   src={bannerPreview}
                   alt="Banner Preview"
+                  width={960}
+                  height={144}
                   className="w-full h-36 object-cover rounded-xl border"
                 />
               ) : (
@@ -329,9 +334,11 @@ export default function AdminSettingsPage() {
                 onChange={(e) => handleImageChange(e, "wechat_qr")}
               />
               {wechatQrPreview ? (
-                <img
+                <Image
                   src={wechatQrPreview}
                   alt="微信二维码预览"
+                  width={112}
+                  height={112}
                   className="w-28 h-28 object-contain mx-auto rounded-xl border"
                 />
               ) : (

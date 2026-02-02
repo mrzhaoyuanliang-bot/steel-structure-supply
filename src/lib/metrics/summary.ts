@@ -2,8 +2,61 @@
 import { prisma } from "@/lib/prisma";
 import { getDB } from "@/lib/db";
 
+type MetricsCounts = {
+  viewCount: number;
+  favCount: number;
+  callCount: number;
+  wechatCount: number;
+  avgViewTime: number;
+};
+
+export type AdminMetricsSummary = {
+  periodDays: number;
+  today: MetricsCounts;
+  yesterday: MetricsCounts;
+  total: MetricsCounts & { newUsers: number; repeatUsers: number };
+  trend: Array<{ date: string; views: number; favorites: number; calls: number; wechats: number }>;
+  funnel: {
+    views: number;
+    favorites: number;
+    consults: number;
+    favRate: number;
+    consultRate: number;
+    favToConsultRate: number;
+  };
+  topProducts: Array<{
+    productId: number;
+    productName: string;
+    views: number;
+    favorites: number;
+    calls: number;
+    wechats: number;
+    score: number;
+  }>;
+  devices: Array<{ name: string; count: number }>;
+  browsers: Array<{ name: string; count: number }>;
+  locations: Array<{ region: string; count: number }>;
+  engagementMetrics: { avgSessionTime: number; bounceRate: string; returningUserRate: string };
+  price: { updatesToday: number; latestUpdateAt: string | null; stale24h: boolean };
+  leads: { todayNew: number; pending: number };
+  anomalies: { priceStale: boolean };
+  kpis: {
+    pvToday: number;
+    uvToday: number;
+    favoritesToday: number;
+    inquiriesToday: number;
+    conversionRate: string;
+    totalProducts: number;
+    totalFavorites: number;
+    todayQuotes: number;
+    activeSuppliers: number;
+    systemStatus: string;
+    lowStockProducts: number;
+  };
+};
+
 const CACHE_TTL_MS = 60 * 1000;
-let cache: { key: string; ts: number; data: any } | null = null;
+let cache: { key: string; ts: number; data: AdminMetricsSummary } | null = null;
 
 function toDateStart(d: Date) {
   const x = new Date(d);
@@ -30,7 +83,7 @@ function buildStats(rows: Array<{ behavior: string | null; cnt: number; dur: num
   return { viewCount, favCount, callCount, wechatCount, avgViewTime };
 }
 
-export async function getAdminMetricsSummary(days: number) {
+export async function getAdminMetricsSummary(days: number): Promise<AdminMetricsSummary> {
   const periodDays = Number.isFinite(days) && days > 0 ? Math.trunc(days) : 7;
   const key = `metrics:${periodDays}`;
 

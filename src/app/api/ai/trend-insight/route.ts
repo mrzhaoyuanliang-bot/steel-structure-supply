@@ -117,7 +117,7 @@ ${JSON.stringify(safeLast7, null, 2)}
       temperature: 0.3,
     });
 
-    const content = (completion.choices[0]?.message as any)?.content?.trim() || "";
+    const content = completion.choices?.[0]?.message?.content?.trim() ?? "";
 
     if (!content) {
       return NextResponse.json({ ok: false, error: "AI 返回内容为空" }, { status: 500 });

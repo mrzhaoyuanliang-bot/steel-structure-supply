@@ -30,7 +30,7 @@ export function generateSpecs() {
   const rows = (product.specList || []) as SpecRow[];
 
   return rows
-    .filter((r) => (r as any).size && (r as any).thickness)
+    .filter((r) => r.size && r.thickness)
     .map((r) => {
       const size = String(r.size).trim();
       const thicknessNum = Number(r.thickness);

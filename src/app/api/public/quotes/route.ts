@@ -17,11 +17,44 @@ const NO_STORE_HEADERS = {
   Expires: "0",
 };
 
-function normStr(v: any) {
+type LooseRecord = Record<string, unknown>;
+
+type FlatRow = LooseRecord & {
+  key?: string | null;
+  priceTax?: number | string | null;
+  priceNet?: number | string | null;
+  updatedAt?: string | Date | null;
+  warehouseName?: string | null;
+};
+
+type QuoteRow = LooseRecord & {
+  key?: string | null;
+  priceTax?: number | null;
+  priceNet?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  warehouseName?: string | null;
+  factory?: string | null;
+  spec?: string | null;
+  thickness?: number | string | null;
+  material?: string | null;
+  weight?: number | null;
+  weightPerMeter?: number | null;
+  weightPerPiece?: number | null;
+  pieceLengthM?: number | null;
+  inventory?: string | null;
+  remark?: string | null;
+  updatedAt?: string | Date | null;
+};
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
+function normStr(v: unknown) {
   if (v === null || v === undefined) return "";
   return String(v).trim();
 }
-function normLower(v: any) {
+function normLower(v: unknown) {
   return normStr(v).toLowerCase();
 }
 function toNumOrNull(v: string | null) {
@@ -31,7 +64,7 @@ function toNumOrNull(v: string | null) {
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
 }
-function isSameNum(a: unknown, b: any) {
+function isSameNum(a: unknown, b: unknown) {
   const nA = Number(a);
   const nB = Number(b);
   if (!Number.isFinite(nA) || !Number.isFinite(nB)) return false;
@@ -44,24 +77,24 @@ function clampInt(n: number, min: number, max: number) {
   return Math.max(min, Math.min(max, x));
 }
 
-function canUseGeo(lat: unknown, lng: any) {
+function canUseGeo(lat: unknown, lng: unknown) {
   return Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
 }
-function distanceKm(userLat: number, userLng: number, lat: unknown, lng: any): number | null {
+function distanceKm(userLat: number, userLng: number, lat: unknown, lng: unknown): number | null {
   if (!canUseGeo(lat, lng)) return null;
   const km = calculateDistance(userLat, userLng, Number(lat), Number(lng));
   return Number.isFinite(km) ? km : null;
 }
 
-function scoreDelivered(row: unknown, uLat: number | null, uLng: number | null) {
-  const base = Number((row as any).priceTax);
+function scoreDelivered(row: QuoteRow, uLat: number | null, uLng: number | null) {
+  const base = Number(row.priceTax);
   const baseScore = Number.isFinite(base) && base > 0 ? base : 9e15;
 
   if (uLat == null || uLng == null) {
     return { score: baseScore, distanceKm: null, freightPerTon: null };
   }
 
-  const km = distanceKm(uLat, uLng, (row as any).latitude, (row as any).longitude);
+  const km = distanceKm(uLat, uLng, row.latitude, row.longitude);
   const freight = km != null ? estimateFreightPerTon(km) : null;
 
   const deliveredTax = freight != null && Number.isFinite(base) && base > 0 ? base + freight : null;
@@ -79,16 +112,16 @@ function normSteelModel(model: string) {
   return normLower(s.replace(/#\*/g, "#"));
 }
 
-function maskNetIfNeeded(row: any, canSeeNet: boolean) {
+function maskNetIfNeeded(row: QuoteRow, canSeeNet: boolean) {
   if (canSeeNet) return row;
   return { ...row, priceNet: null, deliveredNet: null };
 }
 
-function compareFlatRow(a: any, b: any): number {
-  const aTax = Number((a as any).priceTax);
-  const bTax = Number((b as any).priceTax);
-  const aNet = Number((a as any).priceNet);
-  const bNet = Number((b as any).priceNet);
+function compareFlatRow(a: FlatRow, b: FlatRow): number {
+  const aTax = Number(a.priceTax);
+  const bTax = Number(b.priceTax);
+  const aNet = Number(a.priceNet);
+  const bNet = Number(b.priceNet);
 
   const aPrice = Number.isFinite(aTax)
     ? aTax
@@ -102,38 +135,38 @@ function compareFlatRow(a: any, b: any): number {
       : Number.POSITIVE_INFINITY;
   if (aPrice !== bPrice) return aPrice < bPrice ? -1 : 1;
 
-  const aTime = (a as any).updatedAt ? new Date((a as any).updatedAt).getTime() : 0;
-  const bTime = (b as any).updatedAt ? new Date((b as any).updatedAt).getTime() : 0;
+  const aTime = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+  const bTime = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
   if (aTime !== bTime) return aTime > bTime ? -1 : 1;
 
-  const aWh = String((a as any).warehouseName || "").trim();
-  const bWh = String((b as any).warehouseName || "").trim();
+  const aWh = String(a.warehouseName || "").trim();
+  const bWh = String(b.warehouseName || "").trim();
   return aWh.localeCompare(bWh, "zh-Hans-CN", { sensitivity: "base" });
 }
 
 function buildQuoteFromFlat(
-  row: any,
+  row: FlatRow,
   opt: { canSeeNet: boolean; userLat?: number | null; userLng?: number | null }
 ) {
   const canSeeNet = !!opt.canSeeNet;
   const userLat = opt.userLat ?? null;
   const userLng = opt.userLng ?? null;
 
-  const priceTax = Number((row as any).priceTax);
-  const priceNet = canSeeNet ? Number((row as any).priceNet) : null;
+  const priceTax = Number(row.priceTax);
+  const priceNet = canSeeNet ? Number(row.priceNet) : null;
 
   const hasGeo =
     Number.isFinite(Number(userLat)) &&
     Number.isFinite(Number(userLng)) &&
-    Number.isFinite(Number((row as any).latitude)) &&
-    Number.isFinite(Number((row as any).longitude));
+    Number.isFinite(Number(row.latitude)) &&
+    Number.isFinite(Number(row.longitude));
 
   const distanceKm = hasGeo
     ? calculateDistance(
         Number(userLat),
         Number(userLng),
-        Number((row as any).latitude),
-        Number((row as any).longitude)
+        Number(row.latitude),
+        Number(row.longitude)
       )
     : null;
 
@@ -149,22 +182,22 @@ function buildQuoteFromFlat(
       ? priceNet + freightPerTon
       : null;
 
-  const thicknessNum = Number((row as any).thickness);
+  const thicknessNum = Number(row.thickness);
 
   const out = {
-    key: String((row as any).key || "").trim(),
+    key: String(row.key || "").trim(),
 
-    warehouseName: (row as any).warehouseName || null,
+    warehouseName: row.warehouseName != null ? String(row.warehouseName) : null,
     factory: null,
 
-    sourceType: (row as any).sourceType || null,
-    sourceKey: (row as any).sourceKey || null,
-    sourceName: (row as any).sourceName || null,
+    sourceType: row.sourceType ?? null,
+    sourceKey: row.sourceKey ?? null,
+    sourceName: row.sourceName ?? null,
 
-    spec: (row as any).spec || null,
+    spec: row.spec != null ? String(row.spec) : null,
     thickness: Number.isFinite(thicknessNum) ? thicknessNum : null,
     width: null,
-    material: (row as any).material || null,
+    material: row.material != null ? String(row.material) : null,
 
     priceTax: Number.isFinite(priceTax) ? priceTax : null,
     priceNet: priceNet != null && Number.isFinite(priceNet) ? priceNet : null,
@@ -177,17 +210,17 @@ function buildQuoteFromFlat(
     inventory: null,
     remark: null,
 
-    updatedAt: (row as any).updatedAt ? String((row as any).updatedAt) : null,
+    updatedAt: row.updatedAt ? String(row.updatedAt) : null,
 
-    latitude: (row as any).latitude ?? null,
-    longitude: (row as any).longitude ?? null,
+    latitude: toNumOrNull(row.latitude == null ? null : String(row.latitude)) ?? null,
+    longitude: toNumOrNull(row.longitude == null ? null : String(row.longitude)) ?? null,
 
     distanceKm: distanceKm != null && Number.isFinite(distanceKm) ? distanceKm : null,
     freightPerTon,
     deliveredTaxIncluded,
     deliveredNet,
 
-    sourceTable: (row as any).sourceTable || null,
+    sourceTable: row.sourceTable || null,
   };
 
   return maskNetIfNeeded(out, canSeeNet);
@@ -201,7 +234,7 @@ function buildQuoteFromFlat(
 async function getCanSeeNet(): Promise<boolean> {
   try {
     const u = await getUserFromRequest();
-    if ((u as any).id) return true;
+    if (u?.id) return true;
   } catch {
     // ignore
   }
@@ -286,8 +319,9 @@ export async function POST(req: Request) {
     const canSeeNet = await getCanSeeNet();
 
     const body = await req.json().catch(() => ({}));
-    const keysRaw = Array.isArray((body as any).keys) ? body.keys : [];
-    const keys = keysRaw.map((x: any) => String(x || "").trim()).filter(Boolean);
+    const bodyRecord = asRecord(body) || {};
+    const keysRaw = Array.isArray(bodyRecord.keys) ? bodyRecord.keys : [];
+    const keys = keysRaw.map((x) => String(x || "").trim()).filter(Boolean);
 
     if (!keys.length) {
       return NextResponse.json({ ok: true, map: {} }, { headers: NO_STORE_HEADERS });
@@ -295,11 +329,15 @@ export async function POST(req: Request) {
 
     const userLat =
       toNumOrNull(
-        (body as any).userLat ?? (body as any).lat ?? (body as any).latitude
+        (bodyRecord.userLat as string | null | undefined) ??
+          (bodyRecord.lat as string | null | undefined) ??
+          (bodyRecord.latitude as string | null | undefined)
       ) ?? null;
     const userLng =
       toNumOrNull(
-        (body as any).userLng ?? (body as any).lng ?? (body as any).longitude
+        (bodyRecord.userLng as string | null | undefined) ??
+          (bodyRecord.lng as string | null | undefined) ??
+          (bodyRecord.longitude as string | null | undefined)
       ) ?? null;
 
     const flatRows = await prisma.productpriceflat.findMany({
@@ -322,9 +360,9 @@ export async function POST(req: Request) {
       },
     });
 
-    const flatBest = new Map<string, any>();
+    const flatBest = new Map<string, FlatRow>();
     for (const r of flatRows) {
-      const k = String((r as any)?.key || "").trim();
+      const k = String(r?.key || "").trim();
       if (!k) continue;
       const prev = flatBest.get(k);
       if (!prev) {
@@ -344,29 +382,30 @@ export async function POST(req: Request) {
     const baseKeySet = new Set<string>();
     const keyHasWarehouse = new Map<string, boolean>();
     for (const k of missingKeys) {
-      let meta: any = null;
+      let meta: unknown = null;
       try {
         meta = splitUnifiedKey(k);
       } catch {
         meta = null;
       }
-      const hasWarehouse = !!meta?.warehouseName;
+      const metaRecord = asRecord(meta);
+      const hasWarehouse = !!metaRecord?.warehouseName;
       keyHasWarehouse.set(k, hasWarehouse);
       if (hasWarehouse) continue;
-      if (!meta?.productType || !meta?.spec) continue;
+      if (!metaRecord?.productType || !metaRecord?.spec) continue;
       const baseKey = buildRowKey({
-        productType: meta.productType,
-        spec: meta.spec,
-        thickness: meta.thickness ?? null,
-        material: meta.material ?? null,
+        productType: String(metaRecord.productType),
+        spec: String(metaRecord.spec),
+        thickness: metaRecord.thickness == null ? null : String(metaRecord.thickness),
+        material: metaRecord.material == null ? null : String(metaRecord.material),
       });
       if (baseKeySet.has(baseKey)) continue;
       baseKeySet.add(baseKey);
       baseFilters.push({
-        productType: meta.productType,
-        spec: meta.spec,
-        thickness: meta.thickness ?? null,
-        material: meta.material ?? null,
+        productType: String(metaRecord.productType),
+        spec: String(metaRecord.spec),
+        thickness: metaRecord.thickness == null ? null : String(metaRecord.thickness),
+        material: metaRecord.material == null ? null : String(metaRecord.material),
       });
     }
 
@@ -394,13 +433,13 @@ export async function POST(req: Request) {
           })
         : [];
 
-    const baseBest = new Map<string, any>();
+    const baseBest = new Map<string, FlatRow>();
     for (const r of baseRows) {
       const baseKey = buildRowKey({
-        productType: String((r as any)?.productType || "").trim(),
-        spec: String((r as any)?.spec || "").trim(),
-        thickness: (r as any)?.thickness ?? null,
-        material: (r as any)?.material ?? null,
+        productType: String(r?.productType || "").trim(),
+        spec: String(r?.spec || "").trim(),
+        thickness: r?.thickness == null ? null : String(r?.thickness),
+        material: r?.material == null ? null : String(r?.material),
       });
       if (!baseKey) continue;
       const prev = baseBest.get(baseKey);
@@ -414,43 +453,44 @@ export async function POST(req: Request) {
     const snapMap =
       missingKeys.length > 0
         ? await getBestQuoteMapByKeys(missingKeys, { canSeeNet, userLat, userLng })
-        : {};
+        : ({} as Record<string, QuoteRow>);
 
-    const map: Record<string, any> = {};
+    const map: Record<string, QuoteRow> = {};
     for (const k of keys) {
       const row = flatBest.get(k);
       if (row) {
         map[k] = buildQuoteFromFlat(row, { canSeeNet, userLat, userLng });
       } else if (keyHasWarehouse.get(k) === false) {
-        let meta: any = null;
+        let meta: unknown = null;
         try {
           meta = splitUnifiedKey(k);
         } catch {
           meta = null;
         }
-        const baseKey = meta
+        const metaRecord = asRecord(meta);
+        const baseKey = metaRecord
           ? buildRowKey({
-              productType: meta.productType,
-              spec: meta.spec,
-              thickness: meta.thickness ?? null,
-              material: meta.material ?? null,
+              productType: String(metaRecord.productType || ""),
+              spec: String(metaRecord.spec || ""),
+              thickness: metaRecord.thickness == null ? null : String(metaRecord.thickness),
+              material: metaRecord.material == null ? null : String(metaRecord.material),
             })
           : "";
         const baseHit = baseKey ? baseBest.get(baseKey) : null;
         if (baseHit) {
           map[k] = buildQuoteFromFlat(baseHit, { canSeeNet, userLat, userLng });
-        } else if ((snapMap as any)[k]) {
-          map[k] = (snapMap as any)[k];
+        } else if (snapMap[k]) {
+          map[k] = snapMap[k] as QuoteRow;
         }
-      } else if ((snapMap as any)[k]) {
-        map[k] = (snapMap as any)[k];
+      } else if (snapMap[k]) {
+        map[k] = snapMap[k] as QuoteRow;
       }
     }
 
     return NextResponse.json({ ok: true, map }, { headers: NO_STORE_HEADERS });
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { ok: false, message: (e as any).message || "Server error" },
+      { ok: false, message: e instanceof Error ? e.message : "Server error" },
       { status: 500, headers: NO_STORE_HEADERS }
     );
   }
@@ -478,7 +518,7 @@ export async function GET(req: Request) {
     const take = clampInt(takeParam || (wantAll ? 200 : 60), 1, 500);
 
     const item = PRODUCT_CATALOG.find((p) => p.code === code);
-    const category = (item as any).category || "";
+    const category = item?.category || "";
 
     const width = toNumOrNull(searchParams.get("width"));
     const thickness = toNumOrNull(searchParams.get("thickness"));
@@ -502,7 +542,7 @@ export async function GET(req: Request) {
       takeFinal,
       dropInvalidPrice: true,
       canSeeNet,
-    } as unknown);
+    });
 
     if (!rows.length) {
       const placeholder = buildNoQuotePlaceholder({
@@ -524,7 +564,7 @@ export async function GET(req: Request) {
       );
     }
 
-    let hits: unknown[] = [];
+    let hits: QuoteRow[] = [];
 
     // A) 带钢/板卷（base）
     if (category === "带钢" || category === "板卷" || code.endsWith("_steel")) {
@@ -540,10 +580,10 @@ export async function GET(req: Request) {
         );
       }
 
-      hits = rows.filter((r: any) => {
-        const { w, t } = parseSpecWT((r as any).spec);
+      hits = rows.filter((r) => {
+        const { w, t } = parseSpecWT(r.spec);
         if (!isSameNum(w, width) || !isSameNum(t, thickness)) return false;
-        if (material && normLower((r as any).material) !== material) return false;
+        if (material && normLower(r.material) !== material) return false;
         return true;
       });
     }
@@ -564,13 +604,13 @@ export async function GET(req: Request) {
 
       const mNorm = normPipeModel(model);
 
-      hits = rows.filter((r: any) => {
-        const rNorm = normPipeModel(String((r as any).spec || ""));
+      hits = rows.filter((r) => {
+        const rNorm = normPipeModel(String(r.spec || ""));
         if (rNorm !== mNorm) return false;
 
-        if (thickness != null && (r as any).thickness != null && !isSameNum(r.thickness, thickness))
+        if (thickness != null && r.thickness != null && !isSameNum(r.thickness, thickness))
           return false;
-        if (material && (r as any).material && normLower((r as any).material) !== material)
+        if (material && r.material && normLower(r.material) !== material)
           return false;
         return true;
       });
@@ -592,8 +632,8 @@ export async function GET(req: Request) {
 
       const mNorm = normSteelModel(model);
 
-      hits = rows.filter((r: any) => {
-        const rNorm = normSteelModel(String((r as any).spec || ""));
+      hits = rows.filter((r) => {
+        const rNorm = normSteelModel(String(r.spec || ""));
         return rNorm === mNorm;
       });
     }
@@ -618,17 +658,17 @@ export async function GET(req: Request) {
       );
     }
 
-    const scored = hits.map((r: any) => {
+    const scored = hits.map((r) => {
       const s = scoreDelivered(r, userLat, userLng);
 
       const deliveredTaxIncluded =
-        s.freightPerTon != null && Number.isFinite(Number((r as any).priceTax))
+        s.freightPerTon != null && Number.isFinite(Number(r.priceTax))
           ? Number(r.priceTax) + s.freightPerTon
           : null;
 
       const deliveredNet =
         s.freightPerTon != null &&
-        (r as any).priceNet != null &&
+        r.priceNet != null &&
         Number.isFinite(Number(r.priceNet))
           ? Number(r.priceNet) + s.freightPerTon
           : null;
@@ -643,41 +683,39 @@ export async function GET(req: Request) {
       };
     });
 
-    scored.sort(
-      (a: any, b: any) => Number((a as any).__score || 9e15) - Number((b as any).__score || 9e15)
-    );
+    scored.sort((a, b) => Number((a as QuoteRow & { __score?: number }).__score || 9e15) - Number((b as QuoteRow & { __score?: number }).__score || 9e15));
 
     // ✅ 以前写死 60：现在按 take 返回
-    const quotes = scored.slice(0, take).map((r: any) => {
+    const quotes = scored.slice(0, take).map((r) => {
       const out = {
-        warehouseName: (r as any).warehouseName || (r as any).factory || "报价",
-        factory: (r as any).factory || null,
+        warehouseName: r.warehouseName || r.factory || "报价",
+        factory: r.factory || null,
 
-        spec: (r as any).spec || null,
-        thickness: (r as any).thickness || null,
-        material: (r as any).material || null,
+        spec: r.spec || null,
+        thickness: r.thickness || null,
+        material: r.material || null,
 
-        priceTax: (r as any).priceTax,
-        priceNet: (r as any).priceNet || null,
+        priceTax: r.priceTax,
+        priceNet: r.priceNet || null,
 
-        weight: (r as any).weight || null,
-        weightPerMeter: (r as any).weightPerMeter || null,
-        weightPerPiece: (r as any).weightPerPiece || null,
-        pieceLengthM: (r as any).pieceLengthM || null,
+        weight: r.weight || null,
+        weightPerMeter: r.weightPerMeter || null,
+        weightPerPiece: r.weightPerPiece || null,
+        pieceLengthM: r.pieceLengthM || null,
 
-        inventory: (r as any).inventory || null,
-        remark: (r as any).remark || null,
+        inventory: r.inventory || null,
+        remark: r.remark || null,
 
-        updatedAt: (r as any).updatedAt || null,
-        latitude: (r as any).latitude || null,
-        longitude: (r as any).longitude || null,
+        updatedAt: r.updatedAt || null,
+        latitude: r.latitude || null,
+        longitude: r.longitude || null,
 
-        distanceKm: (r as any).distanceKm || null,
-        freightPerTon: (r as any).freightPerTon || null,
-        deliveredTaxIncluded: (r as any).deliveredTaxIncluded || null,
-        deliveredNet: (r as any).deliveredNet || null,
+        distanceKm: (r as LooseRecord).distanceKm || null,
+        freightPerTon: (r as LooseRecord).freightPerTon || null,
+        deliveredTaxIncluded: (r as LooseRecord).deliveredTaxIncluded || null,
+        deliveredNet: (r as LooseRecord).deliveredNet || null,
 
-        key: (r as any).key || null,
+        key: r.key || null,
       };
 
       return maskNetIfNeeded(out, canSeeNet);
@@ -692,9 +730,9 @@ export async function GET(req: Request) {
       },
       { headers: NO_STORE_HEADERS }
     );
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { ok: false, message: (e as any).message || "Server error" },
+      { ok: false, message: e instanceof Error ? e.message : "Server error" },
       { status: 500, headers: NO_STORE_HEADERS }
     );
   }

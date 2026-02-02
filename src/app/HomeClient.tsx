@@ -1,6 +1,7 @@
 // src/app/HomeClient.tsx
 "use client";
 
+import type { ComponentType } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -54,6 +55,17 @@ const resolveUrl = (u?: string | null) => {
 };
 
 type BannerRow = { image_url: string; title?: string; link_url?: string };
+type NewsItem = { id: number | null; title: string; date: string | null; desc: string };
+type BasePriceProduct = { code?: string; label?: string };
+type SiteSettings = { company_name?: string | null; site_name?: string | null; slogan?: string | null };
+type ProjectItem = {
+  id?: number | string | null;
+  code?: string | null;
+  name?: string | null;
+  summary?: string | null;
+  href?: string | null;
+  mainImageUrl?: string | null;
+};
 
 /**
  * ✅ 首页快照行（兼容两套字段）：
@@ -68,6 +80,8 @@ export type HomePriceRow = {
   // ✅ 关键：后端统一快照的真实 key（用于精准收藏）
   key?: string | null;
   k?: string | null;
+  favoriteKey?: string | null;
+  favorite_key?: string | null;
 
   // 统一字段
   spec?: string;
@@ -122,7 +136,7 @@ function parseSpecFallback(spec?: string | null): {
 }
 
 /** ✅ 只展示，不计算：不 round，不 toFixed。 */
-function formatPriceDisplay(v: any): string {
+function formatPriceDisplay(v: unknown): string {
   if (v === null || v === undefined) return "--";
   if (typeof v === "string") {
     const s = v.trim();
@@ -156,9 +170,9 @@ function useIsLoggedIn() {
           setAuthReady(true);
           return;
         }
-        const d = await r.json().catch(() => ({}));
+        const d = (await r.json().catch(() => null)) as { loggedIn?: boolean } | null;
         if (!alive) return;
-        setIsLoggedIn(!!(d as any)?.loggedIn);
+        setIsLoggedIn(Boolean(d?.loggedIn));
       } catch {
         if (!alive) return;
         setIsLoggedIn(false);
@@ -230,7 +244,7 @@ const AboutLazy = dynamic(() => import("@/components/About"), {
 });
 
 function NewsSectionLazy() {
-  const [news, setNews] = useState<any[]>([]);
+  const [news, setNews] = useState<NewsItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
 
@@ -245,12 +259,15 @@ function NewsSectionLazy() {
             .then((res) => res.json())
             .then((data) => {
               const rows = Array.isArray(data?.data) ? data.data : [];
-              const mapped = rows.map((item: any) => ({
-                id: item?.id ?? null,
-                title: item?.title || "未命名新闻",
-                date: item?.createdAt || item?.date || null,
-                desc: item?.description || item?.content || "",
-              }));
+              const mapped: NewsItem[] = rows.map((raw) => {
+                const item = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+                return {
+                  id: typeof item.id === "number" ? item.id : null,
+                  title: String(item.title || "未命名新闻"),
+                  date: item.createdAt ? String(item.createdAt) : item.date ? String(item.date) : null,
+                  desc: String(item.description || item.content || ""),
+                };
+              });
               setNews(mapped);
             })
             .catch(() => setNews([]))
@@ -282,7 +299,7 @@ function NewsSectionLazy() {
             />
           ))
         ) : news.length > 0 ? (
-          news.slice(0, 3).map((item: any, idx: number) => (
+          news.slice(0, 3).map((item, idx) => (
             <Link
               key={idx}
               href={item?.id ? `/news/${item.id}` : "/news"}
@@ -321,10 +338,16 @@ function NewsSectionLazy() {
 ✅ 已去掉“全部”
 ============================================================ */
 type SnapshotTab = { key: string; label: string };
-const SNAPSHOT_TABS: SnapshotTab[] = (BASE_PRICE_PRODUCTS || []).map((p: any) => ({
-  key: p.code,
-  label: p.label,
-}));
+const SNAPSHOT_TABS: SnapshotTab[] = (Array.isArray(BASE_PRICE_PRODUCTS)
+  ? BASE_PRICE_PRODUCTS
+  : []
+).map((p) => {
+  const item = p as BasePriceProduct;
+  return {
+    key: String(item.code || "").trim(),
+    label: String(item.label || "").trim(),
+  };
+});
 
 /* ============================================================
 右侧栏 API 映射
@@ -345,7 +368,7 @@ function formatTimeCN(iso?: string | null) {
   return `今天 ${hh}:${mm}`;
 }
 
-function safeNum(v: any, fallback = 0) {
+function safeNum(v: unknown, fallback = 0) {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
 }
@@ -353,19 +376,19 @@ function safeNum(v: any, fallback = 0) {
 /* ============================================================
 ✅ 行情快照：左侧表格排序（默认按宽→厚）
 ============================================================ */
-function toWidthNum(v: any): number | null {
+function toWidthNum(v: unknown): number | null {
   const n = Number(String(v ?? "").trim());
   if (!Number.isFinite(n)) return null;
   return Math.trunc(n);
 }
-function toThickNum(v: any): number | null {
+function toThickNum(v: unknown): number | null {
   const n = Number(String(v ?? "").trim());
   if (!Number.isFinite(n)) return null;
   return n;
 }
 
 // ✅ 用于判断多段规格最后一段是否已经是厚度（避免重复拼）
-function sameNum(a: any, b: any) {
+function sameNum(a: unknown, b: unknown) {
   const na = Number(String(a ?? "").trim());
   const nb = Number(String(b ?? "").trim());
   if (!Number.isFinite(na) || !Number.isFinite(nb)) return false;
@@ -430,10 +453,10 @@ export default function HomeClient({
   priceRows = [],
   projects = [],
 }: {
-  settings: any;
+  settings: SiteSettings;
   banners?: BannerRow[];
-  priceRows?: any[];
-  projects?: any[];
+  priceRows?: HomePriceRow[];
+  projects?: ProjectItem[];
 }) {
   const router = useRouter();
 
@@ -457,94 +480,116 @@ export default function HomeClient({
 
     fetch("/api/market/right-sidebar", { cache: "no-store" })
       .then((res) => res.json())
-      .then((data) => {
+      .then((dataRaw) => {
+        const data =
+          dataRaw && typeof dataRaw === "object" ? (dataRaw as Record<string, unknown>) : null;
         if (!alive) return;
 
         if (!data?.ok) {
-          setRightState({ note: data?.error || "右侧栏接口返回异常" });
+          setRightState({
+            note: typeof data?.error === "string" ? data.error : "右侧栏接口返回异常",
+          });
           return;
         }
 
         // ✅ 右侧涨跌：兼容多种字段名（delta/priceChange/today-prev），并自动补 percent/trend
-        const priceGroups: PriceDeltaGroup[] = (data?.moves || [])
-          .map((g: any) => {
-            const productName = String(g?.productName || g?.productType || "").trim();
+        const rawMoves = Array.isArray(data?.moves) ? data.moves : [];
+        const priceGroups: PriceDeltaGroup[] = rawMoves
+          .map((rawGroup) => {
+            const g =
+              rawGroup && typeof rawGroup === "object"
+                ? (rawGroup as Record<string, unknown>)
+                : {};
+            const productName = String(g.productName || g.productType || "").trim();
 
-            const items = (g?.warehouses || g?.items || [])
-              .map((it: any) => {
-                const warehouse = String(it?.warehouseName || it?.warehouse || "").trim();
+            const rawItems = Array.isArray(g.warehouses)
+              ? g.warehouses
+              : Array.isArray(g.items)
+              ? g.items
+              : [];
 
-                // 兼容：你库里是 todayPrice/prevPrice/delta
+            const items = rawItems
+              .map((rawItem) => {
+                const it =
+                  rawItem && typeof rawItem === "object"
+                    ? (rawItem as Record<string, unknown>)
+                    : {};
+                const warehouse = String(it.warehouseName || it.warehouse || "").trim();
+
                 const today = safeNum(
-                  it?.todayPrice ?? it?.marketPrice ?? it?.today ?? it?.priceToday,
+                  it.todayPrice ?? it.marketPrice ?? it.today ?? it.priceToday,
                   0
                 );
-                const prev = safeNum(
-                  it?.prevPrice ?? it?.basePrice ?? it?.prev ?? it?.pricePrev,
-                  0
-                );
+                const prev = safeNum(it.prevPrice ?? it.basePrice ?? it.prev ?? it.pricePrev, 0);
 
-                // ✅ delta 优先：后端给的 delta；否则用 priceChange；否则 today-prev
                 const deltaRaw =
-                  it?.delta ??
-                  it?.priceChange ??
-                  it?.change ??
+                  it.delta ??
+                  it.priceChange ??
+                  it.change ??
                   (Number.isFinite(today) && Number.isFinite(prev) ? today - prev : 0);
 
                 const delta = safeNum(deltaRaw, 0);
 
-                // ✅ percent：后端给就用；否则自己算（prev=0 时返回 0）
-                const changePercentRaw =
-                  it?.changePercent ?? it?.pct ?? (prev ? (delta / prev) * 100 : 0);
+                const changePercentRaw = it.changePercent ?? it.pct ?? (prev ? (delta / prev) * 100 : 0);
 
                 const changePercent = safeNum(changePercentRaw, 0);
 
-                // ✅ trend：后端给就用；否则按 delta 判断
-                const trend = it?.trend || (delta > 0 ? "up" : delta < 0 ? "down" : "flat");
+                const trendRaw = typeof it.trend === "string" ? it.trend : "";
+                const trend: "up" | "down" | "flat" =
+                  trendRaw === "up" || trendRaw === "down" || trendRaw === "flat"
+                    ? trendRaw
+                    : delta > 0
+                    ? "up"
+                    : delta < 0
+                    ? "down"
+                    : "flat";
 
                 return {
                   warehouse,
                   delta,
-                  // 这两个字段 RightSidebarMarketPanel/PriceDeltaPanel 一般会用来展示“今日/昨日”
                   marketPrice: today,
                   basePrice: prev,
                   changePercent,
                   trend,
                 };
               })
-              // ✅ 防御：过滤掉没有仓库名的脏行
-              .filter((x: any) => x?.warehouse);
+              .filter((x) => x.warehouse);
 
-            // ✅ 防御：没产品名就用空（避免组件渲染异常）
             return {
               productName: productName || "—",
               items,
             };
           })
-          // ✅ 防御：过滤掉空组
-          .filter((g: any) => g?.items?.length);
+          .filter((g) => g.items.length);
 
-        const idxRaw = data?.index;
+        const idxRaw =
+          data?.index && typeof data.index === "object"
+            ? (data.index as Record<string, unknown>)
+            : null;
         const indexData: SxtIndexData | undefined = idxRaw
           ? {
               title: "钢信通指数（基准=1000）",
-              startDate: String(idxRaw?.baseDay || idxRaw?.baseDate || "—"),
-              value: safeNum(idxRaw?.point, 1000),
-              changePct: safeNum(idxRaw?.today, 0),
+              startDate: String(idxRaw.baseDay || idxRaw.baseDate || "—"),
+              value: safeNum(idxRaw.point, 1000),
+              changePct: safeNum(idxRaw.today, 0),
               series7d: [],
-              subIndexes: (idxRaw?.components || []).map((c: any) => ({
-                name: String(c?.productName || ""),
-                pct: safeNum(c?.pct, 0),
-              })),
+              subIndexes: (Array.isArray(idxRaw.components) ? idxRaw.components : []).map((c) => {
+                const comp =
+                  c && typeof c === "object" ? (c as Record<string, unknown>) : {};
+                return {
+                  name: String(comp.productName || ""),
+                  pct: safeNum(comp.pct, 0),
+                };
+              }),
               sourceText: "",
             }
           : undefined;
 
         setRightState({
-          priceUpdatedAt: formatTimeCN(data?.asOf),
+          priceUpdatedAt: formatTimeCN(data?.asOf ? String(data.asOf) : null),
           priceGroups,
           indexData,
-          note: data?.note,
+          note: typeof data?.note === "string" ? data.note : undefined,
         });
       })
       .catch(() => {
@@ -608,8 +653,8 @@ export default function HomeClient({
 
   /** ✅ 统一字段兼容：把税价/不含税价读成“展示用字段” */
   const normalizeRow = (r: HomePriceRow) => {
-    const tax = (r.priceTax ?? r.taxPrice) as any;
-    const net = (r.priceNet ?? r.netPrice) as any;
+    const tax = r.priceTax ?? r.taxPrice ?? null;
+    const net = r.priceNet ?? r.netPrice ?? null;
     const spec = r.spec || "—";
     return { tax, net, spec };
   };
@@ -698,7 +743,10 @@ export default function HomeClient({
   const finalIndexData = rightState.indexData;
 
   // ✅ Hero pills：最多 6 个
-  const heroPills = useMemo(() => (BASE_PRICE_PRODUCTS || []).slice(0, 6), []);
+  const heroPills = useMemo<BasePriceProduct[]>(
+    () => (Array.isArray(BASE_PRICE_PRODUCTS) ? BASE_PRICE_PRODUCTS : []).slice(0, 6),
+    []
+  );
 
   // ✅ 关键：首页快照固定展示 10 条
   const SNAPSHOT_LIMIT = 10;
@@ -790,29 +838,33 @@ export default function HomeClient({
 
               <div className="mt-6 w-full">
                 <div className="flex md:hidden -mx-2 px-2 gap-2 overflow-x-auto no-scrollbar">
-                  {heroPills.map((p: any) => (
+                  {heroPills.map((p) => (
                     <button
-                      key={p.code}
+                      key={String(p.code || p.label || "pill")}
                       onClick={() =>
-                        router.push(`/products?type=${encodeURIComponent(String(p.code))}`)
+                        router.push(
+                          `/products?type=${encodeURIComponent(String(p.code || ""))}`
+                        )
                       }
                       className={`shrink-0 px-3 py-1.5 ${UI.Pill} ${UI.PillText}`}
                     >
-                      {p.label}
+                      {String(p.label || "")}
                     </button>
                   ))}
                 </div>
 
                 <div className="hidden md:flex flex-wrap gap-2">
-                  {heroPills.map((p: any) => (
+                  {heroPills.map((p) => (
                     <button
-                      key={p.code}
+                      key={String(p.code || p.label || "pill")}
                       onClick={() =>
-                        router.push(`/products?type=${encodeURIComponent(String(p.code))}`)
+                        router.push(
+                          `/products?type=${encodeURIComponent(String(p.code || ""))}`
+                        )
                       }
                       className={`shrink-0 px-3 py-1.5 ${UI.Pill} ${UI.PillText}`}
                     >
-                      {p.label}
+                      {String(p.label || "")}
                     </button>
                   ))}
                 </div>
@@ -1045,7 +1097,7 @@ export default function HomeClient({
                     <div className="py-16 text-center text-gray-400">暂无报价</div>
                   ) : (
                     <div className="p-3 space-y-3">
-                      {snapshotRowsView.map((item: any, idx: number) => {
+                      {snapshotRowsView.map((item, idx) => {
                         const derivedId =
                           Number(item.productId) || pickProductIdFromHref(item.href) || 0;
                         const { tax, net, spec } = normalizeRow(item);
@@ -1061,11 +1113,7 @@ export default function HomeClient({
 
                         // ✅ 修复：首页收藏 key 必须可靠（兼容不同字段名 + 强制兜底）
                         const keyValue = String(
-                          (item as any)?.key ||
-                            (item as any)?.k ||
-                            (item as any)?.favoriteKey ||
-                            (item as any)?.favorite_key ||
-                            ""
+                          item.key || item.k || item.favoriteKey || item.favorite_key || ""
                         ).trim();
 
                         const favoriteKey =
@@ -1169,7 +1217,7 @@ export default function HomeClient({
                             </td>
                           </tr>
                         ) : (
-                          snapshotRowsView.map((item: any, idx: number) => {
+                          snapshotRowsView.map((item, idx) => {
                             const derivedId =
                               Number(item.productId) || pickProductIdFromHref(item.href) || 0;
                             const { tax, net, spec } = normalizeRow(item);
@@ -1185,11 +1233,7 @@ export default function HomeClient({
 
                             // ✅ 修复：首页收藏 key 必须可靠（兼容不同字段名 + 强制兜底）
                             const keyValue = String(
-                              (item as any)?.key ||
-                                (item as any)?.k ||
-                                (item as any)?.favoriteKey ||
-                                (item as any)?.favorite_key ||
-                                ""
+                              item.key || item.k || item.favoriteKey || item.favorite_key || ""
                             ).trim();
 
                             const favoriteKey =
@@ -1312,7 +1356,7 @@ export default function HomeClient({
           <SectionTitle title="热门项目 · 加工与定制" />
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-8">
-            {(projects || []).slice(0, 4).map((project: any) => {
+            {(projects || []).slice(0, 4).map((project) => {
               if (!project) return null;
               return (
                 <div
@@ -1324,7 +1368,7 @@ export default function HomeClient({
                       <>
                         <Image
                           src={project.mainImageUrl}
-                          alt={project.name}
+                          alt={project.name || "项目图片"}
                           fill
                           className="object-cover group-hover:scale-105 transition-transform duration-300"
                           loading="lazy"
@@ -1349,7 +1393,7 @@ export default function HomeClient({
 
                   <div className="p-5 sm:p-6">
                     <h3 className="text-lg font-semibold text-slate-900 group-hover:text-slate-700 transition mb-3">
-                      {project.name}
+                      {project.name || "加工项目"}
                     </h3>
 
                     <p className="text-sm text-slate-600 line-clamp-2 mb-4">
@@ -1358,7 +1402,9 @@ export default function HomeClient({
 
                     <div className="flex items-center justify-between">
                       <Link
-                        href={project.href || `/projects/${encodeURIComponent(project.code)}`}
+                        href={
+                          project.href || `/projects/${encodeURIComponent(String(project.code || ""))}`
+                        }
                         className="text-sm text-slate-700 hover:text-blue-600 transition-colors font-medium inline-flex items-center gap-1"
                       >
                         了解详情
@@ -1399,7 +1445,15 @@ export default function HomeClient({
   );
 }
 
-function HeroCapCard({ icon: Icon, title, desc }: { icon: any; title: string; desc: string }) {
+function HeroCapCard({
+  icon: Icon,
+  title,
+  desc,
+}: {
+  icon: ComponentType<{ size?: number; className?: string }>;
+  title: string;
+  desc: string;
+}) {
   return (
     <div className="h-full min-h-[84px] rounded-2xl bg-black/20 border border-white/20 backdrop-blur-md px-4 py-4 text-left">
       <div className="flex items-center gap-3">

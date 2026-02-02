@@ -46,6 +46,11 @@ interface BehaviorLog {
   browser: string | null;
 }
 
+type AiMetric = "views" | "favorites" | "calls" | "wechats";
+
+const isAiMetric = (value: string): value is AiMetric =>
+  value === "views" || value === "favorites" || value === "calls" || value === "wechats";
+
 export default function ProductStatsPage() {
   const params = useParams() as { id: string };
   const id = params.id;
@@ -64,7 +69,7 @@ export default function ProductStatsPage() {
   const [total, setTotal] = useState<number>(0);
 
   // -------- AI 趋势解读状态 --------
-  const [aiMetric, setAiMetric] = useState<"views" | "favorites" | "calls" | "wechats">("views");
+  const [aiMetric, setAiMetric] = useState<AiMetric>("views");
   const [aiText, setAiText] = useState<string>("");
   const [aiLoading, setAiLoading] = useState<boolean>(false);
   const [aiError, setAiError] = useState<string>("");
@@ -246,7 +251,10 @@ export default function ProductStatsPage() {
             {/* 指标选择（图 + AI 共用） */}
             <select
               value={aiMetric}
-              onChange={(e) => setAiMetric(e.target.value as any)}
+              onChange={(e) => {
+                const next = e.target.value;
+                if (isAiMetric(next)) setAiMetric(next);
+              }}
               className="border rounded-md px-2 py-1 text-sm"
             >
               <option value="views">浏览趋势</option>

@@ -11,6 +11,11 @@ import { loadRuleModule } from "@/lib/loadRuleModule";
 type RuleModuleFn = (spec: unknown, rules: PriceRuleRow[]) => { total: number; hits: unknown[] };
 
 type RuleResult = { total: number; hits: unknown[] };
+type AnyRecord = Record<string, unknown>;
+
+function toRecord(value: unknown): AnyRecord | null {
+  return value && typeof value === "object" ? (value as AnyRecord) : null;
+}
 
 /**
  * ✅ 合并两个结果：按 rule id 去重（防止重复加价）
@@ -20,25 +25,29 @@ type RuleResult = { total: number; hits: unknown[] };
 function mergeRuleResults(a: RuleResult, b: RuleResult): RuleResult {
   const map = new Map<string, unknown>();
 
-  const put = (h: any) => {
-    const idKey =
-      (h as any).id !== undefined && (h as any).id !== null ? `id:${String(h.id)}` : null;
+  const put = (h: unknown) => {
+    const record = toRecord(h);
+    const idValue = record?.id;
+    const idKey = idValue !== undefined && idValue !== null ? `id:${String(idValue)}` : null;
 
-    const weakKey = `wk:${String((h as any).ruleType ?? "")}|${String((h as any).condition ?? (h as any).label ?? "")}|${String(
-      (h as any).adjustValue ?? ""
+    const weakKey = `wk:${String(record?.ruleType ?? "")}|${String(record?.condition ?? record?.label ?? "")}|${String(
+      record?.adjustValue ?? ""
     )}`;
 
     const key = idKey ?? weakKey;
     if (!map.has(key)) map.set(key, h);
   };
 
-  ((a as any).hits || []).forEach(put);
-  ((b as any).hits || []).forEach(put);
+  (a.hits || []).forEach(put);
+  (b.hits || []).forEach(put);
 
   const hits = Array.from(map.values());
 
   // ✅ total 以 hits 的 adjustValue 求和为准，避免模块 total 与 hits 不一致导致重复/缺失
-  const total = hits.reduce((sum: number, h: any) => sum + Number((h as any).adjustValue || 0), 0);
+  const total = hits.reduce((sum: number, h) => {
+    const record = toRecord(h);
+    return sum + Number(record?.adjustValue || 0);
+  }, 0);
 
   return { total, hits };
 }
@@ -63,12 +72,12 @@ export function applyPriceRules(productType: string, spec: unknown, rules: Price
    - ✅ 增强：C/Z 型钢的“展开宽 stripWidth”也能命中 width / stripWidth 规则
 ============================================================ */
 
-function normText(v: any) {
+function normText(v: unknown) {
   return String(v ?? "").trim();
 }
 
 /** 规格字符串归一：去空格、×转*、全角符号处理、统一大写 */
-function normSpecText(v: any) {
+function normSpecText(v: unknown) {
   return normText(v)
     .replace(/\s+/g, "")
     .replace(/[×✕✖]/g, "*")
@@ -84,7 +93,7 @@ function normSpecText(v: any) {
  * - "~xxx" 正则匹配（JS RegExp，忽略大小写）
  * - 默认：包含匹配（contains）
  */
-function matchStringCondition(valueRaw: unknown, conditionRaw: any): boolean {
+function matchStringCondition(valueRaw: unknown, conditionRaw: unknown): boolean {
   const value = normSpecText(valueRaw);
   const cond = normSpecText(conditionRaw);
   if (!value || !cond) return false;
@@ -108,7 +117,7 @@ function matchStringCondition(valueRaw: unknown, conditionRaw: any): boolean {
 }
 
 /** 提取字符串中的第一个数字（支持：375mm / 375×2.5 / 375*2.5） */
-function extractFirstNumber(v: any): number | null {
+function extractFirstNumber(v: unknown): number | null {
   if (v === null || v === undefined) return null;
   const s = normText(v);
   if (!s) return null;
@@ -121,7 +130,7 @@ function extractFirstNumber(v: any): number | null {
 }
 
 /** 允许 "2." 这种输入 */
-function toNum(v: any): number | null {
+function toNum(v: unknown): number | null {
   const s = normText(v);
   if (!s) return null;
   const s2 = s.endsWith(".") ? s.slice(0, -1) : s;
@@ -175,28 +184,29 @@ function matchNumberCondition(value: number, conditionRaw: string): boolean {
 export function defaultRuleLogic(spec: unknown, rules: PriceRuleRow[]) {
   let total = 0;
   const hits: unknown[] = [];
+  const specRecord = toRecord(spec) || {};
 
   // ✅ 厚度：严格数字
-  const specThick = toNum((spec as any).thickness);
+  const specThick = toNum(specRecord.thickness);
 
   // ✅ 宽度：优先 width，其次 stripWidth（C/Z 展开宽）
   // - 这样：你以前录入 ruleType=width condition=375 也能命中 C/Z
   const specWidth =
-    extractFirstNumber((spec as any).width) ?? extractFirstNumber((spec as any).stripWidth) ?? null;
+    extractFirstNumber(specRecord.width) ?? extractFirstNumber(specRecord.stripWidth) ?? null;
 
   // ✅ 展开宽（单独保留，给 ruleType=stripWidth 用）
-  const specStripWidth = extractFirstNumber((spec as any).stripWidth);
+  const specStripWidth = extractFirstNumber(specRecord.stripWidth);
 
   // ✅ 字符串字段 trim
-  const specMaterial = normText((spec as any).material);
-  const specUsage = normText((spec as any).usage);
+  const specMaterial = normText(specRecord.material);
+  const specUsage = normText(specRecord.usage);
 
   // ✅ 型号/规格（用于 C/Z 型钢、管材型号等）
-  const specModel = normText((spec as any).model);
-  const specSpecification = normText((spec as any).specification);
-  const specSpec = normText((spec as any).spec); // 有的地方会把 “型号*厚度” 放在 spec
-  const specSize = normText((spec as any).size); // 有的矩阵模块叫 size（如 80*40*20）
-  const specRaw = normText((spec as any).specRaw);
+  const specModel = normText(specRecord.model);
+  const specSpecification = normText(specRecord.specification);
+  const specSpec = normText(specRecord.spec); // 有的地方会把 “型号*厚度” 放在 spec
+  const specSize = normText(specRecord.size); // 有的矩阵模块叫 size（如 80*40*20）
+  const specRaw = normText(specRecord.specRaw);
 
   // 我们用于匹配的候选串（按优先级）：
   // - 全量规格（含厚度）优先：spec / specRaw

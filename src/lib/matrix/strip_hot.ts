@@ -14,10 +14,10 @@ function calcWeightKgPerM(thicknessMm: number, widthMm: number) {
   return Number(kg.toFixed(4));
 }
 
-export function generateSpecs(product: any) {
-  const thicknessList = product.thicknessList || [];
-  const widthList = product.widthList || [];
-  const materialList = product.materialList || [];
+export function generateSpecs(product: Record<string, unknown>) {
+  const thicknessList = Array.isArray(product.thicknessList) ? product.thicknessList : [];
+  const widthList = Array.isArray(product.widthList) ? product.widthList : [];
+  const materialList = Array.isArray(product.materialList) ? product.materialList : [];
 
   const result: unknown[] = [];
 

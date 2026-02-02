@@ -44,7 +44,9 @@ const SteelMatrixList = forwardRef((props: Props, ref) => {
       const data = await res.json();
       if (data.ok) {
         // 过滤：只显示型钢类的 (防止管类混进来，如果有重用表的情况)
-        const filtered = (data.list || []).filter((i: any) => STEEL_NAME_MAP[i.productType]);
+        const filtered = (data.list || []).filter(
+          (i: Record<string, unknown>) => STEEL_NAME_MAP[String(i.productType || "")]
+        );
         setSavedList(filtered);
       }
     } catch (error) {

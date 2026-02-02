@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, Prisma } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
@@ -17,14 +17,14 @@ export async function GET(req: Request) {
     const type = searchParams.get("type");
     const keyword = searchParams.get("keyword");
 
-    const where: any = {};
+    const where: Prisma.AiMemoryWhereInput = {};
 
     if (type) where.memory_type = type;
     if (keyword)
       where.OR = [
-        { content: { contains: keyword, mode: "insensitive" } },
-        { aiSummary: { contains: keyword, mode: "insensitive" } },
-        { module: { contains: keyword, mode: "insensitive" } },
+        { content: { contains: keyword } },
+        { aiSummary: { contains: keyword } },
+        { module: { contains: keyword } },
       ];
 
     const data = await prisma.aiMemory.findMany({
@@ -34,8 +34,11 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json({ success: true, count: data.length, data });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("❌ 读取记忆失败:", error);
-    return NextResponse.json({ success: false, message: "读取失败", error });
+    return NextResponse.json(
+      { success: false, message: "读取失败", error: error instanceof Error ? error.message : String(error) },
+      { status: 500 }
+    );
   }
 }

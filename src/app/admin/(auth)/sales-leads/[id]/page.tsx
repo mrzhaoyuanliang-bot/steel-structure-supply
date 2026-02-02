@@ -1,7 +1,7 @@
 // src/app/admin/(auth)/sales-leads/[id]/page.tsx
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
 type Lead = {
@@ -29,6 +29,22 @@ type QuoteTask = {
   createdAt: string;
 };
 
+type QuoteOption = {
+  spec?: string | null;
+  warehouseName?: string | null;
+  priceTax?: number | string | null;
+  priceNet?: number | string | null;
+  unit?: string | null;
+};
+
+type QuoteResult = {
+  status?: string | null;
+  message?: string | null;
+  best?: QuoteOption | null;
+  options?: QuoteOption[] | null;
+  recommendations?: QuoteOption[] | null;
+};
+
 type ActionLog = {
   id: number;
   leadId: number | null;
@@ -48,10 +64,10 @@ export default function SalesLeadDetailPage() {
   const [tasks, setTasks] = useState<QuoteTask[]>([]);
   const [actions, setActions] = useState<ActionLog[]>([]);
   const [saving, setSaving] = useState(false);
-  const [quoteResult, setQuoteResult] = useState<any>(null);
+  const [quoteResult, setQuoteResult] = useState<QuoteResult | null>(null);
   const [quoting, setQuoting] = useState(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     const [leadRes, taskRes, actionRes] = await Promise.all([
       fetch(`/api/admin/sales-leads/${id}`, { cache: "no-store" }),
       fetch(`/api/admin/quote-tasks?status=&take=50`, { cache: "no-store" }),
@@ -65,11 +81,11 @@ export default function SalesLeadDetailPage() {
     const t = ((taskJson?.rows || []) as QuoteTask[]).filter((x) => x.leadId === id);
     setTasks(t);
     setActions((actionJson?.rows || []) as ActionLog[]);
-  };
+  }, [id]);
 
   useEffect(() => {
     if (Number.isFinite(id)) load();
-  }, [id]);
+  }, [id, load]);
 
   const save = async () => {
     if (!lead) return;
@@ -100,7 +116,7 @@ export default function SalesLeadDetailPage() {
         }),
       });
       const json = await res.json().catch(() => ({}));
-      if (json?.ok) setQuoteResult(json.data);
+      if (json?.ok) setQuoteResult(json.data as QuoteResult);
     } finally {
       setQuoting(false);
     }
@@ -220,7 +236,7 @@ export default function SalesLeadDetailPage() {
             ) : null}
             {Array.isArray(quoteResult.options) && quoteResult.options.length > 0 ? (
               <div className="grid md:grid-cols-2 gap-2">
-                {quoteResult.options.map((o: any, idx: number) => (
+                {quoteResult.options.map((o, idx) => (
                   <div key={idx} className="border rounded-xl p-2 text-xs">
                     <div>
                       {o.spec} · {o.warehouseName || "—"}
@@ -235,7 +251,7 @@ export default function SalesLeadDetailPage() {
             {Array.isArray(quoteResult.recommendations) &&
             quoteResult.recommendations.length > 0 ? (
               <div className="grid md:grid-cols-2 gap-2">
-                {quoteResult.recommendations.map((o: any, idx: number) => (
+                {quoteResult.recommendations.map((o, idx) => (
                   <div key={idx} className="border rounded-xl p-2 text-xs">
                     <div>
                       推荐 {o.spec} · {o.warehouseName || "—"}

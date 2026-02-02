@@ -19,10 +19,14 @@ export async function getUserFromRequest() {
   // 1) token 优先
   if (token) {
     try {
-      const payload = verifyToken(token) as unknown;
-      const userId = (payload as any).id;
+      const payload = verifyToken(token);
+      const rawId =
+        payload && typeof payload === "object"
+          ? (payload as Record<string, unknown>).id
+          : undefined;
+      const userId = typeof rawId === "number" ? rawId : Number(rawId);
 
-      if (userId) {
+      if (Number.isFinite(userId) && userId > 0) {
         const user = await prisma.user.findUnique({ where: { id: userId } });
         if (user) return user;
       }

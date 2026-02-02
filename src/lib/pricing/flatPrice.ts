@@ -80,10 +80,10 @@ export function scheduleFlatPriceUpsert(
     attempt += 1;
     try {
       await upsertFlatPrices(productType, rows);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(
         `❌ 扁平表异步同步失败（${productType}）第 ${attempt} 次：`,
-        (err as Error)?.message || err
+        err instanceof Error ? err.message : err
       );
       if (attempt < maxAttempts) {
         const delay = delayMsForAttempt(attempt);

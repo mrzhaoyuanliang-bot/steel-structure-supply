@@ -48,19 +48,24 @@ export async function callQwen({
   });
 
   const rawText = await response.text();
-  let data: any = null;
+  let data: Record<string, unknown> | null = null;
   try {
-    data = rawText ? JSON.parse(rawText) : null;
+    data = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : null;
   } catch {
     data = null;
   }
 
   if (!response.ok || !data) {
     console.error("❌ QWEN 请求错误：", data || rawText);
-    throw new Error((data as any)?.error?.message || rawText || "QWEN 请求失败");
+    const errorMessage =
+      data && typeof data.error === "object"
+        ? String((data.error as { message?: string }).message || "")
+        : "";
+    throw new Error(errorMessage || rawText || "QWEN 请求失败");
   }
 
-  return (data as any).choices?.[0]?.message?.content || "⚠️ 未返回有效回答";
+  const choices = data?.choices as Array<{ message?: { content?: string } }> | undefined;
+  return choices?.[0]?.message?.content || "⚠️ 未返回有效回答";
 }
 
 /* ==========================================================
@@ -100,18 +105,23 @@ export async function callQwenOCR(fileBase64: string) {
   });
 
   const rawText = await response.text();
-  let data: any = null;
+  let data: Record<string, unknown> | null = null;
   try {
-    data = rawText ? JSON.parse(rawText) : null;
+    data = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : null;
   } catch {
     data = null;
   }
   if (!response.ok || !data) {
     console.error("❌ OCR 识别失败：", data || rawText);
-    throw new Error((data as any)?.error?.message || rawText || "OCR 识别错误");
+    const errorMessage =
+      data && typeof data.error === "object"
+        ? String((data.error as { message?: string }).message || "")
+        : "";
+    throw new Error(errorMessage || rawText || "OCR 识别错误");
   }
 
-  return (data as any).choices?.[0]?.message?.content || "⚠️ 未识别出有效内容";
+  const choices = data?.choices as Array<{ message?: { content?: string } }> | undefined;
+  return choices?.[0]?.message?.content || "⚠️ 未识别出有效内容";
 }
 
 /* ==========================================================

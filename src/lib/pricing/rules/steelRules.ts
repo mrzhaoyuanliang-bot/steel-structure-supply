@@ -1,31 +1,51 @@
 //src/lib/pricing/rules/steelRules.ts
-import { PriceRuleRow } from "../priceRuleTypes";
+type LooseRecord = Record<string, unknown>;
 
-export default function steelRules(spec: unknown, rules: any[]) {
+type RuleRow = {
+  id?: number | string | null;
+  ruleType?: string | null;
+  condition?: string | null;
+  adjustValue?: number | null;
+};
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
+const toNum = (value: unknown) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+};
+
+export default function steelRules(spec: unknown, rules: RuleRow[]) {
   let total = 0;
   const hits: unknown[] = [];
 
-  const model = String((spec as any).model || "");
-  const w = String((spec as any).width || (spec as any).flange || "");
-  const h = String((spec as any).height || (spec as any).web || "");
-  const t = String((spec as any).thickness || "");
-  const weight = Number((spec as any).weight || 0);
-  const mat = String((spec as any).material || "").toUpperCase();
+  const specRecord = asRecord(spec) || {};
+  const model = String(specRecord.model ?? "");
+  const w = String(specRecord.width ?? specRecord.flange ?? "");
+  const h = String(specRecord.height ?? specRecord.web ?? "");
+  const t = String(specRecord.thickness ?? "");
+  const weight = toNum(specRecord.weight);
+  const mat = String(specRecord.material ?? "").toUpperCase();
 
-  for (const r of rules) {
-    const cond = String((r as any).condition).trim();
+  const ruleList = Array.isArray(rules) ? rules : [];
+
+  for (const r of ruleList) {
+    const cond = String(r?.condition ?? "").trim();
+    const ruleType = String(r?.ruleType ?? "").trim();
+    const adjustValue = toNum(r?.adjustValue);
 
     /* ------------------------------
      * 型号 model = 5# / 6.3# / 100*50
      * ------------------------------ */
-    if ((r as any).ruleType === "model") {
+    if (ruleType === "model") {
       if (model === cond) {
-        total += (r as any).adjustValue;
+        total += adjustValue;
         hits.push({
-          id: (r as any).id,
+          id: r?.id,
           type: "model",
           label: `型号 ${cond}`,
-          adjustValue: (r as any).adjustValue,
+          adjustValue,
         });
       }
     }
@@ -33,14 +53,14 @@ export default function steelRules(spec: unknown, rules: any[]) {
     /* ------------------------------
      * 宽（腿宽 / 翼缘）
      * ------------------------------ */
-    if ((r as any).ruleType === "width") {
+    if (ruleType === "width") {
       if (w === cond) {
-        total += (r as any).adjustValue;
+        total += adjustValue;
         hits.push({
-          id: (r as any).id,
+          id: r?.id,
           type: "width",
           label: `宽度 ${cond}`,
-          adjustValue: (r as any).adjustValue,
+          adjustValue,
         });
       }
     }
@@ -48,14 +68,14 @@ export default function steelRules(spec: unknown, rules: any[]) {
     /* ------------------------------
      * 高（腹板）
      * ------------------------------ */
-    if ((r as any).ruleType === "height") {
+    if (ruleType === "height") {
       if (h === cond) {
-        total += (r as any).adjustValue;
+        total += adjustValue;
         hits.push({
-          id: (r as any).id,
+          id: r?.id,
           type: "height",
           label: `高度 ${cond}`,
-          adjustValue: (r as any).adjustValue,
+          adjustValue,
         });
       }
     }
@@ -63,14 +83,14 @@ export default function steelRules(spec: unknown, rules: any[]) {
     /* ------------------------------
      * 厚度
      * ------------------------------ */
-    if ((r as any).ruleType === "thickness") {
+    if (ruleType === "thickness") {
       if (t === cond) {
-        total += (r as any).adjustValue;
+        total += adjustValue;
         hits.push({
-          id: (r as any).id,
+          id: r?.id,
           type: "thickness",
           label: `厚度 ${cond}`,
-          adjustValue: (r as any).adjustValue,
+          adjustValue,
         });
       }
     }
@@ -78,14 +98,14 @@ export default function steelRules(spec: unknown, rules: any[]) {
     /* ------------------------------
      * 材质
      * ------------------------------ */
-    if ((r as any).ruleType === "material") {
+    if (ruleType === "material") {
       if (mat === cond.toUpperCase()) {
-        total += (r as any).adjustValue;
+        total += adjustValue;
         hits.push({
-          id: (r as any).id,
+          id: r?.id,
           type: "material",
           label: `材质 ${cond}`,
-          adjustValue: (r as any).adjustValue,
+          adjustValue,
         });
       }
     }
@@ -93,14 +113,14 @@ export default function steelRules(spec: unknown, rules: any[]) {
     /* ------------------------------
      * 重量（支持每米/理论重）
      * ------------------------------ */
-    if ((r as any).ruleType === "weight") {
+    if (ruleType === "weight") {
       if (weight === Number(cond)) {
-        total += (r as any).adjustValue;
+        total += adjustValue;
         hits.push({
-          id: (r as any).id,
+          id: r?.id,
           type: "weight",
           label: `重量 ${cond}`,
-          adjustValue: (r as any).adjustValue,
+          adjustValue,
         });
       }
     }
@@ -111,14 +131,14 @@ export default function steelRules(spec: unknown, rules: any[]) {
      *   model="5#" && w>=200
      *   h>=300 && t>=10
      * ------------------------------ */
-    if ((r as any).ruleType === "custom") {
+    if (ruleType === "custom") {
       if (matchCustomExpression({ model, w, h, t, weight, mat }, cond)) {
-        total += (r as any).adjustValue;
+        total += adjustValue;
         hits.push({
-          id: (r as any).id,
+          id: r?.id,
           type: "custom",
           label: `自定义 ${cond}`,
-          adjustValue: (r as any).adjustValue,
+          adjustValue,
         });
       }
     }

@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { read, utils } from "xlsx";
 
 const prisma = new PrismaClient();
@@ -15,6 +15,36 @@ export const maxDuration = 60;
 // ✅ 上传保存路径
 const uploadDir = path.join(process.cwd(), "public/uploads");
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
+const pickField = (obj: unknown, ...keys: string[]): unknown => {
+  const record = asRecord(obj);
+  if (!record) return null;
+  for (const key of keys) {
+    if (key in record) return record[key];
+  }
+  return null;
+};
+
+const toNumber = (value: unknown, fallback = 0) => {
+  const num = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(num) ? num : fallback;
+};
+
+const toStringOrNull = (value: unknown): string | null => {
+  if (value == null) return null;
+  const str = String(value).trim();
+  return str ? str : null;
+};
+
+const toStringOrDefault = (value: unknown, fallback: string): string => {
+  const str = toStringOrNull(value);
+  return str ?? fallback;
+};
 
 export async function POST(req: Request) {
   try {
@@ -42,18 +72,19 @@ export async function POST(req: Request) {
 
       let inserted = 0;
       for (const item of rows) {
+        const row = asRecord(item);
         const record = {
-          factory: (item as any).厂家 || (item as any).厂商 || "未知厂家",
-          product_name: (item as any).品种 || (item as any).名称 || null,
-          specification: (item as any).规格 || null,
-          thickness: (item as any).厚度 || null,
-          quantity: parseFloat((item as any).件数 || 0),
-          weight: parseFloat((item as any).重量 || 0),
-          tax_price: parseFloat((item as any).含税价 || 0),
-          net_price: parseFloat((item as any).不含税价 || 0),
+          factory: toStringOrDefault(pickField(row, "厂家", "厂商"), "未知厂家"),
+          product_name: toStringOrNull(pickField(row, "品种", "名称")),
+          specification: toStringOrNull(pickField(row, "规格")),
+          thickness: toStringOrNull(pickField(row, "厚度")),
+          quantity: toNumber(pickField(row, "件数")),
+          weight: toNumber(pickField(row, "重量")),
+          tax_price: toNumber(pickField(row, "含税价")),
+          net_price: toNumber(pickField(row, "不含税价")),
           uploader: "Excel导入",
           source: "upload-excel",
-          extra_data: item as any,
+          extra_data: (row || item) as Prisma.InputJsonValue,
         };
         await prisma.productprice.create({ data: record });
         inserted++;
@@ -105,13 +136,26 @@ export async function POST(req: Request) {
       }
     );
 
-    const qwenData = await qwenRes.json();
+    const qwenData = (await qwenRes.json()) as unknown;
     console.log("🧩 模型响应：", JSON.stringify(qwenData, null, 2));
 
+    const qwenRecord = asRecord(qwenData);
+    const outputText = qwenRecord?.output_text;
+    const choices = Array.isArray(qwenRecord?.choices) ? qwenRecord?.choices : [];
+    const outputChoices = Array.isArray(asRecord(qwenRecord?.output)?.choices)
+      ? (asRecord(qwenRecord?.output)?.choices as unknown[])
+      : [];
+    const choiceContent = asRecord(choices[0])?.message
+      ? asRecord(asRecord(choices[0])?.message)?.content
+      : null;
+    const outputChoiceContent = asRecord(outputChoices[0])?.message
+      ? asRecord(asRecord(outputChoices[0])?.message)?.content
+      : null;
+
     const aiText =
-      (qwenData as any).output_text ||
-      ((qwenData as any).choices?.[0]?.message as any)?.content ||
-      ((qwenData as any).output?.choices?.[0]?.message as any)?.content ||
+      (typeof outputText === "string" ? outputText : null) ||
+      (typeof choiceContent === "string" ? choiceContent : null) ||
+      (typeof outputChoiceContent === "string" ? outputChoiceContent : null) ||
       "";
 
     let parsedData: unknown[] = [];
@@ -126,18 +170,19 @@ export async function POST(req: Request) {
     let inserted = 0;
     if (parsedData.length > 0) {
       for (const item of parsedData) {
+        const row = asRecord(item);
         const record = {
-          product_name: (item as any).品种 || (item as any).名称 || null,
-          factory: (item as any).厂家 || "未知厂家",
-          specification: (item as any).规格 || null,
-          thickness: (item as any).厚度 || null,
-          quantity: parseFloat((item as any).件数 || 0),
-          weight: parseFloat((item as any).重量 || 0),
-          tax_price: parseFloat((item as any).含税价 || 0),
-          net_price: parseFloat((item as any).不含税价 || 0),
+          product_name: toStringOrNull(pickField(row, "品种", "名称")),
+          factory: toStringOrDefault(pickField(row, "厂家"), "未知厂家"),
+          specification: toStringOrNull(pickField(row, "规格")),
+          thickness: toStringOrNull(pickField(row, "厚度")),
+          quantity: toNumber(pickField(row, "件数")),
+          weight: toNumber(pickField(row, "重量")),
+          tax_price: toNumber(pickField(row, "含税价")),
+          net_price: toNumber(pickField(row, "不含税价")),
           uploader: "AI识别",
           source: "qwen-vl-max",
-          extra_data: item as any,
+          extra_data: (row || item) as Prisma.InputJsonValue,
         };
         await prisma.productprice.create({ data: record });
         inserted++;
@@ -150,8 +195,11 @@ export async function POST(req: Request) {
       message: `✅ 成功识别并入库 ${inserted} 条记录。`,
       total: parsedData.length,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("❌ Upload Error:", error);
-    return NextResponse.json({ error: (error as Error).message || "服务器异常" }, { status: 500 });
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "服务器异常" },
+      { status: 500 }
+    );
   }
 }

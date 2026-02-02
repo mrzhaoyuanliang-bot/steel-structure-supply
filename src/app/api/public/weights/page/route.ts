@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function safeText(v: any) {
+function safeText(v: unknown) {
   return String(v || "").trim();
 }
 
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
       WHERE slug = ${slug}
       LIMIT 1
     `;
-    const page = rows?.[0] || null;
+    const page = Array.isArray(rows) ? rows[0] : null;
     if (!page) return NextResponse.json({ ok: false, msg: "not found" }, { status: 404 });
 
     // 可选映射：用于展示“适用产品”
@@ -33,10 +33,10 @@ export async function GET(req: NextRequest) {
       LIMIT 200
     `;
 
-    return NextResponse.json({ ok: true, page, mappings: maps || [] });
-  } catch (e: any) {
+    return NextResponse.json({ ok: true, page, mappings: Array.isArray(maps) ? maps : [] });
+  } catch (e: unknown) {
     return NextResponse.json(
-      { ok: false, msg: (e as any).message ? String(e.message) : "page failed" },
+      { ok: false, msg: e instanceof Error ? String(e.message) : "page failed" },
       { status: 500 }
     );
   }

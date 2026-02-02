@@ -26,10 +26,10 @@ function uniqKeys(keys: unknown, limit = 300) {
 export async function POST(req: Request) {
   try {
     const u = await getUserFromRequest();
-    if (!(u as any).id) return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    if (!u?.id) return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
 
     const body = await req.json().catch(() => ({}));
-    const keys = uniqKeys((body as any).keys, 300);
+    const keys = uniqKeys((body as { keys?: unknown }).keys, 300);
     if (!keys.length) {
       return NextResponse.json({ ok: true, favoritedKeys: [], set: {} });
     }
@@ -82,9 +82,9 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ ok: true, favoritedKeys, set });
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { ok: false, msg: (e as Error)?.message || "favorites check-batch error" },
+      { ok: false, msg: e instanceof Error ? e.message : "favorites check-batch error" },
       { status: 500 }
     );
   }

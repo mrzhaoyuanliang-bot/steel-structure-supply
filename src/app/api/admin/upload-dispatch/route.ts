@@ -1,9 +1,23 @@
 import { NextResponse } from "next/server";
 // 建议从 lib 导入全局 prisma 实例
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import * as XLSX from "xlsx";
 
 export const runtime = "nodejs";
+
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
+const toNumber = (value: unknown, fallback = 0) => {
+  const num = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(num) ? num : fallback;
+};
+
+const toStringSafe = (value: unknown, fallback = "") =>
+  typeof value === "string" ? value : value == null ? fallback : String(value);
 
 /**
  * 辅助：解析管类规格获取边长 (用于 PipeMatrix 的 side 字段排序)
@@ -82,7 +96,7 @@ export async function POST(req: Request) {
         await prisma.productbaseprice.update({
           where: { id: existRecord.id },
           data: {
-            specJson: jsonData as any, // ✅ TS 不会再报错，因为 jsonData 是 unknown[]
+            specJson: jsonData as unknown as Prisma.InputJsonValue,
             specGeneratedAt: new Date(),
           },
         });
@@ -93,7 +107,7 @@ export async function POST(req: Request) {
             productType,
             factory,
             basePrice: 0,
-            specJson: jsonData as any, // ✅ 同上
+            specJson: jsonData as unknown as Prisma.InputJsonValue,
             specGeneratedAt: new Date(),
           },
         });
@@ -114,20 +128,22 @@ export async function POST(req: Request) {
 
       // 清洗数据
       const validRows = jsonData
-        .map((row: any) => {
-          const rowTyped = row as Record<string, any>;
-          const spec = String(rowTyped["规格"] || rowTyped["Spec"] || rowTyped["spec"] || "");
-          const thickness = Number(
-            rowTyped["厚度"] || rowTyped["Thickness"] || rowTyped["thickness"] || 0
+        .map((row) => {
+          const rowTyped = asRecord(row);
+          const spec = toStringSafe(
+            rowTyped?.["规格"] ?? rowTyped?.["Spec"] ?? rowTyped?.["spec"] ?? ""
           );
-          const priceTax = Number(
-            rowTyped["含税价"] || rowTyped["Price"] || rowTyped["price"] || 0
+          const thickness = toNumber(
+            rowTyped?.["厚度"] ?? rowTyped?.["Thickness"] ?? rowTyped?.["thickness"] ?? 0
           );
-          const priceNet = Number(rowTyped["不含税价"] || 0);
+          const priceTax = toNumber(
+            rowTyped?.["含税价"] ?? rowTyped?.["Price"] ?? rowTyped?.["price"] ?? 0
+          );
+          const priceNet = toNumber(rowTyped?.["不含税价"] ?? 0);
 
           // 读取库存
-          const inventory = String(
-            rowTyped["库存"] || rowTyped["Stock"] || rowTyped["数量"] || "有货"
+          const inventory = toStringSafe(
+            rowTyped?.["库存"] ?? rowTyped?.["Stock"] ?? rowTyped?.["数量"] ?? "有货"
           );
 
           if (!spec || !thickness || !priceTax) return null;
@@ -135,6 +151,7 @@ export async function POST(req: Request) {
           return {
             productType,
             factory,
+            spec,
             specRaw: spec,
             side: parseSideFromStr(spec),
             thickness,
@@ -145,14 +162,26 @@ export async function POST(req: Request) {
             warehouseName: supplier!.warehouseName,
           };
         })
-        .filter(Boolean) as unknown[];
+        .filter(Boolean) as Array<{
+        productType: string;
+        factory: string;
+        spec: string;
+        specRaw: string;
+        side: number;
+        thickness: number;
+        priceTax: number;
+        priceNet: number | null;
+        inventory: string;
+        supplierId: number;
+        warehouseName: string | null;
+      }>;
 
       // 事务写入
       await prisma.$transaction(async (tx) => {
         await tx.pipeMatrix.deleteMany({ where: { productType, factory } });
 
         if (validRows.length > 0) {
-          await tx.pipeMatrix.createMany({ data: validRows as any });
+          await tx.pipeMatrix.createMany({ data: validRows });
         }
 
         // 写入快照
@@ -163,10 +192,10 @@ export async function POST(req: Request) {
             warehouseName: supplier!.warehouseName,
             snapshotJson: {
               rows: validRows.map((r) => ({
-                spec: (r as any).spec,
-                thickness: (r as any).thickness,
-                priceTax: (r as any).priceTax,
-                inventory: (r as any).inventory,
+                spec: r.spec,
+                thickness: r.thickness,
+                priceTax: r.priceTax,
+                inventory: r.inventory,
               })),
               source: "excel_upload",
               uploadTime: new Date(),
@@ -189,15 +218,17 @@ export async function POST(req: Request) {
       }
 
       const validRows = jsonData
-        .map((row: any) => {
-          const rowTyped = row as Record<string, any>;
-          const spec = String(rowTyped["规格"] || rowTyped["Spec"] || rowTyped["型号"] || "");
-          const weight = Number(rowTyped["支重"] || rowTyped["Weight"] || rowTyped["米重"] || 0);
-          const priceTax = Number(rowTyped["含税价"] || rowTyped["Price"] || 0);
+        .map((row) => {
+          const rowTyped = asRecord(row);
+          const spec = toStringSafe(
+            rowTyped?.["规格"] ?? rowTyped?.["Spec"] ?? rowTyped?.["型号"] ?? ""
+          );
+          const weight = toNumber(rowTyped?.["支重"] ?? rowTyped?.["Weight"] ?? rowTyped?.["米重"] ?? 0);
+          const priceTax = toNumber(rowTyped?.["含税价"] ?? rowTyped?.["Price"] ?? 0);
 
           // 读取库存
-          const inventory = String(
-            rowTyped["库存"] || rowTyped["Stock"] || rowTyped["数量"] || "有货"
+          const inventory = toStringSafe(
+            rowTyped?.["库存"] ?? rowTyped?.["Stock"] ?? rowTyped?.["数量"] ?? "有货"
           );
 
           if (!spec || !priceTax) return null;
@@ -212,13 +243,21 @@ export async function POST(req: Request) {
             warehouseName: supplier!.warehouseName,
           };
         })
-        .filter(Boolean) as unknown[];
+        .filter(Boolean) as Array<{
+        profileType: string;
+        factory: string;
+        spec: string;
+        weightPerMeter: number;
+        priceTax: number;
+        inventory: string;
+        warehouseName: string | null;
+      }>;
 
       await prisma.$transaction(async (tx) => {
         await tx.steelProfilePrice.deleteMany({ where: { profileType: productType, factory } });
 
         if (validRows.length > 0) {
-          await tx.steelProfilePrice.createMany({ data: validRows as any });
+          await tx.steelProfilePrice.createMany({ data: validRows });
         }
 
         await tx.steelSnapshot.create({
@@ -228,10 +267,10 @@ export async function POST(req: Request) {
             warehouseName: supplier!.warehouseName,
             snapshotJson: {
               rows: validRows.map((r) => ({
-                spec: (r as any).spec,
-                weightPerMeter: (r as any).weightPerMeter,
-                priceTax: (r as any).priceTax,
-                inventory: (r as any).inventory,
+                spec: r.spec,
+                weightPerMeter: r.weightPerMeter,
+                priceTax: r.priceTax,
+                inventory: r.inventory,
               })),
               source: "excel_upload",
               uploadTime: new Date(),
@@ -243,12 +282,12 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ ok: true, count });
-  } catch (err: any) {
+  } catch (err) {
     console.error("Upload Dispatch Error:", err);
     return NextResponse.json(
       {
         ok: false,
-        error: err instanceof Error ? err.message : String(err) || "服务器内部错误",
+        error: err instanceof Error ? err.message : "服务器内部错误",
       },
       { status: 500 }
     );

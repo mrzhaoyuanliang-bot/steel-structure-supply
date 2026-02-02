@@ -16,7 +16,7 @@ export function getBehaviorUserId() {
 }
 
 export async function sendBehavior(
-  data: any,
+  data: Record<string, unknown>,
   opts?: {
     keepalive?: boolean;
     useBeacon?: boolean;
@@ -31,7 +31,7 @@ export async function sendBehavior(
   try {
     if (opts?.useBeacon && typeof navigator !== "undefined" && "sendBeacon" in navigator) {
       const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
-      (navigator as any).sendBeacon("/api/behavior", blob);
+      navigator.sendBeacon("/api/behavior", blob);
       return;
     }
   } catch {}
@@ -45,7 +45,7 @@ export async function sendBehavior(
       cache: "no-store",
     });
   } catch (err) {
-    const msg = String((err as any)?.message || "");
+    const msg = err instanceof Error ? err.message : "";
     const offline = typeof navigator !== "undefined" && navigator.onLine === false;
     if (offline || msg.includes("Failed to fetch")) return;
     if (process.env.NODE_ENV === "development") {

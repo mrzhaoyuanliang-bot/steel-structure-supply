@@ -27,14 +27,21 @@ interface MatrixRow {
   is_favorite?: number | boolean | null;
 }
 
-function pickThickness(row: any) {
-  const v = row?.thickness;
+type RowRecord = Record<string, unknown>;
+
+function toRecord(value: unknown): RowRecord | null {
+  return value && typeof value === "object" ? (value as RowRecord) : null;
+}
+
+function pickThickness(row: unknown) {
+  const record = toRecord(row);
+  const v = record?.thickness;
   if (v === null || v === undefined) return "";
   const s = String(v).trim();
   return s;
 }
 
-function fmtMoney(v: any) {
+function fmtMoney(v: unknown) {
   const n = Number(v);
   if (!Number.isFinite(n) || n <= 0) return "—";
   return `￥${n.toLocaleString()}`;
@@ -114,6 +121,20 @@ async function apiToggleFavorite(payload: {
   }
 }
 
+type DisplayRow = {
+  key: string;
+  productId: number;
+  specification: string | null;
+  thickness: string | null;
+  material: string | null;
+  warehouseName: string | null;
+  factory: string | null;
+  taxPrice: number | null;
+  netPrice: number | null;
+  updateTime: string | null;
+  is_favorite: boolean;
+};
+
 export default function PriceTable({
   userId,
   productType,
@@ -172,11 +193,11 @@ export default function PriceTable({
 
       let nextRows = d.rows || [];
       const favSet = await apiCheckFavoriteBatch(
-        nextRows.map((r) => String((r as any)?.key || "").trim()).filter(Boolean)
+        nextRows.map((r) => String(r?.key || "").trim()).filter(Boolean)
       );
       if (favSet) {
         nextRows = nextRows.map((r) => {
-          const k = String((r as any)?.key || "").trim();
+          const k = String(r?.key || "").trim();
           if (!k) return r;
           return { ...r, is_favorite: !!favSet[k] };
         });
@@ -188,7 +209,7 @@ export default function PriceTable({
       setRows([]);
       setTotal(0);
       setCanSeeNet(false);
-      setError((e as any)?.message || "加载失败，请稍后再试");
+      setError(e instanceof Error ? e.message : "加载失败，请稍后再试");
     } finally {
       setLoading(false);
     }
@@ -206,11 +227,11 @@ export default function PriceTable({
     const onFav = () => {
       load().catch(() => {});
     };
-    window.addEventListener("gxt_favorite_changed", onFav as any);
+    window.addEventListener("gxt_favorite_changed", onFav);
 
     return () => {
       aborted = true;
-      window.removeEventListener("gxt_favorite_changed", onFav as any);
+      window.removeEventListener("gxt_favorite_changed", onFav);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, sortKey, searchTerm, page]);
@@ -221,18 +242,19 @@ export default function PriceTable({
     return total > 0 ? Math.ceil(total / pageSize) : 1;
   }, [total]);
 
-  const tableRows = useMemo(() => {
+  const tableRows = useMemo<DisplayRow[]>(() => {
     return (rows || []).map((r) => {
-      const key = String((r as any)?.key || "").trim();
-      const productId = Number((r as any)?.productId ?? 0);
-      const spec = String((r as any)?.spec ?? "").trim();
-      const thickness = pickThickness(r);
-      const material = String((r as any)?.material ?? "").trim();
-      const wh = String((r as any)?.warehouseName ?? "").trim();
-      const factory = String((r as any)?.factory ?? "").trim();
-      const tax = (r as any)?.priceTax ?? null;
-      const net = (r as any)?.priceNet ?? null;
-      const updatedAt = (r as any)?.updatedAt ?? null;
+      const record = toRecord(r) || {};
+      const key = String(record.key || "").trim();
+      const productId = Number(record.productId ?? 0);
+      const spec = String(record.spec ?? "").trim();
+      const thickness = pickThickness(record);
+      const material = String(record.material ?? "").trim();
+      const wh = String(record.warehouseName ?? "").trim();
+      const factory = String(record.factory ?? "").trim();
+      const tax = (record.priceTax as number | null | undefined) ?? null;
+      const net = (record.priceNet as number | null | undefined) ?? null;
+      const updatedAt = (record.updatedAt as string | null | undefined) ?? null;
 
       return {
         key,
@@ -245,12 +267,12 @@ export default function PriceTable({
         taxPrice: tax,
         netPrice: net,
         updateTime: updatedAt,
-        is_favorite: (r as any)?.is_favorite ?? false,
+        is_favorite: Boolean(record.is_favorite),
       };
     });
   }, [rows]);
 
-  const toggleFav = async (row: any) => {
+  const toggleFav = async (row: DisplayRow) => {
     const rowKey = String(row.key || "").trim();
     const pid = Number(row.productId || 0);
     if (!rowKey || !pid) return;
@@ -259,7 +281,7 @@ export default function PriceTable({
 
     setRows((prev) =>
       prev.map((r) =>
-        String((r as any)?.key || "") === rowKey ? { ...r, is_favorite: !cur } : r
+        String(r?.key || "") === rowKey ? { ...r, is_favorite: !cur } : r
       )
     );
 
@@ -280,7 +302,7 @@ export default function PriceTable({
     if (!res.ok) {
       setRows((prev) =>
         prev.map((r) =>
-          String((r as any)?.key || "") === rowKey ? { ...r, is_favorite: cur } : r
+          String(r?.key || "") === rowKey ? { ...r, is_favorite: cur } : r
         )
       );
     }

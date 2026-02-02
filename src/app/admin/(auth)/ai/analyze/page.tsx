@@ -43,10 +43,10 @@ export default function AiAnalyzePage() {
       if (!analyzeJson.success) throw new Error(analyzeJson.message || "分析失败");
 
       setResult(analyzeJson);
-    } catch (err: any) {
+    } catch (err) {
       console.error("❌ 上传或分析失败:", err);
       setError(
-        err instanceof Error ? (err instanceof Error ? err.message : String(err)) : "未知错误"
+        err instanceof Error ? err.message : typeof err === "string" ? err : "未知错误"
       );
     } finally {
       setAnalyzing(false);

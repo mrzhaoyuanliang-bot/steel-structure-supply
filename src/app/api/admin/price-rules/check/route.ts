@@ -4,10 +4,10 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
-function toStr(v: any) {
-  return (v ? String(v) : "").toString().trim() as any;
+function toStr(v: unknown) {
+  return (v ? String(v) : "").toString().trim();
 }
-function normalizeSourceName(v: any): string | null {
+function normalizeSourceName(v: unknown): string | null {
   const s = toStr(v);
   return s ? s : null;
 }

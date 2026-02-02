@@ -807,8 +807,9 @@ export default function FavoritesPage() {
   useEffect(() => {
     if (needLogin) return;
 
-    const ws = connectWebSocket((msg: any) => {
-      if ((msg as any).type === "price_update") {
+    const ws = connectWebSocket((msg: unknown) => {
+      const payload = msg && typeof msg === "object" ? (msg as Record<string, unknown>) : null;
+      if (payload?.type === "price_update") {
         setPriceUpdated(true);
         fetchFavorites();
         setTimeout(() => setPriceUpdated(false), 3000);

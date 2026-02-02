@@ -8,6 +8,17 @@ import { getParseStrategy } from "@/lib/productCatalog";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
+const toStrOrNull = (value: unknown): string | null => {
+  if (value === null || value === undefined) return null;
+  const s = String(value).trim();
+  return s ? s : null;
+};
+
 /** 统一：把 × x X → *，去空格 */
 function normSpec(spec: string | null): string | null {
   if (!spec) return null;
@@ -45,8 +56,9 @@ function detectKindFromKey(key: string): "base" | "pipe" | "steel" | "unknown" {
   if (!k) return "unknown";
 
   try {
-    const meta: any = splitUnifiedKey(k);
-    const pt = String((meta as any).productType || "").toLowerCase();
+    const meta = splitUnifiedKey(k);
+    const metaRecord = asRecord(meta);
+    const pt = String(metaRecord?.productType || "").toLowerCase();
 
     // pipe
     if (/(pipe|tube)/i.test(pt)) return "pipe";
@@ -85,7 +97,7 @@ function parseFromKeyFallback(key: string): {
     .map((x) => x.trim())
     .filter(Boolean);
 
-  const out: any = {};
+  const out: { productType?: string | null; spec?: string | null; material?: string | null } = {};
   if (parts.length >= 2) out.productType = parts[1] || null;
   if (parts.length >= 3) out.spec = parts[2] || null;
 
@@ -98,23 +110,24 @@ function parseFromKeyFallback(key: string): {
 export async function POST(req: Request) {
   try {
     const u = await getUserFromRequest();
-    if (!(u as any).id) return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    if (!u?.id) return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
 
     const body = await req.json().catch(() => ({}));
-    const productId = Number((body as any).productId || 0);
-    const rawKey = String((body as any).key || "").trim();
+    const bodyRecord = asRecord(body) || {};
+    const productId = Number(bodyRecord.productId || 0);
+    const rawKey = String(bodyRecord.key || "").trim();
     const on =
-      typeof (body as any).on === "boolean"
-        ? ((body as any).on as boolean)
-        : (body as any).on === "true"
+      typeof bodyRecord.on === "boolean"
+        ? bodyRecord.on
+        : bodyRecord.on === "true"
           ? true
-          : (body as any).on === "false"
+          : bodyRecord.on === "false"
             ? false
             : null;
 
     // ✅ 允许前端传 specification 用于展示/冗余存档，但 thickness 一律不信
     const specFromBody =
-      (body as any).specification == null ? null : String(body.specification).trim() || null;
+      bodyRecord.specification == null ? null : String(bodyRecord.specification).trim() || null;
 
     if (!rawKey) {
       return NextResponse.json({ ok: false, msg: "key 缺失（收藏必须传 key）" }, { status: 400 });
@@ -124,36 +137,40 @@ export async function POST(req: Request) {
     }
 
     const rawWarehouse = String(
-      (body as any).warehouseName || (body as any).warehouse || (body as any).factory || ""
+      bodyRecord.warehouseName || bodyRecord.warehouse || bodyRecord.factory || ""
     ).trim();
 
-    let metaKey: any = null;
+    let metaKey: unknown = null;
     try {
       metaKey = splitUnifiedKey(rawKey);
     } catch {
       metaKey = null;
     }
 
+    const metaKeyRecord = asRecord(metaKey);
+
     const key = (() => {
-      const hasWarehouse = !!metaKey?.warehouseName;
+      const hasWarehouse = !!metaKeyRecord?.warehouseName;
       if (hasWarehouse || !rawWarehouse) return rawKey;
-      if (!metaKey?.productType || !metaKey?.spec) return rawKey;
+      if (!metaKeyRecord?.productType || !metaKeyRecord?.spec) return rawKey;
       return buildFavoriteKey({
-        productType: metaKey.productType,
-        spec: metaKey.spec,
-        thickness: metaKey.thickness ?? null,
-        material: metaKey.material ?? null,
+        productType: String(metaKeyRecord.productType),
+        spec: String(metaKeyRecord.spec),
+        thickness:
+          toStrOrNull(metaKeyRecord.thickness),
+        material:
+          toStrOrNull(metaKeyRecord.material),
         warehouseName: rawWarehouse,
       });
     })();
 
     const baseKey =
-      metaKey?.productType && metaKey?.spec
+      metaKeyRecord?.productType && metaKeyRecord?.spec
         ? buildRowKey({
-            productType: metaKey.productType,
-            spec: metaKey.spec,
-            thickness: metaKey.thickness ?? null,
-            material: metaKey.material ?? null,
+            productType: String(metaKeyRecord.productType || ""),
+            spec: String(metaKeyRecord.spec || ""),
+            thickness: toStrOrNull(metaKeyRecord.thickness),
+            material: toStrOrNull(metaKeyRecord.material),
           })
         : rawKey.replace(/\|W:.*$/i, "");
 
@@ -203,8 +220,9 @@ export async function POST(req: Request) {
 
     const fb = parseFromKeyFallback(key);
 
-    const materialRaw = String((meta as any)?.material || "").trim();
-    const thicknessRaw = (meta as any)?.thickness;
+    const metaRecord = asRecord(meta) || {};
+    const materialRaw = String(metaRecord.material || "").trim();
+    const thicknessRaw = metaRecord.thickness;
     const materialOk = materialRaw && materialRaw.toUpperCase() !== "UNDEFINED";
     const thicknessOk =
       thicknessRaw !== null && thicknessRaw !== undefined && String(thicknessRaw).trim() !== "";
@@ -230,7 +248,7 @@ export async function POST(req: Request) {
     }
 
     // ✅ specification：body > meta.spec > fallback.spec
-    const specificationRaw = specFromBody || (meta as any)?.spec || (fb as any).spec || null;
+    const specificationRaw = specFromBody || toStrOrNull(metaRecord.spec) || fb.spec || null;
     const specification = normSpec(specificationRaw);
 
     // ✅ thickness：一律后端重新算，不信 body，不信 key 的 T:
@@ -238,7 +256,7 @@ export async function POST(req: Request) {
 
     let thickness: string | null = null;
     const metaThickness = thicknessOk ? String(thicknessRaw).trim() : null;
-    const productType = String((meta as any)?.productType || (fb as any)?.productType || "").trim();
+    const productType = String(metaRecord.productType || fb.productType || "").trim();
     const strategy = productType ? getParseStrategy(productType) : null;
 
     if (kind === "steel") {
@@ -268,9 +286,9 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ ok: true, favorited: true, productId, key });
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { ok: false, msg: (e as Error)?.message || "favorites toggle error" },
+      { ok: false, msg: e instanceof Error ? e.message : "favorites toggle error" },
       { status: 500 }
     );
   }

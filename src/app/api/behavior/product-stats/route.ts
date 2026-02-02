@@ -42,11 +42,11 @@ export async function GET(req: Request) {
     let totalDurationCount = 0;
 
     for (const r of summaryRows) {
-      const b = String((r as any).behavior || "");
-      const c = Number((r as any).count || 0);
+      const b = String(r.behavior || "");
+      const c = Number(r.count || 0);
       if (b in countMap) countMap[b] += c;
       if (b === "view_time") {
-        totalDuration += Number((r as any).totalDuration || 0);
+        totalDuration += Number(r.totalDuration || 0);
         totalDurationCount += c;
       }
     }

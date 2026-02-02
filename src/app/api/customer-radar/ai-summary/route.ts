@@ -1,3 +1,8 @@
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
@@ -34,8 +39,12 @@ export async function POST(req: Request) {
       }),
     });
 
-    const json = await res.json();
-    const aiReply = ((json as any).choices?.[0]?.message as any)?.content || "无法生成摘要";
+    const json = (await res.json()) as unknown;
+    const jsonRecord = asRecord(json);
+    const choices = Array.isArray(jsonRecord?.choices) ? jsonRecord?.choices : [];
+    const first = asRecord(choices[0]);
+    const message = asRecord(first?.message);
+    const aiReply = (message?.content as string) || "无法生成摘要";
 
     return Response.json({ ok: true, summary: aiReply });
   } catch (err) {

@@ -13,6 +13,11 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
 /** 钢铁行业取整规则：个位 <3 舍去；>=3 进到下一档 */
 function steelRound(num: number): number {
   const integerPart = Math.floor(num);
@@ -21,44 +26,56 @@ function steelRound(num: number): number {
   return unitDigit < 3 ? tenPart : tenPart + 10;
 }
 
-function toNum(v: any): number | null {
+function toNum(v: unknown): number | null {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
 
-function toStrOrNull(v: any): string | null {
+function toStrOrNull(v: unknown): string | null {
   if (v === null || v === undefined) return null;
   const s = String(v).trim();
   return s ? s : null;
 }
 
-function toNumOrNull(v: any): number | null {
+function toNumOrNull(v: unknown): number | null {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
 
-function compareFlatRow(a: any, b: any): number {
-  const aTax = toNumOrNull((a as any).priceTax);
-  const bTax = toNumOrNull((b as any).priceTax);
-  const aNet = toNumOrNull((a as any).priceNet);
-  const bNet = toNumOrNull((b as any).priceNet);
+type FlatRow = {
+  key?: string | null;
+  productType?: string | null;
+  spec?: string | null;
+  thickness?: string | number | null;
+  material?: string | null;
+  warehouseName?: string | null;
+  priceTax?: number | string | null;
+  priceNet?: number | string | null;
+  updatedAt?: Date | string | null;
+};
+
+function compareFlatRow(a: FlatRow, b: FlatRow): number {
+  const aTax = toNumOrNull(a.priceTax);
+  const bTax = toNumOrNull(b.priceTax);
+  const aNet = toNumOrNull(a.priceNet);
+  const bNet = toNumOrNull(b.priceNet);
 
   const aPrice = aTax ?? aNet ?? Number.POSITIVE_INFINITY;
   const bPrice = bTax ?? bNet ?? Number.POSITIVE_INFINITY;
   if (aPrice !== bPrice) return aPrice < bPrice ? -1 : 1;
 
-  const aTime = (a as any).updatedAt ? new Date((a as any).updatedAt).getTime() : 0;
-  const bTime = (b as any).updatedAt ? new Date((b as any).updatedAt).getTime() : 0;
+  const aTime = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+  const bTime = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
   if (aTime !== bTime) return aTime > bTime ? -1 : 1;
 
-  const aWh = String((a as any).warehouseName || "").trim();
-  const bWh = String((b as any).warehouseName || "").trim();
+  const aWh = String(a.warehouseName || "").trim();
+  const bWh = String(b.warehouseName || "").trim();
   return aWh.localeCompare(bWh, "zh-Hans-CN", { sensitivity: "base" });
 }
 
 export const GET = withErrorHandler(async () => {
   const u = await getUserFromRequest();
-  if (!(u as any).id) throw new UnauthorizedError();
+  if (!u?.id) throw new UnauthorizedError();
 
   const favs = await prisma.favorite.findMany({
     where: { userId: String(u.id) },
@@ -68,7 +85,7 @@ export const GET = withErrorHandler(async () => {
     },
   });
 
-  const keys = favs.map((f) => String((f as any).key || "").trim()).filter(Boolean);
+  const keys = favs.map((f) => String(f.key || "").trim()).filter(Boolean);
   const keyMeta = new Map<string, { baseKey: string; hasWarehouse: boolean }>();
   for (const k of keys) {
     try {
@@ -100,9 +117,9 @@ export const GET = withErrorHandler(async () => {
         },
       })
     : [];
-  const flatMap = new Map<string, any>();
+  const flatMap = new Map<string, FlatRow>();
   for (const r of flatRows) {
-    const k = String((r as any)?.key || "").trim();
+    const k = String(r?.key || "").trim();
     if (!k) continue;
     const prev = flatMap.get(k);
     if (!prev) {
@@ -155,13 +172,13 @@ export const GET = withErrorHandler(async () => {
         })
       : [];
 
-  const baseMap = new Map<string, any>();
+  const baseMap = new Map<string, FlatRow>();
   for (const r of baseRows) {
     const baseKey = buildRowKey({
-      productType: String((r as any)?.productType || "").trim(),
-      spec: String((r as any)?.spec || "").trim(),
-      thickness: (r as any)?.thickness ?? null,
-      material: (r as any)?.material ?? null,
+      productType: String(r?.productType || "").trim(),
+      spec: String(r?.spec || "").trim(),
+      thickness: r?.thickness ?? null,
+      material: r?.material ?? null,
     });
     if (!baseKey) continue;
     const prev = baseMap.get(baseKey);
@@ -176,16 +193,17 @@ export const GET = withErrorHandler(async () => {
   const hitMap = await readFavoriteRowsByKeys(missingKeys);
 
   const rows = favs.map((f) => {
-    const k = String((f as any).key || "").trim();
-    const flatHit: any = k ? flatMap.get(k) : null;
+    const k = String(f.key || "").trim();
+    const flatHit: FlatRow | null = k ? flatMap.get(k) || null : null;
     const baseKey = k ? keyMeta.get(k)?.baseKey : null;
-    const baseHit: any =
+    const baseHit: FlatRow | null =
       k && baseKey && !(keyMeta.get(k)?.hasWarehouse || false) ? baseMap.get(baseKey) : null;
-    const snapHit: any = k ? hitMap.get(k) : null;
-    const hit: any = flatHit || baseHit || snapHit || null;
+    const snapHit = k ? hitMap.get(k) || null : null;
+    const hit = flatHit || baseHit || snapHit || null;
 
-    const taxRaw = toNum((hit as any).priceTax);
-    const netRaw = toNum((hit as any).priceNet);
+    const hitRecord = asRecord(hit) || {};
+    const taxRaw = toNum(hitRecord.priceTax);
+    const netRaw = toNum(hitRecord.priceNet);
 
     const tax = taxRaw != null ? steelRound(taxRaw) : null;
     const net = netRaw != null ? steelRound(netRaw) : null;
@@ -195,24 +213,24 @@ export const GET = withErrorHandler(async () => {
       productId: f.productId,
       userId: f.userId,
 
-      key: (f as any).key || null,
-      createdAt: ((f as any).createdAt as any).toISOString?.() || null,
+      key: f.key || null,
+      createdAt: f.createdAt?.toISOString?.() || null,
 
       // ✅ 收藏页 UI 通常读 specification/thickness/material（全部字符串化）
-      specification: toStrOrNull((hit as any).spec) || toStrOrNull((f as any).specification),
-      thickness: toStrOrNull((hit as any).thickness) || toStrOrNull((f as any).thickness),
-      material: toStrOrNull((hit as any).material),
+      specification: toStrOrNull(hitRecord.spec) || toStrOrNull(f.specification),
+      thickness: toStrOrNull(hitRecord.thickness) || toStrOrNull(f.thickness),
+      material: toStrOrNull(hitRecord.material),
 
-      productName: (f.product as any).name || null,
-      slug: (f.product as any).slug || null,
-      productType: (f.product as any).productType || null,
+      productName: f.product?.name || null,
+      slug: f.product?.slug || null,
+      productType: f.product?.productType || null,
 
-      warehouseName: toStrOrNull((hit as any).warehouseName) || null,
+      warehouseName: toStrOrNull(hitRecord.warehouseName) || null,
 
       // ✅ 收藏页 UI 通常读 taxPrice/netPrice/updateTime
       taxPrice: tax,
       netPrice: net,
-      updateTime: (hit as any).updatedAt || null,
+      updateTime: (hitRecord.updatedAt as string | Date | null | undefined) || null,
     };
   });
 

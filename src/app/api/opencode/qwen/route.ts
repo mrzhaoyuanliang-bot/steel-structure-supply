@@ -16,36 +16,53 @@ export const dynamic = "force-dynamic";
 // 支持的请求类型
 type RequestType = "chat" | "completion" | "review" | "explain" | "debug" | "health";
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function getString(body: Record<string, unknown>, key: string): string | undefined {
+  const value = body[key];
+  return typeof value === "string" ? value : undefined;
+}
+
+function getNumber(body: Record<string, unknown>, key: string): number | undefined {
+  const value = body[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
 // 请求体验证
-function validateRequest(type: RequestType, body: any): { valid: boolean; error?: string } {
+function validateRequest(
+  type: RequestType,
+  body: Record<string, unknown>
+): { valid: boolean; error?: string } {
   switch (type) {
     case "health":
       return { valid: true };
 
     case "chat":
-      if (!body.prompt || typeof body.prompt !== "string") {
+      if (!getString(body, "prompt")) {
         return { valid: false, error: "缺少 prompt 参数" };
       }
       break;
 
     case "completion":
-      if (!body.code || typeof body.code !== "string") {
+      if (!getString(body, "code")) {
         return { valid: false, error: "缺少 code 参数" };
       }
       break;
 
     case "review":
     case "explain":
-      if (!body.code || typeof body.code !== "string") {
+      if (!getString(body, "code")) {
         return { valid: false, error: "缺少 code 参数" };
       }
       break;
 
     case "debug":
-      if (!body.code || typeof body.code !== "string") {
+      if (!getString(body, "code")) {
         return { valid: false, error: "缺少 code 参数" };
       }
-      if (!body.error || typeof body.error !== "string") {
+      if (!getString(body, "error")) {
         return { valid: false, error: "缺少 error 参数" };
       }
       break;
@@ -58,12 +75,22 @@ function validateRequest(type: RequestType, body: any): { valid: boolean; error?
 }
 
 // 主处理函数
-async function handleRequest(type: RequestType, body: any): Promise<any> {
+async function handleRequest(
+  type: RequestType,
+  body: Record<string, unknown>
+): Promise<Record<string, unknown>> {
   const startTime = Date.now();
 
   try {
     let result: string;
-    const usage: any = {};
+    const usage: Record<string, unknown> = {};
+    const prompt = getString(body, "prompt") || "";
+    const code = getString(body, "code") || "";
+    const context = getString(body, "context");
+    const language = getString(body, "language") || "typescript";
+    const temperature = getNumber(body, "temperature");
+    const maxTokens = getNumber(body, "maxTokens");
+    const model = getString(body, "model");
 
     switch (type) {
       case "health":
@@ -76,40 +103,40 @@ async function handleRequest(type: RequestType, body: any): Promise<any> {
 
       case "chat":
         result = await callOpenCodeChat({
-          prompt: body.prompt,
-          context: body.context,
-          language: body.language,
-          temperature: body.temperature,
-          maxTokens: body.maxTokens,
-          model: body.model,
+          prompt,
+          context,
+          language,
+          temperature,
+          maxTokens,
+          model,
         });
         break;
 
       case "completion":
-        result = await callOpenCodeCompletion(body.code, body.language || "typescript", {
-          temperature: body.temperature,
-          maxTokens: body.maxTokens,
+        result = await callOpenCodeCompletion(code, language, {
+          temperature,
+          maxTokens,
         });
         break;
 
       case "review":
-        result = await callOpenCodeReview(body.code, body.language || "typescript", {
-          temperature: body.temperature,
-          maxTokens: body.maxTokens,
+        result = await callOpenCodeReview(code, language, {
+          temperature,
+          maxTokens,
         });
         break;
 
       case "explain":
-        result = await callOpenCodeExplain(body.code, body.language || "typescript", {
-          temperature: body.temperature,
-          maxTokens: body.maxTokens,
+        result = await callOpenCodeExplain(code, language, {
+          temperature,
+          maxTokens,
         });
         break;
 
       case "debug":
-        result = await callOpenCodeDebug(body.code, body.error, body.language || "typescript", {
-          temperature: body.temperature,
-          maxTokens: body.maxTokens,
+        result = await callOpenCodeDebug(code, getString(body, "error") || "", language, {
+          temperature,
+          maxTokens,
         });
         break;
 
@@ -122,7 +149,7 @@ async function handleRequest(type: RequestType, body: any): Promise<any> {
       data: result,
       usage,
       latency: Date.now() - startTime,
-      model: body.model || QWEN_MODELS.CHAT,
+      model: model || QWEN_MODELS.CHAT,
     };
   } catch (error) {
     console.error(`OpenCode 千问调用失败 (${type}):`, error);
@@ -176,8 +203,18 @@ export async function GET(request: NextRequest) {
 // POST 请求 - 主要功能接口
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { type, ...params } = body;
+    const rawBody = await request.json();
+    if (!isRecord(rawBody)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "请求体格式无效",
+        },
+        { status: 400 }
+      );
+    }
+
+    const { type, ...params } = rawBody;
 
     // 验证请求类型
     if (!type || typeof type !== "string") {

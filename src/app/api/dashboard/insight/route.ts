@@ -8,28 +8,51 @@ export async function POST(req: Request) {
 
     const { periodDays, total, trend, funnel, topProducts } = body || {};
 
+    const asRecord = (value: unknown): Record<string, unknown> | null =>
+      value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+
+    const toNum = (value: unknown) => {
+      const n = Number(value);
+      return Number.isFinite(n) ? n : 0;
+    };
+
+    const topList = Array.isArray(topProducts) ? topProducts : [];
+    const trendList = Array.isArray(trend) ? trend : [];
+    const totalRecord = asRecord(total) || {};
+    const funnelRecord = asRecord(funnel) || {};
+
     const topText =
-      (topProducts || [])
+      topList
         .slice(0, 5)
         .map(
-          (p: any, idx: number) =>
-            `${idx + 1}）${p.productName}（ID: ${p.productId}）：浏览 ${p.views}，收藏 ${p.favorites}，电话 ${p.calls}，微信 ${p.wechats}`
+          (p, idx: number) => {
+            const item = asRecord(p) || {};
+            return `${idx + 1}）${item.productName || ""}（ID: ${item.productId || ""}）：浏览 ${toNum(
+              item.views
+            )}，收藏 ${toNum(item.favorites)}，电话 ${toNum(item.calls)}，微信 ${toNum(
+              item.wechats
+            )}`;
+          }
         )
         .join("\n") || "暂无明显热门产品。";
 
     const trendSummary =
-      (trend || [])
-        .map(
-          (d: any) =>
-            `${d.date}：浏览${d.views}，收藏${d.favorites}，电话${d.calls}，微信${d.wechats}`
-        )
+      trendList
+        .map((d) => {
+          const item = asRecord(d) || {};
+          return `${item.date || ""}：浏览${toNum(item.views)}，收藏${toNum(
+            item.favorites
+          )}，电话${toNum(item.calls)}，微信${toNum(item.wechats)}`;
+        })
         .join("；") || "暂无趋势数据。";
 
-    const funnelText = `在最近 ${periodDays || "若干"} 天内：浏览 ${(funnel as any).views || 0} 次，收藏 ${
-      (funnel as any).favorites || 0
-    } 次，咨询（电话+微信） ${(funnel as any).consults || 0} 次。收藏率 ${
-      ((funnel as any).favRate || 0) * 100
-    }%，咨询率 ${((funnel as any).consultRate || 0) * 100}%。`;
+    const funnelText = `在最近 ${periodDays || "若干"} 天内：浏览 ${toNum(
+      funnelRecord.views
+    )} 次，收藏 ${toNum(funnelRecord.favorites)} 次，咨询（电话+微信） ${toNum(
+      funnelRecord.consults
+    )} 次。收藏率 ${toNum(funnelRecord.favRate) * 100}%，咨询率 ${
+      toNum(funnelRecord.consultRate) * 100
+    }%。`;
 
     const sysPrompt = `
 你是一个钢材行业的销售数据分析师，请用【通俗、可执行】的文字解读下面的后台数据，给出：
@@ -46,11 +69,11 @@ export async function POST(req: Request) {
 
     const userContent = `
 【总体统计】
-- 浏览：${(total as any).viewCount || 0}
-- 收藏：${(total as any).favCount || 0}
-- 电话咨询：${(total as any).callCount || 0}
-- 微信咨询：${(total as any).wechatCount || 0}
-- 平均停留时间（秒）：${(total as any).avgViewTime?.toFixed?.(1) || 0}
+- 浏览：${toNum(totalRecord.viewCount)}
+- 收藏：${toNum(totalRecord.favCount)}
+- 电话咨询：${toNum(totalRecord.callCount)}
+- 微信咨询：${toNum(totalRecord.wechatCount)}
+- 平均停留时间（秒）：${toNum(totalRecord.avgViewTime).toFixed(1)}
 
 【漏斗】
 ${funnelText}

@@ -33,7 +33,7 @@ export default function AiSmartHint() {
   const [hint, setHint] = useState<string | null>(null);
 
   const lastPage = useRef<string | null>(null);
-  const hideTimer = useRef<any>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const enterTime = useRef<number>(Date.now());
   const lastShown = useRef<number>(0);
 
@@ -42,10 +42,11 @@ export default function AiSmartHint() {
 
   /* 页面切换时：清空并重计时 */
   useEffect(() => {
-    if (!context?.pathname) return;
+    const pathname = typeof context?.pathname === "string" ? context.pathname : null;
+    if (!pathname) return;
 
-    if (context.pathname !== lastPage.current) {
-      lastPage.current = context.pathname as any;
+    if (pathname !== lastPage.current) {
+      lastPage.current = pathname;
       setHint(null);
       enterTime.current = Date.now();
       lastShown.current = 0;
@@ -134,8 +135,8 @@ export default function AiSmartHint() {
     setHint(text);
     lastShown.current = now;
 
-    if (hideTimer.current) clearTimeout(hideTimer.current as any);
-    hideTimer.current = setTimeout(() => setHint(null), SHOW_TIME) as any;
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setHint(null), SHOW_TIME);
   }, [context]);
 
   const typed = useTypewriter(hint || "");

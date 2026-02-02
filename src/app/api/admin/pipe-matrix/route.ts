@@ -1,11 +1,24 @@
 import { NextResponse, NextRequest } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 
 // 建议从 lib 导入以防连接数爆炸
 // import { prisma } from "@/lib/prisma";
 const prisma = new PrismaClient();
 
 export const runtime = "nodejs";
+
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
+const toNumber = (value: unknown, fallback = 0) => {
+  const num = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(num) ? num : fallback;
+};
+
+const toStringSafe = (value: unknown, fallback = "") =>
+  typeof value === "string" ? value : value == null ? fallback : String(value);
 
 /**
  * 🛠️ 辅助函数：钢铁行业取整规则
@@ -25,6 +38,7 @@ function steelRound(num: number): number {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
+    const bodyRecord = asRecord(body) || {};
 
     const {
       productType,
@@ -37,32 +51,38 @@ export async function POST(req: Request) {
       profitWithoutTax,
       includeTax,
       rows,
-    } = body;
+    } = bodyRecord;
 
-    if (!productType || !factory || !rows || !Array.isArray(rows)) {
+    const productTypeStr = toStringSafe(productType).trim();
+    const factoryStr = toStringSafe(factory).trim();
+    const warehouseNameStr = toStringSafe(warehouseName).trim();
+    const warehouseNameValue = warehouseNameStr || null;
+    const rowsList = Array.isArray(rows) ? rows : null;
+
+    if (!productTypeStr || !factoryStr || !rowsList) {
       return NextResponse.json({ ok: false, error: "缺少必要字段" }, { status: 400 });
     }
 
-    const lat = latitude ? Number(latitude) : null;
-    const lng = longitude ? Number(longitude) : null;
+    const lat = latitude ? toNumber(latitude) : null;
+    const lng = longitude ? toNumber(longitude) : null;
 
-    const taxRate = discountRate ? Number(discountRate) : 0.08;
-    const profitTax = profitWithTax ? Number(profitWithTax) : 0;
-    const profitNoTax = profitWithoutTax ? Number(profitWithoutTax) : 0;
+    const taxRate = discountRate ? toNumber(discountRate) : 0.08;
+    const profitTax = profitWithTax ? toNumber(profitWithTax) : 0;
+    const profitNoTax = profitWithoutTax ? toNumber(profitWithoutTax) : 0;
     const isInputTaxIncluded = includeTax !== false;
     const SURCHARGE_RATE = 1.0033;
 
-    console.log(`[PipeMatrix] 正在保存: ${factory}, 进价含税=${isInputTaxIncluded}`);
+    console.log(`[PipeMatrix] 正在保存: ${factoryStr}, 进价含税=${isInputTaxIncluded}`);
 
     await prisma.$transaction(async (tx) => {
       // A. 维护供应商
-      let supplier = await tx.supplier.findFirst({ where: { name: factory } });
+      let supplier = await tx.supplier.findFirst({ where: { name: factoryStr } });
       if (!supplier) {
         supplier = await tx.supplier.create({
           data: {
-            name: factory,
-            shortName: factory,
-            warehouseName,
+            name: factoryStr,
+            shortName: factoryStr,
+            warehouseName: warehouseNameValue,
             latitude: lat,
             longitude: lng,
             isActive: true,
@@ -71,13 +91,15 @@ export async function POST(req: Request) {
       } else {
         await tx.supplier.update({
           where: { id: supplier.id },
-          data: { warehouseName, latitude: lat, longitude: lng },
+          data: { warehouseName: warehouseNameValue, latitude: lat, longitude: lng },
         });
       }
 
       // B. 维护规则
       await tx.supplierRule.upsert({
-        where: { supplierId_productType: { supplierId: supplier.id, productType } },
+        where: {
+          supplierId_productType: { supplierId: supplier.id, productType: productTypeStr },
+        },
         update: {
           discountRateOverride: taxRate,
           profitWithTaxOverride: profitTax,
@@ -85,7 +107,7 @@ export async function POST(req: Request) {
         },
         create: {
           supplierId: supplier.id,
-          productType,
+          productType: productTypeStr,
           discountRateOverride: taxRate,
           profitWithTaxOverride: profitTax,
           profitWithoutTaxOverride: profitNoTax,
@@ -94,14 +116,16 @@ export async function POST(req: Request) {
 
       // C. 删除旧数据
       await tx.pipeMatrix.deleteMany({
-        where: { productType, factory },
+        where: { productType: productTypeStr, factory: factoryStr },
       });
 
       // D. 准备新数据
-      const matrixRows = rows.map((r: any) => {
-        const specStr = String(r.spec || r.specRaw).replace("×", "x");
+      const matrixRows = rowsList.map((row) => {
+        const rowRecord = asRecord(row) || {};
+        const specRaw = toStringSafe(rowRecord.spec ?? rowRecord.specRaw, "");
+        const specStr = specRaw.replace("×", "x");
         const sideVal = parseFloat(specStr.split(/x|\*/)[0]);
-        const inputPrice = Number(r.priceTax || 0);
+        const inputPrice = toNumber(rowRecord.priceTax);
 
         let rawTaxIncluded = 0;
         let rawNet = 0;
@@ -118,15 +142,15 @@ export async function POST(req: Request) {
         const finalPriceNet = steelRound(rawNet);
 
         return {
-          productType,
-          factory,
-          specRaw: r.spec || r.specRaw,
+          productType: productTypeStr,
+          factory: factoryStr,
+          specRaw,
           side: isNaN(sideVal) ? 0 : sideVal,
-          thickness: Number(r.thickness),
+          thickness: toNumber(rowRecord.thickness),
           priceTax: finalPriceTax,
           priceNet: finalPriceNet,
           supplierId: supplier!.id,
-          warehouseName,
+          warehouseName: warehouseNameStr,
           latitude: lat,
           longitude: lng,
         };
@@ -138,26 +162,29 @@ export async function POST(req: Request) {
 
       // E. 保存快照
       const snapshotPayload = {
-        ...body,
+        ...bodyRecord,
         calculatedRows: matrixRows,
-      };
+      } as Prisma.InputJsonValue;
 
       await tx.pipeSnapshot.create({
         data: {
-          productType,
-          factory,
-          warehouseName: warehouseName || (null as any),
-          latitude: lat || (null as any),
-          longitude: lng || (null as any),
+          productType: productTypeStr,
+          factory: factoryStr,
+          warehouseName: warehouseNameValue,
+          latitude: lat || null,
+          longitude: lng || null,
           snapshotJson: snapshotPayload,
         },
       });
     });
 
     return NextResponse.json({ ok: true, message: "保存并计算成功" });
-  } catch (err: any) {
+  } catch (err) {
     console.error("❌ 保存失败:", err);
-    return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "服务器错误" },
+      { status: 500 }
+    );
   }
 }
 
@@ -209,8 +236,11 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json({ ok: true, data: null });
-  } catch (err: any) {
-    return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "服务器错误" },
+      { status: 500 }
+    );
   }
 }
 
@@ -242,7 +272,10 @@ export async function DELETE(req: NextRequest) {
     });
 
     return NextResponse.json({ ok: true });
-  } catch (err: any) {
-    return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "服务器错误" },
+      { status: 500 }
+    );
   }
 }

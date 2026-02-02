@@ -21,7 +21,7 @@ function ensureDirs() {
   if (!fs.existsSync(GALLERY_DIR)) fs.mkdirSync(GALLERY_DIR, { recursive: true });
 }
 
-function pickType(input: any): UploadType {
+function pickType(input: unknown): UploadType {
   const s = String(input || "")
     .trim()
     .toLowerCase();
@@ -72,8 +72,8 @@ export async function POST(req: Request) {
     const dir = type === "covers" ? COVER_DIR : GALLERY_DIR;
 
     // 基本类型校验（只允许图片）
-    const mime = String((file as any).type || "").toLowerCase();
-    const filename0 = safeBaseName((file as any).name || "image");
+    const mime = String(file.type || "").toLowerCase();
+    const filename0 = safeBaseName(file.name || "image");
     const ext = extFromMimeOrName(mime, filename0);
 
     const isImage =
@@ -139,10 +139,10 @@ export async function POST(req: Request) {
       url,
       thumbUrl, // 仅封面图会有缩略图
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("❌ upload-project-image error:", error);
     return NextResponse.json(
-      { ok: false, error: (error as Error)?.message || "服务器异常" },
+      { ok: false, error: error instanceof Error ? error.message : "服务器异常" },
       { status: 500 }
     );
   }

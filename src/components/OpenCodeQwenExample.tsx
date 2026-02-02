@@ -7,6 +7,7 @@ import {
   useQwenCodeHelper,
   OpenCodeQwenClient,
 } from "@/hooks/useOpenCodeQwen";
+import type { OpenCodeQwenResponse } from "@/hooks/useOpenCodeQwen";
 
 // 基础聊天组件示例
 export function QwenChatExample() {
@@ -250,7 +251,7 @@ for (let i = 0; i <= users.length; i++) {
 
 // 健康检查组件示例
 export function QwenHealthCheckExample() {
-  const [healthStatus, setHealthStatus] = useState<any>(null);
+  const [healthStatus, setHealthStatus] = useState<OpenCodeQwenResponse | null>(null);
   const [checking, setChecking] = useState(false);
 
   const checkHealth = async () => {
@@ -258,7 +259,7 @@ export function QwenHealthCheckExample() {
     try {
       const result = await OpenCodeQwenClient.health();
       setHealthStatus(result);
-    } catch (error) {
+    } catch {
       setHealthStatus({ success: false, error: "健康检查失败" });
     } finally {
       setChecking(false);
@@ -282,10 +283,30 @@ export function QwenHealthCheckExample() {
           {healthStatus.success ? (
             <div className="p-3 bg-green-100 border border-green-400 text-green-700 rounded">
               <strong>✅ 模型状态正常</strong>
-              {healthStatus.data && (
+              {healthStatus.data && typeof (healthStatus as { data?: unknown }).data === "object" && (
                 <div className="mt-2 text-sm">
-                  <p>模型：{healthStatus.data.model}</p>
-                  {healthStatus.data.latency && <p>延迟：{healthStatus.data.latency}ms</p>}
+                  <p>
+                    模型：
+                    {
+                      (
+                        (healthStatus as { data?: unknown }).data as {
+                          model?: string;
+                          latency?: number;
+                        }
+                      )?.model
+                    }
+                  </p>
+                  {(
+                    (healthStatus as { data?: unknown }).data as { latency?: number }
+                  )?.latency && (
+                    <p>
+                      延迟：
+                      {(
+                        (healthStatus as { data?: unknown }).data as { latency?: number }
+                      )?.latency}
+                      ms
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -312,15 +333,17 @@ export default function OpenCodeQwenExample() {
 
         {/* 导航 */}
         <div className="flex justify-center space-x-4 mb-8">
-          {[
-            { key: "chat", label: "聊天" },
-            { key: "code", label: "代码助手" },
-            { key: "debug", label: "调试助手" },
-            { key: "health", label: "健康检查" },
-          ].map(({ key, label }) => (
+          {(
+            [
+              { key: "chat", label: "聊天" },
+              { key: "code", label: "代码助手" },
+              { key: "debug", label: "调试助手" },
+              { key: "health", label: "健康检查" },
+            ] as const
+          ).map(({ key, label }) => (
             <button
               key={key}
-              onClick={() => setActiveExample(key as any)}
+              onClick={() => setActiveExample(key)}
               className={`px-6 py-3 rounded-lg font-medium transition-colors ${
                 activeExample === key
                   ? "bg-blue-600 text-white"

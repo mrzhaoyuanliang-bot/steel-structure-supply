@@ -1,6 +1,7 @@
 // src/app/admin/(auth)/sales-director/page.tsx
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 type DailyStats = {
@@ -79,12 +80,12 @@ export default function SalesDirectorPage() {
           <h1 className="text-2xl font-bold text-gray-900">销售总监</h1>
           <p className="text-sm text-gray-500">价格更新 · 线索 · 访问 · 异常监控</p>
         </div>
-        <a
+        <Link
           href="/admin/sales-leads"
           className="rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
         >
           打开智能销售员工
-        </a>
+        </Link>
         <div
           className={`px-3 py-1 rounded text-sm ${
             data.anomalies.priceStale

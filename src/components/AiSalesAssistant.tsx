@@ -50,10 +50,19 @@ export default function AiSalesAssistant() {
         }),
       });
 
-      const data = await res.json();
+      const data = (await res.json()) as unknown;
+      const record =
+        typeof data === "object" && data !== null ? (data as Record<string, unknown>) : null;
+      const nested =
+        record && typeof record.data === "object" && record.data !== null
+          ? (record.data as Record<string, unknown>)
+          : null;
 
       // 兼容多种返回结构：{ reply } 或 { data: { reply } }
-      const replyText = (data as any)?.reply || (data as any)?.data?.reply || "AI 暂无回复内容。";
+      const replyText =
+        (typeof record?.reply === "string" ? record.reply : undefined) ||
+        (typeof nested?.reply === "string" ? nested.reply : undefined) ||
+        "AI 暂无回复内容。";
 
       const botMsg: ChatMessage = {
         role: "assistant",

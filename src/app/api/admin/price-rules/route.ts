@@ -59,8 +59,8 @@ export async function GET(req: NextRequest): Promise<NextResponse<ListResponse<P
     }));
 
     return NextResponse.json({ ok: true, items });
-  } catch (e: any) {
-    const error = e instanceof Error ? (e as Error).message : "GET failed";
+  } catch (e) {
+    const error = e instanceof Error ? e.message : "GET failed";
     return NextResponse.json({ ok: false, msg: error }, { status: 500 });
   }
 }
@@ -96,9 +96,9 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ ok: true, id: created.id });
-  } catch (e: any) {
+  } catch (e) {
     return NextResponse.json(
-      { ok: false, msg: (e as Error)?.message || "POST failed" },
+      { ok: false, msg: e instanceof Error ? e.message : "POST failed" },
       { status: 500 }
     );
   }
@@ -120,9 +120,9 @@ export async function PUT(req: NextRequest) {
     });
 
     return NextResponse.json({ ok: true });
-  } catch (e: any) {
+  } catch (e) {
     return NextResponse.json(
-      { ok: false, error: (e as Error)?.message || "PUT failed" },
+      { ok: false, error: e instanceof Error ? e.message : "PUT failed" },
       { status: 500 }
     );
   }
@@ -139,9 +139,9 @@ export async function DELETE(req: NextRequest) {
 
     await prisma.productpricerule.delete({ where: { id } });
     return NextResponse.json({ ok: true });
-  } catch (e: any) {
+  } catch (e) {
     return NextResponse.json(
-      { ok: false, error: (e as any)?.message || "DELETE failed" },
+      { ok: false, error: e instanceof Error ? e.message : "DELETE failed" },
       { status: 500 }
     );
   }

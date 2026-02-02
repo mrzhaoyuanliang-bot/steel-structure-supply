@@ -14,13 +14,14 @@ type Row = {
   createdAt: Date | string | null;
 };
 
-function safeText(v: any) {
+function safeText(v: unknown) {
   return String(v ?? "").trim();
 }
 
-function fmtDateCN(v: any) {
+function fmtDateCN(v: unknown) {
   try {
-    const d = new Date(v as string | Date);
+    const d =
+      v instanceof Date ? v : new Date(typeof v === "string" || typeof v === "number" ? v : "");
     if (Number.isNaN(d.getTime())) return "";
     return d.toLocaleDateString("zh-CN");
   } catch {

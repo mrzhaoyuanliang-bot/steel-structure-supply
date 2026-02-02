@@ -52,9 +52,13 @@ export default function Navbar() {
   ============================================================ */
   useEffect(() => {
     const ws = connectWebSocket((msg) => {
-      if (msg.type === "price_update") {
+      const payload = msg && typeof msg === "object" ? (msg as Record<string, unknown>) : null;
+      if (payload?.type === "price_update") {
+        const data = payload?.data as
+          | { product_name?: string; new_price?: number }
+          | undefined;
         setHasNewPrice(true);
-        showNotification(msg.data.product_name, msg.data.new_price);
+        showNotification(String(data?.product_name || ""), Number(data?.new_price || 0));
       }
     });
 
@@ -94,8 +98,10 @@ export default function Navbar() {
         return;
       }
 
-      const data = (await res.json().catch(() => ({}))) as any;
-      setIsLogin(!!(data as any)?.loggedIn);
+      const data = (await res.json().catch(() => ({}))) as unknown;
+      const record =
+        typeof data === "object" && data !== null ? (data as Record<string, unknown>) : null;
+      setIsLogin(!!record?.loggedIn);
     } catch {
       setIsLogin(false);
     }

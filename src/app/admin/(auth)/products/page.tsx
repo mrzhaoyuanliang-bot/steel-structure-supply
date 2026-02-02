@@ -1,7 +1,7 @@
 // src/app/admin/(auth)/products/page.tsx
 "use client";
 
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 
@@ -9,7 +9,7 @@ import { AdminProduct } from "./_components/ProductCard";
 import MobileProductCard from "./_components/MobileProductCard";
 import RowProductList from "./_components/RowProductList";
 
-import { parseSpec } from "@/lib/specParser";
+import { ParsedSpec, parseSpec } from "@/lib/specParser";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
 import { getProductImageUrl } from "@/utils/image-utils";
 
@@ -33,8 +33,8 @@ function isBlobUrl(u: string | null | undefined) {
 const FALLBACK_IMG = "/images/default-product.webp";
 
 /** ✅ 强制把任意输入（code 或 label）规范到 code */
-function normalizeProductCode(input: any): string {
-  const raw = (input ?? "").toString().trim();
+function normalizeProductCode(input: unknown): string {
+  const raw = input == null ? "" : String(input).trim();
   if (!raw) return "";
 
   // 已经是 code
@@ -353,7 +353,7 @@ export default function AdminProductsPage() {
     // ✅ spec_json：用 parseSpec 解析 + raw 保底
     // 你的 unifiedSnapshot.ts 将来可以优先读 raw，再按需解析
     const parsed = parseSpec(finalSpecString);
-    const specJson: any = { ...parsed, raw: finalSpecString || null };
+    const specJson: ParsedSpec & { raw?: string | null } = { ...parsed, raw: finalSpecString || null };
 
     const formData = new FormData();
     const nextForm = { ...form, category: categoryCode, spec: finalSpecString };
@@ -429,33 +429,37 @@ export default function AdminProductsPage() {
 
   // --- 编辑回填 ---
   const handleEdit = (product: AdminProduct) => {
+    const productMeta: AdminProduct & { productType?: string | null } = product;
     setForm({
       id: product.id,
       name: product.name || "",
       // ✅ 回填时也 normalize（防止历史数据为 label）
-      category: normalizeProductCode(
-        (product as any).category || (product as any).productType || ""
-      ),
+      category: normalizeProductCode(productMeta.category || productMeta.productType || ""),
       spec: product.spec || "",
       material: product.material || "",
-      standard: (product as any).standard || "",
-      origin: (product as any).origin || "",
-      features: (product as any).features || "",
-      description: (product as any).description || "",
+      standard: product.standard || "",
+      origin: product.origin || "",
+      features: product.features || "",
+      description: product.description || "",
     });
 
     // 编辑回填主图预览：优先使用缩略图，回退到主图
     const mainPreviewUrl = getProductImageUrl(product);
     setMainPreview(mainPreviewUrl);
-    setGalleryKeep(Array.isArray((product as any).gallery) ? (product as any).gallery : []);
+    setGalleryKeep(Array.isArray(product.gallery) ? product.gallery : []);
     setGalleryPreviews([]);
 
     const specStr = product.spec || "";
-    const specJson = (product as any).spec_json || null;
+    const specJson = product.spec_json || null;
 
     // ✅ 简单字符串优先：spec_json.raw > spec
     const raw =
-      specJson && typeof specJson === "object" && specJson.raw ? String(specJson.raw) : specStr;
+      specJson &&
+      typeof specJson === "object" &&
+      "raw" in specJson &&
+      (specJson as { raw?: unknown }).raw
+        ? String((specJson as { raw?: unknown }).raw)
+        : specStr;
 
     setSpecSimple(raw);
     setSpecAdv(splitSpecToAdv(raw));
@@ -485,19 +489,20 @@ export default function AdminProductsPage() {
 
   // --- 打开矩阵：✅ 统一 code 入口 ---
   const handleOpenMatrix = async (product: AdminProduct) => {
+    const productMeta: AdminProduct & { productType?: string | null } = product;
     // 1) 优先用 productType（最靠谱）
-    const rawType = ((product as any).productType || "").toString().trim();
+    const rawType = (productMeta.productType || "").toString().trim();
     let productType = normalizeProductCode(rawType);
 
     // 2) 兜底：用 category（如果历史上塞过 code）
     if (!productType) {
-      const rawCategory = (product as any).category;
+      const rawCategory = productMeta.category;
       productType = normalizeProductCode(rawCategory);
     }
 
     // 3) 兜底：用 name 反查目录 code
     if (!productType) {
-      const byName = PRODUCT_CATALOG.find((x) => x.label === (product as any).name);
+      const byName = PRODUCT_CATALOG.find((x) => x.label === product.name);
       productType = byName?.code || "";
     }
 
@@ -706,7 +711,7 @@ export default function AdminProductsPage() {
                   height={260}
                   className="object-cover"
                   onError={(e) => {
-                    const img = e.currentTarget as any;
+                    const img = e.currentTarget as HTMLImageElement;
                     if (img?.src && img.src !== FALLBACK_IMG) img.src = FALLBACK_IMG;
                   }}
                 />
@@ -754,7 +759,7 @@ export default function AdminProductsPage() {
                       fill
                       className="object-cover"
                       onError={(e) => {
-                        const img = e.currentTarget as any;
+                        const img = e.currentTarget as HTMLImageElement;
                         if (img?.src && img.src !== FALLBACK_IMG) img.src = FALLBACK_IMG;
                       }}
                     />

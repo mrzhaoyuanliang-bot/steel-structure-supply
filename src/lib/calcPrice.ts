@@ -17,69 +17,73 @@ export async function calcFinalPrice({
   /* -------------------------
      ① 获取基础价格
      ------------------------- */
-  const baseRow: unknown[] = await prisma.$queryRawUnsafe(
+  const baseRow = (await prisma.$queryRawUnsafe(
     `SELECT base_price, tax_included FROM product_base_price 
      WHERE product_type = ? 
      ORDER BY updated_at DESC LIMIT 1`,
     product_type
-  );
+  )) as Array<Record<string, unknown>>;
 
   if (!baseRow.length) {
     return { ok: false, reason: "no_base_price" };
   }
 
-  const basePrice = Number((baseRow[0] as any).base_price);
+  const basePrice = Number(baseRow[0]?.base_price);
 
   let finalPrice = basePrice;
 
   /* -------------------------
      ② 获取加价规则，并进行匹配
      ------------------------- */
-  const rules: any[] = await prisma.$queryRawUnsafe(
+  const rules = (await prisma.$queryRawUnsafe(
     `SELECT * FROM price_rules WHERE product_type = ?`,
     product_type
-  );
+  )) as Array<Record<string, unknown>>;
 
   if (rules.length > 0) {
     for (const r of rules) {
       /* 厚度匹配 */
-      if ((r as any).rule_type === "thickness" && thickness != null) {
-        if ((r as any).exact_value != null) {
-          if (Number((r as any).exact_value) === thickness) {
-            finalPrice += Number((r as any).extra_price);
+      if (r.rule_type === "thickness" && thickness != null) {
+        if (r.exact_value != null) {
+          if (Number(r.exact_value) === thickness) {
+            finalPrice += Number(r.extra_price);
           }
-        } else if ((r as any).from_value != null || (r as any).to_value != null) {
-          const from = (r as any).from_value ?? -9999;
-          const to = (r as any).to_value ?? 9999;
+        } else if (r.from_value != null || r.to_value != null) {
+          const fromRaw = Number(r.from_value ?? -9999);
+          const toRaw = Number(r.to_value ?? 9999);
+          const from = Number.isFinite(fromRaw) ? fromRaw : -9999;
+          const to = Number.isFinite(toRaw) ? toRaw : 9999;
           if (thickness >= from && thickness <= to) {
-            finalPrice += Number((r as any).extra_price);
+            finalPrice += Number(r.extra_price);
           }
         }
       }
 
       /* 宽度匹配 */
-      if ((r as any).rule_type === "width" && width != null) {
-        if ((r as any).exact_value != null) {
-          if (Number((r as any).exact_value) === width) {
-            finalPrice += Number((r as any).extra_price);
+      if (r.rule_type === "width" && width != null) {
+        if (r.exact_value != null) {
+          if (Number(r.exact_value) === width) {
+            finalPrice += Number(r.extra_price);
           }
-        } else if ((r as any).from_value != null || (r as any).to_value != null) {
-          const from = (r as any).from_value ?? -9999;
-          const to = (r as any).to_value ?? 9999;
+        } else if (r.from_value != null || r.to_value != null) {
+          const fromRaw = Number(r.from_value ?? -9999);
+          const toRaw = Number(r.to_value ?? 9999);
+          const from = Number.isFinite(fromRaw) ? fromRaw : -9999;
+          const to = Number.isFinite(toRaw) ? toRaw : 9999;
           if (width >= from && width <= to) {
-            finalPrice += Number((r as any).extra_price);
+            finalPrice += Number(r.extra_price);
           }
         }
       }
 
       /* 通用加价 */
-      if ((r as any).rule_type === "general") {
-        finalPrice += Number((r as any).extra_price);
+      if (r.rule_type === "general") {
+        finalPrice += Number(r.extra_price);
       }
 
       /* 成品加价（如 C 型钢） */
-      if ((r as any).rule_type === "extra_product") {
-        finalPrice += Number((r as any).extra_price);
+      if (r.rule_type === "extra_product") {
+        finalPrice += Number(r.extra_price);
       }
     }
   }
@@ -88,6 +92,6 @@ export async function calcFinalPrice({
     ok: true,
     basePrice,
     finalPrice,
-    taxIncluded: !!(baseRow[0] as any).tax_included,
+    taxIncluded: !!baseRow[0]?.tax_included,
   };
 }

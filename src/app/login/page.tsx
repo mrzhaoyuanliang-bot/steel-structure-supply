@@ -75,7 +75,9 @@ export default function LoginPage() {
         const data = (await res.json().catch(() => ({}))) as Partial<MeResp>;
         if (!alive) return;
 
-        const okLogged = !!(res.ok && (data as any)?.loggedIn);
+        const record =
+          data && typeof data === "object" ? (data as Record<string, unknown>) : null;
+        const okLogged = !!(res.ok && record?.loggedIn === true);
         setLoggedIn(okLogged);
 
         // ✅ 只有“真的已登录”才跳回

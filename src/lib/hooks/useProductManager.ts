@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export type ProductPayload = {
   name: string;
@@ -31,16 +31,23 @@ export default function useProductManager() {
     setLoading(true);
     try {
       const res = await fetch("/api/admin/products", { cache: "no-store" });
-      const data = await res.json();
+      const data = (await res.json()) as unknown;
+      const record =
+        data && typeof data === "object" ? (data as Record<string, unknown>) : null;
+      const rawList = Array.isArray(record?.items)
+        ? record?.items
+        : Array.isArray(data)
+          ? data
+          : [];
       // 兼容 gallery 为字符串的情况
-      const list: ProductItem[] = ((data as any).items || data || []).map((p: any) => ({
-        ...p,
+      const list: ProductItem[] = (rawList as Array<Record<string, unknown>>).map((p) => ({
+        ...(p as Record<string, unknown>),
         gallery: Array.isArray(p.gallery)
           ? p.gallery
           : p.gallery
-            ? safeParseJSON<string[]>(p.gallery, [])
+            ? safeParseJSON<string[]>(String(p.gallery), [])
             : [],
-      }));
+      })) as ProductItem[];
       setItems(list);
     } catch (e) {
       console.error(e);

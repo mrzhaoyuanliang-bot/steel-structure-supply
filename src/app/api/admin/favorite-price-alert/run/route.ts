@@ -9,10 +9,10 @@ export async function POST() {
   try {
     const result = await runFavoritePriceAlert();
     return NextResponse.json({ ok: true, data: result });
-  } catch (error: any) {
+  } catch (error) {
     console.error("favorite price alert run error:", error);
     return NextResponse.json(
-      { ok: false, error: (error as Error).message || "服务器错误" },
+      { ok: false, error: error instanceof Error ? error.message : "服务器错误" },
       { status: 500 }
     );
   }

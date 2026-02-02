@@ -119,7 +119,7 @@ export default function PipeMatrixCard() {
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
 
-  const listRef = useRef<any>(null);
+  const listRef = useRef<{ refreshList?: () => void } | null>(null);
   const keyOf = (spec: string, thickness: string) => `${spec}__${thickness}`;
 
   useEffect(() => {
@@ -129,7 +129,7 @@ export default function PipeMatrixCard() {
         const data = await res.json();
         if (!data.ok) return;
         const wm: Record<string, string> = {};
-        (data.items || []).forEach((r: any) => {
+        (data.items || []).forEach((r: Record<string, unknown>) => {
           const key = keyOf(String(r.side), String(r.thickness));
           wm[key] = String(r.weightPerMeter);
         });
@@ -247,7 +247,7 @@ export default function PipeMatrixCard() {
       alert("✅ 保存成功！");
       if (listRef.current) listRef.current.refreshList();
       resetForm();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
       setMessage("❌ " + (err instanceof Error ? err.message : String(err)));
     } finally {
@@ -255,31 +255,33 @@ export default function PipeMatrixCard() {
     }
   }
 
-  const handleLoadConfig = (data: any) => {
-    if (!confirm(`当前编辑内容将被覆盖，确定加载【${data.factory}】吗？`)) return;
+  const handleLoadConfig = (data: unknown) => {
+    const record =
+      data && typeof data === "object" ? (data as Record<string, unknown>) : {};
+    if (!confirm(`当前编辑内容将被覆盖，确定加载【${record.factory || ""}】吗？`)) return;
 
-    if (data.productType && data.productType !== productType) {
-      setProductType(data.productType);
+    if (record.productType && record.productType !== productType) {
+      setProductType(String(record.productType));
     }
-    setFactory(data.factory || "");
-    setWarehouseName(data.warehouseName || "");
-    if (data.discountRate) setDiscountRate(String(data.discountRate));
-    if (data.profitWithTax) setProfitWithTax(String(data.profitWithTax));
-    if (data.profitWithoutTax) setProfitWithoutTax(String(data.profitWithoutTax));
-    if (data.latitude) setLatitude(String(data.latitude));
-    if (data.longitude) setLongitude(String(data.longitude));
+    setFactory(String(record.factory || ""));
+    setWarehouseName(String(record.warehouseName || ""));
+    if (record.discountRate) setDiscountRate(String(record.discountRate));
+    if (record.profitWithTax) setProfitWithTax(String(record.profitWithTax));
+    if (record.profitWithoutTax) setProfitWithoutTax(String(record.profitWithoutTax));
+    if (record.latitude) setLatitude(String(record.latitude));
+    if (record.longitude) setLongitude(String(record.longitude));
 
-    setIncludeTax(data.includeTax !== false);
+    setIncludeTax(record.includeTax !== false);
 
-    const rowsToLoad = data.rawRows || data.rows || [];
+    const rowsToLoad = record.rawRows || record.rows || [];
 
     if (Array.isArray(rowsToLoad) && rowsToLoad.length > 0) {
       const newMatrix: Record<string, string> = {};
       const specSet = new Set<string>();
       const thickSet = new Set<string>();
 
-      rowsToLoad.forEach((row: any) => {
-        const specStr = row.spec || row.specRaw || String(row.side);
+      rowsToLoad.forEach((row: Record<string, unknown>) => {
+        const specStr = String(row.spec ?? row.specRaw ?? row.side ?? "");
         const thickStr = String(row.thickness);
         const key = keyOf(specStr, thickStr);
         newMatrix[key] = String(row.priceTax);
@@ -297,7 +299,7 @@ export default function PipeMatrixCard() {
       setMatrix(newMatrix);
 
       setIsEditMode(true);
-      setMessage(`✅ 已加载【${data.factory}】的配置`);
+      setMessage(`✅ 已加载【${String(record.factory || "")}】的配置`);
     } else {
       setSpecList([]);
       setMatrix({});

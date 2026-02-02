@@ -4,6 +4,11 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
 /**
  * 规格解析：从 “2.5×355 / 2.5x355 / 2.5*355” 里提取厚度和宽度
  */
@@ -154,19 +159,20 @@ export async function POST(req: Request) {
       where: { productType },
     });
 
-    const profitWithTax = (profitRule as any).profitWithTax
+    const profitRuleRecord = asRecord(profitRule);
+    const profitWithTax = profitRuleRecord?.profitWithTax
       ? base.profitWithTax || 0
-      : (0 as any as any);
-    const profitWithoutTax = (profitRule as any).profitWithoutTax
+      : 0;
+    const profitWithoutTax = profitRuleRecord?.profitWithoutTax
       ? base.profitWithoutTax || 0
-      : (0 as any as any);
+      : 0;
 
     // 5）规格解析（用于后续规则扩展，目前仅记录展示）
     const { thickness, width } = extractSpec(question);
 
     // 6）折扣 + 损耗参数
-    const discountRate = base.discountRate ? 0.08 : (0.08 as any); // 下浮点
-    const includeTaxFlag = base.includeTax ? true : (true as any); // 当前 basePrice 是否含税
+    const discountRate = base.discountRate ? 0.08 : 0.08; // 下浮点
+    const includeTaxFlag = base.includeTax ? true : true; // 当前 basePrice 是否含税
     const lossRate = 0.0033; // 损耗 / 杂费（你以后可以做成配置）
 
     // 7）先算基准的含税 / 不含税进货成本
@@ -197,12 +203,12 @@ export async function POST(req: Request) {
 
     // 11）拼话术
     const round2 = (n: number) => Math.round(n * 100) / 100;
-    const displayName = (product as any).name || productType || "该产品";
+    const displayName = product?.name || productType || "该产品";
 
     const specLine =
       thickness && width
         ? `规格：${thickness}×${width}`
-        : (product as any).spec
+        : product?.spec
           ? `规格：${product.spec}`
           : "";
 
@@ -245,7 +251,7 @@ export async function POST(req: Request) {
 
     // 12）尝试记录到 quote 表（有 productId 时）
     try {
-      if ((product as any).id) {
+      if (product?.id) {
         await prisma.quote.create({
           data: {
             productId: product.id,
@@ -265,19 +271,19 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       productType,
-      productId: (product as any).id || (null as any),
+      productId: product?.id ?? null,
       priceTax: finalTax,
       priceNet: finalNet,
       mode,
       reply,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[agent/sales] error:", err);
-    const error = err as Error;
+    const error = err instanceof Error ? err : new Error("系统异常，请稍后再试。");
     return NextResponse.json(
       {
         ok: false,
-        message: (error as any).message || "系统异常，请稍后再试。",
+        message: error.message || "系统异常，请稍后再试。",
       },
       { status: 500 }
     );

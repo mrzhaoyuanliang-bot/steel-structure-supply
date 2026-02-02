@@ -64,7 +64,7 @@ export async function uploadFileToOSS(
 
     console.log("✅ 文件已保存到本地:", uniqueFilename);
     return relPath;
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("❌ 本地文件保存失败:", error);
     throw new Error("文件上传失败。");
   }
@@ -113,5 +113,7 @@ function isLocalPublicAsset(u: string) {
  * 本地资源直接返回原 URL（无需签名）
  */
 export async function signUrlFromOssUrl(url: string, expires: number = 3600): Promise<string> {
+  void expires;
+  if (isLocalPublicAsset(url)) return url;
   return url;
 }

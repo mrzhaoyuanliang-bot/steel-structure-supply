@@ -20,11 +20,11 @@ export async function GET() {
     });
 
     return NextResponse.json({ ok: true, data: rows || [] });
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error("banners api error:", e);
-    const error = e as Error;
+    const error = e instanceof Error ? e : new Error("banners api error");
     return NextResponse.json(
-      { ok: false, error: (error as any).message || "banners api error" },
+      { ok: false, error: error.message || "banners api error" },
       { status: 500 }
     );
   }

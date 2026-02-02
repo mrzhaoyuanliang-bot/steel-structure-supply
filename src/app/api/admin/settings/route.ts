@@ -13,7 +13,7 @@ const prisma = new PrismaClient();
 // ✅ 替换旧的 saveFile：文件上传到本地存储的新逻辑
 // --------------------------------------------------
 async function saveFileToLocal(file: File | null, prefix: string) {
-  if (!file || (file as any).size === 0) return null;
+  if (!file || file.size === 0) return null;
 
   const bytes = Buffer.from(await file.arrayBuffer());
 
@@ -36,11 +36,16 @@ export async function GET() {
       orderBy: { id: "desc" },
     });
 
+    const companyName =
+      settings && "company_name" in settings
+        ? String((settings as { company_name?: string | null }).company_name || "")
+        : "";
+
     return NextResponse.json({
       ok: true,
       data: {
         ...(settings || {}),
-        company_name: (settings as any)?.company_name || settings?.site_name || "",
+        company_name: companyName || settings?.site_name || "",
         slogan: settings?.slogan || "",
         contact_phone: settings?.phone || "",
         contact_wechat: settings?.email || "",
@@ -48,10 +53,10 @@ export async function GET() {
         banner_url: latestBanner?.image_url || null,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("❌ [GET /api/admin/settings] 出错:", error);
     return NextResponse.json(
-      { ok: false, error: (error as Error).message || "数据库查询失败" },
+      { ok: false, error: getErrorMessage(error) || "数据库查询失败" },
       { status: 500 }
     );
   }
@@ -140,11 +145,18 @@ export async function POST(req: Request) {
       ok: true,
       msg: "✅ 网站设置已保存成功，并更新 Banner 图",
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("❌ [POST /api/admin/settings] 出错:", error);
     return NextResponse.json(
-      { ok: false, error: (error as Error).message || "保存失败" },
+      { ok: false, error: getErrorMessage(error) || "保存失败" },
       { status: 500 }
     );
   }
+}
+
+function getErrorMessage(error: unknown): string | null {
+  if (!error) return null;
+  if (error instanceof Error) return error.message || null;
+  if (typeof error === "string") return error;
+  return null;
 }

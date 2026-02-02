@@ -6,6 +6,11 @@ import { BASE_PRICE_PRODUCTS } from "@/lib/productCatalog";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
 // ✅ 统一用 gxt_user 判断是否登录（与前端一致）
 function isLoggedInByCookie(cookie: string) {
   if (!cookie) return false;
@@ -13,27 +18,28 @@ function isLoggedInByCookie(cookie: string) {
   return /(?:^|;\s*)gxt_user=/.test(cookie);
 }
 
-function fmtNum(v: any) {
+function fmtNum(v: unknown) {
   const n = Number(v);
   if (!Number.isFinite(n)) return "";
   return String(n)
     .replace(/\.0+$/, "")
     .replace(/(\.\d*[1-9])0+$/, "$1");
 }
-function toNumOrNull(v: any): number | null {
+function toNumOrNull(v: unknown): number | null {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
 
-function buildSpecLabel(productType: string, spec: any) {
-  if (!spec || typeof spec !== "object") return "—";
-  const t = spec.thickness || spec.t;
-  const w = spec.width || spec.w;
-  const h = spec.height || spec.h;
-  const b = spec.wing || spec.b;
-  const material = spec.material;
-  const zinc = spec.zinc;
-  const color = spec.color;
+function buildSpecLabel(productType: string, spec: unknown) {
+  const specRecord = asRecord(spec);
+  if (!specRecord) return "—";
+  const t = specRecord.thickness || specRecord.t;
+  const w = specRecord.width || specRecord.w;
+  const h = specRecord.height || specRecord.h;
+  const b = specRecord.wing || specRecord.b;
+  const material = specRecord.material;
+  const zinc = specRecord.zinc;
+  const color = specRecord.color;
 
   let main = "";
   if (h != null && b != null && t != null) main = `${fmtNum(h)}×${fmtNum(b)}×${fmtNum(t)}`;
@@ -48,30 +54,38 @@ function buildSpecLabel(productType: string, spec: any) {
   return parts.join(" ");
 }
 
-function safeIsoDate(x: any): string | null {
+function safeIsoDate(x: unknown): string | null {
   if (!x) return null;
   try {
-    const d = x instanceof Date ? x : new Date(x);
-    if (Number.isNaN(d.getTime())) return null;
-    return d.toISOString();
+    if (x instanceof Date) {
+      if (Number.isNaN(x.getTime())) return null;
+      return x.toISOString();
+    }
+    if (typeof x === "string" || typeof x === "number") {
+      const d = new Date(x);
+      if (Number.isNaN(d.getTime())) return null;
+      return d.toISOString();
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
-function parseSpecJson(raw: any): any[] {
+function parseSpecJson(raw: unknown): LooseRecord[] {
   if (!raw) return [];
-  if (Array.isArray(raw)) return raw as any[];
+  if (Array.isArray(raw)) return raw.filter((item) => !!asRecord(item)) as LooseRecord[];
   if (typeof raw === "string") {
     try {
       const j = JSON.parse(raw);
-      return Array.isArray(j) ? (j as any[]) : [];
+      return Array.isArray(j) ? (j as LooseRecord[]) : [];
     } catch {
       return [];
     }
   }
-  if (Array.isArray((raw as any)?.rows)) return (raw as any).rows;
-  if (Array.isArray((raw as any)?.data)) return (raw as any).data;
+  const rawRecord = asRecord(raw);
+  if (Array.isArray(rawRecord?.rows)) return rawRecord.rows as LooseRecord[];
+  if (Array.isArray(rawRecord?.data)) return rawRecord.data as LooseRecord[];
   return [];
 }
 
@@ -135,26 +149,28 @@ export async function GET(req: Request) {
         ? Math.max(1, Math.min(10, Math.floor(limit / targetTypes.length) || 1))
         : limit;
 
-    const items: any[] = [];
+    const items: LooseRecord[] = [];
 
     for (const t of targetTypes) {
       const base = latestByType.get(t);
       if (!base) continue;
 
-      const specJson = parseSpecJson((base as any).specJson);
+      const baseRecord = asRecord(base);
+      const specJson = parseSpecJson(baseRecord?.specJson);
       const list = specJson.length ? specJson.slice(0, perTypeLimit) : [null];
 
       for (const spec of list) {
+        const specRecord = asRecord(spec);
         const taxPrice =
-          spec && (spec as any).costTaxIncluded != null ? Number(spec.costTaxIncluded) : null;
+          specRecord?.costTaxIncluded != null ? Number(specRecord.costTaxIncluded) : null;
 
         // ✅ 核心：未登录一律不返回 netPrice
-        const netPriceRaw = spec && (spec as any).costNet != null ? Number(spec.costNet) : null;
+        const netPriceRaw = specRecord?.costNet != null ? Number(specRecord.costNet) : null;
         const netPrice = loggedIn && netPriceRaw && netPriceRaw > 0 ? netPriceRaw : null;
 
-        const width = spec ? toNumOrNull((spec as any).width || (spec as any).w) : null;
-        const thickness = spec ? toNumOrNull((spec as any).thickness || (spec as any).t) : null;
-        const material = (spec as any).material != null ? String(spec.material) : null;
+        const width = specRecord ? toNumOrNull(specRecord.width || specRecord.w) : null;
+        const thickness = specRecord ? toNumOrNull(specRecord.thickness || specRecord.t) : null;
+        const material = specRecord?.material != null ? String(specRecord.material) : null;
 
         items.push({
           productId: 0,
@@ -163,8 +179,8 @@ export async function GET(req: Request) {
           spec: spec ? buildSpecLabel(t, spec) : "—",
           taxPrice: taxPrice && taxPrice > 0 ? taxPrice : null,
           netPrice,
-          factory: (base as any).factory || null,
-          updatedAt: safeIsoDate((base as any).specGeneratedAt || (base as any).updatedAt),
+          factory: baseRecord?.factory || null,
+          updatedAt: safeIsoDate(baseRecord?.specGeneratedAt || baseRecord?.updatedAt),
           href: hrefMap.get(t) || `/products?type=${encodeURIComponent(t)}`,
 
           // ✅ Method A fields

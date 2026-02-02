@@ -68,10 +68,10 @@ export default function FinancePage() {
       } else {
         setMessage("❌ 入库失败：" + saveData.error);
       }
-    } catch (err: any) {
+    } catch (err) {
       setMessage(
         "❌ 上传或识别出错：" +
-          (err instanceof Error ? (err instanceof Error ? err.message : String(err)) : "未知错误")
+          (err instanceof Error ? err.message : typeof err === "string" ? err : "未知错误")
       );
     } finally {
       setUploading(false);

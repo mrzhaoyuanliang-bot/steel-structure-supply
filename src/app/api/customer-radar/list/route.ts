@@ -46,7 +46,20 @@ export async function GET(req: Request) {
     /** =============================
      * 按 IP 聚合
      * ============================ */
-    const grouped: Record<string, unknown> = {};
+    type GroupedEntry = {
+      ip: string;
+      firstVisit: Date;
+      lastVisit: Date;
+      views: number;
+      favorites: number;
+      calls: number;
+      wechats: number;
+      durationSum: number;
+      productSet: Set<number>;
+      logs: typeof rawLogs;
+    };
+
+    const grouped: Record<string, GroupedEntry> = {};
 
     for (const log of rawLogs) {
       if (!log.ip) continue;
@@ -66,7 +79,7 @@ export async function GET(req: Request) {
         };
       }
 
-      const g = grouped[log.ip] as any;
+      const g = grouped[log.ip];
       g.lastVisit = log.createdAt;
       g.logs.push(log);
 
@@ -82,7 +95,7 @@ export async function GET(req: Request) {
     /** =============================
      * 评分规则
      * ============================ */
-    const scoredList = Object.values(grouped).map((g: any) => {
+    const scoredList = Object.values(grouped).map((g) => {
       const score =
         g.views * 1 +
         g.favorites * 5 +
@@ -113,7 +126,7 @@ export async function GET(req: Request) {
     /** =============================
      * 排序：分数从高到低
      * ============================ */
-    scoredList.sort((a: any, b: any) => b.score - a.score);
+    scoredList.sort((a, b) => b.score - a.score);
 
     /** =============================
      * 分页

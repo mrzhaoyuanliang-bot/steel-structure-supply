@@ -60,14 +60,14 @@ type ProductData = {
   features?: string | null;
   main_image?: string | null;
   main_image_thumb?: string | null;
-  gallery?: any;
+  gallery?: unknown;
   createdAt?: Date;
   updatedAt?: Date;
   slug?: string | null;
   productType?: string | null;
   base_price_id?: number | null;
-  spec_json?: any;
-  ai_context?: any;
+  spec_json?: unknown;
+  ai_context?: unknown;
   thickness?: string | null;
 };
 
@@ -262,6 +262,10 @@ async function getStandardMetaByCode(code: string | null | undefined) {
 async function signProductUrls(product: ProductData) {
   if (!product) return null;
 
+  const galleryUrls = Array.isArray(product.gallery)
+    ? product.gallery.filter((url): url is string => typeof url === "string" && url.length > 0)
+    : [];
+
   const [signedMainImage, signedMainImageThumb, signedGallery] = await Promise.all([
     shouldSignOssUrl(product.main_image || null)
       ? signUrlFromOssUrl(product.main_image!, SIGN_URL_EXPIRES)
@@ -271,9 +275,9 @@ async function signProductUrls(product: ProductData) {
       ? signUrlFromOssUrl(product.main_image_thumb!, SIGN_URL_EXPIRES)
       : product.main_image_thumb || null,
 
-    Array.isArray(product.gallery) && product.gallery.length > 0
+    galleryUrls.length > 0
       ? Promise.all(
-          (product.gallery as string[]).map((url) =>
+          galleryUrls.map((url) =>
             shouldSignOssUrl(url) ? signUrlFromOssUrl(url, SIGN_URL_EXPIRES) : url
           )
         )
@@ -288,6 +292,13 @@ async function signProductUrls(product: ProductData) {
   };
 }
 
+function getRawSpecFromJson(specJson: unknown): string {
+  if (!specJson || typeof specJson !== "object") return "";
+  if (!("raw" in specJson)) return "";
+  const raw = (specJson as { raw?: unknown }).raw;
+  return typeof raw === "string" ? raw.trim() : "";
+}
+
 /* ============================================================
 🚀 generateMetadata
 ============================================================ */
@@ -300,10 +311,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const productName = product.name;
   const companyName = "钢信通";
 
-  const rawSpecFromJson =
-    (product as any)?.spec_json && typeof (product as any)?.spec_json === "object"
-      ? String((product as any).spec_json?.raw || "").trim()
-      : "";
+  const rawSpecFromJson = getRawSpecFromJson(product.spec_json);
   const displaySpec = rawSpecFromJson || product.spec || "";
   const specVariants = getSpecVariants(displaySpec);
 
@@ -369,11 +377,7 @@ export default async function ProductPage({ params }: Props) {
   const productWithSignedUrls = await signProductUrls(product);
   if (!productWithSignedUrls) notFound();
 
-  const rawSpecFromJson =
-    (productWithSignedUrls as any)?.spec_json &&
-    typeof (productWithSignedUrls as any)?.spec_json === "object"
-      ? String((productWithSignedUrls as any).spec_json?.raw || "").trim()
-      : "";
+  const rawSpecFromJson = getRawSpecFromJson(productWithSignedUrls.spec_json);
   const displaySpec = rawSpecFromJson || productWithSignedUrls.spec || "";
 
   // ✅ 登录态：决定是否可以看到不含税
@@ -459,7 +463,7 @@ export default async function ProductPage({ params }: Props) {
     description: productWithSignedUrls.description || null,
 
     main_image: productWithSignedUrls.main_image || null,
-    main_image_thumb: (productWithSignedUrls as any).main_image_thumb || null,
+    main_image_thumb: productWithSignedUrls.main_image_thumb || null,
     gallery: Array.isArray(productWithSignedUrls.gallery) ? productWithSignedUrls.gallery : [],
 
     price: productWithSignedUrls.price || null,

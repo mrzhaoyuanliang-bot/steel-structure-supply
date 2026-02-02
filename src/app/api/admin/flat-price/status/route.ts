@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
       updatedAt: row?.updatedAt ? new Date(row.updatedAt).toISOString() : null,
       count,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("❌ GET /api/admin/flat-price/status 错误:", error);
     return NextResponse.json({ ok: false, msg: "查询失败" }, { status: 500 });
   }

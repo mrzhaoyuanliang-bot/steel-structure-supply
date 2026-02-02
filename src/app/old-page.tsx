@@ -46,7 +46,9 @@ const AboutLazy = dynamic(() => import("@/components/About"), {
 });
 
 export default function Home() {
-  const [news, setNews] = useState([]);
+  const [news, setNews] = useState<
+    { title?: string; date?: string; desc?: string }[]
+  >([]);
 
   useEffect(() => {
     fetch("/logs/unified-news.json", { cache: "no-store" })
@@ -265,7 +267,7 @@ export default function Home() {
 
         <section className="max-w-6xl mx-auto px-4 py-10 grid md:grid-cols-3 gap-6">
           {news.length > 0 ? (
-            news.slice(0, 3).map((item: any, idx: number) => (
+            news.slice(0, 3).map((item, idx: number) => (
               <Link
                 key={idx}
                 href="/news"

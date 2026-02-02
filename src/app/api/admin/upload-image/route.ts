@@ -59,7 +59,7 @@ export async function POST(req: Request) {
     await prisma.product.update({
       where: { id: Number(productId) },
       data: {
-        main_image: mainUrl || (undefined as any),
+        main_image: mainUrl ?? undefined,
         // 如果原本有图，这里 append 还是 replace 取决于你的业务，目前逻辑是 Replace (覆盖)
         gallery: galleryUrls.length ? galleryUrls : undefined,
       },
@@ -71,12 +71,12 @@ export async function POST(req: Request) {
       main_image: mainUrl,
       gallery: galleryUrls,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error("❌ 图片上传错误:", err);
     return NextResponse.json(
       {
         ok: false,
-        error: err instanceof Error ? err.message : String(err),
+        error: err instanceof Error ? err.message : "图片上传失败",
       },
       { status: 500 }
     );

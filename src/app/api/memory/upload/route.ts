@@ -44,7 +44,8 @@ ${content.slice(0, 800)}
       messages: [{ role: "user", content: prompt }],
     });
 
-    return (res.choices?.[0]?.message as any)?.content?.trim() || "未能生成摘要";
+    const rawSummary = res.choices?.[0]?.message?.content;
+    return typeof rawSummary === "string" ? rawSummary.trim() : "未能生成摘要";
   } catch (err) {
     console.error("AI摘要生成失败：", err);
     return "摘要生成失败";
@@ -63,8 +64,10 @@ export async function POST(req: Request) {
 
   try {
     const formData = await req.formData();
-    const file = formData.get("file") as File;
-    const moduleParam = formData.get("module")?.toString() || "项目代码";
+    const fileValue = formData.get("file");
+    const file = fileValue instanceof File ? fileValue : null;
+    const moduleValue = formData.get("module");
+    const moduleParam = typeof moduleValue === "string" ? moduleValue : "项目代码";
 
     if (!file) return NextResponse.json({ error: "未检测到文件" }, { status: 400 });
 
@@ -128,9 +131,10 @@ export async function POST(req: Request) {
       appendLog(`${logMsg} ｜ 非zip文件，已保存至uploads目录。`);
       return NextResponse.json({ success: true, message: "文件已上传。" });
     }
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("❌ 上传失败:", error);
-    appendLog(`❌ 上传失败：${String(error)}`);
-    return NextResponse.json({ success: false, error: String(error) });
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    appendLog(`❌ 上传失败：${errorMessage}`);
+    return NextResponse.json({ success: false, error: errorMessage });
   }
 }

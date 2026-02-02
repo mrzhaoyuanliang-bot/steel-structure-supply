@@ -3,6 +3,7 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import HomeClient from "@/app/HomeClient";
+import type { HomePriceRow } from "@/app/HomeClient";
 import { getDB } from "@/lib/db";
 import { BASE_PRICE_PRODUCTS, PRODUCT_CATALOG } from "@/lib/productCatalog";
 import { parseSpecWT } from "@/lib/pricing/unifiedSnapshot";
@@ -12,14 +13,64 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-type AnyRow = Record<string, any>;
+type AnyRow = Record<string, unknown>;
+type DbQueryResult = [unknown[], unknown];
+type DbLike = {
+  query: (sql: string, params: unknown[]) => Promise<DbQueryResult>;
+};
+type SiteSettingsRow = {
+  company_name?: string | null;
+  site_name?: string | null;
+  slogan?: string | null;
+  seo_title?: string | null;
+  seo_desc?: string | null;
+  seo_keywords?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  logo_url?: string | null;
+} & Record<string, unknown>;
+type BannerRow = { image_url: string; title?: string | null; link_url?: string | null };
+type HomeProject = {
+  id: number;
+  name: string;
+  summary: string | null;
+  mainImageUrl: string | null;
+  href: string;
+  code: string;
+  slug?: string | null;
+};
+type ProductTypeMapItem = {
+  id: number;
+  name: string;
+  slug: string | null;
+  productType: string | null;
+  main_image: string | null;
+  href: string;
+};
+type SnapshotRow = {
+  productId: number;
+  productName: string;
+  productType: string;
+  key: string;
+  spec: string;
+  taxPrice: number | null;
+  netPrice: number | null;
+  factory: string | null;
+  updatedAt: string | null;
+  href: string;
+  width: number | null;
+  thickness: number | null;
+  material: string | null;
+};
+type JsonLd = {
+  "@context": string;
+  "@graph": Array<Record<string, unknown>>;
+};
 
-async function safeQuery(db: any, sql: string, params: any[] = []) {
+async function safeQuery(db: DbLike, sql: string, params: unknown[] = []) {
   try {
-    const connection = db as {
-      query: (sql: string, params: any[]) => Promise<[any[], any]>;
-    };
-    const [rows]: any[] = await connection.query(sql, params);
+    const [rows] = await db.query(sql, params);
     return (rows || []) as AnyRow[];
   } catch {
     return [] as AnyRow[];
@@ -27,7 +78,7 @@ async function safeQuery(db: any, sql: string, params: any[] = []) {
 }
 
 /** ✅ Product 表名兼容：优先 Product，空则回退 product */
-async function safeQueryProduct(db: any, sqlProduct: string, params: any[] = []) {
+async function safeQueryProduct(db: DbLike, sqlProduct: string, params: unknown[] = []) {
   const rows1 = await safeQuery(db, sqlProduct, params);
   if (rows1.length > 0) return rows1;
 
@@ -36,16 +87,16 @@ async function safeQueryProduct(db: any, sqlProduct: string, params: any[] = [])
   return await safeQuery(db, sqlLower, params);
 }
 
-const getCachedSettings = cache(async () => {
-  const db = await getDB();
+const getCachedSettings = cache(async (): Promise<SiteSettingsRow> => {
+  const db = (await getDB()) as DbLike;
   const rows =
     (await safeQuery(db, "SELECT * FROM SiteSettings ORDER BY id DESC LIMIT 1")) ||
     (await safeQuery(db, "SELECT * FROM site_settings ORDER BY id DESC LIMIT 1"));
   return rows?.[0] || {};
 });
 
-const getCachedBanners = cache(async (limit = 6) => {
-  const db = await getDB();
+const getCachedBanners = cache(async (limit = 6): Promise<BannerRow[]> => {
+  const db = (await getDB()) as DbLike;
   let rows = await safeQuery(
     db,
     `SELECT image_url, title, link_url FROM Banner ORDER BY id DESC LIMIT ${limit}`
@@ -56,10 +107,10 @@ const getCachedBanners = cache(async (limit = 6) => {
       `SELECT image_url, title, link_url FROM banners ORDER BY id DESC LIMIT ${limit}`
     );
   }
-  return rows;
+  return rows as BannerRow[];
 });
 
-function pick<T = any>(row: AnyRow, keys: string[], fallback: T) {
+function pick<T>(row: AnyRow, keys: string[], fallback: T): T {
   for (const k of keys) {
     const v = row?.[k];
     if (v !== undefined && v !== null && v !== "") return v as T;
@@ -67,7 +118,7 @@ function pick<T = any>(row: AnyRow, keys: string[], fallback: T) {
   return fallback;
 }
 
-function toNumber(v: any, fallback = 0) {
+function toNumber(v: unknown, fallback = 0) {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
 }
@@ -120,22 +171,21 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getCachedSettings();
   const banners = await getCachedBanners(1);
 
-  const ogImage = passthroughUrl(
-    pick<string | null>((banners?.[0] as any) || {}, ["image_url"], null)
-  );
+  const ogImage = passthroughUrl(pick<string | null>(banners?.[0] || {}, ["image_url"], null));
 
-  const companyName: string =
-    (settings as any)?.company_name || (settings as any)?.site_name || "天津市钢信通商贸有限公司";
+  const companyName =
+    String(settings?.company_name || settings?.site_name || "").trim() ||
+    "天津市钢信通商贸有限公司";
 
   const title =
-    (settings as any)?.seo_title || `${companyName}｜钢材价格查询·厂家直发·带钢/管材/型钢`;
+    String(settings?.seo_title || "").trim() ||
+    `${companyName}｜钢材价格查询·厂家直发·带钢/管材/型钢`;
   const description =
-    (settings as any)?.seo_desc ||
-    (settings as any)?.slogan ||
+    String(settings?.seo_desc || settings?.slogan || "").trim() ||
     "钢材价格与库存中控平台：厂家直发、真实报价、支持含税/不含税，提供带钢、镀锌带钢、管材、型钢等产品的智能查价与行情快照。";
 
   const keywords =
-    ((settings as any)?.seo_keywords && String((settings as any).seo_keywords).trim()) ||
+    (settings?.seo_keywords && String(settings.seo_keywords).trim()) ||
     buildAutoKeywords(companyName).join("，");
 
   const baseUrl = getSiteBaseUrl();
@@ -160,7 +210,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // ------------------------------
 // ✅ 首页快照排序策略（修正版）
 // ------------------------------
-function asNum(v: any): number | null {
+function asNum(v: unknown): number | null {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
@@ -189,23 +239,18 @@ function maxThickness(list: number[]) {
   }
   return mx;
 }
-function safeMat(v: any) {
-  return String(v ?? "")
-    .trim()
-    .toUpperCase();
-}
 
 // ✅ 兼容 unified snapshot 的 key 字段（不同链路可能叫不同名字）
-function pickSnapshotKey(row: any): string {
+function pickSnapshotKey(row: AnyRow): string {
   const k = String(
-    (row as any)?.key ??
-      (row as any)?.k ??
-      (row as any)?.rowKey ??
-      (row as any)?.row_key ??
-      (row as any)?.favoriteKey ??
-      (row as any)?.favorite_key ??
-      (row as any)?.keyValue ??
-      (row as any)?.key_value ??
+    row?.key ??
+      row?.k ??
+      row?.rowKey ??
+      row?.row_key ??
+      row?.favoriteKey ??
+      row?.favorite_key ??
+      row?.keyValue ??
+      row?.key_value ??
       ""
   ).trim();
   return k;
@@ -217,9 +262,9 @@ function pickSnapshotKey(row: any): string {
  * - 再用 parseSpecWT（适合 “145×1.2” 这类）
  * - 再兜底解析多段 “80×40×20×2.5”（取首段=width，末段=thickness）
  */
-function parseWTAny(row: any): { width: number | null; thickness: number | null } {
-  const w0 = (row as any)?.width ?? (row as any)?.stripWidth ?? (row as any)?.w;
-  const t0 = (row as any)?.thickness ?? (row as any)?.t;
+function parseWTAny(row: AnyRow): { width: number | null; thickness: number | null } {
+  const w0 = row?.width ?? row?.stripWidth ?? row?.w;
+  const t0 = row?.thickness ?? row?.t;
 
   const wn = Number(w0);
   const tn = Number(t0);
@@ -234,7 +279,7 @@ function parseWTAny(row: any): { width: number | null; thickness: number | null 
     };
   }
 
-  const spec = String((row as any)?.spec ?? "").trim();
+  const spec = String(row?.spec ?? "").trim();
   if (!spec) return { width: null, thickness: null };
 
   // 1) 带钢/卷板常见：宽×厚
@@ -274,7 +319,7 @@ function parseWTAny(row: any): { width: number | null; thickness: number | null 
 // ✅ 首页"项目展示"数据（图 + 文字 + 了解更多）
 // ✅ 修复：从 Project 表获取 markdown 项目
 // ============================================================
-async function loadHomeProjects(db: any, limit = 6) {
+async function loadHomeProjects(db: DbLike, limit = 6): Promise<HomeProject[]> {
   // 优先从 Project 表获取已发布的 markdown 项目
   const projectRows = await safeQuery(
     db,
@@ -395,77 +440,13 @@ async function loadHomeProjects(db: any, limit = 6) {
   });
 }
 export default async function Page() {
-  const db = await getDB();
+  const db = (await getDB()) as DbLike;
 
   const settings = await getCachedSettings();
   const banners = await getCachedBanners(6);
 
   // ============================================================
-  // ✅ 1) 轮播产品：排除 project_%；优先取有图的，兜底再补一点
-  // ============================================================
-  const productRows = await safeQueryProduct(
-    db,
-    `
-    SELECT *
-    FROM Product
-    WHERE NOT (productType LIKE 'project\\_%' OR product_type LIKE 'project\\_%')
-      AND (main_image IS NOT NULL AND main_image <> '')
-    ORDER BY id DESC
-    LIMIT 18
-    `
-  );
-
-  // ✅ 兜底：如果有图的不足，就补一些最新的非项目产品
-  if (productRows.length < 8) {
-    const more = await safeQueryProduct(
-      db,
-      `
-      SELECT *
-      FROM Product
-      WHERE NOT (productType LIKE 'project\\_%' OR product_type LIKE 'project\\_%')
-      ORDER BY id DESC
-      LIMIT 18
-      `
-    );
-    // 去重补齐
-    const seen = new Set<number>();
-    for (const r of productRows) seen.add(toNumber(r.id));
-    for (const r of more) {
-      const id = toNumber(r.id);
-      if (!id || seen.has(id)) continue;
-      productRows.push(r);
-      seen.add(id);
-      if (productRows.length >= 18) break;
-    }
-  }
-
-  const carouselProducts = productRows.map((p) => {
-    const id = toNumber(p.id);
-    const slug = pick<string | null>(p, ["slug"], null);
-    const name = pick<string>(p, ["name", "title"], `产品-${id}`);
-    const productType = pick<string | null>(p, ["productType", "product_type"], null);
-    const rawMainImage = pick<string | null>(
-      p,
-      [
-        "main_image_thumb",
-        "mainImageThumb",
-        "main_image_thumb_url",
-        "main_image",
-        "mainImage",
-        "main_image_url",
-        "image_url",
-        "cover",
-        "cover_url",
-      ],
-      null
-    );
-    const main_image = passthroughUrl(rawMainImage);
-    const href = slug ? `/products/${slug}` : `/products/p-${id}`;
-    return { id, name, slug, productType, main_image, href };
-  });
-
-  // ============================================================
-  // ✅ 1.5) 首页“项目展示”（图文块）—— 修复：优先抓 project_% 四个项目
+  // ✅ 1) 首页“项目展示”（图文块）—— 修复：优先抓 project_% 四个项目
   // ============================================================
   const projects = await loadHomeProjects(db, 6);
 
@@ -473,10 +454,10 @@ export default async function Page() {
   // ✅ 2) 首页快照专用：加载基础价品类 Product（保证 productId>0）
   // ============================================================
   const baseCodes = (BASE_PRICE_PRODUCTS || [])
-    .map((x: any) => String((x as any)?.code || "").trim())
+    .map((x) => String((x as { code?: string | null })?.code || "").trim())
     .filter(Boolean);
 
-  const productTypeMap = new Map<string, any>();
+  const productTypeMap = new Map<string, ProductTypeMapItem>();
 
   if (baseCodes.length > 0) {
     const placeholders = baseCodes.map(() => "?").join(",");
@@ -535,14 +516,14 @@ export default async function Page() {
   // ✅ anchorThickness map（方案 A）
   const anchorMap = new Map<string, number>();
   for (const p of BASE_PRICE_PRODUCTS || []) {
-    const code = String((p as any)?.code || "").trim();
-    const anchor = Number((p as any)?.anchorThickness);
+    const code = String((p as { code?: string | null })?.code || "").trim();
+    const anchor = Number((p as { anchorThickness?: number | string | null })?.anchorThickness);
     if (code && Number.isFinite(anchor) && anchor > 0) anchorMap.set(code, anchor);
   }
 
   // ✅ 固定输出顺序：按 BASE_PRICE_PRODUCTS 顺序
   const orderedTypes = (BASE_PRICE_PRODUCTS || [])
-    .map((p: any) => String((p as any)?.code || "").trim())
+    .map((p) => String((p as { code?: string | null })?.code || "").trim())
     .filter(Boolean);
 
   // ============================================================
@@ -566,7 +547,7 @@ export default async function Page() {
     },
   });
 
-  const unified = flatRows.map((r: any) => ({
+  const unified: AnyRow[] = flatRows.map((r) => ({
     productType: r.productType,
     spec: r.spec,
     thickness: r.thickness,
@@ -581,8 +562,9 @@ export default async function Page() {
 
   // ✅ 先映射 raw rows（不排序不过滤）
   const priceRowsRaw = (unified || [])
-    .map((row: any) => {
-      const productType = String((row as any)?.productType || (row as any)?.code || "").trim();
+    .map((row) => {
+      const rowAny = row as AnyRow;
+      const productType = String(rowAny?.productType || rowAny?.code || "").trim();
       if (!productType) return null;
 
       // ✅ 只做基础价品类（避免其它产品把首页快照冲乱）
@@ -590,13 +572,13 @@ export default async function Page() {
 
       const prod = productTypeMap.get(productType) || null;
 
-      const productId = (prod as any)?.id ? toNumber((prod as any).id) : 0;
-      const productName = (prod as any)?.name || catalogLabelMap.get(productType) || productType;
+      const productId = prod?.id ? toNumber(prod.id) : 0;
+      const productName = prod?.name || catalogLabelMap.get(productType) || productType;
 
-      const href = (prod as any)?.href || `/prices?code=${encodeURIComponent(productType)}`;
+      const href = prod?.href || `/prices?code=${encodeURIComponent(productType)}`;
 
       // ✅ 规格（展示用）：统一走 row.spec（不要在这里拼接 thickness，避免影响收藏 key 体系）
-      const specText = String((row as any)?.spec ?? "—");
+      const specText = String(rowAny?.spec ?? "—");
 
       // ✅ width/thickness：关键修复（C/Z 型钢 thickness 不能再只靠 parseSpecWT）
       const wt = parseWTAny(row);
@@ -608,38 +590,32 @@ export default async function Page() {
       // 2) 其次 pickSnapshotKey
       // 3) 兜底生成（同型号只收藏一条，不含仓库维度）
       const realKey = (() => {
-        const k1 = String((row as any)?.key ?? "").trim();
+        const k1 = String(rowAny?.key ?? "").trim();
         if (k1) return k1;
 
         const k2 = String(
-          (row as any)?.k ?? (row as any)?.keyValue ?? (row as any)?.rowKey ?? ""
+          rowAny?.k ?? rowAny?.keyValue ?? rowAny?.rowKey ?? ""
         ).trim();
         if (k2) return k2;
 
         const k3 = String(pickSnapshotKey(row) ?? "").trim();
         if (k3) return k3;
 
-        const mat = (row as any)?.material
-          ? String((row as any).material)
+        const mat = rowAny?.material
+          ? String(rowAny.material)
               .trim()
               .toUpperCase()
           : "";
-        const sp = String((row as any)?.spec ?? "").trim();
+        const sp = String(rowAny?.spec ?? "").trim();
         const t = thickness != null ? String(thickness).trim() : "";
         return [productType, sp, t, mat].filter(Boolean).join("|");
       })();
 
       // ✅ 价格字段兼容（统一快照可能是 priceTax/priceNet，也可能是 taxPrice/netPrice）
       const taxVal =
-        (row as any)?.priceTax ??
-        (row as any)?.taxPrice ??
-        (row as any)?.tax_price ??
-        (row as any)?.price_tax;
+        rowAny?.priceTax ?? rowAny?.taxPrice ?? rowAny?.tax_price ?? rowAny?.price_tax;
       const netVal =
-        (row as any)?.priceNet ??
-        (row as any)?.netPrice ??
-        (row as any)?.net_price ??
-        (row as any)?.price_net;
+        rowAny?.priceNet ?? rowAny?.netPrice ?? rowAny?.net_price ?? rowAny?.price_net;
 
       const taxPriceNum = Number(taxVal);
       const netPriceNum = netVal == null ? null : Number(netVal);
@@ -652,40 +628,49 @@ export default async function Page() {
 
         spec: specText,
         taxPrice: Number.isFinite(taxPriceNum) ? taxPriceNum : null,
-        netPrice: netVal == null ? null : Number.isFinite(netPriceNum as any) ? netPriceNum : null,
-        factory: (row as any)?.factory || null,
-        updatedAt:
-          (row as any)?.updatedAt || (row as any)?.updated_at || (row as any)?.asOf || null,
+        netPrice: netVal == null ? null : Number.isFinite(netPriceNum) ? netPriceNum : null,
+        factory: rowAny?.factory || null,
+        updatedAt: (() => {
+          const raw =
+            rowAny?.updatedAt || rowAny?.updated_at || rowAny?.asOf || null;
+          if (!raw) return null;
+          try {
+            const d = raw instanceof Date ? raw : new Date(raw as string | number);
+            return Number.isNaN(d.getTime()) ? null : d.toISOString();
+          } catch {
+            return null;
+          }
+        })(),
         href,
 
         width,
         thickness,
-        material: (row as any)?.material ? String((row as any).material) : null,
+        material: rowAny?.material ? String(rowAny.material) : null,
       };
     })
     // ✅ 只保留含税有效；key 现在会被兜底保证不空
-    .filter((x: any) => {
+    .filter((x): x is SnapshotRow => {
       if (!x) return false;
-      if ((x as any).taxPrice == null) return false;
+      if (x.taxPrice == null) return false;
       return true;
-    }) as any[];
+    });
 
   // ✅ 分组（按 productType）
-  const groupMap = new Map<string, any[]>();
+  const groupMap = new Map<string, SnapshotRow[]>();
   for (const r of priceRowsRaw) {
-    const k = String((r as any).productType || "");
+    const k = String(r.productType || "");
     if (!groupMap.has(k)) groupMap.set(k, []);
     groupMap.get(k)!.push(r);
   }
 
-  const finalRows: any[] = [];
+  const finalRows: SnapshotRow[] = [];
 
   for (const pt of orderedTypes) {
     const items = groupMap.get(pt) || [];
     if (!items.length) continue;
 
     const allT = items
-      .map((x) => asNum((x as any)?.thickness))
+      .map((x) => asNum(x.thickness))
       .filter((n): n is number => n != null && n > 0);
 
     const mxT = maxThickness(allT);
@@ -695,7 +680,7 @@ export default async function Page() {
     let filtered =
       anchor != null
         ? items.filter((x) => {
-            const t = asNum((x as any)?.thickness);
+            const t = asNum(x.thickness);
             return t != null && t > 0 && t <= anchor + 1e-6;
           })
         : items.slice(0);
@@ -703,11 +688,11 @@ export default async function Page() {
     // ✅ 强制补齐最大厚度
     if (mxT != null && mxT > 0) {
       const hasMax = filtered.some(
-        (x) => Math.abs((asNum((x as any)?.thickness) ?? -1) - mxT) < 1e-6
+        (x) => Math.abs((asNum(x.thickness) ?? -1) - mxT) < 1e-6
       );
       if (!hasMax) {
         const maxOnes = items.filter(
-          (x) => Math.abs((asNum((x as any)?.thickness) ?? -1) - mxT) < 1e-6
+          (x) => Math.abs((asNum(x.thickness) ?? -1) - mxT) < 1e-6
         );
         filtered = [...maxOnes, ...filtered];
       }
@@ -716,7 +701,7 @@ export default async function Page() {
     // 去重（按 key 去重）
     const seen = new Set<string>();
     filtered = filtered.filter((x) => {
-      const k = String((x as any)?.key || "").trim();
+      const k = String(x.key || "").trim();
       if (!k) return false;
       if (seen.has(k)) return false;
       seen.add(k);
@@ -726,16 +711,17 @@ export default async function Page() {
     finalRows.push(...filtered.slice(0, 20));
   }
 
-  const priceRows =
+  const priceRows: HomePriceRow[] =
     finalRows.length > 0
-      ? finalRows.map((x) => ({ ...(x as any), __sorted: true }))
-      : priceRowsRaw.map((x) => ({ ...(x as any), __sorted: true }));
+      ? finalRows.map((x) => ({ ...x, __sorted: true }))
+      : priceRowsRaw.map((x) => ({ ...x, __sorted: true }));
 
   const companyName: string =
-    (settings as any)?.company_name || (settings as any)?.site_name || "天津市钢信通商贸有限公司";
+    String(settings?.company_name || settings?.site_name || "").trim() ||
+    "天津市钢信通商贸有限公司";
   const baseUrl = getSiteBaseUrl().toString();
 
-  const jsonLd = {
+  const jsonLd: JsonLd = {
     "@context": "https://schema.org",
     "@graph": [
       {
@@ -768,9 +754,9 @@ export default async function Page() {
       />
       <HomeClient
         settings={settings}
-        banners={banners as any}
-        priceRows={priceRows as any}
-        projects={projects as any}
+        banners={banners}
+        priceRows={priceRows}
+        projects={projects}
       />
     </>
   );

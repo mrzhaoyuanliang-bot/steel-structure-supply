@@ -145,7 +145,9 @@ export async function buildQuote({
   const thicknessStr =
     thickness != null && Number.isFinite(thickness) ? String(thickness) : null;
 
-  const whereExact: any = { productType };
+  const whereExact: { productType: string; spec?: string; thickness?: string; material?: string } = {
+    productType,
+  };
   if (specRaw) whereExact.spec = specRaw;
   if (thicknessStr) whereExact.thickness = thicknessStr;
   if (material) whereExact.material = String(material);
@@ -170,7 +172,7 @@ export async function buildQuote({
     };
   }
 
-  const whereRecommend: any = { productType };
+  const whereRecommend: { productType: string; spec?: { contains: string } } = { productType };
   if (width != null) {
     whereRecommend.spec = { contains: String(width) };
   }

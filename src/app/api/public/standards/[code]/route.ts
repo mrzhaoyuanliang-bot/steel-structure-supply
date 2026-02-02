@@ -9,17 +9,21 @@ export async function GET(req: Request, context: { params: Promise<{ slug: strin
   try {
     const { slug } = await context.params;
     const db = await getDB();
-    const [rows]: any = await db.query(
+    const [rows] = await db.query(
       `SELECT id, code, slug, title, summary, content, category, createdAt, updatedAt
        FROM product_standard
        WHERE slug = ?
        LIMIT 1`,
       [slug]
     );
-    const row = rows?.[0] || null;
+    const list = Array.isArray(rows) ? rows : [];
+    const row = list[0] || null;
     if (!row) return NextResponse.json({ ok: false, msg: "not found" }, { status: 404 });
     return NextResponse.json({ ok: true, row });
-  } catch (e: any) {
-    return NextResponse.json({ ok: false, msg: (e as any).message || "error" }, { status: 500 });
+  } catch (e: unknown) {
+    return NextResponse.json(
+      { ok: false, msg: e instanceof Error ? e.message : "error" },
+      { status: 500 }
+    );
   }
 }

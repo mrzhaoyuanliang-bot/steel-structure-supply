@@ -17,11 +17,21 @@ export function useAiMemorySearch(keyword?: string, limit: number = 10) {
     fetcher
   );
 
+  const memories = extractMemories(data);
+
   return {
-    memories: (data as any).data || [],
+    memories,
     isLoading,
     error,
   };
 }
 
 export default useAiMemorySearch;
+
+function extractMemories(value: unknown): unknown[] {
+  if (typeof value !== "object" || value === null) {
+    return [];
+  }
+  const record = value as Record<string, unknown>;
+  return Array.isArray(record.data) ? record.data : [];
+}

@@ -2,15 +2,17 @@
 // 移动端产品卡片组件
 "use client";
 
+import Image from "next/image";
 import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { getProductImageUrl } from "@/utils/image-utils";
+import type { AdminProduct } from "./ProductCard";
 
 // 兜底图片常量
 const FALLBACK_IMG = "/images/default-product.webp";
 
 interface MobileProductCardProps {
-  product: any;
+  product: AdminProduct;
   onEdit: () => void;
   onDelete: (id: number, name: string) => void;
   onStats: () => void;
@@ -43,11 +45,12 @@ export default function MobileProductCard({
       <div className="flex gap-3">
         {/* 左侧：缩略图 */}
         <div className="relative w-16 h-16 flex-shrink-0 overflow-hidden rounded-lg border bg-gray-50">
-          <img
+          <Image
             src={thumb}
             alt={product.name || ""}
-            className="absolute inset-0 w-full h-full object-cover"
-            loading="lazy"
+            fill
+            sizes="64px"
+            className="object-cover"
             onError={(e) => {
               const img = e.currentTarget as HTMLImageElement;
               if (img?.src && img.src !== FALLBACK_IMG) {

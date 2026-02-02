@@ -54,7 +54,7 @@ export default function FuturesMiniChartCard({
       } catch (e: unknown) {
         if (!alive) return;
         setPoints([]);
-        setErr(String((e as any)?.message || e));
+        setErr(e instanceof Error ? e.message : String(e));
       } finally {
         if (!alive) return;
         setLoading(false);

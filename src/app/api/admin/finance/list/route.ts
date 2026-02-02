@@ -12,10 +12,9 @@ export async function GET() {
     });
 
     return NextResponse.json({ success: true, records });
-  } catch (err: any) {
+  } catch (err) {
     console.error("Finance List Error:", err);
-    const errorMessage =
-      err instanceof Error ? (err instanceof Error ? err.message : String(err)) : "Unknown error";
+    const errorMessage = err instanceof Error ? err.message : "Unknown error";
     return NextResponse.json({ success: false, error: errorMessage });
   } finally {
     await prisma.$disconnect();

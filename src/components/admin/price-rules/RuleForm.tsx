@@ -40,6 +40,10 @@ function uniqStr(arr: string[]) {
   return Array.from(set.values());
 }
 
+function toStr(val: unknown) {
+  return (val ?? "").toString();
+}
+
 export default function RuleForm({
   productType,
   sourceType,
@@ -65,6 +69,13 @@ export default function RuleForm({
   const [condition, setCondition] = useState("");
   const [adjustValue, setAdjustValue] = useState("");
   const [loading, setLoading] = useState(false);
+  const editingRecord = useMemo(
+    () =>
+      editingRule && typeof editingRule === "object"
+        ? (editingRule as Record<string, unknown>)
+        : null,
+    [editingRule]
+  );
 
   /** 型号下拉候选 */
   const modelOptions = useMemo(() => {
@@ -80,10 +91,10 @@ export default function RuleForm({
 
   /** 监听编辑对象变化 */
   useEffect(() => {
-    if (editingRule) {
-      setRuleType((editingRule as any).ruleType);
-      setCondition((editingRule as any).condition);
-      setAdjustValue(String((editingRule as any).adjustValue));
+    if (editingRecord) {
+      setRuleType(toStr(editingRecord.ruleType));
+      setCondition(toStr(editingRecord.condition));
+      setAdjustValue(toStr(editingRecord.adjustValue));
     } else {
       setCondition("");
       setAdjustValue("");
@@ -98,7 +109,7 @@ export default function RuleForm({
         setRuleType("custom");
       }
     }
-  }, [editingRule, product, modelOptions.length]);
+  }, [editingRecord, editingRule, product, modelOptions.length]);
 
   /** 切换产品时重置 */
   useEffect(() => {
@@ -172,7 +183,7 @@ export default function RuleForm({
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            id: (editingRule as any).id,
+            id: editingRecord?.id,
             adjustValue: Number(adjustValue),
           }),
         });
@@ -332,7 +343,7 @@ export default function RuleForm({
       {editingRule && (
         <div className="flex items-center gap-2 mb-3 text-xs text-orange-700 bg-orange-100 p-2 rounded">
           <AlertCircle className="w-3.5 h-3.5" />
-          <span>正在修改价格 (ID: {(editingRule as any).id})，条件不可变</span>
+          <span>正在修改价格 (ID: {String(editingRecord?.id || "")})，条件不可变</span>
         </div>
       )}
 

@@ -1,6 +1,7 @@
 // src/components/product-detail/ThumbnailItem.tsx
 "use client";
 
+import type { MouseEvent } from "react";
 import { useEffect, useState } from "react";
 
 export default function ThumbnailItem({
@@ -13,7 +14,7 @@ export default function ThumbnailItem({
   img: string;
   thumb?: string | null;
   active: boolean;
-  onClick: (e?: unknown) => void;
+  onClick: (e?: MouseEvent<HTMLButtonElement>) => void;
   isMobile?: boolean;
 }) {
   const [src, setSrc] = useState<string>(thumb || img);

@@ -30,7 +30,13 @@ type PickPayload = {
   key: string | null;
 };
 
-function normSpecSep(s: any) {
+type RowRecord = Record<string, unknown>;
+
+function toRecord(value: unknown): RowRecord | null {
+  return value && typeof value === "object" ? (value as RowRecord) : null;
+}
+
+function normSpecSep(s: unknown) {
   return String(s ?? "")
     .trim()
     .replace(/[×xX]/g, "*")
@@ -86,7 +92,7 @@ async function apiPublicBestPrice(payload: {
       return { ok: false, data: null as unknown, error: json?.error || json?.message || "未命中" };
     return { ok: true, data: (json.data as UnifiedPriceRow) || null };
   } catch (e: unknown) {
-    return { ok: false, data: null as any, error: (e as any)?.message || "请求失败" };
+    return { ok: false, data: null as unknown, error: e instanceof Error ? e.message : "请求失败" };
   }
 }
 
@@ -177,18 +183,19 @@ export default function ProductPriceQuery({
     }
 
     const row = res.data;
+    const record = toRecord(row) || {};
 
     onPick({
-      spec: ((row as any).spec ?? querySpec) || null,
-      thickness: String((row as any).thickness ?? thickness ?? "") || null,
-      material: ((row as any).material ?? material) || null,
-      warehouseName: ((row as any).warehouseName ?? (row as any).factory ?? null) as any,
-      latitude: ((row as any).latitude ?? null) as any,
-      longitude: ((row as any).longitude ?? null) as any,
-      priceTax: ((row as any).priceTax ?? null) as any,
-      priceNet: ((row as any).priceNet ?? null) as any,
-      updatedAt: ((row as any).updatedAt ?? null) as any,
-      key: ((row as any).key ?? null) as any,
+      spec: (record.spec ?? querySpec) ? String(record.spec ?? querySpec) : null,
+      thickness: String(record.thickness ?? thickness ?? "") || null,
+      material: (record.material ?? material) ? String(record.material ?? material) : null,
+      warehouseName: (record.warehouseName ?? record.factory ?? null) as string | null,
+      latitude: (record.latitude ?? null) as number | null,
+      longitude: (record.longitude ?? null) as number | null,
+      priceTax: (record.priceTax ?? null) as number | null,
+      priceNet: (record.priceNet ?? null) as number | null,
+      updatedAt: (record.updatedAt ?? null) as string | null,
+      key: (record.key ?? null) as string | null,
     });
   };
 

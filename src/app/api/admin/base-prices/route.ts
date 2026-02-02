@@ -18,8 +18,8 @@ function toNum(v: unknown, fallback = 0) {
   return Number.isFinite(n) ? n : fallback;
 }
 
-function toStr(v: any) {
-  return (v ? String(v) : "").toString().trim() as any;
+function toStr(v: unknown) {
+  return (v ? String(v) : "").toString().trim();
 }
 
 function now() {
@@ -35,7 +35,7 @@ function noStoreJson(data: unknown, init?: number | ResponseInit) {
 }
 
 /** ✅ 关键：后端容错，把 label/乱值 规范到 code */
-function normalizeProductType(input: any) {
+function normalizeProductType(input: unknown) {
   const raw = toStr(input);
   if (!raw) return "";
 
@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
     const factory = toStr(body.factory);
     const basePrice = toNum(body.basePrice, 0);
 
-    const includeTax = (body.includeTax ? true : false) as any;
+    const includeTax = body.includeTax ? true : false;
     const discountRate = toNum(body.discountRate, 0);
 
     const warehouseName = toStr(body.warehouseName) || "";
@@ -153,10 +153,10 @@ export async function POST(req: NextRequest) {
     });
 
     return noStoreJson({ ok: true, basePriceId: result.id, message: "保存成功" });
-  } catch (err: any) {
+  } catch (err) {
     console.error("保存基础价失败:", err);
     const errorMessage =
-      err instanceof Error ? (err instanceof Error ? err.message : String(err)) : "服务器错误";
+      err instanceof Error ? err.message : "服务器错误";
     return noStoreJson({ ok: false, error: errorMessage }, { status: 500 });
   }
 }
@@ -211,8 +211,8 @@ export async function PATCH(req: NextRequest) {
       });
       if (!old) throw new Error("未找到基础价记录");
 
-      const nextFactory = factory ? old.factory || "" : ("" as any as any);
-      const nextWarehouse = (warehouseName ? old.warehouseName || "" : "").trim() as any;
+      const nextFactory = factory ? old.factory || "" : "";
+      const nextWarehouse = (warehouseName ? old.warehouseName || "" : "").trim();
       const nextBasePrice = basePrice !== undefined ? basePrice : old.basePrice;
 
       if (!Number.isFinite(nextBasePrice)) throw new Error("basePrice 无效");
@@ -220,7 +220,7 @@ export async function PATCH(req: NextRequest) {
       const row = await tx.productbaseprice.update({
         where: { id },
         data: {
-          factory: factory || (undefined as any),
+          factory: factory || undefined,
           basePrice: basePrice !== undefined ? nextBasePrice : undefined,
           includeTax,
           discountRate,
@@ -241,19 +241,19 @@ export async function PATCH(req: NextRequest) {
         warehouseName: nextWarehouse || nextFactory,
         basePrice: nextBasePrice,
         sourceType: "FACTORY",
-        sourceKey: factory ? old.factory || "" : ("" as any as any),
-        sourceName: factory ? old.factory || "" : ("" as any as any),
-        includeTax: includeTax ? true : (false as any),
+        sourceKey: factory ? old.factory || "" : "",
+        sourceName: factory ? old.factory || "" : "",
+        includeTax: includeTax ? true : false,
       });
 
       return row;
     });
 
     return noStoreJson({ ok: true, basePriceId: updated.id, message: "修改成功" });
-  } catch (err: any) {
+  } catch (err) {
     console.error("修改基础价失败:", err);
     const errorMessage =
-      err instanceof Error ? (err instanceof Error ? err.message : String(err)) : "服务器错误";
+      err instanceof Error ? err.message : "服务器错误";
     return noStoreJson({ ok: false, error: errorMessage }, { status: 500 });
   }
 }
@@ -308,11 +308,11 @@ export async function GET(req: NextRequest) {
           warehouseName: item.warehouseName,
           latitude: item.latitude,
           longitude: item.longitude,
-          profit_with_tax: item.profitWithTax || (0 as any),
-          profit_without_tax: item.profitWithoutTax || (0 as any),
+          profit_with_tax: item.profitWithTax || 0,
+          profit_without_tax: item.profitWithoutTax || 0,
           updated_at: item.updatedAt,
-          spec_JSON: (item.specJson as unknown as JSON) || (null as any),
-          spec_generated_at: item.specGeneratedAt || (null as any),
+          spec_JSON: (item.specJson as unknown as JSON) || null,
+          spec_generated_at: item.specGeneratedAt || null,
         },
       });
     }
@@ -349,16 +349,16 @@ export async function GET(req: NextRequest) {
       warehouseName: item.warehouseName,
       latitude: item.latitude,
       longitude: item.longitude,
-      profit_with_tax: item.profitWithTax || (0 as any),
-      profit_without_tax: item.profitWithoutTax || (0 as any),
+      profit_with_tax: item.profitWithTax || 0,
+      profit_without_tax: item.profitWithoutTax || 0,
       updated_at: item.updatedAt,
     }));
 
     return noStoreJson({ ok: true, items: formattedItems });
-  } catch (err: any) {
+  } catch (err) {
     console.error("获取列表失败:", err);
     const errorMessage =
-      err instanceof Error ? (err instanceof Error ? err.message : String(err)) : "获取列表失败";
+      err instanceof Error ? err.message : "获取列表失败";
     return noStoreJson({ ok: false, error: errorMessage }, { status: 500 });
   }
 }
@@ -379,10 +379,10 @@ export async function DELETE(req: NextRequest) {
 
     await prisma.productbaseprice.delete({ where: { id } });
     return noStoreJson({ ok: true });
-  } catch (err: any) {
+  } catch (err) {
     console.error("删除失败:", err);
     const errorMessage =
-      err instanceof Error ? (err instanceof Error ? err.message : String(err)) : "删除失败";
+      err instanceof Error ? err.message : "删除失败";
     return noStoreJson({ ok: false, error: errorMessage }, { status: 500 });
   }
 }

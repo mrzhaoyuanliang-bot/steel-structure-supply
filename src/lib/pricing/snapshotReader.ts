@@ -65,7 +65,12 @@ const DEFAULT_OPT: Required<Omit<ReadUnifiedSnapshotOptions, "canSeeNet">> = {
   includeSourceVariants: false,
 };
 
-function toNum(v: any): number | null {
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
+function toNum(v: unknown): number | null {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
@@ -73,16 +78,16 @@ function toNum(v: any): number | null {
 function sortByThicknessDesc(rows: UnifiedQuoteRow[]) {
   // ✅ 让“大厚度”优先，确保 2.5/3.0 不会被首页 takePerCode 截掉
   rows.sort((a: unknown, b: unknown) => {
-    const ta = toNum((a as any).thickness) ?? -1;
-    const tb = toNum((b as any).thickness) ?? -1;
+    const ta = toNum((a as UnifiedQuoteRow).thickness) ?? -1;
+    const tb = toNum((b as UnifiedQuoteRow).thickness) ?? -1;
     if (ta !== tb) return tb - ta;
 
-    const wa = toNum((a as any).width) ?? 9e15;
-    const wb = toNum((b as any).width) ?? 9e15;
+    const wa = toNum((a as UnifiedQuoteRow).width) ?? 9e15;
+    const wb = toNum((b as UnifiedQuoteRow).width) ?? 9e15;
     if (wa !== wb) return wa - wb;
 
-    const pa = toNum((a as any).priceTax) ?? 9e15;
-    const pb = toNum((b as any).priceTax) ?? 9e15;
+    const pa = toNum((a as UnifiedQuoteRow).priceTax) ?? 9e15;
+    const pb = toNum((b as UnifiedQuoteRow).priceTax) ?? 9e15;
     return pa - pb;
   });
   return rows;
@@ -123,7 +128,10 @@ export async function readUnifiedSnapshotRows(
   const isBaseSource =
     category === "带钢" ||
     category === "板卷" ||
-    (BASE_PRICE_PRODUCTS || []).some((p: any) => String(p.code || "").trim() === productCode);
+    (BASE_PRICE_PRODUCTS || []).some((p: unknown) => {
+      const rec = asRecord(p);
+      return String(rec?.code || "").trim() === productCode;
+    });
 
   if (isBaseSource) {
     const list = await prisma.productbaseprice.findMany({
@@ -225,7 +233,10 @@ export async function readHomeSnapshotRows(
   const o = { ...HOME_DEFAULT, ...(opt || {}) };
 
   const codes = (BASE_PRICE_PRODUCTS || [])
-    .map((p: any) => String(p.code || "").trim())
+    .map((p: unknown) => {
+      const rec = asRecord(p);
+      return String(rec?.code || "").trim();
+    })
     .filter(Boolean);
 
   const chunks = await Promise.all(
@@ -284,7 +295,8 @@ export async function readFavoriteRowsByKeys(
     } catch {
       meta = null;
     }
-    const code = String((meta as any).productType || "").trim();
+    const metaRecord = asRecord(meta);
+    const code = String(metaRecord?.productType || "").trim();
     if (!code) continue;
     if (!byCode.has(code)) byCode.set(code, []);
     byCode.get(code)!.push(k);
@@ -309,8 +321,8 @@ export async function readFavoriteRowsByKeys(
 
       const pickBest = (a: UnifiedQuoteRow | undefined, b: UnifiedQuoteRow) => {
         if (!a) return b;
-        const aTax = toNum((a as any).priceTax) ?? 9e15;
-        const bTax = toNum((b as any).priceTax) ?? 9e15;
+        const aTax = toNum(a.priceTax) ?? 9e15;
+        const bTax = toNum(b.priceTax) ?? 9e15;
         if (aTax !== bTax) return aTax <= bTax ? a : b;
 
         const aTime = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
@@ -320,8 +332,8 @@ export async function readFavoriteRowsByKeys(
       };
 
       for (const r of rows) {
-        const key = String((r as any).key || "").trim();
-        if (key) byExact.set(key, r as UnifiedQuoteRow);
+        const key = String(r.key || "").trim();
+        if (key) byExact.set(key, r);
 
         const meta = splitUnifiedKey(key);
         const baseKey = buildRowKey({
@@ -331,7 +343,7 @@ export async function readFavoriteRowsByKeys(
           material: meta.material ?? null,
         });
         const cur = byBase.get(baseKey);
-        byBase.set(baseKey, pickBest(cur, r as UnifiedQuoteRow));
+        byBase.set(baseKey, pickBest(cur, r));
       }
 
       for (const k of ks) {
@@ -342,7 +354,8 @@ export async function readFavoriteRowsByKeys(
         }
 
         const meta = splitUnifiedKey(k);
-        const hasWarehouse = !!(meta as any).warehouseName;
+        const metaRecord = asRecord(meta);
+        const hasWarehouse = !!metaRecord?.warehouseName;
         if (hasWarehouse) continue;
 
         const baseKey = buildRowKey({
@@ -405,16 +418,18 @@ export type BestQuoteLite = {
 };
 
 function pickNum(obj: unknown, keys: string[]): number | null {
+  const rec = asRecord(obj) || {};
   for (const k of keys) {
-    const n = toNum(obj?.[k]);
+    const n = toNum(rec[k]);
     if (n != null) return n;
   }
   return null;
 }
 
 function pickStr(obj: unknown, keys: string[]): string | null {
+  const rec = asRecord(obj) || {};
   for (const k of keys) {
-    const v = obj?.[k];
+    const v = rec[k];
     if (v === null || v === undefined) continue;
     const s = String(v).trim();
     if (s) return s;
@@ -426,9 +441,9 @@ export async function getBestQuoteMapByKeys(
   keys: string[],
   opt?: { canSeeNet: boolean; userLat?: number | null; userLng?: number | null }
 ): Promise<Record<string, BestQuoteLite>> {
-  const canSeeNet = !!(opt as any).canSeeNet;
-  const userLat = (opt as any).userLat ?? null;
-  const userLng = (opt as any).userLng ?? null;
+  const canSeeNet = !!opt?.canSeeNet;
+  const userLat = opt?.userLat ?? null;
+  const userLng = opt?.userLng ?? null;
 
   const m = await readFavoriteRowsByKeys(keys, {
     takeRaw: 80,
@@ -516,7 +531,7 @@ export async function getBestQuoteMapByKeys(
       deliveredTaxIncluded,
       deliveredNet,
 
-      sourceTable: pickStr(rr, ["sourceTable"]) as any,
+      sourceTable: pickStr(rr, ["sourceTable"]) as BestQuoteLite["sourceTable"],
     };
   }
 
@@ -574,32 +589,32 @@ export async function getBestUnifiedQuote(params: {
 
     if (!rows.length) return { ok: false, error: "一单一议" };
 
-    let filtered = rows.filter((r: any) => normSpec((r as any).spec || "") === wantSpec);
+    let filtered = rows.filter((r) => normSpec(r.spec || "") === wantSpec);
 
     if (Number.isFinite(wantThk as unknown)) {
       const t = Number(wantThk);
-      filtered = filtered.filter((r: any) => {
-        const rt = Number((r as any).thickness);
+      filtered = filtered.filter((r) => {
+        const rt = Number(r.thickness);
         return Number.isFinite(rt) && Math.abs(rt - t) < 0.001;
       });
     }
 
     if (wantMat) {
-      filtered = filtered.filter((r: any) => String((r as any).material || "").trim() === wantMat);
+      filtered = filtered.filter((r) => String(r.material || "").trim() === wantMat);
     }
 
     if (!filtered.length) return { ok: false, error: "一单一议" };
 
     const candidates = filtered
-      .map((r: any) => {
-        const priceTax = toNum((r as any).priceTax);
+      .map((r) => {
+        const priceTax = toNum(r.priceTax);
         if (!priceTax || priceTax <= 0) return null;
 
         const hasGeo =
           Number.isFinite(Number(userLat)) &&
           Number.isFinite(Number(userLng)) &&
-          Number.isFinite(Number((r as any).latitude)) &&
-          Number.isFinite(Number((r as any).longitude));
+          Number.isFinite(Number(r.latitude)) &&
+          Number.isFinite(Number(r.longitude));
 
         const distanceKm = hasGeo
           ? calculateDistance(
@@ -633,11 +648,11 @@ export async function getBestUnifiedQuote(params: {
     const best = candidates[0];
     const r = best.r as UnifiedQuoteRow;
 
-    const key = String((r as any).key || "").trim();
+    const key = String(r.key || "").trim();
     if (!key) return { ok: false, error: "一单一议" };
 
     const priceTax = best.priceTax as number;
-    const priceNet = canSeeNet ? (toNum((r as any).priceNet) ?? Math.round(priceTax / 1.13)) : null;
+    const priceNet = canSeeNet ? (toNum(r.priceNet) ?? Math.round(priceTax / 1.13)) : null;
 
     const deliveredTaxIncluded = best.freightPerTon != null ? priceTax + best.freightPerTon : null;
     const deliveredNet =
@@ -670,10 +685,10 @@ export async function getBestUnifiedQuote(params: {
       inventory: r.inventory,
       remark: r.remark,
 
-      updatedAt: (r as any).updatedAt ? String(r.updatedAt) : null,
+      updatedAt: r.updatedAt ? String(r.updatedAt) : null,
 
-      latitude: (r as any).latitude != null ? Number((r as any).latitude) : null,
-      longitude: (r as any).longitude != null ? Number((r as any).longitude) : null,
+      latitude: r.latitude != null ? Number(r.latitude) : null,
+      longitude: r.longitude != null ? Number(r.longitude) : null,
 
       distanceKm:
         best.distanceKm != null && Number.isFinite(best.distanceKm) ? best.distanceKm : null,
@@ -681,11 +696,12 @@ export async function getBestUnifiedQuote(params: {
       deliveredTaxIncluded,
       deliveredNet,
 
-      sourceTable: (r.sourceTable as any) || null,
+      sourceTable: (r.sourceTable as BestQuoteLite["sourceTable"]) || null,
     };
 
     return { ok: true, data: out };
-  } catch (e: any) {
-    return { ok: false, error: (e as any).message || "系统繁忙" };
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : "系统繁忙";
+    return { ok: false, error: message || "系统繁忙" };
   }
 }

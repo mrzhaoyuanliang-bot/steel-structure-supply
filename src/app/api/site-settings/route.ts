@@ -11,10 +11,15 @@ const NO_STORE_HEADERS = {
   Expires: "0",
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 // 小工具：按多个可能字段取值（防止以后字段名调整）
 function pick<T = unknown>(obj: unknown, keys: string[], fallback: T) {
+  if (!isRecord(obj)) return fallback;
   for (const k of keys) {
-    const v = obj?.[k];
+    const v = obj[k];
     if (v !== undefined && v !== null && v !== "") return v as T;
   }
   return fallback;
@@ -39,9 +44,9 @@ export async function GET() {
     };
 
     return NextResponse.json({ ok: true, data }, { headers: NO_STORE_HEADERS });
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { ok: false, error: (e as any).message || "site-settings api error" },
+      { ok: false, error: e instanceof Error ? e.message : "site-settings api error" },
       { status: 500, headers: NO_STORE_HEADERS }
     );
   }

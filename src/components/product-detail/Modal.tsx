@@ -30,7 +30,7 @@ export default function Modal({
             initial={{ scale: 0.9, opacity: 0, y: 30 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.9, opacity: 0, y: 30 }}
-            onClick={(e: any) => e.stopPropagation()}
+            onClick={(e: React.MouseEvent) => e.stopPropagation()}
             className={[
               "bg-white p-8 rounded-[1.5rem] text-center w-full max-w-xs relative shadow-2xl border border-gray-100",
               className,

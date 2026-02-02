@@ -1,6 +1,7 @@
 // src/app/api/admin/ai-sales/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 
 /**
  * 判断是否登录
@@ -24,14 +25,20 @@ async function getPreviewPrice(productId: number, ctx: Record<string, unknown>) 
       }),
     });
 
-    const data = await res.json().catch(() => null);
-
-    if (!(data as any).ok) return null;
-
+    const data = (await res.json().catch(() => null)) as unknown;
+    const dataRecord =
+      data && typeof data === "object" ? (data as Record<string, unknown>) : null;
+    if (!dataRecord?.ok) return null;
+    const result =
+      dataRecord.result && typeof dataRecord.result === "object"
+        ? (dataRecord.result as Record<string, unknown>)
+        : null;
+    const taxed = typeof result?.finalPrice === "number" ? result.finalPrice : null;
+    const net = typeof result?.finalPriceNet === "number" ? result.finalPriceNet : null;
     return {
-      taxed: data.result.finalPrice,
-      net: data.result.finalPriceNet,
-      meta: data.result,
+      taxed,
+      net,
+      meta: result,
     };
   } catch (e) {
     console.error("❌ price-preview 调用失败：", e);
@@ -44,9 +51,14 @@ async function getPreviewPrice(productId: number, ctx: Record<string, unknown>) 
  */
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => ({}));
-    const question: string = body.question || "";
-    const context = body.context || {};
+    const body = (await req.json().catch(() => ({}))) as unknown;
+    const bodyRecord =
+      body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+    const question = typeof bodyRecord.question === "string" ? bodyRecord.question : "";
+    const context =
+      bodyRecord.context && typeof bodyRecord.context === "object"
+        ? (bodyRecord.context as Record<string, unknown>)
+        : {};
 
     const loggedIn = await isLoggedIn();
 
@@ -60,7 +72,7 @@ export async function POST(req: Request) {
     } else if (context.productName) {
       product = await prisma.product.findFirst({
         where: {
-          name: { contains: context.productName },
+          name: { contains: String(context.productName) },
         },
       });
     }
@@ -84,11 +96,11 @@ export async function POST(req: Request) {
       });
     }
 
-    const taxed = pv.taxed;
-    const net = loggedIn ? pv.net : null;
+    const taxed = pv.taxed ?? 0;
+    const net = loggedIn ? pv.net ?? null : null;
 
     // 3) 文案
-    const spec = (product.spec as any) ? ` ${product.spec as any}` : "";
+    const spec = product.spec ? ` ${product.spec}` : "";
     const place = "天津地区";
 
     let answer = "";
@@ -124,21 +136,22 @@ export async function POST(req: Request) {
         product.ai_context &&
         typeof product.ai_context === "object" &&
         !Array.isArray(product.ai_context)
-          ? (product.ai_context as Record<string, unknown>)
+          ? (product.ai_context as Prisma.InputJsonObject)
           : {};
+      const nextContext = {
+        ...prevContext,
+        last_ai_preview: {
+          question,
+          context: (context as Prisma.InputJsonValue) ?? null,
+          result: (pv.meta as Prisma.InputJsonValue) ?? null,
+          time: new Date().toISOString(),
+        },
+      } as Prisma.InputJsonValue;
 
       await prisma.product.update({
         where: { id: product.id },
         data: {
-          ai_context: {
-            ...prevContext,
-            last_ai_preview: {
-              question,
-              context,
-              result: pv.meta,
-              time: new Date().toISOString(),
-            },
-          },
+          ai_context: nextContext,
         },
       });
     }
@@ -148,10 +161,9 @@ export async function POST(req: Request) {
       answer,
       canSeeNet: loggedIn,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error("[ai-sales] 错误:", err);
-    const errorMessage =
-      err instanceof Error ? (err instanceof Error ? err.message : String(err)) : "服务异常";
+    const errorMessage = err instanceof Error ? err.message : "服务异常";
     return NextResponse.json({ ok: false, message: errorMessage }, { status: 500 });
   }
 }

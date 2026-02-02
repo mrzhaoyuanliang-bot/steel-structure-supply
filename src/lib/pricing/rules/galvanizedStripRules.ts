@@ -14,13 +14,16 @@ export default function galvanizedStripRules(spec: unknown, rules: PriceRuleRow[
   let total = 0;
   const hits: unknown[] = [];
 
+  const specRecord =
+    spec && typeof spec === "object" ? (spec as Record<string, unknown>) : {};
+
   // ✅ 数值化（兼容 "2." / "375" / 375）
-  const t = toNumLoose((spec as any).thickness);
-  const w = toNumLoose((spec as any).width);
-  const mat = String((spec as any).material ?? "")
+  const t = toNumLoose(specRecord.thickness);
+  const w = toNumLoose(specRecord.width);
+  const mat = String(specRecord.material ?? "")
     .trim()
     .toUpperCase();
-  const zinc = toNumLoose((spec as any).zinc) ?? 0;
+  const zinc = toNumLoose(specRecord.zinc) ?? 0;
 
   for (const r of rules || []) {
     const ruleType = String(r.ruleType ?? "").trim();
@@ -101,7 +104,7 @@ export default function galvanizedStripRules(spec: unknown, rules: PriceRuleRow[
 }
 
 /** 允许 "2." / " 375 " / 375 */
-function toNumLoose(v: any): number | null {
+function toNumLoose(v: unknown): number | null {
   if (v === null || v === undefined) return null;
   const s = String(v).trim();
   if (!s) return null;
@@ -162,11 +165,13 @@ function matchNumberCondition(value: number, cond: string): boolean {
  * 1) 自动纠正常见手误（=> / =< / 单等号 / mat 不加引号）
  * 2) 一旦失败，直接打印可复制的 JSON（包含 rule/expr/id）
  */
-function matchExpression(spec: unknown, rule: string, row?: any): boolean {
-  const t = Number((spec as any).t);
-  const w = Number((spec as any).w);
-  const mat = String((spec as any).mat ?? "");
-  const zinc = Number((spec as any).zinc ?? 0);
+function matchExpression(spec: unknown, rule: string, row?: PriceRuleRow): boolean {
+  const specRecord =
+    spec && typeof spec === "object" ? (spec as Record<string, unknown>) : {};
+  const t = Number(specRecord.t);
+  const w = Number(specRecord.w);
+  const mat = String(specRecord.mat ?? "");
+  const zinc = Number(specRecord.zinc ?? 0);
 
   let expr = String(rule ?? "").trim();
 
@@ -207,7 +212,7 @@ function matchExpression(spec: unknown, rule: string, row?: any): boolean {
     console.error(
       "❌ 镀锌带钢 custom 含非法字符(JSON):\n" +
         JSON.stringify(
-          { id: (row as any).id, rule, expr, reason: "contains illegal chars" },
+          { id: row?.id, rule, expr, reason: "contains illegal chars" },
           null,
           2
         )
@@ -218,11 +223,11 @@ function matchExpression(spec: unknown, rule: string, row?: any): boolean {
   try {
     const fn = new Function("t", "w", "mat", "zinc", "return (" + expr + ");");
     return !!fn(t, w, mat, zinc);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error(
       "❌ 镀锌带钢 custom 解析失败(JSON):\n" +
         JSON.stringify(
-          { id: (row as any).id, rule, expr, err: String((err as any).message || err) },
+          { id: row?.id, rule, expr, err: String(err instanceof Error ? err.message : err) },
           null,
           2
         )

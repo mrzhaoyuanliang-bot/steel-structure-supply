@@ -86,7 +86,13 @@ export async function resolveCategory(code: string): Promise<string> {
 // 🔧 内部工具
 // ============================================================
 
-function toNumber(x: any): number {
+type AnyRecord = Record<string, unknown>;
+
+function toRecord(value: unknown): AnyRecord | null {
+  return value && typeof value === "object" ? (value as AnyRecord) : null;
+}
+
+function toNumber(x: unknown): number {
   const n = typeof x === "number" ? x : Number(x);
   return Number.isFinite(n) ? n : 0;
 }
@@ -102,7 +108,15 @@ export async function getSmartRecommendation(
   userLng?: number
 ): Promise<SearchResult[]> {
   const specVariants = getSpecVariants(querySpec);
-  const candidates: unknown[] = [];
+  const candidates: Array<{
+    priceTax: number;
+    lat?: number | null;
+    lng?: number | null;
+    warehouse?: string | null;
+    factory?: string | null;
+    spec: string;
+    updatedAt?: Date | string | null;
+  }> = [];
 
   // 1️⃣ 管材快照
   const pipeSnaps = await prisma.pipeSnapshot.findMany({
@@ -112,16 +126,18 @@ export async function getSmartRecommendation(
   });
 
   pipeSnaps.forEach((snap) => {
-    const rows = ((snap.snapshotJson as any)?.rows || []) as any[];
-    rows.forEach((row: any) => {
-      if (specVariants.includes(row.spec)) {
+    const snapRecord = toRecord(snap.snapshotJson);
+    const rows = Array.isArray(snapRecord?.rows) ? snapRecord?.rows : [];
+    rows.forEach((row) => {
+      const rowRecord = toRecord(row) || {};
+      if (specVariants.includes(String(rowRecord.spec || ""))) {
         candidates.push({
-          priceTax: toNumber(row.priceTax || row.taxPrice),
+          priceTax: toNumber(rowRecord.priceTax || rowRecord.taxPrice),
           lat: snap.latitude,
           lng: snap.longitude,
           warehouse: snap.warehouseName,
           factory: snap.factory,
-          spec: row.spec,
+          spec: String(rowRecord.spec || ""),
           updatedAt: snap.createdAt,
         });
       }
@@ -136,16 +152,18 @@ export async function getSmartRecommendation(
   });
 
   steelSnaps.forEach((snap) => {
-    const rows = ((snap.snapshotJson as any)?.rows || []) as any[];
-    rows.forEach((row: any) => {
-      if (specVariants.includes(row.spec)) {
+    const snapRecord = toRecord(snap.snapshotJson);
+    const rows = Array.isArray(snapRecord?.rows) ? snapRecord?.rows : [];
+    rows.forEach((row) => {
+      const rowRecord = toRecord(row) || {};
+      if (specVariants.includes(String(rowRecord.spec || ""))) {
         candidates.push({
-          priceTax: toNumber(row.priceTax || row.taxPrice),
+          priceTax: toNumber(rowRecord.priceTax || rowRecord.taxPrice),
           lat: snap.latitude,
           lng: snap.longitude,
           warehouse: snap.warehouseName,
           factory: snap.factory,
-          spec: row.spec,
+          spec: String(rowRecord.spec || ""),
           updatedAt: snap.createdAt,
         });
       }
@@ -159,12 +177,13 @@ export async function getSmartRecommendation(
   });
 
   basePrices.forEach((bp) => {
-    const specs = ((bp.specJson as any) || []) as any[];
-    specs.forEach((s: any) => {
-      const currentSpec = `${s.width}*${s.thickness}`;
+    const specs = Array.isArray(bp.specJson) ? bp.specJson : [];
+    specs.forEach((s) => {
+      const sRecord = toRecord(s) || {};
+      const currentSpec = `${sRecord.width}*${sRecord.thickness}`;
       if (specVariants.includes(currentSpec)) {
         candidates.push({
-          priceTax: toNumber(s.costTaxIncluded || s.priceTax),
+          priceTax: toNumber(sRecord.costTaxIncluded || sRecord.priceTax),
           lat: bp.latitude,
           lng: bp.longitude,
           warehouse: bp.warehouseName,
@@ -179,7 +198,7 @@ export async function getSmartRecommendation(
   if (candidates.length === 0) return [];
 
   // 4️⃣ 内部成本排序（含运费，不对前端展示）
-  const processed = candidates.map((c: any) => {
+  const processed = candidates.map((c) => {
     let internalScore = c.priceTax;
 
     if (userLat && userLng && c.lat && c.lng) {
@@ -192,7 +211,12 @@ export async function getSmartRecommendation(
       warehouseName: c.warehouse || "默认仓",
       factory: c.factory || "厂家直发",
       spec: c.spec,
-      updatedAt: (c.updatedAt as any).toISOString() || new Date().toISOString(),
+      updatedAt:
+        c.updatedAt instanceof Date
+          ? c.updatedAt.toISOString()
+          : typeof c.updatedAt === "string"
+            ? c.updatedAt
+            : new Date().toISOString(),
       internalScore,
     };
   });

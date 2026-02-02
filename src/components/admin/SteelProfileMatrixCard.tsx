@@ -53,7 +53,7 @@ export default function SteelProfileMatrixCard() {
   const [showMap, setShowMap] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false); // 标记编辑模式
 
-  const listRef = useRef<unknown>(null);
+  const listRef = useRef<{ refreshList?: () => void } | null>(null);
 
   useEffect(() => {
     setMessage(null);
@@ -79,45 +79,47 @@ export default function SteelProfileMatrixCard() {
     resetForm();
   };
 
-  const handleLoadConfig = (data: any) => {
-    if (!confirm(`当前编辑内容将被覆盖，确定加载【${data.factory}】吗？`)) return;
+  const handleLoadConfig = (data: unknown) => {
+    const record =
+      data && typeof data === "object" ? (data as Record<string, unknown>) : {};
+    if (!confirm(`当前编辑内容将被覆盖，确定加载【${record.factory || ""}】吗？`)) return;
 
-    if (data.productType || data.profileType) {
-      setProfileType(data.productType || data.profileType);
+    if (record.productType || record.profileType) {
+      setProfileType(String(record.productType || record.profileType));
     }
-    setFactory(data.factory || "");
-    setWarehouseName(data.warehouseName || "");
-    if (data.latitude) setLatitude(String(data.latitude));
-    if (data.longitude) setLongitude(String(data.longitude));
+    setFactory(String(record.factory || ""));
+    setWarehouseName(String(record.warehouseName || ""));
+    if (record.latitude) setLatitude(String(record.latitude));
+    if (record.longitude) setLongitude(String(record.longitude));
 
-    if (data.discountRate !== undefined) setDiscountRate(String(data.discountRate));
-    if (data.profitWithTax !== undefined) setProfitWithTax(String(data.profitWithTax));
-    if (data.profitWithoutTax !== undefined) setProfitWithoutTax(String(data.profitWithoutTax));
+    if (record.discountRate !== undefined) setDiscountRate(String(record.discountRate));
+    if (record.profitWithTax !== undefined) setProfitWithTax(String(record.profitWithTax));
+    if (record.profitWithoutTax !== undefined) setProfitWithoutTax(String(record.profitWithoutTax));
 
     // ⭐ 回显含税状态
-    setIncludeTax(data.includeTax !== false);
+    setIncludeTax(record.includeTax !== false);
 
     let targetRows: SteelRow[] = [];
-    if (data.rows && Array.isArray(data.rows) && data.rows.length > 0) {
-      targetRows = data.rows.map((r: any, idx: number) => ({
-        id: r.id || Date.now() + idx,
-        spec: r.spec,
-        weightPerMeter: String(r.weightPerMeter),
-        priceTax: String(r.priceTax),
+    if (record.rows && Array.isArray(record.rows) && record.rows.length > 0) {
+      targetRows = record.rows.map((r: Record<string, unknown>, idx: number) => ({
+        id: (r.id as number | undefined) || Date.now() + idx,
+        spec: String(r.spec || ""),
+        weightPerMeter: String(r.weightPerMeter || ""),
+        priceTax: String(r.priceTax || ""),
       }));
-    } else if (data.items && Array.isArray(data.items) && data.items.length > 0) {
-      targetRows = data.items.map((i: any) => ({
-        id: i.id,
-        spec: i.spec,
-        weightPerMeter: String(i.weightPerMeter),
-        priceTax: String(i.priceTax),
+    } else if (record.items && Array.isArray(record.items) && record.items.length > 0) {
+      targetRows = record.items.map((i: Record<string, unknown>) => ({
+        id: i.id as number | undefined,
+        spec: String(i.spec || ""),
+        weightPerMeter: String(i.weightPerMeter || ""),
+        priceTax: String(i.priceTax || ""),
       }));
     }
 
     if (targetRows.length > 0) {
       setRows(targetRows);
       setIsEditMode(true);
-      setMessage(`✅ 已加载【${data.factory || "未知厂家"}】配置`);
+      setMessage(`✅ 已加载【${String(record.factory || "未知厂家")}】配置`);
     } else {
       setRows([]);
       setMessage(`⚠️ 加载成功，但该记录没有价格明细`);
@@ -194,10 +196,10 @@ export default function SteelProfileMatrixCard() {
       if (!data.ok) throw new Error(data.error);
 
       alert("✅ 保存成功！");
-      if (listRef.current as any) (listRef.current as any).refreshList();
+      listRef.current?.refreshList?.();
     } catch (e: unknown) {
       console.error(e);
-      setMessage(`❌ 保存失败: ${(e as any).message}`);
+      setMessage(`❌ 保存失败: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setSaving(false);
     }

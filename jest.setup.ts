@@ -28,8 +28,8 @@ jest.mock("next/router", () => ({
 // Mock Next.js image
 jest.mock("next/image", () => ({
   __esModule: true,
-  default: (props: any) => {
-    return React.createElement("img", { ...props, alt: "" });
+  default: (props: React.ComponentProps<"img">) => {
+    return React.createElement("img", { ...props, alt: props.alt || "" });
   },
 }));
 
@@ -59,7 +59,7 @@ const localStorageMock = {
   length: 0,
   key: jest.fn(),
 };
-global.localStorage = localStorageMock as any;
+global.localStorage = localStorageMock as Storage;
 
 // Mock sessionStorage
 const sessionStorageMock = {
@@ -70,12 +70,12 @@ const sessionStorageMock = {
   length: 0,
   key: jest.fn(),
 };
-global.sessionStorage = sessionStorageMock as any;
+global.sessionStorage = sessionStorageMock as Storage;
 
 // Suppress console warnings in tests
 const originalError = console.error;
 beforeAll(() => {
-  console.error = (...args) => {
+  console.error = (...args: unknown[]) => {
     if (
       typeof args[0] === "string" &&
       args[0].includes("Warning: ReactDOM.render is no longer supported")

@@ -9,11 +9,17 @@ import { readUnifiedSnapshotRows } from "@/lib/pricing/snapshotReader";
  *   => 用 SQL 先捞出 NULL/"" 的 id，再用 Prisma 正常查询 + include
  */
 
-function norm(s: any) {
+type AnyRecord = Record<string, unknown>;
+
+function toRecord(value: unknown): AnyRecord | null {
+  return value && typeof value === "object" ? (value as AnyRecord) : null;
+}
+
+function norm(s: unknown) {
   return String(s ?? "").trim();
 }
 
-function normNumLike(s: any) {
+function normNumLike(s: unknown) {
   const t = norm(s);
   if (!t) return "";
   const n = Number(t);
@@ -35,30 +41,39 @@ function findHit(rows: unknown[], favSpec: string, favThickness: string): unknow
   const spec0 = norm(favSpec);
   const th0 = normNumLike(favThickness);
 
-  if (!(rows as any).length || !spec0) return null;
+  if (!Array.isArray(rows) || rows.length === 0 || !spec0) return null;
 
   // 1) spec + thickness
   if (th0) {
     const hit1 =
       rows.find(
-        (r) =>
-          specLooseEq(norm((r as any).spec), spec0) &&
-          normNumLike((r as any).thickness) === th0 &&
-          norm((r as any).key)
+        (r) => {
+          const rec = toRecord(r) || {};
+          return (
+            specLooseEq(norm(rec.spec), spec0) &&
+            normNumLike(rec.thickness) === th0 &&
+            norm(rec.key)
+          );
+        }
       ) || null;
-    if ((hit1 as any).key) return hit1;
+    const hitRec = toRecord(hit1);
+    if (hitRec?.key) return hit1;
   }
 
   // 2) spec only
   const hit2 =
-    rows.find((r) => specLooseEq(norm((r as any).spec), spec0) && norm((r as any).key)) || null;
-  if ((hit2 as any).key) return hit2;
+    rows.find((r) => {
+      const rec = toRecord(r) || {};
+      return specLooseEq(norm(rec.spec), spec0) && norm(rec.key);
+    }) || null;
+  if (toRecord(hit2)?.key) return hit2;
 
   // 3) contains fallback
   const specSlim = spec0.replace(/\s+/g, "").toLowerCase();
   const hit3 =
     rows.find((r) => {
-      const rs = norm((r as any).spec)
+      const rec = toRecord(r) || {};
+      const rs = norm(rec.spec)
         .replace(/\s+/g, "")
         .toLowerCase();
       if (!rs) return false;
@@ -66,13 +81,13 @@ function findHit(rows: unknown[], favSpec: string, favThickness: string): unknow
       const ok = rs.includes(specSlim) || specSlim.includes(rs);
       if (!ok) return false;
 
-      if (!norm((r as any).key)) return false;
+      if (!norm(rec.key)) return false;
 
-      if (th0) return normNumLike((r as any).thickness) === th0;
+      if (th0) return normNumLike(rec.thickness) === th0;
       return true;
     }) || null;
 
-  return (hit3 as any).key ? hit3 : null;
+  return toRecord(hit3)?.key ? hit3 : null;
 }
 
 async function main() {
@@ -106,10 +121,12 @@ async function main() {
   let ok = 0;
   let fail = 0;
 
-  for (const f of favs as any[]) {
-    const code = norm((f.product as any).productType);
-    const spec = norm(f.specification);
-    const th = norm(f.thickness);
+  for (const f of favs as unknown[]) {
+    const record = toRecord(f) || {};
+    const product = toRecord(record.product) || {};
+    const code = norm(product.productType);
+    const spec = norm(record.specification);
+    const th = norm(record.thickness);
 
     if (!code || !spec) {
       fail++;
@@ -123,17 +140,18 @@ async function main() {
     }
 
     const hit = findHit(rows || [], spec, th);
-    if (!(hit as any).key) {
+    const hitRec = toRecord(hit);
+    if (!hitRec?.key) {
       fail++;
       continue;
     }
 
     await prisma.favorite.update({
-      where: { id: (f as any).id },
+      where: { id: Number(record.id) },
       data: {
-        key: (hit as any).key,
-        specification: norm((hit as any).spec) || (f as any).specification || null,
-        thickness: norm((hit as any).thickness) || (f as any).thickness || null,
+        key: hitRec.key as string,
+        specification: norm(hitRec.spec) || (record.specification as string | null) || null,
+        thickness: norm(hitRec.thickness) || (record.thickness as string | null) || null,
       },
     });
 

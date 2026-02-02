@@ -126,13 +126,12 @@ export async function POST(req: NextRequest) {
       snapshotAt,
       day: dayStr,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error("Manual snapshot generation error:", err);
-    const error = err as Error;
     return NextResponse.json(
       {
         ok: false,
-        error: (error as any).message || "服务器错误",
+        error: err instanceof Error ? err.message : "服务器错误",
       },
       { status: 500 }
     );

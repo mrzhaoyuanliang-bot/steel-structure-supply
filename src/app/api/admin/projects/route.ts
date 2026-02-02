@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function pickStr(v: unknown, fallback = "") {
-  const s = (v ? String(v) : "").toString().trim() as any;
+  const s = (v ? String(v) : "").toString().trim();
   return s || fallback;
 }
 function pickInt(v: unknown, fallback = 0) {

@@ -18,7 +18,7 @@ type BuildWeightHrefInput = {
   defaultPipeLengthM?: number;
 };
 
-function safeStr(v: any) {
+function safeStr(v: unknown) {
   return String(v ?? "").trim();
 }
 

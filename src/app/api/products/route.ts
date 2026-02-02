@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 const SIGN_URL_EXPIRES = 3600 * 2;
 
-function safeIso(d: any): string | null {
+function safeIso(d: unknown): string | null {
   try {
     const x = d instanceof Date ? d : new Date(d as string | number | Date);
     if (Number.isNaN(x.getTime())) return null;
@@ -105,12 +105,18 @@ export async function GET(req: Request) {
     );
 
     return NextResponse.json({ ok: true, items, total, page, pageSize });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("❌ /api/products GET error:", error);
-    const err = error as Error;
     return NextResponse.json(
-      { ok: false, error: (err as any).message || "数据库连接失败", items: [] },
+      { ok: false, error: getErrorMessage(error) || "数据库连接失败", items: [] },
       { status: 500 }
     );
   }
+}
+
+function getErrorMessage(error: unknown): string | null {
+  if (!error) return null;
+  if (error instanceof Error) return error.message || null;
+  if (typeof error === "string") return error;
+  return null;
 }

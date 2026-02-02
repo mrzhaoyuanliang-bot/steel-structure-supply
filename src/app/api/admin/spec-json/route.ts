@@ -4,8 +4,16 @@ import { prisma } from "@/lib/prisma";
 import { PriceRuleRow } from "@/lib/pricing/priceRuleTypes";
 import { computePriceByEngine, cleanStrOrNull, toNumberOrNull } from "@/lib/pricing/priceEngine";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
+import { SafeInput } from "@/types/common";
 
 export const runtime = "nodejs";
+
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
+const toArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 interface SpecItem {
   spec?: string | null;
@@ -42,8 +50,8 @@ const isPipeType = (type: string) => PIPE_TYPES.includes(type);
 const isProfileType = (type: string) => PROFILE_TYPES.includes(type);
 
 /** ✅ 把任意输入（code/中文label/alias）归一成 catalog code */
-function normalizeProductType(input: any): string | null {
-  const raw = (input ? input : "").toString().trim() as any;
+function normalizeProductType(input: unknown): string | null {
+  const raw = (input ? input : "").toString().trim();
   if (!raw) return null;
 
   const byCode = PRODUCT_CATALOG.find((p) => p.code === raw);
@@ -52,14 +60,14 @@ function normalizeProductType(input: any): string | null {
   const byLabel = PRODUCT_CATALOG.find((p) => p.label === raw);
   if (byLabel) return byLabel.code;
 
-  const byAlias = PRODUCT_CATALOG.find((p: any) => Array.isArray(p.alias) && p.alias.includes(raw));
+  const byAlias = PRODUCT_CATALOG.find((p) => Array.isArray(p.alias) && p.alias.includes(raw));
   if (byAlias) return byAlias.code;
 
   return raw;
 }
 
 /** ✅ 规格字段归一：空串->null；数字字符串->number；其他字符串原样 */
-function normalizeSpecValue(v: any) {
+function normalizeSpecValue(v: unknown) {
   if (v === null || v === undefined) return null;
   const s = String(v).trim();
   if (!s) return null;
@@ -68,11 +76,11 @@ function normalizeSpecValue(v: any) {
   return s;
 }
 
-function toStr(v: any): string {
+function toStr(v: unknown): string {
   return v ? String(v).trim() : "";
 }
 
-function normalizeSourceName(v: any): string | null {
+function normalizeSourceName(v: unknown): string | null {
   const s = toStr(v);
   return s ? s : null;
 }
@@ -92,14 +100,13 @@ function nearlyEqual(a: number | null, b: number | null, tolerance = 0.51) {
 }
 
 /** ✅ 安全取数组：兼容 array / {spec:[]} / {rows:[]} */
-function normalizeToList(parsed: any): unknown[] {
+function normalizeToList(parsed: unknown): unknown[] {
   if (Array.isArray(parsed)) return parsed;
-  if (Array.isArray((parsed as any)?.spec)) return (parsed as any).spec;
-  if (Array.isArray((parsed as any)?.rows)) return (parsed as any).rows;
-  if (parsed && typeof parsed === "object" && Array.isArray((parsed as any).calculatedRows))
-    return (parsed as any).calculatedRows;
-  if (parsed && typeof parsed === "object" && Array.isArray((parsed as any).spec))
-    return (parsed as any).spec;
+  const record = asRecord(parsed);
+  if (Array.isArray(record?.spec)) return record?.spec;
+  if (Array.isArray(record?.rows)) return record?.rows;
+  if (Array.isArray(record?.calculatedRows)) return record?.calculatedRows;
+  if (Array.isArray(record?.spec)) return record?.spec;
   return [];
 }
 
@@ -137,35 +144,38 @@ function stripThicknessFromModel(modelRaw: string, thickRaw: string) {
 }
 
 /** ✅ 多字段提取“型号/规格”（解决 c_steel 在不同数据源字段名不一致） */
-function pickModel(r: any) {
+function pickModel(r: unknown) {
+  const record = asRecord(r);
   const raw =
-    cleanStrOrNull((r as any)?.spec) ||
-    cleanStrOrNull((r as any)?.model) ||
-    cleanStrOrNull((r as any)?.spec) ||
-    cleanStrOrNull((r as any)?.width) ||
-    cleanStrOrNull((r as any)?.size) ||
-    cleanStrOrNull((r as any)?.name) ||
+    cleanStrOrNull(record?.spec as SafeInput) ||
+    cleanStrOrNull(record?.model as SafeInput) ||
+    cleanStrOrNull(record?.spec as SafeInput) ||
+    cleanStrOrNull(record?.width as SafeInput) ||
+    cleanStrOrNull(record?.size as SafeInput) ||
+    cleanStrOrNull(record?.name as SafeInput) ||
     "";
   return raw;
 }
 
 /** ✅ 多字段提取厚度 */
 function pickThickness(r: unknown, fallback = "") {
+  const record = asRecord(r);
   return (
-    cleanStrOrNull((r as any)?.thickness) ||
-    cleanStrOrNull((r as any)?.thk) ||
-    cleanStrOrNull((r as any)?.t) ||
-    cleanStrOrNull((r as any)?.thick) ||
+    cleanStrOrNull(record?.thickness as SafeInput) ||
+    cleanStrOrNull(record?.thk as SafeInput) ||
+    cleanStrOrNull(record?.t as SafeInput) ||
+    cleanStrOrNull(record?.thick as SafeInput) ||
     fallback
   );
 }
 
 /** ✅ 多字段提取材质（不要强兜 Q235B，空就空，前端可显示 -） */
-function pickMaterial(r: any) {
+function pickMaterial(r: unknown) {
+  const record = asRecord(r);
   return (
-    cleanStrOrNull((r as any)?.material) ||
-    cleanStrOrNull((r as any)?.mat) ||
-    cleanStrOrNull((r as any)?.steel) ||
+    cleanStrOrNull(record?.material as SafeInput) ||
+    cleanStrOrNull(record?.mat as SafeInput) ||
+    cleanStrOrNull(record?.steel as SafeInput) ||
     ""
   );
 }
@@ -276,7 +286,8 @@ export async function GET(req: NextRequest) {
         );
       }
 
-      const jsonContent = (latestBase as any)?.specJson || (latestBase as any)?.spec_json || null;
+      const latestBaseRecord = asRecord(latestBase) || {};
+      const jsonContent = latestBaseRecord.specJson ?? latestBaseRecord.spec_json ?? null;
       let parsed: unknown = null;
       if (jsonContent) {
         parsed = jsonContent;
@@ -292,7 +303,7 @@ export async function GET(req: NextRequest) {
       const list = normalizeToList(parsed);
 
       const factoryName = normalizeSourceName(
-        (latestBase as any).sourceName || (latestBase as any).factory
+        latestBaseRecord.sourceName ?? latestBaseRecord.factory
       );
       const rawRules = await prisma.productpricerule.findMany({
         where: {
@@ -303,42 +314,40 @@ export async function GET(req: NextRequest) {
         orderBy: [{ ruleType: "asc" }, { condition: "asc" }],
       });
 
-      const rules: PriceRuleRow[] = rawRules.map((r: any) => ({
-        ...(r as any),
-        condition: (r as any)?.condition ?? "",
+      const rules: PriceRuleRow[] = rawRules.map((r) => ({
+        ...r,
+        condition: r.condition ?? "",
       }));
 
-      const normalizedSpec: SpecItem[] = (list || []).map((item: any) => {
-        const itemThickness = cleanStrOrNull((item as any)?.thickness);
-        const itemWidth = cleanStrOrNull((item as any)?.width);
-        const itemMaterial = cleanStrOrNull((item as any)?.material);
+      const normalizedSpec: SpecItem[] = (list || []).map((item) => {
+        const itemRecord = asRecord(item) || {};
+        const itemThickness = cleanStrOrNull(itemRecord.thickness as SafeInput);
+        const itemWidth = cleanStrOrNull(itemRecord.width as SafeInput);
+        const itemMaterial = cleanStrOrNull(itemRecord.material as SafeInput);
         const modelForDisplay =
-          cleanStrOrNull((item as any)?.spec) ||
-          cleanStrOrNull((item as any)?.model) ||
-          cleanStrOrNull((item as any)?.specification) ||
-          cleanStrOrNull((item as any)?.size) ||
+          cleanStrOrNull(itemRecord.spec as SafeInput) ||
+          cleanStrOrNull(itemRecord.model as SafeInput) ||
+          cleanStrOrNull(itemRecord.specification as SafeInput) ||
+          cleanStrOrNull(itemRecord.size as SafeInput) ||
           null;
 
-        const thickness = itemThickness || ("" as any);
+        const thickness = itemThickness || "";
 
         const rawModel =
-          cleanStrOrNull((item as any)?.spec) ||
-          cleanStrOrNull((item as any)?.model) ||
-          cleanStrOrNull((item as any)?.width) ||
-          cleanStrOrNull((item as any)?.spec) ||
+          cleanStrOrNull(itemRecord.spec as SafeInput) ||
+          cleanStrOrNull(itemRecord.model as SafeInput) ||
+          cleanStrOrNull(itemRecord.width as SafeInput) ||
+          cleanStrOrNull(itemRecord.spec as SafeInput) ||
           "";
 
         const width = itemWidth || stripThicknessFromModel(rawModel, thickness);
-        const material = itemMaterial || ("" as any);
+        const material = itemMaterial || "";
 
         const snapshotTax = Number(
-          (item as any)?.costTaxIncluded ??
-            (item as any)?.finalTaxIncluded ??
-            (item as any)?.taxPrice ??
-            0
+          itemRecord.costTaxIncluded ?? itemRecord.finalTaxIncluded ?? itemRecord.taxPrice ?? 0
         );
         const snapshotNet = Number(
-          (item as any)?.costNet ?? (item as any)?.finalNet ?? (item as any)?.netPrice ?? 0
+          itemRecord.costNet ?? itemRecord.finalNet ?? itemRecord.netPrice ?? 0
         );
 
         let auditTax: number | null = null;
@@ -351,52 +360,53 @@ export async function GET(req: NextRequest) {
             thickness: normalizeSpecValue(itemThickness ?? thickness),
             width: normalizeSpecValue(itemWidth ?? width),
             material: cleanStrOrNull(itemMaterial ?? material),
-            usage: cleanStrOrNull((item as any)?.usage),
-            model: cleanStrOrNull((item as any)?.model),
-            specification: cleanStrOrNull((item as any)?.specification),
-            spec: cleanStrOrNull((item as any)?.spec) || cleanStrOrNull(rawModel),
-            size: cleanStrOrNull((item as any)?.size),
-            specRaw: cleanStrOrNull((item as any)?.specRaw),
-            stripWidth: normalizeSpecValue((item as any)?.stripWidth),
+            usage: cleanStrOrNull(itemRecord.usage as SafeInput),
+            model: cleanStrOrNull(itemRecord.model as SafeInput),
+            specification: cleanStrOrNull(itemRecord.specification as SafeInput),
+            spec: cleanStrOrNull(itemRecord.spec as SafeInput) || cleanStrOrNull(rawModel),
+            size: cleanStrOrNull(itemRecord.size as SafeInput),
+            specRaw: cleanStrOrNull(itemRecord.specRaw as SafeInput),
+            stripWidth: normalizeSpecValue(itemRecord.stripWidth),
           };
 
           const out = computePriceByEngine({
             productType: pt,
             spec: specForEngine,
             base: {
-              basePrice: toNumberOrNull((latestBase as any)?.basePrice) ?? 0,
-              profitWithTax: toNumberOrNull((latestBase as any)?.profitWithTax) ?? 0,
-              discountRate: toNumberOrNull((latestBase as any)?.discountRate) ?? 0.08,
+              basePrice: toNumberOrNull(latestBaseRecord.basePrice) ?? 0,
+              profitWithTax: toNumberOrNull(latestBaseRecord.profitWithTax) ?? 0,
+              discountRate: toNumberOrNull(latestBaseRecord.discountRate) ?? 0.08,
               includeTax:
-                (latestBase as any)?.includeTax === null ||
-                (latestBase as any)?.includeTax === undefined
+                latestBaseRecord.includeTax === null ||
+                latestBaseRecord.includeTax === undefined
                   ? true
-                  : Boolean((latestBase as any)?.includeTax),
+                  : Boolean(latestBaseRecord.includeTax),
             },
             rules,
           });
 
-          auditTax = (out as any)?.finalTaxIncluded;
-          auditHits = (out as any)?.hits || (out as any)?.ruleHits || [];
+          const outRecord = asRecord(out) || {};
+          auditTax = toNumberOrNull(outRecord.finalTaxIncluded);
+          auditHits = toArray(outRecord.hits ?? outRecord.ruleHits);
           auditOk = nearlyEqual(auditTax, snapshotTax, 0.51);
-        } catch (e: any) {
-          auditMsg = (e as Error)?.message || "审计计算异常";
+        } catch (e) {
+          auditMsg = e instanceof Error ? e.message : "审计计算异常";
         }
 
         const delta = auditTax == null ? null : auditTax - snapshotTax;
         if (auditTax == null) auditMsg = auditMsg || "审计失败：参数不足";
         else if (!auditOk) auditMsg = `不一致 Δ=${delta}`;
 
-        const snapshotHits = (item as any)?.ruleHits || (item as any)?.hits || [];
+        const snapshotHits = toArray(itemRecord.ruleHits ?? itemRecord.hits);
 
         return {
           thickness,
           width,
           material,
-          weight: Number((item as any)?.weight || 0),
           costTaxIncluded: snapshotTax,
           costNet: snapshotNet,
-          totalAdjust: Number((item as any)?.totalAdjust || (item as any)?.ruleAdd || 0),
+          weight: Number(itemRecord.weight || 0),
+          totalAdjust: Number(itemRecord.totalAdjust || itemRecord.ruleAdd || 0),
           ruleHits: snapshotHits.length ? snapshotHits : auditHits,
           auditTaxIncluded: auditTax,
           auditDelta: delta,
@@ -416,11 +426,11 @@ export async function GET(req: NextRequest) {
         ok: true,
         items: [
           {
-            basePriceId: (latestBase as any).id,
+            basePriceId: latestBaseRecord.id,
             productType: pt,
-            source: (latestBase as any).sourceName || (latestBase as any).factory || "",
-            warehouseName: (latestBase as any).warehouseName || null,
-            updatedAt: (latestBase as any).updatedAt,
+            source: (latestBaseRecord.sourceName || latestBaseRecord.factory || "") as string,
+            warehouseName: (latestBaseRecord.warehouseName as string | null) || null,
+            updatedAt: latestBaseRecord.updatedAt,
             specCount: normalizedSpec.length,
             spec: normalizedSpec,
           },
@@ -486,15 +496,16 @@ export async function GET(req: NextRequest) {
       // -----------------------------
       // 1) 读取 JSON
       // -----------------------------
+      const rawRecord = asRecord(rawData) || {};
       const jsonContent =
         type === "base"
-          ? (rawData as any)?.specJson || (rawData as any)?.spec_json || null
-          : (rawData as any)?.snapshotJson || (rawData as any)?.specJson || null;
+          ? rawRecord.specJson ?? rawRecord.spec_json ?? null
+          : rawRecord.snapshotJson ?? rawRecord.specJson ?? null;
 
       // DEBUG: Log raw JSON content
-      console.log("DEBUG: raw data keys:", Object.keys(rawData));
-      console.log("DEBUG: specJson content:", (rawData as any)?.specJson);
-      console.log("DEBUG: snapshotJson content:", (rawData as any)?.snapshotJson);
+      console.log("DEBUG: raw data keys:", Object.keys(rawRecord));
+      console.log("DEBUG: specJson content:", rawRecord.specJson);
+      console.log("DEBUG: snapshotJson content:", rawRecord.snapshotJson);
 
       let parsed: unknown = null;
       if (jsonContent) {
@@ -518,12 +529,10 @@ export async function GET(req: NextRequest) {
       // 2) base：清洗 + 审计（规则重跑）
       // -----------------------------
       if (type === "base") {
-        const pTypeRaw = (rawData as any)?.productType || "";
+        const pTypeRaw = rawRecord.productType || "";
         const pType = normalizeProductType(pTypeRaw) || String(pTypeRaw || "");
 
-        const factoryName = normalizeSourceName(
-          (rawData as any)?.sourceName || (rawData as any)?.factory
-        );
+        const factoryName = normalizeSourceName(rawRecord.sourceName || rawRecord.factory);
         const rawRules = await prisma.productpricerule.findMany({
           where: {
             productType: pType,
@@ -533,39 +542,43 @@ export async function GET(req: NextRequest) {
           orderBy: [{ ruleType: "asc" }, { condition: "asc" }],
         });
 
-        const rules: PriceRuleRow[] = rawRules.map((r: any) => ({
-          ...(r as any),
-          condition: (r as any)?.condition ?? "",
+        const rules: PriceRuleRow[] = rawRules.map((r) => ({
+          ...r,
+          condition: r.condition ?? "",
         }));
 
-        const normalizedSpec: SpecItem[] = (list || []).map((item: any) => {
-          const itemThickness = cleanStrOrNull((item as any)?.thickness);
-          const itemWidth = cleanStrOrNull((item as any)?.width);
-          const itemMaterial = cleanStrOrNull((item as any)?.material);
+        const normalizedSpec: SpecItem[] = (list || []).map((item) => {
+          const itemRecord = asRecord(item) || {};
+          const itemThickness = cleanStrOrNull(itemRecord.thickness as SafeInput);
+          const itemWidth = cleanStrOrNull(itemRecord.width as SafeInput);
+          const itemMaterial = cleanStrOrNull(itemRecord.material as SafeInput);
           const modelForDisplay =
-            cleanStrOrNull((item as any)?.spec) ||
-            cleanStrOrNull((item as any)?.model) ||
-            cleanStrOrNull((item as any)?.specification) ||
-            cleanStrOrNull((item as any)?.size) ||
+            cleanStrOrNull(itemRecord.spec as SafeInput) ||
+            cleanStrOrNull(itemRecord.model as SafeInput) ||
+            cleanStrOrNull(itemRecord.specification as SafeInput) ||
+            cleanStrOrNull(itemRecord.size as SafeInput) ||
             null;
 
-          const thickness = itemThickness || ("" as any);
+          const thickness = itemThickness || "";
 
           const rawModel =
-            cleanStrOrNull((item as any)?.spec) ||
-            cleanStrOrNull((item as any)?.model) ||
-            cleanStrOrNull((item as any)?.width) ||
-            cleanStrOrNull((item as any)?.spec) ||
+            cleanStrOrNull(itemRecord.spec as SafeInput) ||
+            cleanStrOrNull(itemRecord.model as SafeInput) ||
+            cleanStrOrNull(itemRecord.width as SafeInput) ||
+            cleanStrOrNull(itemRecord.spec as SafeInput) ||
             "";
 
           const width = itemWidth || stripThicknessFromModel(rawModel, thickness);
-          const material = itemMaterial || ("" as any);
+          const material = itemMaterial || "";
 
           const snapshotTax = Number(
-            (item as any)?.costTaxIncluded ?? (item as any)?.finalTaxIncluded ?? (item as any)?.taxPrice ?? 0
+            itemRecord.costTaxIncluded ??
+              itemRecord.finalTaxIncluded ??
+              itemRecord.taxPrice ??
+              0
           );
           const snapshotNet = Number(
-            (item as any)?.costNet ?? (item as any)?.finalNet ?? (item as any)?.netPrice ?? 0
+            itemRecord.costNet ?? itemRecord.finalNet ?? itemRecord.netPrice ?? 0
           );
 
           let auditTax: number | null = null;
@@ -578,52 +591,53 @@ export async function GET(req: NextRequest) {
               thickness: normalizeSpecValue(itemThickness ?? thickness),
               width: normalizeSpecValue(itemWidth ?? width),
               material: cleanStrOrNull(itemMaterial ?? material),
-              usage: cleanStrOrNull((item as any)?.usage),
-              model: cleanStrOrNull((item as any)?.model),
-              specification: cleanStrOrNull((item as any)?.specification),
-              spec: cleanStrOrNull((item as any)?.spec) || cleanStrOrNull(rawModel),
-              size: cleanStrOrNull((item as any)?.size),
-              specRaw: cleanStrOrNull((item as any)?.specRaw),
-              stripWidth: normalizeSpecValue((item as any)?.stripWidth),
+              usage: cleanStrOrNull(itemRecord.usage as SafeInput),
+              model: cleanStrOrNull(itemRecord.model as SafeInput),
+              specification: cleanStrOrNull(itemRecord.specification as SafeInput),
+              spec: cleanStrOrNull(itemRecord.spec as SafeInput) || cleanStrOrNull(rawModel),
+              size: cleanStrOrNull(itemRecord.size as SafeInput),
+              specRaw: cleanStrOrNull(itemRecord.specRaw as SafeInput),
+              stripWidth: normalizeSpecValue(itemRecord.stripWidth),
             };
 
             const out = computePriceByEngine({
               productType: pType,
               spec: specForEngine,
               base: {
-                basePrice: toNumberOrNull((rawData as any)?.basePrice) ?? 0,
-                profitWithTax: toNumberOrNull((rawData as any)?.profitWithTax) ?? 0,
-                discountRate: toNumberOrNull((rawData as any)?.discountRate) ?? 0.08,
+                basePrice: toNumberOrNull(rawRecord.basePrice) ?? 0,
+                profitWithTax: toNumberOrNull(rawRecord.profitWithTax) ?? 0,
+                discountRate: toNumberOrNull(rawRecord.discountRate) ?? 0.08,
                 includeTax:
-                  (rawData as any)?.includeTax === null ||
-                  (rawData as any)?.includeTax === undefined
+                  rawRecord.includeTax === null ||
+                  rawRecord.includeTax === undefined
                     ? true
-                    : Boolean((rawData as any)?.includeTax),
+                    : Boolean(rawRecord.includeTax),
               },
               rules,
             });
 
-            auditTax = (out as any)?.finalTaxIncluded;
-            auditHits = (out as any)?.hits || (out as any)?.ruleHits || [];
+            const outRecord = asRecord(out) || {};
+            auditTax = toNumberOrNull(outRecord.finalTaxIncluded);
+            auditHits = toArray(outRecord.hits ?? outRecord.ruleHits);
             auditOk = nearlyEqual(auditTax, snapshotTax, 0.51);
-          } catch (e: any) {
-            auditMsg = (e as Error)?.message || "审计计算异常";
+          } catch (e) {
+            auditMsg = e instanceof Error ? e.message : "审计计算异常";
           }
 
           const delta = auditTax == null ? null : auditTax - snapshotTax;
           if (auditTax == null) auditMsg = auditMsg || "审计失败：参数不足";
           else if (!auditOk) auditMsg = `不一致 Δ=${delta}`;
 
-          const snapshotHits = (item as any)?.ruleHits || (item as any)?.hits || [];
+          const snapshotHits = toArray(itemRecord.ruleHits ?? itemRecord.hits);
 
           return {
             thickness,
             width,
             material,
-            weight: Number((item as any)?.weight || 0),
+            weight: Number(itemRecord.weight || 0),
             costTaxIncluded: snapshotTax,
             costNet: snapshotNet,
-            totalAdjust: Number((item as any)?.totalAdjust || (item as any)?.ruleAdd || 0),
+            totalAdjust: Number(itemRecord.totalAdjust || itemRecord.ruleAdd || 0),
             ruleHits: snapshotHits.length ? snapshotHits : auditHits,
             auditTaxIncluded: auditTax,
             auditDelta: delta,
@@ -642,16 +656,16 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({
           ok: true,
           items: [
-            {
-              basePriceId: (rawData as any)?.id,
-              snapshotType: "base",
-              productType: pType,
-              source: (rawData as any)?.factory,
-              warehouseName: (rawData as any)?.warehouseName,
-              updatedAt: (rawData as any)?.updatedAt,
-              specCount: normalizedSpec.length,
-              spec: normalizedSpec,
-            },
+          {
+            basePriceId: rawRecord.id,
+            snapshotType: "base",
+            productType: pType,
+            source: rawRecord.factory,
+            warehouseName: rawRecord.warehouseName,
+            updatedAt: rawRecord.updatedAt,
+            specCount: normalizedSpec.length,
+            spec: normalizedSpec,
+          },
           ],
         });
       }
@@ -661,10 +675,11 @@ export async function GET(req: NextRequest) {
       // -----------------------------
       if (type === "pipe") {
         const pt =
-          normalizeProductType((rawData as any)?.productType) ||
-          (rawData as any)?.productType ||
+          normalizeProductType(rawRecord.productType) ||
+          (rawRecord.productType as string) ||
           "";
-        const normalizedSpec: SpecItem[] = (list || []).map((r: any) => {
+        const normalizedSpec: SpecItem[] = (list || []).map((r) => {
+          const rowRecord = asRecord(r) || {};
           const thickness = pickThickness(r, "");
           const rawModel = pickModel(r) || "未定义";
           const width = stripThicknessFromModel(rawModel, thickness);
@@ -676,9 +691,9 @@ export async function GET(req: NextRequest) {
             material,
             weight: 0,
             costTaxIncluded: Number(
-              (r as any)?.priceTax || (r as any)?.taxPrice || (r as any)?.price || 0
+              rowRecord.priceTax || rowRecord.taxPrice || rowRecord.price || 0
             ),
-            costNet: Number((r as any)?.priceNet || (r as any)?.netPrice || 0),
+            costNet: Number(rowRecord.priceNet || rowRecord.netPrice || 0),
             totalAdjust: 0,
             ruleHits: [],
             auditTaxIncluded: null,
@@ -692,12 +707,12 @@ export async function GET(req: NextRequest) {
           ok: true,
           items: [
             {
-              basePriceId: (rawData as any)?.id,
+              basePriceId: rawRecord.id,
               snapshotType: "pipe",
               productType: pt,
-              source: (rawData as any)?.factory,
-              warehouseName: (rawData as any)?.warehouseName,
-              updatedAt: (rawData as any)?.createdAt,
+              source: rawRecord.factory,
+              warehouseName: rawRecord.warehouseName,
+              updatedAt: rawRecord.createdAt,
               specCount: normalizedSpec.length,
               spec: normalizedSpec,
             },
@@ -710,27 +725,28 @@ export async function GET(req: NextRequest) {
       // -----------------------------
       {
         const pt =
-          normalizeProductType((rawData as any)?.profileType) ||
-          normalizeProductType((rawData as any)?.productType) ||
-          (rawData as any)?.profileType ||
-          (rawData as any)?.productType ||
+          normalizeProductType(rawRecord.profileType) ||
+          normalizeProductType(rawRecord.productType) ||
+          (rawRecord.profileType as string) ||
+          (rawRecord.productType as string) ||
           "";
 
-        const normalizedSpec: SpecItem[] = (list || []).map((r: any) => {
+        const normalizedSpec: SpecItem[] = (list || []).map((r) => {
+          const rowRecord = asRecord(r) || {};
           const thickness = pickThickness(r, ""); // ✅ 不要默认"标"，否则会影响 strip 判断
           const rawModel = pickModel(r) || "未定义";
           const width = stripThicknessFromModel(rawModel, thickness); // ✅ 只在"厚度数字"时剥离
           const material = pickMaterial(r);
           const tax = Number(
-            (r as any)?.priceTax ? ((r as any)?.taxPrice ? (r as any)?.price : 0) : 0
+            rowRecord.priceTax ? (rowRecord.taxPrice ? rowRecord.price : 0) : 0
           );
-          const net = Number((r as any)?.priceNet ? ((r as any)?.netPrice ? 0 : 0) : 0);
+          const net = Number(rowRecord.priceNet ? (rowRecord.netPrice ? 0 : 0) : 0);
 
           return {
             thickness: thickness || "",
             width,
             material,
-            weight: Number((r as any)?.weightPerMeter || (r as any)?.weight || 0),
+            weight: Number(rowRecord.weightPerMeter || rowRecord.weight || 0),
             costTaxIncluded: tax,
             costNet: net,
             totalAdjust: 0,
@@ -746,12 +762,12 @@ export async function GET(req: NextRequest) {
           ok: true,
           items: [
             {
-              basePriceId: (rawData as any)?.id,
+              basePriceId: rawRecord.id,
               snapshotType: "profile",
               productType: pt,
-              source: (rawData as any)?.factory,
-              warehouseName: (rawData as any)?.warehouseName,
-              updatedAt: (rawData as any)?.createdAt,
+              source: rawRecord.factory,
+              warehouseName: rawRecord.warehouseName,
+              updatedAt: rawRecord.createdAt,
               specCount: normalizedSpec.length,
               spec: normalizedSpec,
             },
@@ -761,10 +777,10 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json({ ok: false, msg: "缺少参数" }, { status: 400 });
-  } catch (err: any) {
+  } catch (err) {
     console.error("API Error:", err);
     return NextResponse.json(
-      { ok: false, msg: (err as Error)?.message || "服务器错误" },
+      { ok: false, msg: err instanceof Error ? err.message : "服务器错误" },
       { status: 500 }
     );
   }

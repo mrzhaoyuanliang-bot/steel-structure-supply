@@ -32,7 +32,8 @@ export async function POST(req: Request) {
     /* 🧾 multipart/form-data: 图片或语音上传 */
     if (contentType.includes("multipart/form-data")) {
       const form = await req.formData();
-      context = form.get("context") ? JSON.parse(form.get("context") as string) : null;
+      const contextRaw = form.get("context");
+      context = contextRaw ? JSON.parse(String(contextRaw)) : null;
       question = form.get("question")?.toString() || null;
 
       const file = form.get("file") as File | null;
@@ -48,11 +49,18 @@ export async function POST(req: Request) {
       }
     } else {
       // 💬 JSON 模式
-      const body = await req.json();
-      question = (body as any).question || (body as any).prompt || null;
-      fileBase64 = ((body as any).file as string) || null;
-      audioBase64 = (body as any).audioBase64 || null;
-      context = (body as any).context || null;
+      const body = (await req.json()) as unknown;
+      const bodyRecord = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+      question =
+        (typeof bodyRecord.question === "string" && bodyRecord.question) ||
+        (typeof bodyRecord.prompt === "string" && bodyRecord.prompt) ||
+        null;
+      fileBase64 = typeof bodyRecord.file === "string" ? bodyRecord.file : null;
+      audioBase64 = typeof bodyRecord.audioBase64 === "string" ? bodyRecord.audioBase64 : null;
+      context =
+        bodyRecord.context && typeof bodyRecord.context === "object"
+          ? (bodyRecord.context as Record<string, unknown>)
+          : null;
     }
 
     // =====================================================
@@ -71,7 +79,8 @@ export async function POST(req: Request) {
       return NextResponse.json({
         ok: true,
         mode: "ocr",
-        role: (context as any).userRole || "unknown",
+        role:
+          context && typeof context.userRole === "string" ? context.userRole : "unknown",
         result: ocrText,
         timestamp: new Date().toISOString(),
       });
@@ -87,21 +96,23 @@ export async function POST(req: Request) {
     // ⚙️ Step 3.1 自动报价逻辑（从数据库取最新报价）
     let priceResult: string | null = null;
 
-    if ((context as any).productId) {
+    if (context?.productId) {
       const product = await prisma.product.findFirst({
         where: { id: Number(context.productId) },
         include: { quote: { orderBy: { createdAt: "desc" }, take: 1 } },
       });
 
-      const base = (product as any).quote?.[0]?.price || null;
+      const base = product?.quote?.[0]?.price || null;
       if (base) {
         const tax = R(base * 1.0033 + 30);
 
-        const net = R(product?.[0]?.price || 0.92) + 30;
+        const net = R(product?.price || 0.92) + 30;
 
-        const title = `${(context as any).material || ""}${(context as any).productName || ""}${
-          ((context as any).spec as any) ? `（${context.spec as any}）` : ""
-        }`;
+        const material = typeof context.material === "string" ? context.material : "";
+        const productName =
+          typeof context.productName === "string" ? context.productName : "";
+        const spec = typeof context.spec === "string" ? context.spec : "";
+        const title = `${material}${productName}${spec ? `（${spec}）` : ""}`;
 
         priceResult = loggedIn
           ? `当前${title}最新含税报价约为 ${tax} 元/吨，不含税报价约为 ${net} 元/吨。`
@@ -110,10 +121,11 @@ export async function POST(req: Request) {
     }
 
     // 🧩 智能立场语气识别
+    const userRole = typeof context?.userRole === "string" ? context.userRole : "";
     const rolePrompt =
-      (context as any).userRole === "seller"
+      userRole === "seller"
         ? "你是钢铁贸易商AI助手，站在商家立场，引导成交，语气自信简洁。"
-        : (context as any).userRole === "buyer"
+        : userRole === "buyer"
           ? "你是采购顾问AI，站在买家立场，分析市场行情，语气中立理性。"
           : "你是钢铁行业分析师，回答应专业简洁。";
 
@@ -122,11 +134,11 @@ export async function POST(req: Request) {
 ${rolePrompt}
 请结合以下上下文信息回答：
 ---
-产品名称：${(context as any).productName || "未知"}
-规格：${((context as any).spec as any) || "未提供"}
-材质：${(context as any).material || "未提供"}
-类别：${(context as any).category || "未提供"}
-页面来源：${(context as any).page || "未知"}
+产品名称：${typeof context?.productName === "string" ? context.productName : "未知"}
+规格：${typeof context?.spec === "string" ? context.spec : "未提供"}
+材质：${typeof context?.material === "string" ? context.material : "未提供"}
+类别：${typeof context?.category === "string" ? context.category : "未提供"}
+页面来源：${typeof context?.page === "string" ? context.page : "未知"}
 ---
 用户提问：${question}
 如果问题涉及价格，请使用系统提供的最新价格信息（如上）；
@@ -141,15 +153,15 @@ ${rolePrompt}
     return NextResponse.json({
       ok: true,
       mode: "chat",
-      role: (context as any).userRole || "unknown",
+      role: userRole || "unknown",
       loggedIn,
       result: aiText,
       basePriceUsed: priceResult ? true : false,
       timestamp: new Date().toISOString(),
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("❌ [AI Hub Error]:", error);
-    const errorMessage = error instanceof Error ? (error as Error).message : "服务器内部错误";
+    const errorMessage = error instanceof Error ? error.message : "服务器内部错误";
     return NextResponse.json({ ok: false, message: errorMessage }, { status: 500 });
   }
 }

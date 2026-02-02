@@ -30,7 +30,7 @@ const RULE_ORDER: Record<string, number> = {
 };
 
 /* 图标映射 */
-const ICON_MAP: Record<string, any> = {
+const ICON_MAP: Record<string, typeof Layers> = {
   thickness: Layers,
   width: Table2,
   material: Palette,
@@ -42,26 +42,27 @@ const ICON_MAP: Record<string, any> = {
 
 /* 分组规则 */
 function groupRules(rules: unknown[]) {
-  const groups: Record<string, unknown[]> = {};
-  rules.forEach((r: any) => {
-    const key = String(r.ruleType || "custom");
+  const groups: Record<string, Record<string, unknown>[]> = {};
+  rules.forEach((r) => {
+    const rule = r as Record<string, unknown>;
+    const key = String(rule.ruleType || "custom");
     if (!groups[key]) groups[key] = [];
-    groups[key].push(r);
+    groups[key].push(rule);
   });
   Object.keys(groups).forEach((key) => {
-    groups[key] = groups[key].sort((a: any, b: any) =>
+    groups[key] = groups[key].sort((a, b) =>
       String(a.condition || "").localeCompare(String(b.condition || ""))
     );
   });
   return groups;
 }
 
-function toStr(v: any) {
+function toStr(v: unknown) {
   return (v ?? "").toString().trim();
 }
 
 /** ✅ 右侧来源："" = 通用；其它=厂家名 */
-function normalizeSourceKey(v: any) {
+function normalizeSourceKey(v: unknown) {
   const s = toStr(v);
   return s;
 }
@@ -140,7 +141,7 @@ export default function PriceRuleManager() {
     setEditingRule(null);
   }, [sourceKey]);
 
-  function handleEdit(rule: any) {
+  function handleEdit(rule: Record<string, unknown>) {
     setEditingRule(rule);
     toast("已进入编辑模式", { icon: "✏️" });
   }
@@ -285,17 +286,20 @@ export default function PriceRuleManager() {
                     </div>
 
                     <div className="space-y-2">
-                      {groupedRules[group].map((r: any) => {
+                      {groupedRules[group].map((r) => {
                         const isCommon = !toStr(r.sourceName);
+                        const conditionText = toStr(r.condition);
+                        const adjustText = toStr(r.adjustValue);
+                        const ruleId = Number(r.id);
                         return (
                           <div
-                            key={r.id}
+                            key={ruleId || conditionText}
                             className="group border border-gray-200 rounded-lg p-2.5 bg-white hover:border-emerald-300 hover:shadow-sm transition-all flex justify-between items-center"
                           >
                             <div className="flex flex-col">
                               <div className="flex items-center gap-2">
                                 <span className="text-xs font-bold text-gray-800">
-                                  {r.condition}
+                                  {conditionText}
                                 </span>
                                 <span
                                   className={`text-[10px] px-1.5 py-0.5 rounded border ${
@@ -308,14 +312,14 @@ export default function PriceRuleManager() {
                                 </span>
                               </div>
 
-                              <span className="text-[10px] text-gray-500 mt-0.5">
-                                加价:{" "}
-                                <span className="text-emerald-600 font-medium">
-                                  {r.adjustValue}
-                                </span>{" "}
-                                元/吨
-                              </span>
-                            </div>
+                                <span className="text-[10px] text-gray-500 mt-0.5">
+                                  加价:{" "}
+                                  <span className="text-emerald-600 font-medium">
+                                    {adjustText}
+                                  </span>{" "}
+                                  元/吨
+                                </span>
+                              </div>
 
                             <div className="flex gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
                               <button
@@ -327,7 +331,7 @@ export default function PriceRuleManager() {
                               </button>
 
                               <button
-                                onClick={() => handleDelete(r.id)}
+                                onClick={() => handleDelete(ruleId)}
                                 className="p-1.5 rounded-md hover:bg-red-50 text-red-600 transition-colors"
                                 title="删除"
                               >

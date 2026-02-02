@@ -12,13 +12,13 @@ export async function GET() {
     await db.end();
 
     return NextResponse.json({ ok: true, logs: rows });
-  } catch (err: any) {
+  } catch (err) {
     console.error("❌ 获取上传记录失败:", err);
     return NextResponse.json(
       {
         ok: false,
         error:
-          err instanceof Error ? (err instanceof Error ? err.message : String(err)) : "查询失败",
+          err instanceof Error ? err.message : typeof err === "string" ? err : "查询失败",
       },
       { status: 500 }
     );

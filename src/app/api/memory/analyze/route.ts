@@ -76,7 +76,8 @@ ${summaries.map((f) => `文件: ${f.file}\n内容: ${f.content}`).join("\n\n")}`
       ],
     });
 
-    const aiSummary = (aiResponse.choices[0].message as any).content || "（AI 未返回结果）";
+    const rawSummary = aiResponse.choices?.[0]?.message?.content;
+    const aiSummary = typeof rawSummary === "string" ? rawSummary : "（AI 未返回结果）";
 
     // 6️⃣ 返回数据
     return NextResponse.json({
@@ -85,8 +86,11 @@ ${summaries.map((f) => `文件: ${f.file}\n内容: ${f.content}`).join("\n\n")}`
       files: summaries,
       aiSummary,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("❌ /api/memory/analyze 错误:", error);
-    return NextResponse.json({ success: false, error: (error as Error).message });
+    return NextResponse.json(
+      { success: false, error: error instanceof Error ? error.message : String(error) },
+      { status: 500 }
+    );
   }
 }

@@ -1,6 +1,7 @@
 // src/app/admin/projects/page.tsx
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -73,10 +74,12 @@ export default function AdminProjectsPage() {
                 </div>
 
                 {p.heroImageThumb || p.heroImage ? (
-                  <img
+                  <Image
                     src={p.heroImageThumb || p.heroImage}
                     className="w-28 h-16 object-cover rounded-xl border border-gray-200"
                     alt=""
+                    width={112}
+                    height={64}
                   />
                 ) : (
                   <div className="w-28 h-16 rounded-xl border border-dashed border-gray-200 bg-gray-50 flex items-center justify-center text-xs text-gray-400">

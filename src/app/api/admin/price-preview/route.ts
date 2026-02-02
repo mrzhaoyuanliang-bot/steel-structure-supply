@@ -9,7 +9,7 @@ import { computePriceByEngine, toNumberOrNull } from "@/lib/pricing/priceEngine"
  * ✅ Prisma 单例（避免 dev 下多实例造成连接暴涨）
  */
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
-const prisma = globalForPrisma.prisma || (new PrismaClient() as any);
+const prisma = globalForPrisma.prisma || new PrismaClient();
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
 
 export const runtime = "nodejs";
@@ -26,35 +26,55 @@ interface ProductPriceRuleRow {
   updatedAt: Date;
 }
 
-function pickTypeCode(row: any) {
-  return (
-    (row as any)?.productType ||
-    (row as any)?.profileType ||
-    (row as any)?.product_type ||
-    (row as any)?.profile_type ||
-    (row as any)?.categoryCode ||
-    (row as any)?.category_code ||
-    null
-  );
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
+function pickTypeCode(row: unknown) {
+  const record = asRecord(row);
+  if (!record) return null;
+  const value =
+    record.productType ||
+    record.profileType ||
+    record.product_type ||
+    record.profile_type ||
+    record.categoryCode ||
+    record.category_code ||
+    null;
+  return value != null ? String(value) : null;
 }
 
-function resolveProductTypeFromProduct(product: any) {
+function resolveProductTypeFromProduct(product: unknown) {
   const direct = pickTypeCode(product);
   if (direct) return String(direct);
 
-  const catalog =
-    PRODUCT_CATALOG.find((p) => p.label === (product as any)?.name) ||
-    PRODUCT_CATALOG.find((p) => (p.alias as any).includes((product as any)?.name)) ||
-    PRODUCT_CATALOG.find((p) => (p.alias as any).includes((product as any)?.category));
+  const productRecord = asRecord(product);
+  const name = typeof productRecord?.name === "string" ? productRecord.name : null;
+  const category = typeof productRecord?.category === "string" ? productRecord.category : null;
 
-  return (catalog as any).code || (null as any);
+  const catalog =
+    (name ? PRODUCT_CATALOG.find((p) => p.label === name) : undefined) ||
+    (name ? PRODUCT_CATALOG.find((p) => p.alias.includes(name)) : undefined) ||
+    (category ? PRODUCT_CATALOG.find((p) => p.alias.includes(category)) : undefined);
+
+  return catalog?.code || null;
 }
 
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
-    const { productId, thickness, width, material, usage, snapshotType, snapshotId, basePriceId } =
-      body || ({} as any);
+    const bodyRecord = asRecord(body) || {};
+    const {
+      productId,
+      thickness,
+      width,
+      material,
+      usage,
+      snapshotType,
+      snapshotId,
+      basePriceId,
+    } = bodyRecord;
 
     let product: unknown = null;
     let typeCode: string | null = null;
@@ -101,10 +121,10 @@ export async function POST(req: Request) {
 
     // ④ 规格（与 generate-matrix 一样：保持 thickness/width/material 参与规则）
     const spec = {
-      thickness: toNumberOrNull(thickness) || (thickness as any),
-      width: toNumberOrNull(width) || (width as any),
-      material: (material || (product as any)?.material || "").toString().trim() || null,
-      usage: (usage || "").toString().trim() || null,
+      thickness: toNumberOrNull(thickness) ?? thickness,
+      width: toNumberOrNull(width) ?? width,
+      material: String(material || asRecord(product)?.material || "").toString().trim() || null,
+      usage: String(usage || "").toString().trim() || null,
     };
 
     // ⑤ 规则
@@ -114,7 +134,7 @@ export async function POST(req: Request) {
 
     const rules: PriceRuleRow[] = rawRules.map((r) => ({
       ...r,
-      condition: r.condition || ("" as any),
+      condition: r.condition || "",
     }));
 
     // ✅ 统一引擎计算（与 generate-matrix 完全一致）
@@ -122,10 +142,10 @@ export async function POST(req: Request) {
       productType,
       spec,
       base: {
-        basePrice: (base as any).basePrice || (0 as any),
-        profitWithTax: (base as any).profitWithTax || (0 as any),
-        discountRate: (base as any).discountRate || (0.08 as any),
-        includeTax: (base as any).includeTax || (true as any),
+        basePrice: base.basePrice || 0,
+        profitWithTax: base.profitWithTax || 0,
+        discountRate: base.discountRate || 0.08,
+        includeTax: base.includeTax ?? true,
       },
       rules,
     });
@@ -148,7 +168,10 @@ export async function POST(req: Request) {
         hits: out.hits,
       },
     });
-  } catch (err: any) {
-    return NextResponse.json({ ok: false, message: (err as Error)?.message }, { status: 500 });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, message: err instanceof Error ? err.message : "服务器异常" },
+      { status: 500 }
+    );
   }
 }

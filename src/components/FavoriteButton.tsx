@@ -7,7 +7,7 @@ import { Heart } from "lucide-react";
 import { toggleFavorite } from "@/lib/api";
 
 export type FavoriteButtonProps = {
-  productId: any;
+  productId: number | string;
 
   // ✅ 必须传：后端统一快照行的真实 key（用于精准定位收藏）
   keyValue: string;
@@ -30,6 +30,13 @@ export type FavoriteButtonProps = {
 };
 
 export const PENDING_KEY = "pending_favorite";
+type FavoriteResponse = {
+  ok?: boolean;
+  favorited?: boolean;
+  needLogin?: boolean;
+  status?: number;
+  msg?: string;
+};
 
 export type PendingFavoritePayload = {
   productId: number;
@@ -83,7 +90,7 @@ async function fetchFavoriteExists(params: { key: string; productId: number }) {
 
   if (r.status === 401) return { ok: true, favorited: false, needLogin: true };
   const d = await r.json().catch(() => ({}));
-  return d as { ok: boolean; favorited?: boolean; needLogin?: boolean };
+  return d as FavoriteResponse;
 }
 
 function fireFavoriteChanged() {
@@ -160,13 +167,13 @@ export default function FavoriteButton(props: FavoriteButtonProps) {
       run().catch(() => {});
     };
 
-    window.addEventListener("gxt_favorite_changed", onChanged as any);
-    window.addEventListener("favorites:changed", onChanged as any);
+    window.addEventListener("gxt_favorite_changed", onChanged);
+    window.addEventListener("favorites:changed", onChanged);
 
     return () => {
       alive = false;
-      window.removeEventListener("gxt_favorite_changed", onChanged as any);
-      window.removeEventListener("favorites:changed", onChanged as any);
+      window.removeEventListener("gxt_favorite_changed", onChanged);
+      window.removeEventListener("favorites:changed", onChanged);
     };
   }, [pid, k, noAutoCheck, initial]);
 
@@ -195,7 +202,8 @@ export default function FavoriteButton(props: FavoriteButtonProps) {
         thickness,
       });
 
-      if ((res as any)?.status === 401 || (res as any)?.needLogin) {
+      const resData = res as FavoriteResponse;
+      if (resData?.status === 401 || resData?.needLogin) {
         // 回滚 + pending
         setIsFavorite((v) => !v);
 
@@ -216,12 +224,12 @@ export default function FavoriteButton(props: FavoriteButtonProps) {
         return;
       }
 
-      if ((res as any)?.ok) {
-        setIsFavorite(!!(res as any)?.favorited);
+      if (resData?.ok) {
+        setIsFavorite(!!resData?.favorited);
         fireFavoriteChanged();
       } else {
         setIsFavorite((v) => !v);
-        console.warn("收藏失败：", (res as any)?.msg);
+        console.warn("收藏失败：", resData?.msg);
       }
     } catch (e) {
       setIsFavorite((v) => !v);

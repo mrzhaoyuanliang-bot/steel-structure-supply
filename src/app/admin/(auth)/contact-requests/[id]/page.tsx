@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
 
@@ -48,7 +49,13 @@ export default function RequestDetail() {
         {item.imageUrl && (
           <div>
             <strong>图片：</strong>
-            <img src={item.imageUrl} alt="用户上传的图片" className="w-64 rounded border mt-2" />
+            <Image
+              src={item.imageUrl}
+              alt="用户上传的图片"
+              width={256}
+              height={256}
+              className="w-64 rounded border mt-2 h-auto"
+            />
           </div>
         )}
 

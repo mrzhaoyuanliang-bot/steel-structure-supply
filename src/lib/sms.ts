@@ -1,6 +1,4 @@
 // src/lib/sms.ts
-import axios from "axios";
-
 export async function sendSMS(phone: string, code: string) {
   console.log(`📱 模拟发送验证码: ${code} 到 ${phone}`);
 

@@ -4,7 +4,23 @@
 import { useEffect, useRef, useState } from "react";
 
 // 避免 TS 报错
-declare const AMap: unknown;
+type AMapEvent = { lnglat: { lng: number; lat: number } };
+type AMapMarker = {
+  setPosition: (pos: [number, number]) => void;
+  on: (event: string, handler: (e: AMapEvent) => void) => void;
+};
+type AMapMap = {
+  resize: () => void;
+  destroy: () => void;
+  on: (event: string, handler: (e: AMapEvent) => void) => void;
+  add: (marker: AMapMarker) => void;
+  setCenter: (pos: [number, number]) => void;
+  setZoom: (zoom: number) => void;
+};
+declare const AMap: {
+  Map: new (el: HTMLDivElement, options: Record<string, unknown>) => AMapMap;
+  Marker: new (options: Record<string, unknown>) => AMapMarker;
+};
 
 type MapPickerProps = {
   visible: boolean;
@@ -16,8 +32,8 @@ type MapPickerProps = {
 export default function MapPicker({ visible, onClose, onSelect, onAddressChange }: MapPickerProps) {
   // --- Refs ---
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<any | null>(null);
-  const markerRef = useRef<any | null>(null);
+  const mapRef = useRef<AMapMap | null>(null);
+  const markerRef = useRef<AMapMarker | null>(null);
 
   // 关键：使用 Ref 存储回调函数，打破 useEffect 的依赖链，防止地图重置
   const onSelectRef = useRef(onSelect);
@@ -27,7 +43,16 @@ export default function MapPicker({ visible, onClose, onSelect, onAddressChange 
   const [loaded, setLoaded] = useState(false); // JS SDK 是否加载完成
   const [keyword, setKeyword] = useState("");
   const [searching, setSearching] = useState(false);
-  const [results, setResults] = useState<unknown[]>([]);
+  const [results, setResults] = useState<
+    {
+      location?: string;
+      name?: string;
+      pname?: string;
+      cityname?: string;
+      adname?: string;
+      address?: string;
+    }[]
+  >([]);
 
   // --- Keys (安全修改：仅从环境变量读取) ---
   const JS_KEY = process.env.NEXT_PUBLIC_AMAP_KEY;
@@ -56,7 +81,8 @@ export default function MapPicker({ visible, onClose, onSelect, onAddressChange 
     if (!JS_KEY) return; // 如果没有 Key，不执行加载
 
     // 如果已经加载过，直接标记
-    if ((window as any)._amap_loaded) {
+    const win = window as Window & { _amap_loaded?: boolean };
+    if (win._amap_loaded) {
       setLoaded(true);
       return;
     }
@@ -65,7 +91,7 @@ export default function MapPicker({ visible, onClose, onSelect, onAddressChange 
     script.src = `https://webapi.amap.com/maps?v=2.0&key=${JS_KEY}`;
     script.async = true;
     script.onload = () => {
-      (window as any)._amap_loaded = true;
+      (window as Window & { _amap_loaded?: boolean })._amap_loaded = true;
       setLoaded(true);
     };
     script.onerror = () => {
@@ -89,7 +115,7 @@ export default function MapPicker({ visible, onClose, onSelect, onAddressChange 
 
     try {
       // 创建地图实例
-      const map = new (AMap as any).Map(mapContainerRef.current, {
+      const map = new AMap.Map(mapContainerRef.current, {
         zoom: 11,
         center: [117.3, 38.93], // 初始中心
         viewMode: "2D",
@@ -98,8 +124,8 @@ export default function MapPicker({ visible, onClose, onSelect, onAddressChange 
       mapRef.current = map;
 
       // 绑定点击地图事件
-      map.on("click", (e: any) => {
-        const { lng, lat } = (e as any).lnglat;
+      map.on("click", (e) => {
+        const { lng, lat } = e.lnglat;
         updatePosition(lng, lat, false); // false = 点击地图，不属于拖拽
       });
     } catch (e) {
@@ -131,15 +157,15 @@ export default function MapPicker({ visible, onClose, onSelect, onAddressChange 
     if (markerRef.current) {
       markerRef.current.setPosition([lng, lat]);
     } else {
-      const mk = new (AMap as any).Marker({
+      const mk = new AMap.Marker({
         position: [lng, lat],
         draggable: true,
         cursor: "move",
       });
 
       // 绑定拖拽结束事件
-      mk.on("dragend", (evt: any) => {
-        const { lng: dlng, lat: dlat } = (evt as any).lnglat;
+      mk.on("dragend", (evt) => {
+        const { lng: dlng, lat: dlat } = evt.lnglat;
         // 递归调用自己，传入 true 表示是拖拽行为
         updatePosition(dlng, dlat, true);
       });
@@ -211,9 +237,16 @@ export default function MapPicker({ visible, onClose, onSelect, onAddressChange 
   };
 
   // 点击搜索结果
-  const handleResultClick = (item: any) => {
-    if (!(item as any).location) return;
-    const [lngStr, latStr] = (item as any).location.split(",");
+  const handleResultClick = (item: {
+    location?: string;
+    name?: string;
+    pname?: string;
+    cityname?: string;
+    adname?: string;
+    address?: string;
+  }) => {
+    if (!item.location) return;
+    const [lngStr, latStr] = item.location.split(",");
     const lng = parseFloat(lngStr);
     const lat = parseFloat(latStr);
 
@@ -270,12 +303,12 @@ export default function MapPicker({ visible, onClose, onSelect, onAddressChange 
                   onClick={() => handleResultClick(item)}
                   className="cursor-pointer border-b px-4 py-3 last:border-0 hover:bg-blue-50 transition-colors"
                 >
-                  <div className="font-medium text-gray-900 text-sm">{(item as any).name}</div>
+                  <div className="font-medium text-gray-900 text-sm">{item.name}</div>
                   <div className="mt-1 truncate text-xs text-gray-500">
-                    {(item as any).pname}
-                    {(item as any).cityname}
-                    {(item as any).adname}
-                    {(item as any).address}
+                    {item.pname}
+                    {item.cityname}
+                    {item.adname}
+                    {item.address}
                   </div>
                 </div>
               ))}

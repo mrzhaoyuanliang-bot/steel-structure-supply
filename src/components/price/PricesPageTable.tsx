@@ -27,11 +27,20 @@ interface MatrixRow {
   is_favorite?: number | boolean | null;
 }
 
-function pickThickness(row: any) {
-  return row?.thickness !== null && row?.thickness !== undefined ? String(row.thickness) : "";
+type RowRecord = Record<string, unknown>;
+
+function toRecord(value: unknown): RowRecord | null {
+  return value && typeof value === "object" ? (value as RowRecord) : null;
 }
 
-function fmtPricePlain(v: any) {
+function pickThickness(row: unknown) {
+  const record = toRecord(row);
+  return record?.thickness !== null && record?.thickness !== undefined
+    ? String(record.thickness)
+    : "";
+}
+
+function fmtPricePlain(v: unknown) {
   const n = Number(v);
   if (!Number.isFinite(n) || n <= 0) return "-";
   return `${n.toLocaleString()}`;
@@ -68,8 +77,9 @@ async function fetchMatrix(params: {
 }
 
 /** 兼容不同字段名：matrix 行 productId */
-function getRowProductId(row: any) {
-  const v = row?.productId ?? row?.product_id ?? row?.productID ?? row?.productid ?? 0;
+function getRowProductId(row: unknown) {
+  const record = toRecord(row) || {};
+  const v = record.productId ?? record.product_id ?? record.productID ?? record.productid ?? 0;
   const n = Number(v);
   if (Number.isFinite(n) && n > 0) return n;
 
@@ -178,7 +188,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
   const [selectedCode, setSelectedCode] = useState(() => BASE_PRODUCTS[0]?.code || "strip_hot");
 
   const [loading, setLoading] = useState(false);
-  const [rows, setRows] = useState<unknown[]>([]);
+  const [rows, setRows] = useState<RowRecord[]>([]);
   const [total, setTotal] = useState(0);
 
   // ✅ 前端只保留一个"升序/降序"按钮（对当前页结果做反转）
@@ -222,8 +232,9 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
         setIsLogin(false);
         return;
       }
-      const data = (await res.json().catch(() => ({}))) as any;
-      setIsLogin(!!data?.loggedIn);
+      const data = (await res.json().catch(() => ({}))) as unknown;
+      const record = toRecord(data);
+      setIsLogin(!!record?.loggedIn);
     } catch {
       setIsLogin(false);
     }
@@ -260,14 +271,14 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
         pageSize,
       });
         if (!alive) return;
-        let nextRows = d.rows || [];
+        let nextRows = (d.rows || []) as RowRecord[];
         if (isLogin === true) {
           const favSet = await apiCheckFavoriteBatch(
-            nextRows.map((r) => String((r as any)?.key || "").trim()).filter(Boolean)
+            nextRows.map((r) => String(r?.key || "").trim()).filter(Boolean)
           );
           if (favSet) {
             nextRows = nextRows.map((r) => {
-              const k = String((r as any)?.key || "").trim();
+              const k = String(r?.key || "").trim();
               if (!k) return r;
               return { ...r, is_favorite: !!favSet[k] };
             });
@@ -306,30 +317,31 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
     return asc ? arr : arr.reverse();
   }, [rows, asc]);
 
-  const goDetail = (row: any) => {
-    const slug = (row as any)?.productSlug ? String((row as any).productSlug) : "";
+  const goDetail = (row: unknown) => {
+    const record = toRecord(row) || {};
+    const slug = record.productSlug ? String(record.productSlug) : "";
     const id = getRowProductId(row);
     const path = slug ? `/products/${slug}` : id ? `/products/p-${id}` : "";
     if (path) router.push(path);
   };
 
   const toggleFav = useCallback(
-    async (row: any) => {
+    async (row: RowRecord) => {
       if (isLogin !== true) {
         goLogin();
         return;
       }
 
-      const rowKey = String((row as any)?.key || "").trim();
+      const rowKey = String(row?.key || "").trim();
       const productId = getRowProductId(row);
       if (!rowKey || !productId) return;
 
-      const cur = !!(row as any).is_favorite;
+      const cur = !!row.is_favorite;
 
       setRows((prev) =>
         prev.map((r) =>
-          String((r as any)?.key || "") === rowKey
-            ? { ...(r as any), is_favorite: !cur }
+          String(r?.key || "") === rowKey
+            ? { ...r, is_favorite: !cur }
             : r
         )
       );
@@ -338,13 +350,13 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
         productId,
         key: rowKey,
         on: !cur,
-        warehouseName: (row as any)?.warehouseName || (row as any)?.factory || null,
+        warehouseName: row?.warehouseName || row?.factory || null,
       });
       if (!res.ok) {
         setRows((prev) =>
           prev.map((r) =>
-            String((r as any)?.key || "") === rowKey
-              ? { ...(r as any), is_favorite: cur }
+            String(r?.key || "") === rowKey
+              ? { ...r, is_favorite: cur }
               : r
           )
         );
@@ -443,17 +455,18 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                 <div className="md:hidden p-3 space-y-3">
                   {visibleRows.length > 0 ? (
                     visibleRows.map((row, i) => {
+                      const record = toRecord(row) || {};
                       const thickness = pickThickness(row);
-                      const spec = String((row as any)?.spec ?? "");
-                      const fav = !!(row as any)?.is_favorite;
-                      const tax = (row as any)?.priceTax ?? null;
-                      const net = (row as any)?.priceNet ?? null;
-                      const wh = String((row as any)?.warehouseName || "-");
-                      const mat = String((row as any)?.material || "-");
+                      const spec = String(record.spec ?? "");
+                      const fav = !!record.is_favorite;
+                      const tax = (record.priceTax as number | null | undefined) ?? null;
+                      const net = (record.priceNet as number | null | undefined) ?? null;
+                      const wh = String(record.warehouseName || "-");
+                      const mat = String(record.material || "-");
 
                       return (
                         <div
-                          key={`${(row as any)?.key || (row as any)?.spec || "row"}-${i}`}
+                          key={`${record.key || record.spec || "row"}-${i}`}
                           className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm active:scale-[0.99] transition"
                           onClick={() => goDetail(row)}
                         >
@@ -556,20 +569,20 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                     <tbody className="divide-y divide-gray-100">
                       {visibleRows.length > 0 ? (
                         visibleRows.map((row, i) => {
+                          const record = toRecord(row) || {};
                           const thickness = pickThickness(row);
-                          const spec = String((row as any)?.spec ?? "");
-                          const rowKey = String((row as any)?.key || "").trim();
-                          const fav = !!(row as any)?.is_favorite;
+                          const spec = String(record.spec ?? "");
+                          const fav = !!record.is_favorite;
 
                           return (
                             <tr
-                              key={`${(row as any)?.key || (row as any)?.spec || "row"}-${i}`}
+                              key={`${record.key || record.spec || "row"}-${i}`}
                               className="hover:bg-yellow-50/60 transition cursor-pointer"
                               onClick={() => goDetail(row)}
                             >
                               <td className="px-6 py-5">
                                 <div className="font-semibold text-gray-900">
-                                  {(row as any)?.warehouseName || "-"}
+                                  {record.warehouseName || "-"}
                                 </div>
                               </td>
 
@@ -587,13 +600,13 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
                               <td className="px-6 py-5 text-center">
                                 <span className="text-sm text-gray-600 font-semibold">
-                                  {(row as any)?.material || "-"}
+                                  {record.material || "-"}
                                 </span>
                               </td>
 
                               <td className="px-6 py-5 text-right">
                                 <span className="text-base font-extrabold text-red-600">
-                                  {fmtPricePlain((row as any)?.priceTax)}
+                                  {fmtPricePlain(record.priceTax)}
                                   <span className="ml-1 text-xs font-semibold text-gray-500">
                                     元/吨
                                   </span>
@@ -603,7 +616,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                               <td className="px-6 py-5 text-right">
                                 {isLogin ? (
                                   <span className="text-base font-extrabold text-gray-900">
-                                    {fmtPricePlain((row as any)?.priceNet)}
+                                    {fmtPricePlain(record.priceNet)}
                                     <span className="ml-1 text-xs font-semibold text-gray-500">
                                       元/吨
                                     </span>

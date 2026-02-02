@@ -6,7 +6,37 @@ import { createPortal } from "react-dom";
 import { LocateFixed, MapPin, MousePointerClick, Route, X } from "lucide-react";
 import { calculateDistance } from "@/lib/logistics";
 
-declare const AMap: unknown;
+type AMapEvent = { lnglat?: { lng?: number; lat?: number } };
+type AMapMap = {
+  resize: () => void;
+  destroy: () => void;
+  on: (event: string, handler: (e: AMapEvent) => void) => void;
+  setCenter: (pos: [number, number]) => void;
+  setZoom: (zoom: number) => void;
+  setFitView: (overlays: unknown[], immediate?: boolean, padding?: [number, number, number, number]) => void;
+};
+type AMapMarker = {
+  setPosition: (pos: [number, number]) => void;
+};
+type AMapPolyline = {
+  setPath: (path: [number, number][]) => void;
+};
+type AMapGeolocation = {
+  getCurrentPosition: (
+    cb: (status: string, result: { position?: { lat?: number; lng?: number }; message?: string }) => void
+  ) => void;
+};
+type AMapCitySearch = {
+  getLocalCity: (cb: (status: string, result: { rectangle?: string; message?: string }) => void) => void;
+};
+declare const AMap: {
+  Map: new (el: HTMLDivElement, options: Record<string, unknown>) => AMapMap;
+  Marker: new (options: Record<string, unknown>) => AMapMarker;
+  Polyline: new (options: Record<string, unknown>) => AMapPolyline;
+  Geolocation: new (options: Record<string, unknown>) => AMapGeolocation;
+  CitySearch: new () => AMapCitySearch;
+  plugin: (name: string, cb: () => void) => void;
+};
 
 type Props = {
   warehouseName?: string | null;
@@ -17,7 +47,7 @@ type Props = {
   title?: string;
 };
 
-function n(v: any) {
+function n(v: unknown) {
   const x = Number(v);
   return Number.isFinite(x) ? x : null;
 }
@@ -48,10 +78,10 @@ export default function WarehouseMapButton(props: Props) {
   const locateTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const locateResolvedRef = useRef(false);
 
-  const mapRef = useRef<any | null>(null);
-  const whMarkerRef = useRef<any | null>(null);
-  const uMarkerRef = useRef<any | null>(null);
-  const polylineRef = useRef<any | null>(null);
+  const mapRef = useRef<AMapMap | null>(null);
+  const whMarkerRef = useRef<AMapMarker | null>(null);
+  const uMarkerRef = useRef<AMapMarker | null>(null);
+  const polylineRef = useRef<AMapPolyline | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
 
   const JS_KEY = process.env.NEXT_PUBLIC_AMAP_KEY;
@@ -82,7 +112,8 @@ export default function WarehouseMapButton(props: Props) {
   // 1) SDK 加载
   useEffect(() => {
     if (typeof window === "undefined" || !open || !JS_KEY) return;
-    if ((window as any)._amap_loaded) {
+    const win = window as Window & { _amap_loaded?: boolean };
+    if (win._amap_loaded) {
       setLoaded(true);
       return;
     }
@@ -90,7 +121,7 @@ export default function WarehouseMapButton(props: Props) {
     script.src = `https://webapi.amap.com/maps?v=2.0&key=${JS_KEY}`;
     script.async = true;
     script.onload = () => {
-      (window as any)._amap_loaded = true;
+      (window as Window & { _amap_loaded?: boolean })._amap_loaded = true;
       setLoaded(true);
     };
     document.body.appendChild(script);
@@ -106,7 +137,7 @@ export default function WarehouseMapButton(props: Props) {
       return;
     }
 
-    const map = new (AMap as any).Map(mapContainerRef.current, {
+    const map = new AMap.Map(mapContainerRef.current, {
       zoom: 12,
       center: [whLng, whLat],
       viewMode: "2D",
@@ -114,7 +145,7 @@ export default function WarehouseMapButton(props: Props) {
     mapRef.current = map;
 
     // 仓库 marker
-    whMarkerRef.current = new (AMap as any).Marker({
+    whMarkerRef.current = new AMap.Marker({
       position: [whLng, whLat],
       map,
       anchor: "bottom-center",
@@ -128,7 +159,7 @@ export default function WarehouseMapButton(props: Props) {
       `,
     });
 
-    map.on("click", (e: any) => {
+    map.on("click", (e) => {
       if (locateTimeoutRef.current) {
         clearTimeout(locateTimeoutRef.current);
         locateTimeoutRef.current = null;
@@ -136,8 +167,8 @@ export default function WarehouseMapButton(props: Props) {
       locateResolvedRef.current = true;
       setLocating(false);
       setLocErr("已手动选择位置");
-      const lat = n((e as any)?.lnglat?.lat);
-      const lng = n((e as any)?.lnglat?.lng);
+      const lat = n(e.lnglat?.lat);
+      const lng = n(e.lnglat?.lng);
       if (lat != null && lng != null) {
         setULat(lat);
         setULng(lng);
@@ -181,13 +212,13 @@ export default function WarehouseMapButton(props: Props) {
 
     if (open && loaded && typeof AMap !== "undefined") {
       try {
-        (AMap as any).plugin("AMap.Geolocation", () => {
-          const geo = new (AMap as any).Geolocation({
+        AMap.plugin("AMap.Geolocation", () => {
+          const geo = new AMap.Geolocation({
             enableHighAccuracy: true,
             timeout: 8000,
             maximumAge: 120000,
           });
-          geo.getCurrentPosition((status: string, result: any) => {
+          geo.getCurrentPosition((status, result) => {
             if (locateResolvedRef.current) return;
             if (status === "complete") {
               const lat = n(result?.position?.lat);
@@ -255,7 +286,11 @@ export default function WarehouseMapButton(props: Props) {
             }
             setAmapLocatePending(true);
             setLocating(false);
-            setLocErr(err?.message || "定位失败/未授权");
+            const message =
+              err && typeof err === "object" && "message" in err
+                ? String((err as { message?: unknown }).message)
+                : "定位失败/未授权";
+            setLocErr(message);
           },
           { enableHighAccuracy: false, timeout: 6000, maximumAge: 300_000 }
         );
@@ -276,7 +311,7 @@ export default function WarehouseMapButton(props: Props) {
     if (uMarkerRef.current) {
       uMarkerRef.current.setPosition([uLng, uLat]);
     } else {
-      uMarkerRef.current = new (AMap as any).Marker({
+      uMarkerRef.current = new AMap.Marker({
         position: [uLng, uLat],
         map,
         anchor: "top-center",
@@ -298,7 +333,7 @@ export default function WarehouseMapButton(props: Props) {
         [whLng, whLat],
       ]);
     } else {
-      polylineRef.current = new (AMap as any).Polyline({
+      polylineRef.current = new AMap.Polyline({
         path: [
           [uLng, uLat],
           [whLng, whLat],
@@ -345,13 +380,13 @@ export default function WarehouseMapButton(props: Props) {
     setLocating(true);
 
     try {
-      (AMap as any).plugin("AMap.Geolocation", () => {
-        const geo = new (AMap as any).Geolocation({
+      AMap.plugin("AMap.Geolocation", () => {
+        const geo = new AMap.Geolocation({
           enableHighAccuracy: true,
           timeout: 8000,
           maximumAge: 120000,
         });
-        geo.getCurrentPosition((status: string, result: any) => {
+        geo.getCurrentPosition((status, result) => {
           if (status === "complete") {
             const lat = n(result?.position?.lat);
             const lng = n(result?.position?.lng);
@@ -367,9 +402,9 @@ export default function WarehouseMapButton(props: Props) {
           }
 
           try {
-            (AMap as any).plugin("AMap.CitySearch", () => {
-              const citySearch = new (AMap as any).CitySearch();
-              citySearch.getLocalCity((s: string, r: any) => {
+            AMap.plugin("AMap.CitySearch", () => {
+              const citySearch = new AMap.CitySearch();
+              citySearch.getLocalCity((s, r) => {
                 setLocating(false);
                 if (s === "complete" && r && r.rectangle) {
                   const rect = String(r.rectangle || "");
@@ -407,9 +442,9 @@ export default function WarehouseMapButton(props: Props) {
     if (isValidCoord(uLat, uLng)) return;
 
     try {
-      (AMap as any).plugin("AMap.CitySearch", () => {
-        const citySearch = new (AMap as any).CitySearch();
-        citySearch.getLocalCity((s: string, r: any) => {
+      AMap.plugin("AMap.CitySearch", () => {
+        const citySearch = new AMap.CitySearch();
+        citySearch.getLocalCity((s, r) => {
           if (s === "complete" && r && r.rectangle) {
             const rect = String(r.rectangle || "");
             const parts = rect.split(";");

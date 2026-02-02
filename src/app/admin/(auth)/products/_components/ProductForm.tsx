@@ -1,11 +1,28 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
+
+type ProductFormInitial = {
+  id?: number;
+  product_type?: string | null;
+  product_name?: string | null;
+  specification?: string | null;
+  thickness?: string | null;
+  factory?: string | null;
+  material?: string | null;
+  standard?: string | null;
+  origin?: string | null;
+  features?: string | null;
+  description?: string | null;
+  main_image?: string | null;
+  gallery?: string[] | null;
+};
 
 interface ProductFormProps {
   onClose: () => void;
   onOk: () => void;
-  initial?: any;
+  initial?: ProductFormInitial;
 }
 
 export default function ProductForm({ onClose, onOk, initial }: ProductFormProps) {
@@ -194,10 +211,11 @@ export default function ProductForm({ onClose, onOk, initial }: ProductFormProps
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">主图上传</label>
             {form.main_image && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <Image
                 src={form.main_image}
                 alt="主图"
+                width={128}
+                height={128}
                 className="w-32 h-32 object-cover rounded mb-2 border"
               />
             )}
@@ -217,8 +235,14 @@ export default function ProductForm({ onClose, onOk, initial }: ProductFormProps
             <label className="block text-sm font-medium text-gray-700 mb-2">附图（可多张）</label>
             <div className="flex flex-wrap gap-2 mb-2">
               {form.gallery?.map((img: string, idx: number) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={idx} src={img} className="w-20 h-20 object-cover rounded border" alt="" />
+                <Image
+                  key={idx}
+                  src={img}
+                  className="w-20 h-20 object-cover rounded border"
+                  alt=""
+                  width={80}
+                  height={80}
+                />
               ))}
             </div>
             <input

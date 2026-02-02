@@ -28,7 +28,7 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json({ ok: true, data, total });
-  } catch (err: any) {
+  } catch (err) {
     console.error("后台获取咨询列表错误：", err);
     return NextResponse.json({ ok: false, msg: "服务器错误" }, { status: 500 });
   }

@@ -7,13 +7,13 @@ export const revalidate = 600; // 10min（route-level 兜底）
 
 type KRow = { date: string; close: number };
 
-function toNumber(x: any): number {
+function toNumber(x: unknown): number {
   const n = Number(x);
   return Number.isFinite(n) ? n : NaN;
 }
 
 /** 归一化日期：尽量输出 YYYY-MM-DD */
-function normalizeDate(raw: any): string {
+function normalizeDate(raw: unknown): string {
   const s = String(raw || "").trim();
   if (!s) return "";
   // 常见：2025-12-22 或 2025-12-22 00:00:00
@@ -46,7 +46,7 @@ async function fetchSinaDailyK(symbol: string): Promise<KRow[]> {
 
   // ✅ 先读 text，再 try parse（防止上游返回 HTML/风控页导致 json() 直接 throw）
   const text = await res.text();
-  let data: any = null;
+  let data: unknown = null;
   try {
     data = JSON.parse(text);
   } catch {
@@ -127,9 +127,9 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json({ ok: true, points }, { status: 200 });
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { ok: false, reason: String((e as any).message || e), points: [] },
+      { ok: false, reason: e instanceof Error ? e.message : String(e), points: [] },
       { status: 200 }
     );
   }

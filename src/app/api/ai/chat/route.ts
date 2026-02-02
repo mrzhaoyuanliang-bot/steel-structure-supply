@@ -32,22 +32,22 @@ export async function POST(req: Request) {
       temperature: 0.3,
     });
 
-    const reply = (completion.choices?.[0]?.message as any)?.content || ("" as any);
+    const reply = completion.choices?.[0]?.message?.content ?? "";
 
     return NextResponse.json({
       success: true,
       reply,
       usage: completion.usage, // 可选：看看 tokens
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("AI 调用失败:", err);
     const error = err as { response?: { data?: unknown }; message?: string };
     return NextResponse.json(
       {
         success: false,
         message: "AI 调用失败",
-        error: String((error as any).message || err),
-      } as any,
+        error: String(error.message || err),
+      },
       { status: 500 }
     );
   }

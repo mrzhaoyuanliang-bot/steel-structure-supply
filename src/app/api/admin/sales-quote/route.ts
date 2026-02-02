@@ -15,10 +15,10 @@ export async function POST(req: Request) {
       productType: body.productType || null,
     });
     return NextResponse.json({ ok: true, data: result });
-  } catch (error: any) {
+  } catch (error) {
     console.error("sales-quote error:", error);
     return NextResponse.json(
-      { ok: false, error: (error as Error).message || "服务器错误" },
+      { ok: false, error: error instanceof Error ? error.message : "服务器错误" },
       { status: 500 }
     );
   }

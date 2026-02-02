@@ -14,7 +14,7 @@ export function steelRound(num: number): number {
 
 export const SURCHARGE_RATE = 1.0033;
 
-export function toNumberOrNull(v: any) {
+export function toNumberOrNull(v: unknown) {
   if (v === null || v === undefined) return null;
   const s = String(v).trim();
   if (!s) return null;
@@ -22,7 +22,7 @@ export function toNumberOrNull(v: any) {
   return Number.isFinite(n) ? n : null;
 }
 
-export function cleanStrOrNull(v: any): string | null {
+export function cleanStrOrNull(v: unknown): string | null {
   if (v === null || v === undefined) return null;
   const s = String(v).trim();
   if (!s) return null;

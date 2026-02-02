@@ -21,10 +21,23 @@ function toNum(v: unknown, fallback: number | null = null) {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
 }
-function normStr(v: any) {
+type LooseRecord = Record<string, unknown>;
+
+type MatrixRow = LooseRecord & {
+  key?: string | null;
+  priceTax?: number | null;
+  priceNet?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+};
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
+function normStr(v: unknown) {
   return v === null || v === undefined ? "" : String(v).trim();
 }
-function normSpecSep(s: any) {
+function normSpecSep(s: unknown) {
   return String(s || "")
     .trim()
     .replace(/[×xX]/g, "*")
@@ -164,20 +177,21 @@ function parseQ(qRaw: string, strategy: string) {
   return { spec: normSpecSep(a), thickness: normStr(b), material: normStr(c) };
 }
 
-function shapeRow(code: string, r: any, productId: number | null, productSlug: string | null) {
+function shapeRow(code: string, r: unknown, productId: number | null, productSlug: string | null) {
+  const rr = asRecord(r) || {};
   const warehouseName =
-    (r as any).warehouseName ||
-    (r as any).warehouse ||
-    (r as any).source ||
-    (r as any).factory ||
-    (r as any).warehouse_name ||
+    rr.warehouseName ||
+    rr.warehouse ||
+    rr.source ||
+    rr.factory ||
+    rr.warehouse_name ||
     null;
 
-  const thickness = normStr((r as any).thickness || "");
-  const material = normStr((r as any).material || (r as any).mat || "");
+  const thickness = normStr(rr.thickness || "");
+  const material = normStr(rr.material || rr.mat || "");
 
   // ✅ 展示型号必须以 unifiedSnapshot 输出的 r.spec 为准
-  const specFromUnified = normStr((r as any).spec);
+  const specFromUnified = normStr(rr.spec);
   const specNorm = normSpecSep(specFromUnified);
 
   // ✅ 搜索兼容（重点修复 C/Z）
@@ -190,15 +204,11 @@ function shapeRow(code: string, r: any, productId: number | null, productSlug: s
   // ✅ 展示用：剥掉末尾厚度
   const specFinal = thickness ? stripThicknessFromModel(specNorm, thickness) : specNorm;
 
-  const latitude = toNum(
-    (r as any).latitude || (r as any).warehouseLat || (r as any).warehouse_lat
-  );
-  const longitude = toNum(
-    (r as any).longitude || (r as any).warehouseLng || (r as any).warehouse_lng
-  );
+  const latitude = toNum(rr.latitude || rr.warehouseLat || rr.warehouse_lat);
+  const longitude = toNum(rr.longitude || rr.warehouseLng || rr.warehouse_lng);
 
   return {
-    key: normStr((r as any).key || (r as any).k) || null,
+    key: normStr(rr.key || rr.k) || null,
     productId: productId ?? null,
     productSlug: productSlug ?? null,
     warehouseName,
@@ -209,17 +219,13 @@ function shapeRow(code: string, r: any, productId: number | null, productSlug: s
     thickness: thickness || null,
     material: material || null,
 
-    priceTax: toNum(
-      (r as any).priceTax || (r as any).taxPrice || (r as any).tax_price || (r as any).price_tax
-    ),
-    priceNet: toNum(
-      (r as any).priceNet || (r as any).netPrice || (r as any).net_price || (r as any).price_net
-    ),
+    priceTax: toNum(rr.priceTax || rr.taxPrice || rr.tax_price || rr.price_tax),
+    priceNet: toNum(rr.priceNet || rr.netPrice || rr.net_price || rr.price_net),
     updatedAt:
-      (r as any).updatedAt ||
-      (r as any).updateTime ||
-      (r as any).update_time ||
-      (r as any).time ||
+      rr.updatedAt ||
+      rr.updateTime ||
+      rr.update_time ||
+      rr.time ||
       null,
 
     latitude,
@@ -227,38 +233,38 @@ function shapeRow(code: string, r: any, productId: number | null, productSlug: s
     warehouseLat: latitude,
     warehouseLng: longitude,
 
-    sourceTable: (r as any).sourceTable || null,
+    sourceTable: rr.sourceTable || null,
     code,
   };
 }
 
 /** ✅ 推荐：有定位则按“含税 + 估算运费(元/吨)”排序；无定位则按含税最低兜底 */
-function pickRecommendedRow(rows: unknown[], userPos: { lat: number; lng: number } | null) {
+function pickRecommendedRow(rows: MatrixRow[], userPos: { lat: number; lng: number } | null) {
   const valid = (rows || []).filter(
-    (r: any) => typeof (r as any).priceTax === "number" && r.priceTax > 0
+    (r) => typeof r.priceTax === "number" && (r.priceTax as number) > 0
   );
   if (!valid.length) return { recommendedRow: null as unknown, recommendedKey: null as unknown };
 
   // 无定位：兜底按含税最低
   if (!userPos) {
     const sorted = [...valid].sort(
-      (a: any, b: any) => (a.priceTax as number) - (b.priceTax as number)
+      (a, b) => (a.priceTax as number) - (b.priceTax as number)
     );
     const best = sorted[0] || null;
-    return { recommendedRow: best, recommendedKey: (best as any)?.key || null };
+    return { recommendedRow: best, recommendedKey: best?.key || null };
   }
 
   // 有定位：算“到厂估算”（用于后台推荐，不建议前台直出）
-  const scored = valid.map((r: any) => {
-    const lat = toNum((r as any).latitude, null);
-    const lng = toNum((r as any).longitude, null);
+  const scored = valid.map((r) => {
+    const lat = toNum(r.latitude, null);
+    const lng = toNum(r.longitude, null);
 
     // 没坐标：只能按含税价
     if (lat === null || lng === null) {
       return {
         r,
-        distanceKm: null as unknown,
-        freightPerTon: null as unknown,
+        distanceKm: null as number | null,
+        freightPerTon: null as number | null,
         deliveredEstimate: r.priceTax as number,
         hasGeo: false,
       };
@@ -282,15 +288,15 @@ function pickRecommendedRow(rows: unknown[], userPos: { lat: number; lng: number
 
   // 给推荐行挂“距离/运费指数/到厂估算”（前端可选用，但建议只展示指数/距离）
   const s0 = scored[0];
-  if ((s0 as any).hasGeo && Number.isFinite((s0 as any).distanceKm)) {
-    const idx = getFreightIndex((s0 as any).distanceKm);
-    best.distanceKm = (s0 as any).distanceKm;
+  if (s0.hasGeo && Number.isFinite(s0.distanceKm || 0)) {
+    const idx = getFreightIndex(s0.distanceKm as number);
+    best.distanceKm = s0.distanceKm;
     best.freightIndex = idx; // {level,label,hint}
-    best.freightPerTonEstimate = (s0 as any).freightPerTon;
-    best.deliveredEstimate = (s0 as any).deliveredEstimate;
+    best.freightPerTonEstimate = s0.freightPerTon;
+    best.deliveredEstimate = s0.deliveredEstimate;
   }
 
-  return { recommendedRow: best, recommendedKey: (best as any)?.key || null };
+  return { recommendedRow: best, recommendedKey: best?.key || null };
 }
 
 export async function GET(req: NextRequest) {
@@ -298,7 +304,7 @@ export async function GET(req: NextRequest) {
     let canSeeNet = false;
     try {
       const u = await getUserFromRequest();
-      canSeeNet = !!(u as any)?.id;
+      canSeeNet = !!u?.id;
     } catch {
       try {
         const cookieStore = await cookies();
@@ -325,7 +331,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "缺少参数 code" }, { status: 400 });
     }
 
-  const product = await prisma.product.findFirst({
+    const product = await prisma.product.findFirst({
       where: { productType: code },
       orderBy: { createdAt: "desc" },
       select: { id: true, slug: true },
@@ -351,20 +357,20 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const flatWhere: any = { productType: code };
+    const flatWhere: Record<string, unknown> = { productType: code };
     if (qSpec) flatWhere.spec = { contains: qSpec };
     if (qThk) {
       flatWhere.OR = [{ thickness: qThk }, { thickness: String(Number(qThk)) }];
     }
     if (qMat) {
-      flatWhere.AND = [
-        ...(flatWhere.AND || []),
+      const andFilters: LooseRecord[] = [
         { OR: [{ material: qMat }, { material: "" }, { material: null }] },
       ];
+      flatWhere.AND = andFilters;
     }
 
     const totalFlat = await prisma.productpriceflat.count({ where: flatWhere });
-    let filtered: any[] = [];
+    let filtered: MatrixRow[] = [];
 
     if (totalFlat > 0) {
       const flatRows = await prisma.productpriceflat.findMany({
@@ -386,8 +392,13 @@ export async function GET(req: NextRequest) {
         },
       });
 
-      filtered = flatRows.map((r: any) =>
-        shapeRow(code, canSeeNet ? r : { ...r, priceNet: null }, product?.id ?? null, product?.slug ?? null)
+      filtered = flatRows.map((r) =>
+        shapeRow(
+          code,
+          canSeeNet ? r : { ...r, priceNet: null },
+          product?.id ?? null,
+          product?.slug ?? null
+        )
       );
     } else {
       const raw = await readUnifiedSnapshotRows(code, {
@@ -397,16 +408,16 @@ export async function GET(req: NextRequest) {
         includeWarehouseVariants: true,
       });
 
-      const all = (raw || []).map((r: any) =>
+      const all = (raw || []).map((r) =>
         shapeRow(code, r, product?.id ?? null, product?.slug ?? null)
       );
 
       filtered = all.map((row) => (canSeeNet ? row : { ...row, priceNet: null }));
       if (q) {
         if (qSpec) {
-          filtered = filtered.filter((x: any) => {
-            const s1 = normSpecSep((x as any).spec || "");
-            const s2 = normSpecSep((x as any).specRaw || "");
+          filtered = filtered.filter((x) => {
+            const s1 = normSpecSep(x.spec || "");
+            const s2 = normSpecSep(x.specRaw || "");
             return s1.includes(qSpec) || s2.includes(qSpec);
           });
         }
@@ -414,16 +425,16 @@ export async function GET(req: NextRequest) {
         if (qThk) {
           const t = toNum(qThk, null);
           if (t !== null) {
-            filtered = filtered.filter((x: any) => {
-              const xt = toNum((x as any).thickness, null);
+            filtered = filtered.filter((x) => {
+              const xt = toNum(x.thickness, null);
               return xt !== null && sameNum(xt, t);
             });
           }
         }
 
         if (qMat) {
-          filtered = filtered.filter((x: any) => {
-            const xm = normStr((x as any).material);
+          filtered = filtered.filter((x) => {
+            const xm = normStr(x.material);
             if (!xm) return true;
             return xm === qMat;
           });
@@ -437,9 +448,9 @@ export async function GET(req: NextRequest) {
     const { recommendedRow, recommendedKey } = pickRecommendedRow(filtered, userPos);
 
     // ✅ 排序：推荐置顶；其余按含税价升序
-    filtered.sort((a: any, b: any) => {
-      const ka = normStr((a as any).key);
-      const kb = normStr((b as any).key);
+    filtered.sort((a, b) => {
+      const ka = normStr(a.key);
+      const kb = normStr(b.key);
 
       if (recommendedKey && ka && kb) {
         if (ka === recommendedKey && kb !== recommendedKey) return -1;
@@ -472,10 +483,10 @@ export async function GET(req: NextRequest) {
       message: "ok",
       label: PRODUCT_CATALOG.find((p) => p.code === code)?.label || code,
     });
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error("[public/matrix] error:", e);
     return NextResponse.json(
-      { ok: false, error: (e as Error)?.message || "系统繁忙" },
+      { ok: false, error: e instanceof Error ? e.message : "系统繁忙" },
       { status: 500 }
     );
   }

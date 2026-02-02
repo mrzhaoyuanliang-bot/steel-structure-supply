@@ -29,6 +29,17 @@ export type SmartPriceResult = {
   key?: string;
 };
 
+type Candidate = {
+  price: number;
+  warehouseName: string;
+  factory: string;
+  distance: number | null;
+  material?: string;
+  landedCost: number;
+  sourceTable: "base" | "profile" | "pipe";
+  key?: string;
+};
+
 export interface PriceResult {
   ok: boolean;
   data?: {
@@ -47,10 +58,15 @@ export interface PriceResult {
 // 2. utils (收敛)
 // =================================================================
 
-const normStr = (v: any) => (v === null || v === undefined ? "" : String(v).trim());
-const normLower = (v: any) => normStr(v).toLowerCase();
+type AnyRecord = Record<string, unknown>;
 
-function isSameNum(a: any, b: any) {
+const normStr = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
+const normLower = (v: unknown) => normStr(v).toLowerCase();
+
+const asRecord = (v: unknown): AnyRecord => (v && typeof v === "object" ? (v as AnyRecord) : {});
+const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+function isSameNum(a: unknown, b: unknown) {
   const nA = Number(a);
   const nB = Number(b);
   if (!Number.isFinite(nA) || !Number.isFinite(nB)) return false;
@@ -99,12 +115,13 @@ function parsePipeSpecAndThickness(spec: string | null) {
   return { specPart, thicknessNum };
 }
 
-function pickPriceTax(hit: any): number | null {
+function pickPriceTax(hit: unknown): number | null {
+  const row = asRecord(hit);
   const candidates = [
-    (hit as any)?.priceTax,
-    (hit as any)?.priceTaxIncluded,
-    (hit as any)?.costTaxIncluded,
-    (hit as any)?.taxPrice,
+    row["priceTax"],
+    row["priceTaxIncluded"],
+    row["costTaxIncluded"],
+    row["taxPrice"],
   ];
   for (const v of candidates) {
     const n = Number(v);
@@ -113,8 +130,9 @@ function pickPriceTax(hit: any): number | null {
   return null;
 }
 
-function pickInventory(hit: any): string {
-  const s = normStr((hit as any)?.inventory);
+function pickInventory(hit: unknown): string {
+  const row = asRecord(hit);
+  const s = normStr(row["inventory"]);
   return s || "有货";
 }
 
@@ -161,7 +179,7 @@ export async function getSmartPrice(
   const parsedSpec = parseSpecString(targetSpec || "");
   const pipeTarget = parsePipeSpecAndThickness(targetSpec || "");
 
-  const candidates: any[] = [];
+  const candidates: Candidate[] = [];
 
   // ------------------------------
   // 1) 型钢
@@ -187,36 +205,43 @@ export async function getSmartPrice(
     const wantVariants = specVariants.map((s) => normLower(s)).filter(Boolean);
 
     for (const snap of snaps) {
-      const rows = ((((snap as any).snapshotJson as any)?.rows || []) as any[]).filter(Boolean);
+      const snapRow = asRecord(snap);
+      const snapshot = asRecord(snapRow["snapshotJson"]);
+      const rows = asArray(snapshot["rows"]).filter(Boolean);
       if (!rows.length) continue;
 
       let matched = rows;
 
       if (want || wantVariants.length) {
         const exact = rows.filter((r) => {
-          const s = normLower((r as any)?.spec);
+          const row = asRecord(r);
+          const s = normLower(row["spec"]);
           return (want && s === want) || (s && wantVariants.includes(s));
         });
         const contains = exact.length
           ? []
           : rows.filter((r) => {
-              const s = normLower((r as any)?.spec);
+              const row = asRecord(r);
+              const s = normLower(row["spec"]);
               return want ? s.includes(want) : false;
             });
         matched = exact.length ? exact : contains.length ? contains : [];
       }
 
       if (materialToFind) {
-        const withMat = matched.filter((r) => normStr((r as any)?.material) === materialToFind);
+        const withMat = matched.filter(
+          (r) => normStr(asRecord(r)["material"]) === materialToFind
+        );
         if (withMat.length) matched = withMat;
       }
 
       for (const r of matched) {
+        const row = asRecord(r);
         const price = pickPriceTax(r);
         if (!price) continue;
 
-        const lat = (r as any)?.latitude ?? (snap as any).latitude ?? null;
-        const lng = (r as any)?.longitude ?? (snap as any).longitude ?? null;
+        const lat = row["latitude"] ?? snapRow["latitude"] ?? null;
+        const lng = row["longitude"] ?? snapRow["longitude"] ?? null;
 
         let dist: number | null = null;
         let landedCost = price;
@@ -226,18 +251,18 @@ export async function getSmartPrice(
           landedCost += estimateFreightPerTon(dist);
         }
 
-        const rowKey = normStr((r as any)?.key) || "";
+        const rowKey = normStr(row["key"]) || "";
 
         candidates.push({
           price,
           warehouseName:
-            normStr((r as any)?.warehouseName) ||
-            (snap as any).warehouseName ||
-            (snap as any).factory ||
+            normStr(row["warehouseName"]) ||
+            normStr(snapRow["warehouseName"]) ||
+            normStr(snapRow["factory"]) ||
             "默认仓",
-          factory: normStr((r as any)?.factory) || (snap as any).factory || "",
+          factory: normStr(row["factory"]) || normStr(snapRow["factory"]) || "",
           distance: dist != null ? Math.round(dist) : null,
-          material: normStr((r as any)?.spec) || materialToFind || undefined,
+          material: normStr(row["spec"]) || materialToFind || undefined,
           landedCost,
           sourceTable: "profile",
           // ✅ 关键：把快照行的 key 往外带
@@ -278,41 +303,50 @@ export async function getSmartPrice(
     const wantThk = pipeTarget.thicknessNum;
 
     for (const snap of snaps) {
-      const rows = ((((snap as any).snapshotJson as any)?.rows || []) as any[]).filter(Boolean);
+      const snapRow = asRecord(snap);
+      const snapshot = asRecord(snapRow["snapshotJson"]);
+      const rows = asArray(snapshot["rows"]).filter(Boolean);
       if (!rows.length) continue;
 
       let matched = rows;
 
       if (wantSpec || wantVariants.length) {
         const exact = rows.filter((r) => {
-          const s = normLower((r as any)?.spec);
+          const row = asRecord(r);
+          const s = normLower(row["spec"]);
           return (wantSpec && s === wantSpec) || (s && wantVariants.includes(s));
         });
         const contains = exact.length
           ? []
           : rows.filter((r) => {
-              const s = normLower((r as any)?.spec);
+              const row = asRecord(r);
+              const s = normLower(row["spec"]);
               return wantSpec ? s.includes(wantSpec) : false;
             });
         matched = exact.length ? exact : contains.length ? contains : [];
       }
 
       if (wantThk != null) {
-        const withThk = matched.filter((r) => isSameNum((r as any)?.thickness, wantThk));
+        const withThk = matched.filter((r) =>
+          isSameNum(asRecord(r)["thickness"], wantThk)
+        );
         if (withThk.length) matched = withThk;
       }
 
       if (materialToFind) {
-        const withMat = matched.filter((r) => normStr((r as any)?.material) === materialToFind);
+        const withMat = matched.filter(
+          (r) => normStr(asRecord(r)["material"]) === materialToFind
+        );
         if (withMat.length) matched = withMat;
       }
 
       for (const r of matched) {
+        const row = asRecord(r);
         const price = pickPriceTax(r);
         if (!price) continue;
 
-        const lat = (r as any)?.latitude ?? (snap as any).latitude ?? null;
-        const lng = (r as any)?.longitude ?? (snap as any).longitude ?? null;
+        const lat = row["latitude"] ?? snapRow["latitude"] ?? null;
+        const lng = row["longitude"] ?? snapRow["longitude"] ?? null;
 
         let dist: number | null = null;
         let landedCost = price;
@@ -322,26 +356,25 @@ export async function getSmartPrice(
           landedCost += estimateFreightPerTon(dist);
         }
 
-        const showSpec =
-          normStr((r as any)?.spec) || (pipeTarget as any).specPart || normStr(targetSpec);
+        const showSpec = normStr(row["spec"]) || pipeTarget.specPart || normStr(targetSpec);
         const showThk =
-          (r as any)?.thickness != null
-            ? String((r as any).thickness)
+          row["thickness"] != null
+            ? String(row["thickness"])
             : wantThk != null
               ? String(wantThk)
               : "";
         const display = showThk ? `${showSpec}*${showThk}` : showSpec;
 
-        const rowKey = normStr((r as any)?.key) || "";
+        const rowKey = normStr(row["key"]) || "";
 
         candidates.push({
           price,
           warehouseName:
-            normStr((r as any)?.warehouseName) ||
-            (snap as any).warehouseName ||
-            (snap as any).factory ||
+            normStr(row["warehouseName"]) ||
+            normStr(snapRow["warehouseName"]) ||
+            normStr(snapRow["factory"]) ||
             "默认仓",
-          factory: normStr((r as any)?.factory) || (snap as any).factory || "",
+          factory: normStr(row["factory"]) || normStr(snapRow["factory"]) || "",
           distance: dist != null ? Math.round(dist) : null,
           material: display || materialToFind || undefined,
           landedCost,
@@ -371,35 +404,41 @@ export async function getSmartPrice(
     });
 
     for (const wh of bases) {
+      const whRow = asRecord(wh);
       let foundPrice = 0;
       let foundLabel: string | undefined = materialToFind || undefined;
       let foundKey: string | undefined = undefined;
 
-      const specList = Array.isArray((wh as any).specJson) ? ((wh as any).specJson as any[]) : [];
+      const specList = asArray(whRow["specJson"]);
 
       // ① 优先：按 spec（数字宽厚 或 变体字符串）命中
       if (specList.length && (parsedSpec || specVariants.length > 0)) {
-        const hit = specList.find((s: any) => {
-          const w = Number((s as any).width);
-          const t = Number((s as any).thickness);
-          const sStr = String((s as any).spec || "");
+        const hit = specList.find((s) => {
+          const row = asRecord(s);
+          const w = Number(row["width"]);
+          const t = Number(row["thickness"]);
+          const sStr = String(row["spec"] || "");
           const numMatch =
             !!parsedSpec &&
             isSameNum(w, parsedSpec.widthOrSide) &&
             isSameNum(t, parsedSpec.thickness);
           const strMatch = specVariants.includes(sStr);
           if (!(numMatch || strMatch)) return false;
-          if (materialToFind && String((s as any).material || "") !== materialToFind) return false;
+          if (materialToFind && String(row["material"] || "") !== materialToFind) return false;
           return true;
         });
 
         if (hit) {
-          const n = Number((hit as any).costTaxIncluded);
+          const hitRow = asRecord(hit);
+          const n = Number(hitRow["costTaxIncluded"]);
           if (Number.isFinite(n) && n > 0) {
             foundPrice = n;
-            foundLabel = (hit as any).material || (hit as any).spec || materialToFind || undefined;
+            foundLabel =
+              String(hitRow["material"] || hitRow["spec"] || "").trim() ||
+              materialToFind ||
+              undefined;
             // ✅ 基础价 specJson 行也应带 key（你矩阵生成时通常已经有）
-            const k = normStr((hit as any)?.key);
+            const k = normStr(hitRow["key"]);
             foundKey = k || undefined;
           }
         }
@@ -408,36 +447,39 @@ export async function getSmartPrice(
       // ② 再兜底：材质过滤后取最低；没材质就全量最低
       if (!foundPrice && specList.length) {
         const filtered = materialToFind
-          ? specList.filter((s: any) => String((s as any)?.material || "") === materialToFind)
+          ? specList.filter((s) => String(asRecord(s)["material"] || "") === materialToFind)
           : specList;
 
         const nums = filtered
-          .map((s: any) => Number((s as any).costTaxIncluded))
+          .map((s) => Number(asRecord(s)["costTaxIncluded"]))
           .filter((n) => Number.isFinite(n) && n > 0);
 
         if (nums.length) {
           foundPrice = Math.min(...nums);
           const bestRow = filtered.find(
-            (s: any) => Number((s as any).costTaxIncluded) === foundPrice
+            (s) => Number(asRecord(s)["costTaxIncluded"]) === foundPrice
           );
+          const best = asRecord(bestRow);
           foundLabel =
-            (bestRow as any)?.material || (bestRow as any)?.spec || materialToFind || undefined;
-          const k = normStr((bestRow as any)?.key);
+            String(best["material"] || best["spec"] || "").trim() ||
+            materialToFind ||
+            undefined;
+          const k = normStr(best["key"]);
           foundKey = k || undefined;
         }
       }
 
       // ③ 最后：basePrice
-      if (!foundPrice || foundPrice <= 0) foundPrice = Number((wh as any).basePrice) || 0;
+      if (!foundPrice || foundPrice <= 0) foundPrice = Number(whRow["basePrice"]) || 0;
       if (!foundPrice || foundPrice <= 0) continue;
 
       let dist: number | null = null;
       let landedCost = foundPrice;
 
-      if (userLoc && (wh as any).latitude && (wh as any).longitude) {
+      if (userLoc && whRow["latitude"] && whRow["longitude"]) {
         dist = calculateDistance(
-          Number((wh as any).latitude),
-          Number((wh as any).longitude),
+          Number(whRow["latitude"]),
+          Number(whRow["longitude"]),
           userLoc.lat,
           userLoc.lng
         );
@@ -446,8 +488,8 @@ export async function getSmartPrice(
 
       candidates.push({
         price: foundPrice,
-        warehouseName: (wh as any).warehouseName || "默认仓",
-        factory: (wh as any).factory || "",
+        warehouseName: String(whRow["warehouseName"] || "") || "默认仓",
+        factory: String(whRow["factory"] || ""),
         distance: dist != null ? Math.round(dist) : null,
         material: foundLabel,
         landedCost,
@@ -460,10 +502,10 @@ export async function getSmartPrice(
 
   if (!candidates.length) return null;
 
-  candidates.sort((a: any, b: any) => (a as any).landedCost - (b as any).landedCost);
+  candidates.sort((a, b) => a.landedCost - b.landedCost);
 
   // ✅ 最终返回也必须带 key
-  return { ...(candidates[0] as any), isRecommended: true };
+  return { ...candidates[0], isRecommended: true };
 }
 
 // =================================================================
@@ -480,10 +522,15 @@ export async function getAvailableSpecs(productType: string) {
       select: { snapshotJson: true },
     });
 
-    const rows = snaps.flatMap((s) => (((s as any).snapshotJson as any)?.rows || []) as any[]);
+    const rows = snaps.flatMap((s) => {
+      const snapRow = asRecord(s);
+      const snapshot = asRecord(snapRow["snapshotJson"]);
+      return asArray(snapshot["rows"]);
+    });
     const set = new Set<string>();
     for (const r of rows) {
-      const s = normStr((r as any)?.spec);
+      const row = asRecord(r);
+      const s = normStr(row["spec"]);
       if (s) set.add(s);
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
@@ -501,12 +548,16 @@ export async function getAvailableThickness(productType: string, spec: string) {
       select: { snapshotJson: true },
     });
 
-    const rows = snaps.flatMap((s) => (((s as any).snapshotJson as any)?.rows || []) as any[]);
+    const rows = snaps.flatMap((s) => {
+      const snapRow = asRecord(s);
+      const snapshot = asRecord(snapRow["snapshotJson"]);
+      return asArray(snapshot["rows"]);
+    });
     const want = normLower(spec);
 
     const nums = rows
-      .filter((r) => normLower((r as any)?.spec) === want)
-      .map((r) => Number((r as any)?.thickness))
+      .filter((r) => normLower(asRecord(r)["spec"]) === want)
+      .map((r) => Number(asRecord(r)["thickness"]))
       .filter((n) => Number.isFinite(n));
 
     nums.sort((a, b) => a - b);
@@ -539,20 +590,33 @@ export async function calculatePrice(
 
     const wantSpec = normLower(spec);
     const wantThk = Number(thickness);
-    const candidates: any[] = [];
+    const candidates: Array<{
+      priceTax: number;
+      weightPerMeter: number;
+      inventory: string;
+      warehouseName: string;
+      factory: string;
+      distance: number | null;
+      landedCost: number;
+    }> = [];
 
     for (const snap of snaps) {
-      const rows = (((snap as any).snapshotJson as any)?.rows || []) as any[];
+      const snapRow = asRecord(snap);
+      const snapshot = asRecord(snapRow["snapshotJson"]);
+      const rows = asArray(snapshot["rows"]);
       const hits = rows.filter(
-        (r) => normLower((r as any)?.spec) === wantSpec && isSameNum((r as any)?.thickness, wantThk)
+        (r) =>
+          normLower(asRecord(r)["spec"]) === wantSpec &&
+          isSameNum(asRecord(r)["thickness"], wantThk)
       );
 
       for (const r of hits) {
+        const row = asRecord(r);
         const priceTax = pickPriceTax(r);
         if (!priceTax) continue;
 
-        const lat = (r as any)?.latitude ?? (snap as any).latitude ?? null;
-        const lng = (r as any)?.longitude ?? (snap as any).longitude ?? null;
+        const lat = row["latitude"] ?? snapRow["latitude"] ?? null;
+        const lng = row["longitude"] ?? snapRow["longitude"] ?? null;
 
         let dist: number | null = null;
         let freight = 0;
@@ -564,14 +628,14 @@ export async function calculatePrice(
 
         candidates.push({
           priceTax,
-          weightPerMeter: Number((r as any)?.weightPerMeter || 0) || 0,
+          weightPerMeter: Number(row["weightPerMeter"] || 0) || 0,
           inventory: pickInventory(r),
           warehouseName:
-            normStr((r as any)?.warehouseName) ||
-            (snap as any).warehouseName ||
-            (snap as any).factory ||
+            normStr(row["warehouseName"]) ||
+            normStr(snapRow["warehouseName"]) ||
+            normStr(snapRow["factory"]) ||
             "默认仓",
-          factory: normStr((r as any)?.factory) || (snap as any).factory || "",
+          factory: normStr(row["factory"]) || normStr(snapRow["factory"]) || "",
           distance: dist != null ? Math.round(dist) : null,
           landedCost: priceTax + freight,
         });
@@ -580,16 +644,16 @@ export async function calculatePrice(
 
     if (!candidates.length) return { ok: false, error: "暂无该规格报价" };
 
-    candidates.sort((a: any, b: any) => (a as any).landedCost - (b as any).landedCost);
-    const best = candidates[0] as any;
+    candidates.sort((a, b) => a.landedCost - b.landedCost);
+    const best = candidates[0];
 
-    const weight = Number((best as any).weightPerMeter || 0);
-    const piecePrice = weight > 0 ? weight * 6 * ((best as any).priceTax / 1000) : 0;
+    const weight = Number(best.weightPerMeter || 0);
+    const piecePrice = weight > 0 ? weight * 6 * (best.priceTax / 1000) : 0;
 
     return {
       ok: true,
       data: {
-        priceTax: (best as any).priceTax,
+        priceTax: best.priceTax,
         weightPerMeter: weight,
         pricePerPiece: parseFloat(piecePrice.toFixed(2)),
         inventory: best.inventory || "有货",

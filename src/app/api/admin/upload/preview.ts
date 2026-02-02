@@ -4,6 +4,11 @@ import path from "path";
 
 export const runtime = "nodejs";
 
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
 export async function POST(req: Request) {
   try {
     // 1️⃣ 解析上传文件
@@ -53,15 +58,23 @@ export async function POST(req: Request) {
 
     // 4️⃣ 解析OCR返回
     let markdown = "未识别到有效表格内容";
-    let raw = null;
+    let raw: unknown = null;
 
     if (ocrRes.ok) {
-      raw = await ocrRes.json();
-      markdown =
-        (raw as any).output_text ||
-        ((raw as any).choices?.[0]?.message as any)?.content ||
-        (raw as any).output?.[0]?.content ||
-        markdown;
+      raw = (await ocrRes.json()) as unknown;
+      const rawRecord = asRecord(raw);
+      const outputText = rawRecord?.output_text;
+      const choices = Array.isArray(rawRecord?.choices) ? rawRecord?.choices : [];
+      const firstChoice = asRecord(choices[0]);
+      const firstMessage = asRecord(firstChoice?.message);
+      const outputList = Array.isArray(rawRecord?.output) ? rawRecord?.output : [];
+      const firstOutput = asRecord(outputList[0]);
+      const markdownText =
+        (typeof outputText === "string" ? outputText : null) ||
+        (typeof firstMessage?.content === "string" ? firstMessage.content : null) ||
+        (typeof firstOutput?.content === "string" ? firstOutput.content : null) ||
+        null;
+      if (markdownText) markdown = markdownText;
     } else {
       const errorText = await ocrRes.text();
       console.error("❌ OCR接口错误：", errorText);
@@ -76,10 +89,10 @@ export async function POST(req: Request) {
       markdown,
       rawResponse: raw,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error("❌ Upload OCR Error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : String(err) || "服务器内部错误" },
+      { error: err instanceof Error ? err.message : "服务器内部错误" },
       { status: 500 }
     );
   }

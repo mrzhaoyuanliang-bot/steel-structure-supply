@@ -20,6 +20,11 @@ import {
 
 import { getProductLabel, PRODUCT_CATALOG } from "@/lib/productCatalog";
 
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
+
 interface RuleHitLite {
   ruleType: string;
   condition?: string;
@@ -101,17 +106,7 @@ function isModelBasedProductType(productType?: string | null) {
 
 /** ✅ 取展示用“规格”：优先 specification/spec/model，最后才回退 width */
 function getDisplaySpec(item: SpecItem): string {
-  // 优先显示完整的规格信息
   const spec = item.spec || item.specification || item.model || item.width || "";
-  if (Array.isArray(spec)) {
-    // 如果 spec 是数组，显示第一个元素的规格信息
-    const firstSpec = spec[0];
-    return (
-      [firstSpec.width || firstSpec.spec || "", firstSpec.thickness || "", firstSpec.material || ""]
-        .filter(Boolean)
-        .join(" ") || "-"
-    );
-  }
   return String(spec).trim() || "-";
 }
 
@@ -151,7 +146,7 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
     const byLabel =
       PRODUCT_CATALOG.find((p) => p.label === name) ||
       PRODUCT_CATALOG.find((p) => name.includes(p.label)) ||
-      PRODUCT_CATALOG.find((p: any) => Array.isArray(p.alias) && p.alias.includes(name));
+      PRODUCT_CATALOG.find((p) => Array.isArray(p.alias) && p.alias.includes(name));
 
     const productType = byLabel?.code || "";
     if (!productType) {
@@ -195,15 +190,18 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
         const json = await res.json();
         if (!json.ok || !Array.isArray(json.items)) return;
 
-        const rawItems: BasePriceLite[] = json.items.map((i: any) => ({
-          id: Number(i.basePriceId ?? i.id),
-          productType: String(i.productType ?? ""),
-          source: String(i.source ?? ""),
-          warehouseName: i.warehouseName ?? null,
-          category: i.category || "基础价",
-          specCount: i.specCount,
-          hasSpecJson: i.hasSpecJson,
-        }));
+        const rawItems: BasePriceLite[] = json.items.map((item: unknown) => {
+          const i = asRecord(item) || {};
+          return {
+            id: Number(i.basePriceId ?? i.id),
+            productType: String(i.productType ?? ""),
+            source: String(i.source ?? ""),
+            warehouseName: (i.warehouseName as string | null) ?? null,
+            category: (i.category as string) || "基础价",
+            specCount: typeof i.specCount === "number" ? i.specCount : undefined,
+            hasSpecJson: typeof i.hasSpecJson === "boolean" ? i.hasSpecJson : undefined,
+          };
+        });
 
         const validItems = rawItems.filter((s) => Number.isFinite(s.id) && s.id > 0);
 

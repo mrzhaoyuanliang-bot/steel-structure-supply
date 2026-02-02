@@ -112,7 +112,7 @@ export default function ProductHeroGallery({
                 img={img}
                 thumb={img}
                 active={activeIndex === i}
-                onClick={(e: any) => {
+                onClick={(e) => {
                   e.stopPropagation();
                   onChangeIndex(i);
                 }}

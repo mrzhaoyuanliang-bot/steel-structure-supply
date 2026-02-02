@@ -11,6 +11,19 @@ import { getSpecVariants } from "@/utils/spec-helper";
 
 type CategoryGroup = "全部" | "带钢" | "管材" | "型钢" | "其他";
 
+type ProductItem = {
+  id: number | string;
+  name: string;
+  spec?: string | null;
+  category?: string | null;
+  slug?: string | null;
+  main_image?: string | null;
+  main_image_thumb?: string | null;
+  price?: number | null;
+  warehouseName?: string | null;
+  distance?: number | null;
+};
+
 /** * 🛠️ 分类映射工具：保持原有逻辑并增强容错性
  */
 function getCategoryGroup(raw?: string | null): CategoryGroup {
@@ -32,7 +45,7 @@ function getCategoryGroup(raw?: string | null): CategoryGroup {
   return "其他";
 }
 
-export default function ProductsClient({ initialProducts }: { initialProducts: any[] }) {
+export default function ProductsClient({ initialProducts }: { initialProducts: ProductItem[] }) {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<CategoryGroup>("全部");
 
@@ -55,13 +68,13 @@ export default function ProductsClient({ initialProducts }: { initialProducts: a
       }
 
       // 1. 分类匹配
-      const group = getCategoryGroup((p as any).category);
+      const group = getCategoryGroup(p.category);
       const matchCategory = selectedCategory === "全部" || group === selectedCategory;
 
       // 2. 搜索内容匹配逻辑
-      const productName = ((p as any).name || "").toLowerCase();
-      const productSpec = ((p as any).spec || "").toLowerCase();
-      const productType = String((p as any).category || "").toLowerCase();
+      const productName = (p.name || "").toLowerCase();
+      const productSpec = (p.spec || "").toLowerCase();
+      const productType = String(p.category || "").toLowerCase();
 
       const matchSearch =
         !query ||
@@ -186,7 +199,7 @@ export default function ProductsClient({ initialProducts }: { initialProducts: a
 
               return (
                 <motion.div
-                  key={(p as any).id}
+                  key={p.id}
                   layout
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
@@ -194,7 +207,7 @@ export default function ProductsClient({ initialProducts }: { initialProducts: a
                   transition={{ duration: 0.2 }}
                 >
                   {/* 传入签名后的数据到卡片 */}
-                  <ProductCard product={p as any} />
+                  <ProductCard product={p} />
                 </motion.div>
               );
             })}

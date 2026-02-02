@@ -1,6 +1,7 @@
 // src/app/api/admin/products/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
 import { buildProductDescription } from "@/lib/content/productDescription";
 import { buildProductDescriptionPrompt } from "@/lib/content/productDescription";
@@ -133,8 +134,8 @@ function normalizePath(imagePath: string | null | undefined): string | null {
   return path.startsWith("/") ? path : `/${path}`;
 }
 
-function toStr(v: any) {
-  return (v ? String(v) : "").toString().trim() as any;
+function toStr(v: unknown) {
+  return (v ? String(v) : "").toString().trim();
 }
 
 function clampDescription(s: string, minLen = 150, maxLen = 300) {
@@ -145,7 +146,7 @@ function clampDescription(s: string, minLen = 150, maxLen = 300) {
   return t;
 }
 
-function isEmptyCode(v: any) {
+function isEmptyCode(v: unknown) {
   const s = toStr(v);
   return !s || s.toLowerCase() === "null" || s.toLowerCase() === "undefined";
 }
@@ -177,8 +178,11 @@ async function ensureStandardExists(code: string | null) {
 
   try {
     // Prisma model 名通常是 ProductStandard => prisma.productStandard
-    const hit = await prisma.productStandard.findUnique({ where: { code: c } });
-    return (hit as any).code || null;
+    const hit = await prisma.productStandard.findUnique({
+      where: { code: c },
+      select: { code: true },
+    });
+    return hit?.code || null;
   } catch {
     // 如果你 prisma client 里叫 product_standard 或大小写不一致，这里会报错；
     // 但你现在 schema 已给出 ProductStandard，所以一般没问题。
@@ -333,9 +337,7 @@ export async function POST(req: Request) {
     const unit = toStr(form.get("unit") || "元/吨");
 
     // ✅ 新增：支持从后台直接传 standardCode（可选）
-    const incomingStandardCode = toStr(
-      form.get("standardCode") || form.get("standard_code")
-    ) as any;
+    const incomingStandardCode = toStr(form.get("standardCode") || form.get("standard_code"));
 
     if (!name) {
       return NextResponse.json({ ok: false, msg: "产品名称必填" }, { status: 400 });
@@ -361,6 +363,8 @@ export async function POST(req: Request) {
         spec_json = null;
       }
     }
+    const specJsonValue: Prisma.InputJsonValue | null =
+      spec_json === null ? null : (spec_json as Prisma.InputJsonValue);
 
     // 主图上传（本地）
     let main_image = normalizePath("/images/default-product.webp");
@@ -396,7 +400,7 @@ export async function POST(req: Request) {
         where: { productType: "strip_hot" },
       });
 
-      let matched = null;
+      let matched: { id: number } | null = null;
       for (const b of bases) {
         const factory = b.factory || "";
         const factoryPy = toPinyinSimple(factory);
@@ -411,7 +415,7 @@ export async function POST(req: Request) {
           break;
         }
       }
-      base_price_id = (matched as any).id || (null as any);
+      base_price_id = matched?.id ?? null;
     }
 
     // ✅ 关键：standardCode 自动补全（只写存在于 product_standard 的 code）
@@ -487,7 +491,7 @@ export async function POST(req: Request) {
             slug: finalSlug,
             name,
             spec,
-            spec_json: spec_json as any,
+            spec_json: specJsonValue,
             material,
             standard, // 继续保存文字字段
             standardCode, // ✅ 新增：结构化标准（关联 product_standard）

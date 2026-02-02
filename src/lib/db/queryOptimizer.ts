@@ -23,7 +23,7 @@ export class BatchQueryOptimizer {
    * 批量获取用户收藏，优化N+1问题
    */
   async getFavoritesWithDetails(userId: string, config?: QueryOptimizationConfig) {
-    const batchSize = (config as any).maxBatchSize || BatchQueryOptimizer.DEFAULT_BATCH_SIZE;
+    const batchSize = config?.maxBatchSize || BatchQueryOptimizer.DEFAULT_BATCH_SIZE;
 
     // 1. 一次性获取所有收藏和相关产品信息
     const favorites = await prisma.favorite.findMany({
@@ -75,7 +75,7 @@ export class BatchQueryOptimizer {
    */
   private async batchGetSnapshots(keys: string[], config?: QueryOptimizationConfig) {
     const cacheKey = `snapshots:${keys.join(",")}`;
-    const cached = this.getCachedData(cacheKey, (config as any).cacheTimeout);
+    const cached = this.getCachedData(cacheKey, config?.cacheTimeout);
 
     if (cached) {
       return new Map(Object.entries(cached));
@@ -94,9 +94,13 @@ export class BatchQueryOptimizer {
       // 合并所有快照数据
       (baseSnapshots as unknown[])
         .concat(pipeSnapshots as unknown[], steelSnapshots as unknown[])
-        .forEach((snapshot: any) => {
-          if (snapshot.key) {
-            snapshotMap.set(snapshot.key, snapshot);
+        .forEach((snapshot) => {
+          const record =
+            snapshot && typeof snapshot === "object"
+              ? (snapshot as Record<string, unknown>)
+              : null;
+          if (record?.key) {
+            snapshotMap.set(record.key, snapshot);
           }
         });
 
@@ -247,7 +251,7 @@ export class BatchQueryOptimizer {
         ${whereClause}
       `;
       total = Number(countResult[0]?.total || 0);
-      this.setCachedData(cacheKey, total, 60 * 1000); // 缓存1分钟
+      this.setCachedData(cacheKey, total); // 缓存1分钟
     }
 
     return {
@@ -280,7 +284,7 @@ export class BatchQueryOptimizer {
   /**
    * 设置缓存数据
    */
-  private setCachedData(key: string, data: unknown, timeout?: number) {
+  private setCachedData(key: string, data: unknown) {
     this.queryCache.set(key, {
       data,
       timestamp: Date.now(),
@@ -412,7 +416,7 @@ export class QueryPerformanceMonitor {
   }
 
   getAllStats() {
-    return Array.from(this.queryTimes.entries()).map(([name, times]) => this.getQueryStats(name));
+    return Array.from(this.queryTimes.entries()).map(([name]) => this.getQueryStats(name));
   }
 }
 

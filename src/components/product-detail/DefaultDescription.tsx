@@ -17,6 +17,10 @@ export default function DefaultDescription({
   const { settings } = useSiteSettings();
   const companyName =
     settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
+  const record =
+    product && typeof product === "object" ? (product as Record<string, unknown>) : {};
+  const productName = String(record.name || "");
+  const standardText = String(record.standard || "GB/T 国标");
   return (
     <div className="space-y-12">
       <section className="bg-blue-50/40 p-6 rounded-2xl border border-blue-100 relative overflow-hidden">
@@ -25,18 +29,16 @@ export default function DefaultDescription({
         </div>
         <div className="relative z-10 leading-8 text-gray-700">
           <p className="text-base sm:text-lg">
-            <strong className="text-blue-900 font-extrabold">{(product as any).name}</strong>
+            <strong className="text-blue-900 font-extrabold">{productName}</strong>
             （执行标准：
-            <span className="text-gray-900 font-bold">
-              {(product as any).standard || "GB/T 国标"}
-            </span>
+            <span className="text-gray-900 font-bold">{standardText}</span>
             ，核心材质：<span className="text-blue-700 font-bold">{materialDisplay}</span>
             ，常用规格：<span className="text-gray-900 font-bold">{modelText}</span>）是由{" "}
             <strong className="text-gray-900">{companyName}</strong>{" "}
             长期现货供应的高质量建筑与工业用钢。
           </p>
           <p className="mt-4 text-sm text-gray-600">
-            作为天津钢材市场的优质供应商，我们提供的{(product as any).name}
+            作为天津钢材市场的优质供应商，我们提供的{productName}
             具有优异的焊接性、塑性和韧性。我们承诺：
             <strong>厂家直发、规格齐全、支持实地看货</strong>。
           </p>

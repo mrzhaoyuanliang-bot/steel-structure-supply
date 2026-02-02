@@ -8,12 +8,11 @@ export async function GET() {
     });
     // ✅ 直接返回数组
     return NextResponse.json(news);
-  } catch (err: any) {
+  } catch (err) {
     console.error("❌ 获取新闻失败:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error ? (err instanceof Error ? err.message : String(err)) : "未知错误",
+        error: err instanceof Error ? err.message : "未知错误",
       },
       { status: 500 }
     );
@@ -41,12 +40,11 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json(created);
-  } catch (err: any) {
+  } catch (err) {
     console.error("❌ 发布新闻失败:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error ? (err instanceof Error ? err.message : String(err)) : "未知错误",
+        error: err instanceof Error ? err.message : "未知错误",
       },
       { status: 500 }
     );

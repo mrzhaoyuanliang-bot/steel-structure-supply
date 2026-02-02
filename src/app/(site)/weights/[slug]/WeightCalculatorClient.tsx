@@ -15,7 +15,7 @@ type Props = {
   configJson: WeightConfig;
 };
 
-function toNum(v: any, fallback = 0) {
+function toNum(v: unknown, fallback = 0) {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
 }

@@ -22,7 +22,7 @@ export interface VirtualScrollRef {
   getVisibleRange: () => { start: number; end: number };
 }
 
-export const VirtualList = forwardRef<VirtualScrollRef, VirtualScrollProps<any>>(
+export const VirtualList = forwardRef<VirtualScrollRef, VirtualScrollProps<unknown>>(
   (
     {
       items,
@@ -315,7 +315,9 @@ interface PerformancePanelProps {
 
 export function PerformancePanel({ visible = false, onClose }: PerformancePanelProps) {
   const { getAverageMetrics, clearMetrics } = usePerformanceMonitor();
-  const [metrics, setMetrics] = useState(getAverageMetrics());
+  const [metrics, setMetrics] = useState<
+    { name: string; count: number; avg: number; min: number; max: number }[]
+  >(getAverageMetrics() as { name: string; count: number; avg: number; min: number; max: number }[]);
 
   if (!visible || process.env.NODE_ENV !== "development") {
     return null;
@@ -405,7 +407,7 @@ export function PerformancePanel({ visible = false, onClose }: PerformancePanelP
         {metrics.length === 0 ? (
           <div style={{ fontSize: "12px", color: "#666" }}>暂无性能数据</div>
         ) : (
-          metrics.map((metric: any, index: number) => (
+          metrics.map((metric, index: number) => (
             <div
               key={index}
               style={{

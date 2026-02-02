@@ -8,8 +8,8 @@ type AnyRow = Record<string, unknown>;
  * ⭐ 增强型图片列表清洗函数
  * 目的：彻底过滤掉数据库中的 "thumb", "null" 等脏数据
  */
-function normalizeGallery(rawGallery: any): string[] {
-  let list: any[] = [];
+function normalizeGallery(rawGallery: unknown): string[] {
+  let list: unknown = [];
 
   // 1. 初始解析：处理数组、JSON 字符串或逗号分隔字符串
   if (Array.isArray(rawGallery)) {
@@ -18,7 +18,7 @@ function normalizeGallery(rawGallery: any): string[] {
     const trimmed = rawGallery.trim();
     if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
       try {
-        list = JSON.parse(trimmed);
+        list = JSON.parse(trimmed) as unknown;
       } catch {
         list = [];
       }
@@ -54,14 +54,21 @@ function pick<T = unknown>(row: AnyRow, keys: string[], fallback: T): T {
 }
 
 /** ✅ 兼容大小写/历史表名：优先 Product，失败回退 product */
-async function safeSelectOne(db: any, sqlProduct: string, sqlLower: string, params: any[]) {
+async function safeSelectOne(
+  db: { query: (sql: string, params: unknown[]) => Promise<unknown> },
+  sqlProduct: string,
+  sqlLower: string,
+  params: unknown[]
+) {
   try {
-    const [rows]: any = await db.query(sqlProduct, params);
-    if ((rows as any).length) return rows[0] as AnyRow;
+    const result = (await db.query(sqlProduct, params)) as unknown;
+    const rows = Array.isArray(result) ? result[0] : null;
+    if (Array.isArray(rows) && rows.length) return rows[0] as AnyRow;
   } catch {}
   try {
-    const [rows2]: any = await db.query(sqlLower, params);
-    if ((rows2 as any).length) return rows2[0] as AnyRow;
+    const result2 = (await db.query(sqlLower, params)) as unknown;
+    const rows2 = Array.isArray(result2) ? result2[0] : null;
+    if (Array.isArray(rows2) && rows2.length) return rows2[0] as AnyRow;
   } catch {}
   return null;
 }

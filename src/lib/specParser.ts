@@ -12,7 +12,7 @@ export interface ParsedSpec {
   model: string | null;
 }
 
-const isFiniteNumber = (n: any) => typeof n === "number" && Number.isFinite(n);
+const isFiniteNumber = (n: unknown) => typeof n === "number" && Number.isFinite(n);
 
 /**
  * ⭐ 核心：自动判断厚度/宽度（解决 2.5*355 与 355*2.5 都能正确）

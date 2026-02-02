@@ -34,11 +34,11 @@ function toNumberSafe(v: unknown, fallback = 0) {
   return Number.isFinite(n) ? n : fallback;
 }
 
-function toStr(v: any) {
+function toStr(v: unknown) {
   return (v ?? "").toString().trim();
 }
 
-function normalizeRow(r: any): BasePriceItem {
+function normalizeRow(r: unknown): BasePriceItem {
   return {
     id: toNumberSafe(pick(r, ["id"], 0), 0),
     productType: String(pick(r, ["productType", "product_type"], "") || ""),
@@ -134,7 +134,7 @@ export default function BasePriceManager({
       }
     } catch (err: unknown) {
       console.error("扁平表同步失败：", err);
-      toast.error("❌ 扁平表同步失败：" + ((err as any)?.message || "网络错误"));
+      toast.error("❌ 扁平表同步失败：" + (err instanceof Error ? err.message : "网络错误"));
     } finally {
       setFlatSyncing(false);
     }
@@ -172,7 +172,7 @@ export default function BasePriceManager({
       }
     } catch (err: unknown) {
       console.error("更新快照失败：", err);
-      toast.error("❌ 快照更新失败：" + ((err as any)?.message || "网络错误"));
+      toast.error("❌ 快照更新失败：" + (err instanceof Error ? err.message : "网络错误"));
     } finally {
       setSnapshotUpdating(false);
     }
@@ -184,7 +184,9 @@ export default function BasePriceManager({
       const data = await res.json();
       if (data?.ok) {
         const items = Array.isArray(data.items) ? data.items : [];
-        const rule = items.find((r: any) => String(r.productType) === String(productType));
+        const rule = items.find(
+          (r: Record<string, unknown>) => String(r.productType) === String(productType)
+        );
         if (rule) {
           setForm((prev) => ({
             ...prev,

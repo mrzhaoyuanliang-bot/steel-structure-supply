@@ -40,12 +40,12 @@ export type GetProductMatrixArgs = {
   userLng?: number;
 };
 
-function safeLower(v: any) {
+function safeLower(v: unknown) {
   return String(v ?? "")
     .trim()
     .toLowerCase();
 }
-function safeStr(v: any) {
+function safeStr(v: unknown) {
   return String(v ?? "").trim();
 }
 
@@ -56,13 +56,22 @@ function clampInt(n: unknown, fallback: number, min: number, max: number) {
   return Math.max(min, Math.min(max, i));
 }
 
-function cmpStr(a: unknown, b: any) {
+function toDateMs(value: unknown) {
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === "string" || typeof value === "number") {
+    const ms = new Date(value).getTime();
+    return Number.isFinite(ms) ? ms : 0;
+  }
+  return 0;
+}
+
+function cmpStr(a: unknown, b: unknown) {
   const sa = safeStr(a);
   const sb = safeStr(b);
   return sa.localeCompare(sb, "zh-Hans-CN");
 }
 
-function cmpNum(a: unknown, b: any) {
+function cmpNum(a: unknown, b: unknown) {
   const na = Number(a);
   const nb = Number(b);
   const fa = Number.isFinite(na);
@@ -81,7 +90,9 @@ function cmpNum(a: unknown, b: any) {
 async function getCanSeeNet(): Promise<boolean> {
   try {
     const u = await getUserFromRequest();
-    if ((u as any).id) return true;
+    const userId =
+      u && typeof u === "object" ? (u as Record<string, unknown>).id : undefined;
+    if (userId) return true;
   } catch {
     // ignore
   }
@@ -106,9 +117,12 @@ export async function getSmartRecommendationAction(
     if (!product || !spec) throw new Error("品种和规格不能为空");
     const data = await getSmartRecommendation(product, spec, lat, lng);
     return { success: true, data: data as SearchResult[] };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[Action Error]:", err);
-    return { success: false, error: (err as any).message || "获取推荐价格失败" };
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "获取推荐价格失败",
+    };
   }
 }
 
@@ -138,10 +152,12 @@ export async function getProductMatrixAction(args: GetProductMatrixArgs): Promis
   error?: string;
 }>;
 
-export async function getProductMatrixAction(input: any) {
+export async function getProductMatrixAction(input: unknown) {
   try {
     const args: GetProductMatrixArgs =
-      typeof input === "string" ? { code: input } : ({ ...(input || {}) } as GetProductMatrixArgs);
+      typeof input === "string"
+        ? { code: input }
+        : ({ ...(input && typeof input === "object" ? (input as Record<string, unknown>) : {}) } as GetProductMatrixArgs);
 
     const code = safeStr(args.code);
     if (!code) throw new Error("产品代码无效");
@@ -183,18 +199,20 @@ export async function getProductMatrixAction(input: any) {
       canSeeNet,
     } as unknown);
 
-    if (!(rows as any).length) {
+    if (!Array.isArray(rows) || rows.length === 0) {
       return { success: true, data: [], total: 0, page, pageSize };
     }
 
     // ✅ 服务端过滤：规格 / 仓库 / 材质
     let filtered = rows as unknown[];
     if (hasQuery) {
-      filtered = filtered.filter((r: any) => {
-        const spec = safeLower((r as any).spec);
-        const wh = safeLower((r as any).warehouseName || (r as any).factory);
-        const mat = safeLower((r as any).material);
-        const t = safeLower((r as any).thickness);
+      filtered = filtered.filter((r) => {
+        const record =
+          r && typeof r === "object" ? (r as Record<string, unknown>) : {};
+        const spec = safeLower(record.spec);
+        const wh = safeLower(record.warehouseName || record.factory);
+        const mat = safeLower(record.material);
+        const t = safeLower(record.thickness);
         return spec.includes(q) || wh.includes(q) || mat.includes(q) || t.includes(q);
       });
     }
@@ -203,42 +221,56 @@ export async function getProductMatrixAction(input: any) {
     filtered.sort((a: unknown, b: unknown) => {
       // 预留：recommended（未来接入到货价/距离/综合分）
       if (sort === "recommended") {
-        const c = cmpNum((a as any).priceTax, (b as any).priceTax);
+        const aRec = a && typeof a === "object" ? (a as Record<string, unknown>) : {};
+        const bRec = b && typeof b === "object" ? (b as Record<string, unknown>) : {};
+        const c = cmpNum(aRec.priceTax, bRec.priceTax);
         return c * dirMul;
       }
 
       if (sort === "priceTax") {
-        const c = cmpNum((a as any).priceTax, (b as any).priceTax);
+        const aRec = a && typeof a === "object" ? (a as Record<string, unknown>) : {};
+        const bRec = b && typeof b === "object" ? (b as Record<string, unknown>) : {};
+        const c = cmpNum(aRec.priceTax, bRec.priceTax);
         return c * dirMul;
       }
 
       if (sort === "priceNet") {
-        const c = cmpNum((a as any).priceNet, (b as any).priceNet);
+        const aRec = a && typeof a === "object" ? (a as Record<string, unknown>) : {};
+        const bRec = b && typeof b === "object" ? (b as Record<string, unknown>) : {};
+        const c = cmpNum(aRec.priceNet, bRec.priceNet);
         return c * dirMul;
       }
 
       if (sort === "updatedAt") {
-        const ta = new Date((a as any).updatedAt || 0).getTime();
-        const tb = new Date((b as any).updatedAt || 0).getTime();
+        const aRec = a && typeof a === "object" ? (a as Record<string, unknown>) : {};
+        const bRec = b && typeof b === "object" ? (b as Record<string, unknown>) : {};
+        const ta = toDateMs(aRec.updatedAt);
+        const tb = toDateMs(bRec.updatedAt);
         const c = cmpNum(ta, tb);
         return c * dirMul;
       }
 
       if (sort === "warehouse") {
+        const aRec = a && typeof a === "object" ? (a as Record<string, unknown>) : {};
+        const bRec = b && typeof b === "object" ? (b as Record<string, unknown>) : {};
         const c = cmpStr(
-          (a as any).warehouseName || (a as any).factory,
-          (b as any).warehouseName || (b as any).factory
+          aRec.warehouseName || aRec.factory,
+          bRec.warehouseName || bRec.factory
         );
         return c * dirMul;
       }
 
       if (sort === "spec") {
-        const c = cmpStr((a as any).spec, (b as any).spec);
+        const aRec = a && typeof a === "object" ? (a as Record<string, unknown>) : {};
+        const bRec = b && typeof b === "object" ? (b as Record<string, unknown>) : {};
+        const c = cmpStr(aRec.spec, bRec.spec);
         return c * dirMul;
       }
 
       // default
-      const c = cmpNum((a as any).priceTax, (b as any).priceTax);
+      const aRec = a && typeof a === "object" ? (a as Record<string, unknown>) : {};
+      const bRec = b && typeof b === "object" ? (b as Record<string, unknown>) : {};
+      const c = cmpNum(aRec.priceTax, bRec.priceTax);
       return c * dirMul;
     });
 
@@ -250,15 +282,18 @@ export async function getProductMatrixAction(input: any) {
     const paged = filtered.slice(start, end);
 
     // ✅ 防御性净化输出：未登录不返回 priceNet
-    const data = paged.map((r: any) => {
+    const data = paged.map((r) => {
       if (canSeeNet) return r;
-      return { ...r, priceNet: null, deliveredNet: null };
+      return { ...(r as Record<string, unknown>), priceNet: null, deliveredNet: null };
     });
 
     return { success: true, data, total, page, pageSize };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[Matrix Action Error]:", err);
-    return { success: false, error: (err as any).message || "加载规格矩阵失败" };
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "加载规格矩阵失败",
+    };
   }
 }
 

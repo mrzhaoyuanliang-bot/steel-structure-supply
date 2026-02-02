@@ -21,8 +21,14 @@ import { syncSpecIndexFromBasePrice } from "@/lib/pricing/syncSpecIndex";
 import { normalizeBaseMatrixRows } from "@/lib/pricing/unifiedSnapshot";
 import { scheduleFlatPriceUpsert } from "@/lib/pricing/flatPrice";
 import { PriceRuleData, SafeInput, safeToString } from "@/types/common";
+import { Prisma } from "@prisma/client";
 
 export const runtime = "nodejs";
+
+type LooseRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): LooseRecord | null =>
+  value && typeof value === "object" ? (value as LooseRecord) : null;
 
 interface ProductPriceRuleRow {
   id: number;
@@ -101,7 +107,8 @@ function cleanNumOrNull(v: SafeInput): number | null {
 /** ✅ catalog 默认材质 */
 function getDefaultMaterial(productType: string) {
   const p = PRODUCT_CATALOG.find((x) => x.code === productType);
-  const m = (p as any).materialList?.[0];
+  const list = Array.isArray(p?.materialList) ? p?.materialList : [];
+  const m = list[0];
   return m ? String(m) : "Q235";
 }
 
@@ -174,27 +181,26 @@ function parseStripSpecSmart(raw: string) {
 /**
  * ✅ C/Z 兜底把 catalog.spec as list 转成 generateSpecs 的输出形态
  */
-function fallbackSpecsFromCatalog(product: any) {
-  const productTyped = product as {
-    specList?: Array<{
-      size?: string;
-      thickness?: string | number;
-      stripWidth?: number;
-      weight?: number;
-    }>;
-    materialList?: string[];
-  };
-  const list = Array.isArray((productTyped as any)?.spec) ? (productTyped as any).spec : [];
+function fallbackSpecsFromCatalog(product: unknown) {
+  const productRecord = asRecord(product);
+  const list = Array.isArray(productRecord?.spec) ? productRecord?.spec : [];
   if (list.length === 0) return [];
 
-  const materialDefault = (productTyped as any).materialList?.[0] || "Q235";
+  const materialList = Array.isArray(productRecord?.materialList)
+    ? productRecord?.materialList
+    : [];
+  const materialDefault = materialList[0] || "Q235";
 
   return list
-    .filter((x) => (x as any).size && (x as any).thickness)
+    .filter((x) => {
+      const row = asRecord(x);
+      return !!row?.size && !!row?.thickness;
+    })
     .map((x) => {
-      const size = cleanStrOrNull(x.size);
-      const thickness = cleanStrOrNull(x.thickness);
-      const stripWidth = cleanNumOrNull(x.stripWidth);
+      const row = asRecord(x) || {};
+      const size = cleanStrOrNull(row.size as SafeInput);
+      const thickness = cleanStrOrNull(row.thickness as SafeInput);
+      const stripWidth = cleanNumOrNull(row.stripWidth as SafeInput);
 
       return {
         size,
@@ -203,7 +209,7 @@ function fallbackSpecsFromCatalog(product: any) {
         thickness,
         material: materialDefault,
         ...(stripWidth != null ? { stripWidth, width: String(stripWidth) } : {}),
-        ...(cleanNumOrNull(x.weight) != null ? { weight: Number(x.weight) } : {}),
+        ...(cleanNumOrNull(row.weight as SafeInput) != null ? { weight: Number(row.weight) } : {}),
       };
     });
 }
@@ -211,39 +217,45 @@ function fallbackSpecsFromCatalog(product: any) {
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
-    const { productType, basePriceId } = body || {};
+    const bodyRecord = asRecord(body) || {};
+    const { productType, basePriceId } = bodyRecord;
+    const productTypeStr = String(productType || "").trim();
+    const basePriceIdNum = Number(basePriceId);
 
-    if (!productType || !basePriceId) {
+    if (!productTypeStr || !Number.isFinite(basePriceIdNum)) {
       return NextResponse.json({ ok: false, error: "缺少参数" }, { status: 400 });
     }
 
-    const product = PRODUCT_CATALOG.find((p) => p.code === productType);
+    const product = PRODUCT_CATALOG.find((p) => p.code === productTypeStr);
     if (!product) {
       return NextResponse.json({ ok: false, error: "无效品类" }, { status: 400 });
     }
 
     const base = await prisma.productbaseprice.findUnique({
-      where: { id: Number(basePriceId) },
+      where: { id: basePriceIdNum },
     });
     if (!base) {
       return NextResponse.json({ ok: false, error: "未找到基础价" }, { status: 404 });
     }
 
-    const matrixModule = await loadMatrixModule(productType);
-    if (!(matrixModule as any).generateSpecs) {
+    const matrixModule = await loadMatrixModule(productTypeStr);
+    if (!matrixModule || typeof matrixModule.generateSpecs !== "function") {
       return NextResponse.json({ ok: false, error: "模块缺失" }, { status: 500 });
     }
 
     let specList: unknown[] = [];
     try {
-      specList = (matrixModule.generateSpecs?.(product) as unknown[]) || [];
-    } catch (e: any) {
+      specList = (matrixModule.generateSpecs(product) as unknown[]) || [];
+    } catch (e) {
       specList = [];
-      const error = e as Error;
-      console.error("❌ generateSpecs 执行异常：", productType, (error as any).message || e);
+      console.error(
+        "❌ generateSpecs 执行异常：",
+        productTypeStr,
+        e instanceof Error ? e.message : e
+      );
     }
 
-    if ((!Array.isArray(specList) || specList.length === 0) && isCZ(productType)) {
+    if ((!Array.isArray(specList) || specList.length === 0) && isCZ(productTypeStr)) {
       const fb = fallbackSpecsFromCatalog(product);
       if (fb.length > 0) specList = fb;
     }
@@ -252,7 +264,7 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           ok: false,
-          error: `规格列表为空：${productType} 未生成任何规格（请检查 src/lib/matrix/${productType}.ts 是否从 productCatalog.spec as list 返回数据）`,
+          error: `规格列表为空：${productTypeStr} 未生成任何规格（请检查 src/lib/matrix/${productTypeStr}.ts 是否从 productCatalog.spec as list 返回数据）`,
         },
         { status: 500 }
       );
@@ -262,7 +274,7 @@ export async function POST(req: Request) {
     const factoryName = normalizeSourceName((base as { factory?: string }).factory);
     const rawRules: ProductPriceRuleRow[] = await prisma.productpricerule.findMany({
       where: {
-        productType,
+        productType: productTypeStr,
         isActive: true,
         ...sourceWhereForQuery(factoryName),
       },
@@ -270,47 +282,45 @@ export async function POST(req: Request) {
     });
     const rules: PriceRuleData[] = rawRules.map((r) => ({
       ...r,
-      condition: r.condition || ("" as any),
-      remark: r.remark || ("" as any),
+      condition: r.condition || "",
+      remark: r.remark || "",
     }));
-    const defaultMaterial = getDefaultMaterial(productType);
+    const defaultMaterial = getDefaultMaterial(productTypeStr);
 
     // ✅ 关键：basePrice 兼容 Decimal/string
     const basePriceNum =
       toNum(
-        (base as { basePrice?: number; base_price?: number }).basePrice ||
+        (base as { basePrice?: number; base_price?: number }).basePrice ??
           (base as { basePrice?: number; base_price?: number }).base_price
-      ) || (0 as any);
+      ) || 0;
 
-    const matrixRows = (specList || []).map((rawSpec: any) => {
-      const spec = rawSpec as Record<string, unknown>;
+    const matrixRows = (specList || []).map((rawSpec) => {
+      const spec = asRecord(rawSpec) || {};
       // -------------------------------------------------------------
       // A) ✅ 先"规格补全"
       // -------------------------------------------------------------
-      let thicknessStr = cleanStrOrNull((spec as any).thickness as SafeInput);
-      let widthStr = cleanStrOrNull((spec as any).width as SafeInput);
-      const sizeStr = cleanStrOrNull((spec as any).size as SafeInput);
+      let thicknessStr = cleanStrOrNull(spec.thickness as SafeInput);
+      let widthStr = cleanStrOrNull(spec.width as SafeInput);
+      const sizeStr = cleanStrOrNull(spec.size as SafeInput);
 
       // modelStr：型号（C/Z：80*40*20；带钢：通常是宽度/或由解析得出）
       let modelStr =
-        cleanStrOrNull((spec as any).model as SafeInput) ||
+        cleanStrOrNull(spec.model as SafeInput) ||
         (sizeStr ? sizeStr : null) ||
-        cleanStrOrNull((spec as any).spec as string as SafeInput) ||
-        cleanStrOrNull((spec as any).spec as any as SafeInput) ||
+        cleanStrOrNull(spec.spec as SafeInput) ||
         null;
 
-      let materialStr = cleanStrOrNull((spec as any).material as SafeInput) || defaultMaterial;
+      let materialStr = cleanStrOrNull(spec.material as SafeInput) || defaultMaterial;
 
       // ✅ C/Z 展开宽（mm）
-      const stripWidthNum = cleanNumOrNull(((spec as any).stripWidth as SafeInput) || null) as any;
+      const stripWidthNum = cleanNumOrNull((spec.stripWidth as SafeInput) || null);
 
       // -------------------------------------------------------------
       // ✅ 带钢/卷类：自动解析 "厚*宽材质 / 宽*厚材质"
       // -------------------------------------------------------------
-      if (!isCZ(productType) && isStripLike(productType)) {
+      if (!isCZ(productTypeStr) && isStripLike(productTypeStr)) {
         const candidate =
-          cleanStrOrNull((spec as any).spec as any as SafeInput) ||
-          cleanStrOrNull((spec as any).spec as string as SafeInput) ||
+          cleanStrOrNull(spec.spec as SafeInput) ||
           sizeStr ||
           modelStr;
 
@@ -335,21 +345,21 @@ export async function POST(req: Request) {
       // -------------------------------------------------------------
       // ✅ specDisplay / specFull / stripSpec
       // -------------------------------------------------------------
-      const specDisplay = isCZ(productType)
-        ? (cleanStrOrNull((spec as any).spec as string as SafeInput) || modelStr || sizeStr || "")
+      const specDisplay = isCZ(productTypeStr)
+        ? (cleanStrOrNull(spec.spec as SafeInput) || modelStr || sizeStr || "")
             .replace(/[×xX]/g, "*")
             .replace(/\s+/g, "")
         : (widthStr || modelStr || sizeStr || "").replace(/[×xX]/g, "*").replace(/\s+/g, "");
 
       const specFull =
-        !isCZ(productType) && widthStr && thicknessStr
+        !isCZ(productTypeStr) && widthStr && thicknessStr
           ? `${widthStr}*${thicknessStr}`
-          : isCZ(productType) && specDisplay && thicknessStr
+          : isCZ(productTypeStr) && specDisplay && thicknessStr
             ? `${specDisplay}*${thicknessStr}`
             : null;
 
       const stripSpec =
-        isCZ(productType) && stripWidthNum != null && thicknessStr
+        isCZ(productTypeStr) && stripWidthNum != null && thicknessStr
           ? `${stripWidthNum}*${thicknessStr}`
           : null;
 
@@ -357,7 +367,7 @@ export async function POST(req: Request) {
       // ✅ widthForRule：C/Z 强制用展开宽；其它用 widthStr
       // -------------------------------------------------------------
       const widthForRule =
-        isCZ(productType) && stripWidthNum != null
+        isCZ(productTypeStr) && stripWidthNum != null
           ? String(stripWidthNum)
           : widthStr != null
             ? widthStr
@@ -369,13 +379,13 @@ export async function POST(req: Request) {
       // A2) 规则输入 specForRules
       // -------------------------------------------------------------
       const specForRules = {
-        ...(spec as any),
-        thickness: thicknessStr || ((spec as any).thickness as any),
-        width: widthForRule || ((spec as any).width as any),
+        ...spec,
+        thickness: thicknessStr || spec.thickness,
+        width: widthForRule || spec.width,
         material: materialStr,
         model: modelStr,
         specification: modelStr,
-        spec: specDisplay || ((spec as any).spec as any),
+        spec: specDisplay || spec.spec,
         ...(specFull ? { specFull } : {}),
         ...(stripSpec ? { stripSpec } : {}),
         ...(stripWidthNum != null ? { stripWidth: stripWidthNum } : {}),
@@ -384,14 +394,14 @@ export async function POST(req: Request) {
       // -------------------------------------------------------------
       // B) 规则加价
       // -------------------------------------------------------------
-      const { total: ruleAdd, hits } = applyPriceRules(productType, specForRules, rules);
+      const { total: ruleAdd, hits } = applyPriceRules(productTypeStr, specForRules, rules);
 
       // -------------------------------------------------------------
       // C) 基础参数
       // -------------------------------------------------------------
       const profitAdd = toNum((base as { profitWithTax?: number }).profitWithTax) || 0; // 你原逻辑保留 as any
       const taxRate = toNum((base as { discountRate?: number }).discountRate) || 0.08; // 你原逻辑保留 as any
-      const isInputTaxIncluded = (base as { includeTax?: boolean }).includeTax || (true as any);
+      const isInputTaxIncluded = (base as { includeTax?: boolean }).includeTax ?? true;
 
       const SURCHARGE_RATE = 1.0033;
 
@@ -432,7 +442,7 @@ export async function POST(req: Request) {
 
       const tNum = toNum((specForRules as { thickness?: unknown }).thickness as SafeInput);
 
-      if (isCZ(productType)) {
+      if (isCZ(productTypeStr)) {
         if (tNum != null && tNum > 0 && stripWidthNum != null && stripWidthNum > 0) {
           weight = calcStripWeight(tNum, stripWidthNum);
         }
@@ -449,16 +459,10 @@ export async function POST(req: Request) {
         if (sw != null && sw > 0) weight = sw;
       }
 
-      const weightPerMeterNum = cleanNumOrNull(
-        ((spec as any).weightPerMeter as SafeInput) || null
-      ) as any;
-      const weightPerPieceNum = cleanNumOrNull(
-        ((spec as any).weightPerPiece as SafeInput) || null
-      ) as any;
+      const weightPerMeterNum = cleanNumOrNull((spec.weightPerMeter as SafeInput) || null);
+      const weightPerPieceNum = cleanNumOrNull((spec.weightPerPiece as SafeInput) || null);
       const pieceLengthMNum = cleanNumOrNull(
-        ((spec as any).pieceLengthM as SafeInput) ||
-          ((spec as any).pieceLength as SafeInput) ||
-          (null as any as any)
+        (spec.pieceLengthM as SafeInput) || (spec.pieceLength as SafeInput) || null
       );
 
       // -------------------------------------------------------------
@@ -492,7 +496,7 @@ export async function POST(req: Request) {
         // ✅ debug/追溯
         _rawTax: Number(rawTaxIncluded.toFixed(2)),
         _rawNet: Number(rawNet.toFixed(2)),
-        totalAdjust: ((toNum(ruleAdd) || 0) + (toNum(profitAdd) || 0)) as any as any,
+        totalAdjust: (toNum(ruleAdd) || 0) + (toNum(profitAdd) || 0),
         ruleHits: hits,
 
         basePrice: basePriceNum,
@@ -505,18 +509,18 @@ export async function POST(req: Request) {
 
     // ✅ 写入 specJson（必须是对象结构，兼容 normalizeBaseMatrixRows）
     const specJson = {
-      calculatedRows: matrixRows as any,
+      calculatedRows: matrixRows,
       meta: {
-        productType,
-        basePriceId: Number(basePriceId),
+        productType: productTypeStr,
+        basePriceId: basePriceIdNum,
         generatedAt: new Date().toISOString(),
         rulesCount: rules.length,
         formula: "complex_v2 + steelRound + stripWeight",
       },
-    };
+    } as Prisma.InputJsonValue;
 
     await prisma.productbaseprice.update({
-      where: { id: Number(basePriceId) },
+      where: { id: basePriceIdNum },
       data: {
         specJson,
         specGeneratedAt: new Date(),
@@ -527,7 +531,7 @@ export async function POST(req: Request) {
     let specIndexUpserts = 0;
     try {
       const base2 = await prisma.productbaseprice.findUnique({
-        where: { id: Number(basePriceId) },
+        where: { id: basePriceIdNum },
         select: {
           productType: true,
           specJson: true,
@@ -542,36 +546,42 @@ export async function POST(req: Request) {
         },
       });
 
-      if ((base2 as any)?.spec) {
+      const base2Record = asRecord(base2);
+      const hasSpec =
+        base2Record && "spec" in base2Record ? (base2Record.spec as unknown) : null;
+      if (hasSpec) {
         const r = await syncSpecIndexFromBasePrice(
           base2 as { productType: string; updatedAt?: unknown; specJson?: unknown }
         );
-        specIndexUpserts = (r as any).upserts || (0 as any);
+        const rRecord = asRecord(r);
+        specIndexUpserts = typeof rRecord?.upserts === "number" ? rRecord.upserts : 0;
       }
       // ✅ 异步同步扁平表（仅更新当前 basePriceId 对应来源）
       if (base2?.specJson) {
-        const flatRows = normalizeBaseMatrixRows(productType, base2 as any, {
+        const flatRows = normalizeBaseMatrixRows(productTypeStr, base2, {
           dropInvalidPrice: true,
         });
-        scheduleFlatPriceUpsert(productType, flatRows);
+        scheduleFlatPriceUpsert(productTypeStr, flatRows);
       }
-    } catch (e: any) {
-      const error = e as Error;
-      console.error("❌ 同步 spec_index/扁平表失败：", (error as any).message || e);
+    } catch (e) {
+      console.error(
+        "❌ 同步 spec_index/扁平表失败：",
+        e instanceof Error ? e.message : e
+      );
     }
 
     return NextResponse.json({
       ok: true,
       count: matrixRows.length,
-      basePriceId: Number(basePriceId),
-      productType,
+      basePriceId: basePriceIdNum,
+      productType: productTypeStr,
       specIndexUpserts,
       msg: "✅ 矩阵生成成功（specJson=calculatedRows as any+meta）+ spec_index 已同步",
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error("❌ 矩阵生成错误：", err);
     const errorMessage =
-      err instanceof Error ? (err instanceof Error ? err.message : String(err)) : "Server error";
+      err instanceof Error ? err.message : "Server error";
     return NextResponse.json({ ok: false, error: errorMessage }, { status: 500 });
   }
 }

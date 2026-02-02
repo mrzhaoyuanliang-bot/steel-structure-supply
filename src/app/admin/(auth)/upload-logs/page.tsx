@@ -3,15 +3,23 @@
 import { useEffect, useState } from "react";
 import { Loader2, FileText, Link2, Clock } from "lucide-react";
 
+type UploadLog = {
+  file_name?: string | null;
+  record_count?: number | null;
+  file_url?: string | null;
+  upload_time?: string | null;
+};
+
 export default function UploadLogsPage() {
-  const [logs, setLogs] = useState<any[]>([]);
+  const [logs, setLogs] = useState<UploadLog[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetch("/api/admin/upload-logs")
       .then((res) => res.json())
       .then((data) => {
-        setLogs(data.logs || []);
+        const safeLogs = data && Array.isArray(data.logs) ? (data.logs as UploadLog[]) : [];
+        setLogs(safeLogs);
       })
       .finally(() => setLoading(false));
   }, []);

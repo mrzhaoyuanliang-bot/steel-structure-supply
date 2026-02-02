@@ -27,7 +27,7 @@ async function readBodySafe(req: Request) {
 export async function GET(req: Request) {
   try {
     const u = await getUserFromRequest();
-    if (!(u as any).id) return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    if (!u?.id) return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
 
     const key = pickKeyFromUrl(req);
     if (!key) return NextResponse.json({ ok: false, msg: "缺少 key" }, { status: 400 });
@@ -57,9 +57,9 @@ export async function GET(req: Request) {
     }
 
     return NextResponse.json({ ok: true, favorited: !!existed });
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { ok: false, msg: (e as Error)?.message || "favorites check error" },
+      { ok: false, msg: e instanceof Error ? e.message : "favorites check error" },
       { status: 500 }
     );
   }
@@ -68,10 +68,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const u = await getUserFromRequest();
-    if (!(u as any).id) return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    if (!u?.id) return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
 
     const body = await readBodySafe(req);
-    const key = String((body as any).key || "").trim() || pickKeyFromUrl(req);
+    const key = String((body as { key?: unknown }).key || "").trim() || pickKeyFromUrl(req);
     if (!key) return NextResponse.json({ ok: false, msg: "缺少 key" }, { status: 400 });
 
     let existed = await prisma.favorite.findFirst({
@@ -99,9 +99,9 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ ok: true, favorited: !!existed });
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { ok: false, msg: (e as Error)?.message || "favorites check error" },
+      { ok: false, msg: e instanceof Error ? e.message : "favorites check error" },
       { status: 500 }
     );
   }

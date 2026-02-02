@@ -6,8 +6,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-function toStr(v: any) {
-  return (v ? String(v) : "").toString().trim() as any;
+function toStr(v: unknown) {
+  return (v ? String(v) : "").toString().trim();
 }
 
 export async function GET(req: Request) {

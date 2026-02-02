@@ -1,27 +1,17 @@
 // src/app/api/admin/products/[slug]/route.ts
 import { NextResponse } from "next/server";
 import { PrismaClient } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 // import fs from "fs"; // <-- 不再需要
 // import path from "path"; // <-- 不再需要
 
 import { uploadFileToOSS } from "@/utils/storage"; // ✅ 导入本地上传工具
 import { deleteFileFromOSS } from "@/utils/storage";
-import sharp from "sharp";
-import path from "path";
-import fs from "fs/promises";
-import crypto from "crypto";
 import { buildProductDescription } from "@/lib/content/productDescription";
 import { buildProductDescriptionPrompt } from "@/lib/content/productDescription";
 import { callQwenChat } from "@/lib/ai/qwen";
 
 const prisma = new PrismaClient();
-
-async function verifyLocalFileSaved(absPath: string) {
-  const stat = await fs.stat(absPath);
-  if (!stat.isFile() || stat.size <= 0) {
-    throw new Error("图片写入失败");
-  }
-}
 
 // --------------------------------------------------
 // ✅ 替换旧的 saveFile：文件上传到本地存储的新逻辑
@@ -47,77 +37,6 @@ function clampDescription(s: string, minLen = 150, maxLen = 300) {
   return t;
 }
 
-// 🖼️ 为主图生成缩略图的函数
-async function generateThumbForMainImage(
-  buffer: Buffer,
-  originalName: string,
-  uploadDir: string
-): Promise<string | null> {
-  try {
-    const baseName = path.basename(originalName, path.extname(originalName));
-    const thumbFilename = `thumb_${baseName}.webp`;
-
-    // 确保目录存在
-    const fullDir = path.join(process.cwd(), "public", uploadDir);
-    await fs.mkdir(fullDir, { recursive: true });
-
-    const thumbPath = path.join(fullDir, thumbFilename);
-
-    await sharp(buffer)
-      .resize(640, null, {
-        withoutEnlargement: true,
-        fit: "inside",
-      })
-      .rotate()
-      .webp({ quality: 70 })
-      .toFile(thumbPath);
-
-    await verifyLocalFileSaved(thumbPath);
-
-    const thumbUrl = `/${uploadDir}/${thumbFilename}`;
-    console.log("🖼️ 主图缩略图已生成:", thumbUrl);
-    return thumbUrl;
-  } catch (thumbError) {
-    console.warn("⚠️ 主图缩略图生成失败:", thumbError);
-    return null;
-  }
-}
-
-async function generateThumbByUrl(buffer: Buffer, rawUrl: string, maxWidth: number) {
-  try {
-    const cleanUrl = String(rawUrl || "").split("?")[0].split("#")[0];
-    if (!cleanUrl.startsWith("/")) return null;
-
-    const rel = cleanUrl.replace(/^\/+/, "");
-    const abs = path.join(process.cwd(), "public", rel);
-    const dir = path.dirname(abs);
-    await fs.mkdir(dir, { recursive: true });
-
-    const ext = path.extname(abs);
-    const base = path.basename(abs, ext);
-    if (!base) return null;
-
-    const thumbFilename = `thumb_${base}.webp`;
-    const thumbPath = path.join(dir, thumbFilename);
-
-    await sharp(buffer)
-      .resize(maxWidth, null, {
-        withoutEnlargement: true,
-        fit: "inside",
-      })
-      .rotate()
-      .webp({ quality: 70 })
-      .toFile(thumbPath);
-
-    await verifyLocalFileSaved(thumbPath);
-
-    const urlDir = cleanUrl.slice(0, cleanUrl.length - path.basename(cleanUrl).length);
-    return `${urlDir}${thumbFilename}`;
-  } catch (e) {
-    console.warn("⚠️ 附图缩略图生成失败:", e);
-    return null;
-  }
-}
 
 /* --------------------------------------------------
  * 解析路径里的 “slug 或 id”
@@ -246,21 +165,21 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
 
     const id = product.id;
     const contentType = req.headers.get("content-type") || "";
-    let data: any = {};
+    let data: Record<string, unknown> = {};
 
     // multipart 表单
     if (contentType.includes("multipart/form-data")) {
       const formData = await req.formData();
 
       data = {
-        name: String(formData.get("name") || product.name),
-        category: String(formData.get("category") || product.category),
-        spec: String(formData.get("spec") || product.spec || ""),
-        material: String(formData.get("material") || product.material || ""),
-        standard: String(formData.get("standard") || product.standard || ""),
-        origin: String(formData.get("origin") || product.origin || ""),
-        features: String(formData.get("features") || product.features || ""),
-        description: String(formData.get("description") || product.description || ""),
+        name: getStringFromForm(formData, "name", product.name),
+        category: getStringFromForm(formData, "category", product.category),
+        spec: getStringFromForm(formData, "spec", product.spec || ""),
+        material: getStringFromForm(formData, "material", product.material || ""),
+        standard: getStringFromForm(formData, "standard", product.standard || ""),
+        origin: getStringFromForm(formData, "origin", product.origin || ""),
+        features: getStringFromForm(formData, "features", product.features || ""),
+        description: getStringFromForm(formData, "description", product.description || ""),
       };
 
       const specJsonRaw = formData.get("spec_json");
@@ -282,11 +201,13 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
         data.main_image_thumb = data.main_image; // ✅ 不再生成缩略图
       } else {
         // 如果没有上传新主图，但用户可能在编辑时清空了main_image，需要规范化现有路径
-        if (data.main_image) {
-          data.main_image = normalizePath(data.main_image);
+        const dataMainImage = getStringValue(data.main_image);
+        if (dataMainImage) {
+          data.main_image = normalizePath(dataMainImage);
         }
-        if (data.main_image_thumb) {
-          data.main_image_thumb = normalizePath(data.main_image_thumb);
+        const dataMainThumb = getStringValue(data.main_image_thumb);
+        if (dataMainThumb) {
+          data.main_image_thumb = normalizePath(dataMainThumb);
         }
       }
 
@@ -323,7 +244,7 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
       }
     } else {
       // JSON 更新 (不变)
-      const json = await req.json();
+      const json = (await req.json()) as Record<string, unknown>;
       data = json || {};
 
       if (typeof data.spec_json === "string") {
@@ -336,8 +257,8 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
     }
 
     // 确保图片路径规范化且thumb有兜底
-    const finalMainImage = normalizePath(data.main_image || product.main_image);
-    let finalThumb = normalizePath(data.main_image_thumb || product.main_image_thumb);
+    const finalMainImage = normalizePath(getStringValue(data.main_image) || product.main_image);
+    let finalThumb = normalizePath(getStringValue(data.main_image_thumb) || product.main_image_thumb);
     if (!finalThumb && finalMainImage) {
       finalThumb = finalMainImage; // thumb为空时使用main_image
     }
@@ -348,13 +269,13 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
       try {
         const prompt = buildProductDescriptionPrompt({
           id,
-          name: data.name || (product.name as any),
-          spec: data.spec || (product.spec as any),
-          material: data.material || (product.material as any),
-          standard: data.standard || (product.standard as any),
-          origin: data.origin || (product.origin as any),
-          features: data.features || (product.features as any),
-          productType: (product as any).productType || null,
+          name: (data.name as string) || product.name,
+          spec: (data.spec as string) || product.spec,
+          material: (data.material as string) || product.material,
+          standard: (data.standard as string) || product.standard,
+          origin: (data.origin as string) || product.origin,
+          features: (data.features as string) || product.features,
+          productType: product.productType || null,
         });
         finalDescription = await callQwenChat(
           [
@@ -367,40 +288,43 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
         console.warn("⚠️ AI 描述生成失败，使用本地模板：", e);
         finalDescription = buildProductDescription({
           id,
-          name: data.name || (product.name as any),
-          spec: data.spec || (product.spec as any),
-          material: data.material || (product.material as any),
-          standard: data.standard || (product.standard as any),
-          origin: data.origin || (product.origin as any),
-          features: data.features || (product.features as any),
-          productType: (product as any).productType || null,
+          name: (data.name as string) || product.name,
+          spec: (data.spec as string) || product.spec,
+          material: (data.material as string) || product.material,
+          standard: (data.standard as string) || product.standard,
+          origin: (data.origin as string) || product.origin,
+          features: (data.features as string) || product.features,
+          productType: product.productType || null,
         });
       }
     }
     finalDescription = clampDescription(finalDescription);
 
+    const nextSpecJson = (data.spec_json ?? product.spec_json) as Prisma.InputJsonValue;
+    const nextGallery = (data.gallery ?? product.gallery) as Prisma.InputJsonValue;
+
     const updated = await prisma.product.update({
       where: { id },
       data: {
-        name: data.name || (product.name as any),
-        category: data.category || (product.category as any),
-        spec: data.spec || (product.spec as any),
-        spec_json: data.spec_json || (product.spec_json as any),
-        material: data.material || (product.material as any),
-        standard: data.standard || (product.standard as any),
-        origin: data.origin || (product.origin as any),
-        features: data.features || (product.features as any),
+        name: (data.name as string) || product.name,
+        category: (data.category as string) || product.category,
+        spec: (data.spec as string) || product.spec,
+        spec_json: nextSpecJson,
+        material: (data.material as string) || product.material,
+        standard: (data.standard as string) || product.standard,
+        origin: (data.origin as string) || product.origin,
+        features: (data.features as string) || product.features,
         description: finalDescription,
         main_image: finalMainImage,
         main_image_thumb: finalThumb,
-        gallery: data.gallery || (product.gallery as any),
+        gallery: nextGallery,
       },
     });
 
     return NextResponse.json({ ok: true, item: updated, msg: "更新成功" });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("❌ PUT /admin/products/[slug] error:", err);
-    return NextResponse.json({ ok: false, msg: err.message }, { status: 500 });
+    return NextResponse.json({ ok: false, msg: getErrorMessage(err) }, { status: 500 });
   }
 }
 
@@ -465,7 +389,7 @@ export async function DELETE(req: Request, context: { params: Promise<{ slug: st
     const imagesToDelete = new Set<string>();
     if (product.main_image) imagesToDelete.add(String(product.main_image));
     if (product.main_image_thumb) imagesToDelete.add(String(product.main_image_thumb));
-    extractGallery((product as any).gallery).forEach((p) => imagesToDelete.add(p));
+    extractGallery(product.gallery).forEach((p) => imagesToDelete.add(p));
 
     // 安全删除产品（无关联数据）
     await prisma.product.delete({ where: { id: productId } });
@@ -480,8 +404,25 @@ export async function DELETE(req: Request, context: { params: Promise<{ slug: st
     }
 
     return NextResponse.json({ ok: true, msg: "删除成功" });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("❌ DELETE /admin/products/[slug] error:", err);
-    return NextResponse.json({ ok: false, msg: err.message }, { status: 500 });
+    return NextResponse.json({ ok: false, msg: getErrorMessage(err) }, { status: 500 });
   }
+}
+
+function getStringFromForm(formData: FormData, key: string, fallback: string): string {
+  const value = formData.get(key);
+  return String(value ?? fallback).trim();
+}
+
+function getStringValue(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  const s = String(value).trim();
+  return s ? s : null;
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message || "服务器错误";
+  if (typeof error === "string") return error;
+  return "服务器错误";
 }

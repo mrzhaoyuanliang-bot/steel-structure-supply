@@ -63,7 +63,7 @@ async function handleRequest(type: RequestType, body: any): Promise<any> {
 
   try {
     let result: string;
-    let usage: any = {};
+    const usage: any = {};
 
     switch (type) {
       case "health":

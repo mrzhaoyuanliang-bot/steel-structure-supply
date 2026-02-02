@@ -183,13 +183,25 @@ export default function AdminProjectEditPage() {
 
           <div className="rounded-2xl border border-gray-200 bg-gray-50 overflow-hidden">
             {row.heroImage ? (
-              <Image
-                src={row.heroImage}
-                className="w-full h-[140px] object-cover"
-                alt={`${row.title} 封面图`}
-                width={200}
-                height={140}
-              />
+              <div className="relative">
+                <Image
+                  src={row.heroImage}
+                  className="w-full h-[140px] object-cover"
+                  alt={`${row.title} 封面图`}
+                  width={200}
+                  height={140}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRow({ ...row, heroImage: null, heroImageThumb: null })
+                  }
+                  className="absolute top-2 right-2 w-7 h-7 rounded-full bg-red-500 text-white flex items-center justify-center text-sm hover:bg-red-600"
+                  title="删除封面"
+                >
+                  ×
+                </button>
+              </div>
             ) : (
               <div className="w-full h-[140px] flex items-center justify-center text-xs text-gray-400">
                 无封面

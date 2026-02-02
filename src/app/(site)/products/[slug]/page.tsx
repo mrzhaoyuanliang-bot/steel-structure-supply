@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import ProductClientView from "./ProductClientView";
-import { signUrlFromOssUrl } from "@/utils/oss";
+import { signUrlFromOssUrl } from "@/utils/storage";
 import { getSpecVariants } from "@/utils/spec-helper";
 import { getBestUnifiedQuote } from "@/lib/pricing/snapshotReader";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";

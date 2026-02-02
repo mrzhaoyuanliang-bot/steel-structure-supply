@@ -1,4 +1,4 @@
-// src/utils/oss.ts
+// src/utils/storage.ts
 /**
  * 本地文件上传工具（已移除 OSS 依赖）
  * 使用本地 /uploads 静态目录

@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 
 export default function ThumbnailItem({
   img,
@@ -18,18 +17,6 @@ export default function ThumbnailItem({
   isMobile?: boolean;
 }) {
   const [src, setSrc] = useState<string>(thumb || img);
-
-  const isUploadsUrl = (url: string) => {
-    const s = String(url || "").trim();
-    if (!s) return false;
-    if (s.startsWith("/uploads/")) return true;
-    try {
-      const u = new URL(s);
-      return u.pathname.startsWith("/uploads/");
-    } catch {
-      return false;
-    }
-  };
 
   useEffect(() => {
     setSrc(thumb || img);
@@ -47,14 +34,11 @@ export default function ThumbnailItem({
         }`}
       aria-label="切换图片"
     >
-      <Image
+      <img
         src={src}
         alt="thumbnail"
-        fill
-        className="object-cover"
+        className="absolute inset-0 w-full h-full object-cover"
         loading="lazy"
-        sizes="48px"
-        unoptimized={isUploadsUrl(src)}
         onError={() => {
           if (src !== img) setSrc(img);
         }}

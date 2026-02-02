@@ -24,12 +24,29 @@ const nextConfig: NextConfig = {
   },
 
   async rewrites() {
-    return [
+    const rules = [
       {
         source: "/logs/:path*",
         destination: "/public/logs/:path*",
       },
     ];
+
+    const proxyOrigin = process.env.NEXT_PUBLIC_PROXY_ORIGIN || "";
+    if (isDev && proxyOrigin) {
+      const base = proxyOrigin.replace(/\/+$/, "");
+      rules.unshift(
+        {
+          source: "/api/:path*",
+          destination: `${base}/api/:path*`,
+        },
+        {
+          source: "/uploads/:path*",
+          destination: `${base}/uploads/:path*`,
+        }
+      );
+    }
+
+    return rules;
   },
 
   // ✅ 图片设置：本地 + 服务器 + 域名
@@ -46,8 +63,8 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "www.gangxintong.com", pathname: "/**" },
     ],
 
-    // ✅ 开启 next/image 优化（本地 /public/uploads + /images）
-    unoptimized: false,
+    // ✅ 关闭 next/image 优化：避免 uploads 新图被优化器缓存导致需重启
+    unoptimized: true,
     qualities: [70, 75],
   },
 };

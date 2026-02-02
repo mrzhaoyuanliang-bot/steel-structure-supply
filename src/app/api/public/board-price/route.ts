@@ -179,7 +179,7 @@ export async function GET(req: NextRequest) {
       }));
     }
 
-    let list = rows;
+    const list = rows;
     if (!list.length) {
       return NextResponse.json(
         { ok: false, error: "未命中快照报价数据", message: "未命中快照报价数据" },

@@ -5,7 +5,7 @@ import { PrismaClient } from "@prisma/client";
 // import fs from "fs"; // <-- 已删除
 // import path from "path"; // <-- 已删除
 
-import { uploadFileToOSS } from "@/utils/oss"; // ✅ 导入本地上传工具
+import { uploadFileToOSS } from "@/utils/storage"; // ✅ 导入本地上传工具
 
 const prisma = new PrismaClient();
 

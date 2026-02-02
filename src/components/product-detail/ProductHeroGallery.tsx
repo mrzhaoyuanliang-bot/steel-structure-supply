@@ -24,21 +24,6 @@ export default function ProductHeroGallery({
   activeImageFallback?: string;
   mainImageThumb?: string | null;
 }) {
-  const buildThumbUrl = (url: string) => {
-    if (!url) return url;
-    const clean = url.split("?")[0].split("#")[0];
-    if (!clean) return url;
-    const lastSlash = clean.lastIndexOf("/");
-    if (lastSlash === -1) return url;
-    const dir = clean.slice(0, lastSlash + 1);
-    const name = clean.slice(lastSlash + 1);
-    if (!name || name.startsWith("thumb_")) return url;
-    const dot = name.lastIndexOf(".");
-    const base = dot > 0 ? name.slice(0, dot) : name;
-    if (!base) return url;
-    return `${dir}thumb_${base}.webp`;
-  };
-
   const isUploadsUrl = (url: string) => {
     const s = String(url || "").trim();
     if (!s) return false;
@@ -125,7 +110,7 @@ export default function ProductHeroGallery({
               <ThumbnailItem
                 key={`${img}-${i}`}
                 img={img}
-                thumb={buildThumbUrl(img)}
+                thumb={img}
                 active={activeIndex === i}
                 onClick={(e: any) => {
                   e.stopPropagation();
@@ -143,7 +128,7 @@ export default function ProductHeroGallery({
             <ThumbnailItem
               key={`${img}-${i}`}
               img={img}
-              thumb={buildThumbUrl(img)}
+              thumb={img}
               active={activeIndex === i}
               onClick={() => onChangeIndex(i)}
               isMobile

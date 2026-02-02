@@ -1,7 +1,7 @@
 // src/app/api/products/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { signUrlFromOssUrl } from "@/utils/oss";
+import { signUrlFromOssUrl } from "@/utils/storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -74,7 +74,7 @@ async function verifyLocalFileSaved(absPath: string) {
 
 /**
  * 保存文件到本地 public/uploads/products/...
- * 返回：{ url: string, thumbUrl?: string }
+ * 返回：{ url: string }
  */
 async function saveFileLocal(file: File, uploadType: "main" | "gallery") {
   if (!file || !(file instanceof File) || file.size <= 0) return null;
@@ -110,37 +110,8 @@ async function saveFileLocal(file: File, uploadType: "main" | "gallery") {
       ? `/uploads/products/main/${filename}`
       : `/uploads/products/gallery/${filename}`;
 
-  // 主图 + 附图 都生成缩略图（用于缩略展示）
-  let thumbUrl: string | undefined;
-  if (isRasterImage) {
-    try {
-      const baseForThumb = path.basename(filename, ext);
-      const thumbFilename = `thumb_${baseForThumb}.webp`;
-      const thumbPath = path.join(dir, thumbFilename);
-
-      await sharp(bytes)
-        .resize(uploadType === "main" ? 640 : 360, null, {
-          withoutEnlargement: true,
-          fit: "inside",
-        })
-        .rotate()
-        .webp({ quality: 70 })
-        .toFile(thumbPath);
-
-      await verifyLocalFileSaved(thumbPath);
-
-      thumbUrl =
-        uploadType === "main"
-          ? `/uploads/products/main/${thumbFilename}`
-          : `/uploads/products/gallery/${thumbFilename}`;
-
-      console.log("🖼️ 缩略图已生成:", thumbUrl);
-    } catch (thumbError) {
-      console.warn("⚠️ 缩略图生成失败:", thumbError);
-    }
-  }
-
-  return { url, thumbUrl };
+  // ✅ 不再生成缩略图（统一使用主图）
+  return { url };
 }
 
 function makeSlug(name: string, id: number) {
@@ -399,7 +370,7 @@ export async function POST(req: Request) {
       const result = await saveFileLocal(mainFile, "main");
       if (result) {
         main_image = normalizePath(result.url);
-        main_image_thumb = normalizePath(result.thumbUrl) || main_image; // 确保thumb不为空，至少等于main_image
+        main_image_thumb = main_image; // ✅ 不再生成缩略图，直接使用主图
       }
     }
 
@@ -467,7 +438,7 @@ export async function POST(req: Request) {
 
         const finalSlug = makeSlug(name, temp.id);
 
-        // 确保主图和缩略图路径规范且一致
+        // 确保主图路径规范
         const normalizedMainImage = normalizePath(main_image);
         const normalizedThumb = normalizePath(main_image_thumb) || normalizedMainImage;
 

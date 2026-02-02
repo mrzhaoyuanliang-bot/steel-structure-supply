@@ -4,7 +4,8 @@ import { PrismaClient } from "@prisma/client";
 // import fs from "fs"; // <-- 不再需要
 // import path from "path"; // <-- 不再需要
 
-import { uploadFileToOSS } from "@/utils/oss"; // ✅ 导入本地上传工具
+import { uploadFileToOSS } from "@/utils/storage"; // ✅ 导入本地上传工具
+import { deleteFileFromOSS } from "@/utils/storage";
 import sharp from "sharp";
 import path from "path";
 import fs from "fs/promises";
@@ -187,6 +188,29 @@ async function findProductBySlugOrId(raw: string) {
   return null;
 }
 
+function extractGallery(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.map((v) => String(v || "").trim()).filter(Boolean);
+  }
+  if (typeof value === "string") {
+    const raw = value.trim();
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.map((v) => String(v || "").trim()).filter(Boolean);
+      }
+    } catch {
+      // fallthrough
+    }
+    return raw
+      .split(",")
+      .map((v) => v.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
 /* =========================================
  * GET /api/admin/products/[slug] (不变)
  * ======================================= */
@@ -249,30 +273,13 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
         }
       }
 
-      // ✅ 改动点 1: 主图上传使用 saveFileToLocal + 生成缩略图
+      // ✅ 改动点 1: 主图上传使用 saveFileToLocal（不再生成缩略图）
       const mainFile = formData.get("mainImage");
       if (mainFile instanceof File && mainFile.size > 0) {
-        const bytes = await mainFile.arrayBuffer();
-        const buffer = Buffer.from(bytes);
-
         // 保存原图并规范化路径
-      const rawMainImagePath = await saveFileToLocal(mainFile, "main");
-      data.main_image = normalizePath(rawMainImagePath);
-
-        // 生成缩略图并规范化路径，至少等于main_image
-        let thumbPath = null;
-        if (mainFile.type.startsWith("image/")) {
-          const savedName = rawMainImagePath
-            ? path.basename(String(rawMainImagePath))
-            : mainFile.name;
-          const rawThumbPath = await generateThumbForMainImage(
-            buffer,
-            savedName,
-            "uploads/products/main"
-          );
-          thumbPath = normalizePath(rawThumbPath);
-        }
-        data.main_image_thumb = thumbPath || data.main_image; // 确保thumb不为空
+        const rawMainImagePath = await saveFileToLocal(mainFile, "main");
+        data.main_image = normalizePath(rawMainImagePath);
+        data.main_image_thumb = data.main_image; // ✅ 不再生成缩略图
       } else {
         // 如果没有上传新主图，但用户可能在编辑时清空了main_image，需要规范化现有路径
         if (data.main_image) {
@@ -304,14 +311,9 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
       const galleryPaths: string[] = [];
       for (const f of galleryFiles) {
         if (f instanceof File && f.size > 0) {
-          const bytes = await f.arrayBuffer();
-          const buffer = Buffer.from(bytes);
           const rawPath = await saveFileToLocal(f, "gallery");
           const normalizedPath = normalizePath(rawPath);
           if (normalizedPath) galleryPaths.push(normalizedPath);
-          if (f.type.startsWith("image/") && !f.type.includes("svg") && !f.type.includes("gif")) {
-            await generateThumbByUrl(buffer, rawPath, 360);
-          }
         }
       }
       if (hasKeepField) {
@@ -460,10 +462,22 @@ export async function DELETE(req: Request, context: { params: Promise<{ slug: st
       );
     }
 
+    const imagesToDelete = new Set<string>();
+    if (product.main_image) imagesToDelete.add(String(product.main_image));
+    if (product.main_image_thumb) imagesToDelete.add(String(product.main_image_thumb));
+    extractGallery((product as any).gallery).forEach((p) => imagesToDelete.add(p));
+
     // 安全删除产品（无关联数据）
     await prisma.product.delete({ where: { id: productId } });
 
-    // ⚠️ 优化点：这里应该删除本地的图片，但我们暂时先忽略，稍后进行清理
+    // 删除本地图片（仅 /uploads 与 /images）
+    for (const p of imagesToDelete) {
+      try {
+        await deleteFileFromOSS(p);
+      } catch (e) {
+        console.warn("⚠️ 删除图片失败:", p, e);
+      }
+    }
 
     return NextResponse.json({ ok: true, msg: "删除成功" });
   } catch (err: any) {

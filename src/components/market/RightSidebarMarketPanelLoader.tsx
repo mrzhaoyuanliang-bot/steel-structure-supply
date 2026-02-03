@@ -33,30 +33,39 @@ export default async function RightSidebarMarketPanelLoader({
   let priceGroups: PriceDeltaGroup[] | undefined = undefined;
   let indexData: SxtIndexData | undefined = undefined;
 
-  if (data?.ok) {
-    priceUpdatedAt = fmtTimeCN(data?.asOf);
+  if (isRecord(data) && data.ok) {
+    priceUpdatedAt = fmtTimeCN(readString(data.asOf));
 
     // moves -> PriceDeltaGroup
-    priceGroups = (data?.moves || []).map((g: any) => ({
-      productName: g.productName,
-      items: (g.items || []).map((it: any) => ({
-        warehouse: it.warehouseName,
-        delta: Number(it.delta) || 0,
-      })),
-    }));
+    priceGroups = toArray(data.moves).map((g) => {
+      const group = isRecord(g) ? g : {};
+      return {
+        productName: readString(group.productName),
+        items: toArray(group.items).map((it) => {
+          const item = isRecord(it) ? it : {};
+          return {
+            warehouse: readString(item.warehouseName),
+            delta: toNumber(item.delta, 0),
+          };
+        }),
+      };
+    });
 
     // index -> SxtIndexData
-    if (data?.index) {
+    if (isRecord(data.index)) {
       indexData = {
         title: "钢信通指数（基准=1000）",
-        startDate: data.index.baseDay || data.index.baseDate || "—",
-        value: Number(data.index.point) || 1000,
-        changePct: Number(data.index.today) || 0,
+        startDate: readString(data.index.baseDay) || readString(data.index.baseDate) || "—",
+        value: toNumber(data.index.point, 1000),
+        changePct: toNumber(data.index.today, 0),
         series7d: [], // 暂时不做 7 日序列（后面你要的话再加接口）
-        subIndexes: (data.index.components || []).map((c: any) => ({
-          name: c.productName,
-          pct: Number(c.pct) || 0,
-        })),
+        subIndexes: toArray(data.index.components).map((c) => {
+          const comp = isRecord(c) ? c : {};
+          return {
+            name: readString(comp.productName),
+            pct: toNumber(comp.pct, 0),
+          };
+        }),
         sourceText:
           "数据来源：钢信通自有报价（含税） · 指数篮子：热轧带钢/镀锌带钢/镀锌卷板/彩涂卷（等权）",
       };
@@ -72,4 +81,21 @@ export default async function RightSidebarMarketPanelLoader({
       indexData={indexData}
     />
   );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function toArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function readString(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function toNumber(value: unknown, fallback: number): number {
+  const num = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(num) ? num : fallback;
 }

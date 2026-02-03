@@ -2,7 +2,7 @@ import { useState, useCallback } from "react";
 
 // 请求选项类型
 export interface OpenCodeQwenOptions {
-  onSuccess?: (response: string, data?: any) => void;
+  onSuccess?: (response: string, data?: OpenCodeQwenResponse) => void;
   onError?: (error: string) => void;
   onStart?: () => void;
   onComplete?: () => void;
@@ -47,12 +47,20 @@ export interface DebugParams {
   maxTokens?: number;
 }
 
+type RequestParams =
+  | ChatParams
+  | CompletionParams
+  | ReviewParams
+  | ExplainParams
+  | DebugParams
+  | Record<string, unknown>;
+
 // 响应类型
 export interface OpenCodeQwenResponse {
   success: boolean;
   data?: string;
   error?: string;
-  usage?: any;
+  usage?: Record<string, unknown> | null;
   latency?: number;
   model?: string;
   timestamp?: string;
@@ -72,7 +80,10 @@ export function useOpenCodeQwen(options?: OpenCodeQwenOptions) {
 
   // 通用请求函数
   const makeRequest = useCallback(
-    async (type: string, params: any): Promise<OpenCodeQwenResponse> => {
+    async (
+      type: string,
+      params: RequestParams
+    ): Promise<OpenCodeQwenResponse> => {
       setLoading(true);
       setError(null);
       setResponse(null);
@@ -219,7 +230,10 @@ export function useQwenCodeHelper(options?: OpenCodeQwenOptions) {
 
 // 快速调用函数 - 不使用 Hook 场景
 export class OpenCodeQwenClient {
-  private static async request(type: string, params: any): Promise<OpenCodeQwenResponse> {
+  private static async request(
+    type: string,
+    params: RequestParams
+  ): Promise<OpenCodeQwenResponse> {
     try {
       const res = await fetch("/api/opencode/qwen", {
         method: "POST",

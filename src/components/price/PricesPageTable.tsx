@@ -33,6 +33,10 @@ function toRecord(value: unknown): RowRecord | null {
   return value && typeof value === "object" ? (value as RowRecord) : null;
 }
 
+function readString(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
 function pickThickness(row: unknown) {
   const record = toRecord(row);
   return record?.thickness !== null && record?.thickness !== undefined
@@ -84,7 +88,7 @@ function getRowProductId(row: unknown) {
   if (Number.isFinite(n) && n > 0) return n;
 
   // ✅ 临时解决方案：基于产品类型映射到产品ID
-  const code = row?.code;
+  const code = readString(record.code);
   const productCodeMap: Record<string, number> = {
     strip_hot: 1,
     strip_galv: 2,
@@ -271,7 +275,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
         pageSize,
       });
         if (!alive) return;
-        let nextRows = (d.rows || []) as RowRecord[];
+        let nextRows = (Array.isArray(d.rows) ? d.rows : []).map((r) => toRecord(r) || {});
         if (isLogin === true) {
           const favSet = await apiCheckFavoriteBatch(
             nextRows.map((r) => String(r?.key || "").trim()).filter(Boolean)
@@ -350,7 +354,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
         productId,
         key: rowKey,
         on: !cur,
-        warehouseName: row?.warehouseName || row?.factory || null,
+        warehouseName: readString(row?.warehouseName) || readString(row?.factory) || null,
       });
       if (!res.ok) {
         setRows((prev) =>
@@ -572,6 +576,8 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                           const record = toRecord(row) || {};
                           const thickness = pickThickness(row);
                           const spec = String(record.spec ?? "");
+                          const warehouseName = readString(record.warehouseName) || "-";
+                          const material = readString(record.material) || "-";
                           const fav = !!record.is_favorite;
 
                           return (
@@ -582,7 +588,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                             >
                               <td className="px-6 py-5">
                                 <div className="font-semibold text-gray-900">
-                                  {record.warehouseName || "-"}
+                                  {warehouseName}
                                 </div>
                               </td>
 
@@ -600,7 +606,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
                               <td className="px-6 py-5 text-center">
                                 <span className="text-sm text-gray-600 font-semibold">
-                                  {record.material || "-"}
+                                  {material}
                                 </span>
                               </td>
 

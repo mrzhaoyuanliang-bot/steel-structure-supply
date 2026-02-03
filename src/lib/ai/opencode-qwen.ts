@@ -78,7 +78,7 @@ export async function callQwenChat(
   const { baseUrl, apiKey, model } = getQwenConfig();
   const selectedModel = options.model || model;
 
-  const requestBody: any = {
+  const requestBody: Record<string, unknown> = {
     model: selectedModel,
     messages,
     stream: options.stream || false,
@@ -285,7 +285,7 @@ export async function checkQwenHealth(): Promise<{ ok: boolean; model: string; l
   }
 }
 
-export default {
+const openCodeQwenApi = {
   QWEN_MODELS,
   getQwenConfig,
   callQwenChat,
@@ -297,3 +297,5 @@ export default {
   callOpenCodeDebug,
   checkQwenHealth,
 };
+
+export default openCodeQwenApi;

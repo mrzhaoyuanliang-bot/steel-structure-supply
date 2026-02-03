@@ -24,6 +24,10 @@ function show(v: unknown) {
   return String(v);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 export default function PriceCalculator({ productType }: { productType: string }) {
   const [specs, setSpecs] = useState<string[]>([]);
   const [thicknesses, setThicknesses] = useState<string[]>([]);
@@ -127,14 +131,14 @@ export default function PriceCalculator({ productType }: { productType: string }
 
     try {
       const thickNum = Number(selectedThickness);
-      const res = (await calculatePrice(
-        productType,
-        selectedSpec,
-        thickNum
-      )) as Record<string, unknown>;
-      setResult(res);
+      const res = await calculatePrice(productType, selectedSpec, thickNum);
+      const record: Record<string, unknown> = isRecord(res) ? res : {};
+      setResult(record);
 
-      if (!res?.ok) setErr(typeof res?.error === "string" ? res.error : "暂无报价");
+      const ok = record.ok === true;
+      if (!ok) {
+        setErr(typeof record.error === "string" ? record.error : "暂无报价");
+      }
     } catch (e: unknown) {
       setErr(e instanceof Error ? e.message : "计算失败");
     } finally {

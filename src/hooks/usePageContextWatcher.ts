@@ -9,7 +9,7 @@ import { sendBehavior } from "@/utils/behavior";
    关键词解析（搜索意图识别）
 ============================================================ */
 function parseSearchKeyword(keyword: string) {
-  const obj: any = {};
+  const obj: Record<string, string> = {};
 
   // 产品识别
   if (keyword.includes("方管")) obj.productType = "square_pipe";
@@ -48,7 +48,7 @@ export default function usePageContextWatcher() {
   /* ============================================================
      行为上报
   ============================================================ */
-  async function savePageBehavior(data: any) {
+  async function savePageBehavior(data: Record<string, unknown>) {
     try {
       await sendBehavior(data);
     } catch (err) {
@@ -70,7 +70,7 @@ export default function usePageContextWatcher() {
     /* ============================================================
        构建 AI 上下文（所有页面通用）
     ============================================================ */
-    const pageContext: any = {
+    const pageContext: Record<string, unknown> = {
       pathname,
       prevPathname,
       timestamp: new Date().toISOString(),
@@ -118,7 +118,7 @@ export default function usePageContextWatcher() {
     /* ============================================================
        ④ 搜索页（增强：关键词拆解）
     ============================================================ */
-    const keyword = (searchParams as any).get("keyword");
+    const keyword = searchParams?.get("keyword");
     if (pathname.startsWith("/search") && keyword) {
       pageContext.page = "search";
       pageContext.keyword = keyword;

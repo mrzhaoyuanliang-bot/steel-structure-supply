@@ -6,7 +6,7 @@ export type NumberOrNull = number | null;
 export type BooleanOrNull = boolean | null;
 
 // API 响应类型
-export interface ApiResponse<T = any> {
+export interface ApiResponse<T = unknown> {
   ok: boolean;
   data?: T;
   msg?: string;
@@ -59,7 +59,7 @@ export interface BasePriceData {
   profitWithTax: number;
   profitWithoutTax: number;
   updatedAt: Date;
-  specJson?: any;
+  specJson?: unknown;
   specGeneratedAt?: Date | null;
 }
 
@@ -72,7 +72,7 @@ export interface PriceCalculationResult {
   profitAdd: number;
   taxRate: number;
   isInputTaxIncluded: boolean;
-  ruleHits: any[];
+  ruleHits: unknown[];
   totalAdjust: number;
 }
 
@@ -106,23 +106,23 @@ export interface SupplierData {
 export type SafeInput = string | number | boolean | null | undefined;
 
 // 类型守卫函数
-export function isString(value: any): value is string {
+export function isString(value: unknown): value is string {
   return typeof value === "string";
 }
 
-export function isNumber(value: any): value is number {
+export function isNumber(value: unknown): value is number {
   return typeof value === "number" && !isNaN(value);
 }
 
-export function isBoolean(value: any): value is boolean {
+export function isBoolean(value: unknown): value is boolean {
   return typeof value === "boolean";
 }
 
-export function isStringOrNull(value: any): value is string | null {
+export function isStringOrNull(value: unknown): value is string | null {
   return value === null || isString(value);
 }
 
-export function isNumberOrNull(value: any): value is number | null {
+export function isNumberOrNull(value: unknown): value is number | null {
   return value === null || isNumber(value);
 }
 
@@ -151,7 +151,7 @@ export function safeToBoolean(value: SafeInput): boolean {
 
 // 数据库查询条件类型
 export interface QueryCondition {
-  where?: Record<string, any>;
+  where?: Record<string, unknown>;
   orderBy?: Array<Record<string, "asc" | "desc">>;
   take?: number;
   skip?: number;

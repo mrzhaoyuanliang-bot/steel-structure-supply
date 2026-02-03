@@ -268,9 +268,9 @@ export function useFavoriteSync(userId?: string) {
 
       const data = await response.json();
 
-      if (data.ok && data.items) {
+      if (isOkResponse(data)) {
         // 批量更新收藏状态
-        const updates = data.items.map((item: any) => ({
+        const updates = extractItems(data.items).map((item) => ({
           key: item.key,
           isFavorite: true,
         }));
@@ -278,7 +278,7 @@ export function useFavoriteSync(userId?: string) {
         batchSetFavorites(updates);
         updateLastUpdated();
       } else {
-        throw new Error(data.msg || "同步收藏失败");
+        throw new Error(isMessageResponse(data) ? data.msg || "同步收藏失败" : "同步收藏失败");
       }
     } catch (error) {
       console.error("收藏同步失败:", error);
@@ -350,8 +350,8 @@ export function useFavoriteSync(userId?: string) {
 
         const data = await response.json();
 
-        if (data.ok && data.results) {
-          const updates = data.results.map((result: any) => ({
+        if (isOkResponse(data)) {
+          const updates = extractResults(data.results).map((result) => ({
             key: result.key,
             isFavorite: result.favorited,
           }));
@@ -430,4 +430,46 @@ export function useFavoriteCache() {
     restoreFavorites,
     clearCache,
   };
+}
+
+type FavoritesListItem = {
+  key: string;
+};
+
+type FavoritesCheckItem = {
+  key: string;
+  favorited: boolean;
+};
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isOkResponse(value: unknown): value is { ok: boolean; items?: unknown; results?: unknown } {
+  return isObjectRecord(value) && value.ok === true;
+}
+
+function isMessageResponse(value: unknown): value is { msg?: string } {
+  return isObjectRecord(value) && "msg" in value;
+}
+
+function extractItems(value: unknown): FavoritesListItem[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => (isObjectRecord(item) ? item : null))
+    .filter((item): item is Record<string, unknown> => item !== null)
+    .map((item) => ({ key: typeof item.key === "string" ? item.key : "" }))
+    .filter((item) => item.key.length > 0);
+}
+
+function extractResults(value: unknown): FavoritesCheckItem[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => (isObjectRecord(item) ? item : null))
+    .filter((item): item is Record<string, unknown> => item !== null)
+    .map((item) => ({
+      key: typeof item.key === "string" ? item.key : "",
+      favorited: typeof item.favorited === "boolean" ? item.favorited : false,
+    }))
+    .filter((item) => item.key.length > 0);
 }

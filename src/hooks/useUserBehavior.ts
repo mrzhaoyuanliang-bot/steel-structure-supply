@@ -21,7 +21,10 @@ type ContextShape = {
 };
 
 export default function useUserBehavior() {
-  const { context, setContext } = useAiContext();
+  const { context, setContext } = useAiContext() as {
+    context: ContextShape;
+    setContext: (value: ContextShape) => void;
+  };
   const [viewTime, setViewTime] = useState(0);
 
   // ✅ 避免 scroll 事件疯狂上报：改为阈值上报（25/50/75/100）
@@ -30,7 +33,7 @@ export default function useUserBehavior() {
 
   // ✅ 永不抛错的 fetch（关键修复：解决 Failed to fetch 直接炸页面）
   const safePost = useMemo(() => {
-    return (payload: any) => {
+    return (payload: Record<string, unknown>) => {
       sendBehavior(payload, { keepalive: true }).catch(() => {
         // 永远吞掉：不能影响 UI
       });
@@ -81,8 +84,9 @@ export default function useUserBehavior() {
    * ③ 点击行为（查看产品/价格查询）
    * -------------------------------- */
   useEffect(() => {
-    function onClick(e: any) {
-      const text = (e.target as HTMLElement)?.innerText || "";
+    function onClick(e: MouseEvent) {
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      const text = target?.innerText || "";
       if (!text) return;
 
       if (text.includes("查看产品") || text.includes("价格查询")) {

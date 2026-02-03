@@ -39,10 +39,10 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
 
 function formatModuleContent(value: unknown): string {
   const entry = isObjectRecord(value) ? (value as ModuleContent) : {};
-  const module =
+  const moduleName =
     typeof entry.module === "string" && entry.module.trim().length > 0
       ? entry.module
       : "未分类";
   const content = typeof entry.content === "string" ? entry.content : "";
-  return `【${module}】${content}`;
+  return `【${moduleName}】${content}`;
 }

@@ -82,12 +82,14 @@ export async function toggleFavorite(payload: FavoriteTogglePayload): Promise<{
 
   const json = (await safeJson(res)) as unknown;
 
+  const record = asRecord(json);
+
   return {
-    ok: !!(json as any)?.ok,
+    ok: !!record.ok,
     status: res.status,
     needLogin: res.status === 401,
-    favorited: typeof (json as any)?.favorited === "boolean" ? (json as any).favorited : undefined,
-    msg: (json as any)?.msg,
+    favorited: typeof record.favorited === "boolean" ? record.favorited : undefined,
+    msg: readString(record.msg),
   };
 }
 
@@ -119,11 +121,13 @@ export async function checkFavorite(params: { key: string }): Promise<{
 
   const json = (await safeJson(res)) as unknown;
 
+  const record = asRecord(json);
+
   return {
-    ok: !!(json as any)?.ok,
+    ok: !!record.ok,
     status: res.status,
     needLogin: res.status === 401,
-    favorited: !!(json as any)?.favorited,
+    favorited: !!record.favorited,
   };
 }
 
@@ -149,26 +153,30 @@ export async function fetchFavoriteList(): Promise<{
     return { ok: false, status: 401, needLogin: true, data: [] };
   }
 
-  const raw = Array.isArray((json as any)?.data) ? (json as any).data : [];
+  const record = asRecord(json);
+  const raw = Array.isArray(record.data) ? record.data : [];
 
-  const data: FavoriteListItem[] = raw.map((x: any) => ({
-    id: Number(x.id),
-    productId: Number(x.productId ?? x.product_id ?? 0),
-    key: String(x.key ?? "").trim(), // ✅ 必须有
+  const data: FavoriteListItem[] = raw.map((x) => {
+    const item = asRecord(x);
+    return {
+      id: toNumber(item.id, 0),
+      productId: toNumber(item.productId ?? item.product_id, 0),
+      key: readString(item.key).trim(), // ✅ 必须有
 
-    productName: String(x.productName ?? x.product_name ?? ""),
-    specification: String(x.specification ?? x.spec ?? ""),
-    thickness: x.thickness ?? null,
+      productName: readString(item.productName ?? item.product_name),
+      specification: readString(item.specification ?? item.spec),
+      thickness: readNullableString(item.thickness),
 
-    warehouseName: x.warehouseName ?? x.warehouse_name ?? null,
+      warehouseName: readNullableString(item.warehouseName ?? item.warehouse_name),
 
-    taxPrice: x.taxPrice ?? x.tax_price ?? null,
-    netPrice: x.netPrice ?? x.net_price ?? null,
-    updateTime: x.updateTime ?? x.update_time ?? null,
-    createdAt: String(x.createdAt ?? x.created_at ?? ""),
-  }));
+      taxPrice: readNullableNumber(item.taxPrice ?? item.tax_price),
+      netPrice: readNullableNumber(item.netPrice ?? item.net_price),
+      updateTime: readNullableString(item.updateTime ?? item.update_time),
+      createdAt: readString(item.createdAt ?? item.created_at),
+    };
+  });
 
-  return { ok: !!(json as any)?.ok, status: res.status, needLogin: false, data };
+  return { ok: !!record.ok, status: res.status, needLogin: false, data };
 }
 
 // ===========================================================
@@ -176,18 +184,19 @@ export async function fetchFavoriteList(): Promise<{
 // ===========================================================
 export async function fetchPrices(params?: { cat?: string; limit?: number }) {
   const q = new URLSearchParams();
-  q.set("cat", (params as any).cat || "all");
-  q.set("limit", String((params as any).limit ?? 60));
+  q.set("cat", params?.cat || "all");
+  q.set("limit", String(params?.limit ?? 60));
 
   const res = await fetch(`/api/home/snapshots?${q.toString()}`, {
     cache: "no-store",
   });
 
   const json = await res.json().catch(() => null);
-  const items = ((json as any).items || (json as any).data || []) as unknown[];
+  const record = asRecord(json);
+  const items = (record.items || record.data || []) as unknown[];
 
   return {
-    ok: !!(json as any).ok,
+    ok: !!record.ok,
     status: res.status,
     data: items,
   };
@@ -222,16 +231,14 @@ export async function apiPublicMatrixList(params: {
   const json = (await safeJson(res)) as unknown;
 
   // ✅ 核心：兼容字段名（你后端现在是 list；有些版本是 rows）
-  const rawRows = ((json as any).rows ??
-    (json as any).list ??
-    (json as any).data ??
-    []) as unknown[];
+  const record = asRecord(json);
+  const rawRows = (record.rows ?? record.list ?? record.data ?? []) as unknown[];
 
   return {
-    ok: !!(json as any).ok,
+    ok: !!record.ok,
     status: res.status,
-    error: (json as any).error || (json as any).message || (res.ok ? null : "请求失败"),
-    total: Number((json as any).total ?? 0),
+    error: readString(record.error) || readString(record.message) || (res.ok ? null : "请求失败"),
+    total: toNumber(record.total, 0),
     rows: Array.isArray(rawRows) ? rawRows : [],
   };
 }
@@ -250,13 +257,15 @@ export async function apiPublicQuoteOptions(params: { code: string }) {
 
   const json = (await safeJson(res)) as unknown;
 
+  const record = asRecord(json);
+
   return {
-    ok: !!(json as any).ok,
+    ok: !!record.ok,
     status: res.status,
-    message: (json as any).message || null,
-    code: (json as any).code || params.code,
-    label: (json as any).label || null,
-    fields: Array.isArray((json as any).fields) ? (json as any).fields : [],
+    message: readString(record.message) || null,
+    code: readString(record.code) || params.code,
+    label: readString(record.label) || null,
+    fields: Array.isArray(record.fields) ? record.fields : [],
   };
 }
 
@@ -287,15 +296,39 @@ export async function apiPublicProductPrice(params: {
 
   const json = (await safeJson(res)) as unknown;
 
+  const record = asRecord(json);
+
   return {
-    ok: !!(json as any).ok,
+    ok: !!record.ok,
     status: res.status,
-    error: (json as any).error || (json as any).message || null,
-    unit: (json as any).unit || "吨",
-    updatedAt: (json as any).updatedAt ?? null,
-    priceTaxIncluded: (json as any).priceTaxIncluded ?? null,
-    priceNet: (json as any).priceNet ?? null,
-    data: (json as any).data ?? null,
-    debug: (json as any).debug,
+    error: readString(record.error) || readString(record.message) || null,
+    unit: readString(record.unit) || "吨",
+    updatedAt: record.updatedAt ?? null,
+    priceTaxIncluded: record.priceTaxIncluded ?? null,
+    priceNet: record.priceNet ?? null,
+    data: record.data ?? null,
+    debug: record.debug,
   };
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+}
+
+function readString(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function readNullableString(value: unknown): string | null {
+  return typeof value === "string" ? value : value === null ? null : null;
+}
+
+function readNullableNumber(value: unknown): number | null {
+  const num = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+function toNumber(value: unknown, fallback: number): number {
+  const num = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(num) ? num : fallback;
 }

@@ -157,7 +157,7 @@ export function useLazyImage(
     placeholder?: string;
   }
 ) {
-  const [imageSrc, setImageSrc] = useState<string>((options as any).placeholder || "");
+  const [imageSrc, setImageSrc] = useState<string>(options?.placeholder || "");
   const [isLoading, setIsLoading] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -187,7 +187,7 @@ export function useLazyImage(
           if (entry.isIntersecting) {
             setIsLoading(true);
             setImageSrc(src);
-            (observerRef.current as any).unobserve(img);
+            observerRef.current?.unobserve(img);
           }
         });
       },
@@ -197,7 +197,7 @@ export function useLazyImage(
     observerRef.current.observe(img);
 
     return () => {
-      (observerRef.current as any).unobserve(img);
+      observerRef.current?.unobserve(img);
     };
   }, [src, threshold, rootMargin]);
 
@@ -516,7 +516,7 @@ export function useMemoryMonitor() {
 
   const updateMemoryInfo = useCallback(() => {
     if ("memory" in performance) {
-      const memory = (performance as any).memory;
+      const memory = (performance as PerformanceWithMemory).memory;
       const used = memory.usedJSHeapSize / 1024 / 1024; // MB
       const total = memory.totalJSHeapSize / 1024 / 1024; // MB
       const percentage = (used / total) * 100;
@@ -542,3 +542,10 @@ export function useMemoryMonitor() {
 
   return memoryInfo;
 }
+
+type PerformanceWithMemory = Performance & {
+  memory: {
+    usedJSHeapSize: number;
+    totalJSHeapSize: number;
+  };
+};

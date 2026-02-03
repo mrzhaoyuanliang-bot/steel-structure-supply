@@ -37,7 +37,7 @@ const TrendChart: React.FC<TrendChartProps> = ({ data, series, height = 180 }) =
 
   const maxY = series.length
     ? Math.max(
-        ...data.map((d) => series.reduce((acc, s) => Math.max(acc, getVal(d, s.key as any)), 0)),
+        ...data.map((d) => series.reduce((acc, s) => Math.max(acc, getVal(d, s.key)), 0)),
         1
       )
     : 1;

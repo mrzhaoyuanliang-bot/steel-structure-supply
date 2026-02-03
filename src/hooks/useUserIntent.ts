@@ -4,7 +4,10 @@ import { useEffect, useRef } from "react";
 import { useAiContext } from "@/providers/AIContextProvider";
 
 export default function useUserIntent() {
-  const { context, setContext } = useAiContext();
+  const { context, setContext } = useAiContext() as {
+    context: { page?: string; productId?: string | number } | null;
+    setContext: (value: Record<string, unknown>) => void;
+  };
   const stayTimer = useRef<NodeJS.Timeout | null>(null);
   const startTime = useRef<number>(0);
 
@@ -28,20 +31,20 @@ export default function useUserIntent() {
     return () => {
       if (stayTimer.current) clearInterval(stayTimer.current);
     };
-  }, [(context as any).page]);
+  }, [context?.page, setContext]);
 
   // ----------------------------
   // ② 用户是否在频繁切换产品（对比）
   // ----------------------------
   useEffect(() => {
-    if ((context as any).page === "product-detail") {
+    if (context?.page === "product-detail") {
       setContext({
         userIntent: {
           comparing: true,
         },
       });
     }
-  }, [(context as any).productId]);
+  }, [context?.productId, context?.page, setContext]);
 
   // ----------------------------
   // ③ 检测是否快速滚动（找价格）

@@ -5,7 +5,7 @@ import { sendBehavior } from "@/utils/behavior";
 
 export default function useSearchBehavior() {
   // 统一上报函数
-  const report = useCallback(async (data: any) => {
+  const report = useCallback(async (data: Record<string, unknown>) => {
     try {
       await sendBehavior(data);
     } catch (e) {

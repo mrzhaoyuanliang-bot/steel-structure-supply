@@ -18,7 +18,10 @@ class PickerAudioManager {
   private initAudioContext() {
     if (typeof window === "undefined") return;
     try {
-      this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const audioCtor =
+        window.AudioContext || (window as WebkitWindow).webkitAudioContext || null;
+      if (!audioCtor) return;
+      this.audioContext = new audioCtor();
     } catch (e) {
       console.warn("WebAudio not supported:", e);
     }
@@ -69,7 +72,7 @@ class PickerAudioManager {
           // 忽略震动错误
         }
       }
-    } catch (e) {
+    } catch {
       // 静默失败，不影响功能
     }
   }
@@ -77,6 +80,10 @@ class PickerAudioManager {
 
 // 全局音频管理器实例
 const audioManager = new PickerAudioManager();
+
+type WebkitWindow = Window & {
+  webkitAudioContext?: typeof AudioContext;
+};
 
 interface WheelPickerProps {
   items: string[];

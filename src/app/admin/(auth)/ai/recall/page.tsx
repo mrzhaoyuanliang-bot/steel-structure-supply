@@ -18,6 +18,7 @@ export default function AiMemoryRecallPage() {
   // ✅ 默认最近记忆
   const { memories: recentMemories } = useAiMemoryRecall(10);
   const data = query ? searchResults : recentMemories;
+  const list = Array.isArray(data) ? data.filter(isMemoryItem) : [];
 
   /** 📅 手动触发自动总结 */
   async function handleSummary() {
@@ -89,29 +90,45 @@ export default function AiMemoryRecallPage() {
         </div>
       ) : (
         <div className="grid gap-4">
-          {data?.length ? (
-            data.map(
-              (m: { id: number; created_at: string; importance: number; content: string }) => (
-                <Card key={m.id} className="border border-gray-200">
-                  <CardHeader className="pb-1">
-                    <div className="flex justify-between text-sm text-gray-500">
-                      <span>{new Date(m.created_at).toLocaleString()}</span>
-                      <span>重要度：{m.importance}</span>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="whitespace-pre-wrap leading-relaxed text-gray-800">
-                      {m.content || "（无内容）"}
-                    </p>
-                  </CardContent>
-                </Card>
-              )
-            )
+          {list.length ? (
+            list.map((m) => (
+              <Card key={m.id} className="border border-gray-200">
+                <CardHeader className="pb-1">
+                  <div className="flex justify-between text-sm text-gray-500">
+                    <span>{new Date(m.created_at).toLocaleString()}</span>
+                    <span>重要度：{m.importance}</span>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="whitespace-pre-wrap leading-relaxed text-gray-800">
+                    {m.content || "（无内容）"}
+                  </p>
+                </CardContent>
+              </Card>
+            ))
           ) : (
             <p className="text-gray-400 text-sm">暂无相关记忆。</p>
           )}
         </div>
       )}
     </main>
+  );
+}
+
+type MemoryItem = {
+  id: number;
+  created_at: string;
+  importance: number;
+  content: string;
+};
+
+function isMemoryItem(value: unknown): value is MemoryItem {
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.id === "number" &&
+    typeof record.created_at === "string" &&
+    typeof record.importance === "number" &&
+    typeof record.content === "string"
   );
 }

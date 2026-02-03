@@ -18,7 +18,7 @@ export function useTypewriter(text: string, speed = 25) {
     }, speed);
 
     return () => clearInterval(timer);
-  }, [text]);
+  }, [text, speed]);
 
   return displayed;
 }

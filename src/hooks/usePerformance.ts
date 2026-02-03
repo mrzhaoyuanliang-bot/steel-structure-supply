@@ -56,7 +56,7 @@ interface PerformanceMetric {
  */
 export function usePerformanceMonitor(config: PerformanceConfig = {}) {
   const metricsRef = useRef<PerformanceMetric[]>([]);
-  const [isMonitoring, setIsMonitoring] = useState(false);
+  const isMonitoring = false;
 
   const {
     enableMetrics = process.env.NODE_ENV === "development",
@@ -165,7 +165,7 @@ export function useLazyImage(
   const imgRef = useRef<HTMLImageElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
 
-  const { threshold = 0.1, rootMargin = "50px", placeholder = "" } = options || {};
+  const { threshold = 0.1, rootMargin = "50px" } = options || {};
 
   useEffect(() => {
     if (!src) return;
@@ -411,7 +411,8 @@ export function useDebounce<T extends (...args: unknown[]) => unknown>(
   delay: number,
   deps: React.DependencyList = []
 ): T {
-  return useMemo(() => debounce(fn, delay), deps) as T;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => debounce(fn, delay), [fn, delay, ...deps]) as T;
 }
 
 /**
@@ -422,7 +423,8 @@ export function useThrottle<T extends (...args: unknown[]) => unknown>(
   delay: number,
   deps: React.DependencyList = []
 ): T {
-  return useMemo(() => throttle(fn, delay), deps) as T;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => throttle(fn, delay), [fn, delay, ...deps]) as T;
 }
 
 /**

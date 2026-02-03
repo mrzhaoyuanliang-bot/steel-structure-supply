@@ -52,6 +52,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       <Link href={`/products/${product.slug || product.id}`}>
         {/* ✅ 图片区域：使用规范的图片URL，优先主图回退缩略图 */}
         <div className="relative w-full h-40 bg-gray-100">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={imageSrc}
             alt={product.name}

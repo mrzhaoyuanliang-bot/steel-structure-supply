@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, X, Plus, Loader2 } from "lucide-react";
 
 // ⭐ 建议：引入全局统一的产品配置，避免硬编码
@@ -49,7 +49,7 @@ export default function PipeWeightMatrixCard() {
     });
   }, [rows]);
 
-  async function fetchRows(pt: PipeTypeKey = productType) {
+  const fetchRows = useCallback(async (pt: PipeTypeKey = productType) => {
     try {
       setLoading(true);
       setMessage(null);
@@ -67,11 +67,11 @@ export default function PipeWeightMatrixCard() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [productType]);
 
   useEffect(() => {
     fetchRows();
-  }, [productType]);
+  }, [fetchRows]);
 
   // 处理回车键
   const handleKeyDown = (e: React.KeyboardEvent) => {

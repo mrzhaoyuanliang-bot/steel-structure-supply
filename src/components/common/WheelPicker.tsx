@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 // 音效开关常量
 const ENABLE_PICKER_TICK = true;
@@ -123,10 +123,13 @@ export default function WheelPicker({
   }, []);
 
   // 查找当前值的索引
-  const findItemIndex = (targetValue: string) => {
-    const index = items.indexOf(targetValue);
-    return index >= 0 ? index : 0;
-  };
+  const findItemIndex = useCallback(
+    (targetValue: string) => {
+      const index = items.indexOf(targetValue);
+      return index >= 0 ? index : 0;
+    },
+    [items]
+  );
 
   // 初始化选中项
   useEffect(() => {
@@ -135,10 +138,11 @@ export default function WheelPicker({
       setSelectedIndex(index);
       setIsInitialized(true);
     }
-  }, [items, value, isInitialized]);
+  }, [items, value, isInitialized, findItemIndex]);
 
   // 滚动到指定项
-  const scrollToItem = (index: number) => {
+  const scrollToItem = useCallback(
+    (index: number) => {
     if (!scrollerRef.current) return;
 
     const clampedIndex = Math.max(0, Math.min(index, items.length - 1));
@@ -150,10 +154,12 @@ export default function WheelPicker({
     });
 
     setSelectedIndex(clampedIndex);
-  };
+    },
+    [itemHeight, items.length]
+  );
 
   // 处理滚动结束
-  const handleScrollEnd = () => {
+  const handleScrollEnd = useCallback(() => {
     if (!scrollerRef.current) return;
 
     const scrollTop = scrollerRef.current.scrollTop;
@@ -173,7 +179,7 @@ export default function WheelPicker({
         audioManager.playTick();
       }
     }
-  };
+  }, [itemHeight, items, onChange, scrollToItem, value]);
 
   // 滚动事件处理（带节流）
   useEffect(() => {
@@ -205,7 +211,7 @@ export default function WheelPicker({
         if (scrollTimeout) clearTimeout(scrollTimeout);
       };
     }
-  }, [items, value, onChange, itemHeight]);
+  }, [items, value, onChange, itemHeight, handleScrollEnd]);
 
   // 计算 padding 使选中项居中
   const paddingTop = ((visibleItemCount - 1) / 2) * itemHeight;

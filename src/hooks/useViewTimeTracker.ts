@@ -37,8 +37,6 @@ export default function useViewTimeTracker(
 
       if (durationMs < minDurationMs) return;
 
-      const url = "/api/behavior";
-
       const path = typeof location !== "undefined" ? location.pathname : "";
       const href = typeof location !== "undefined" ? location.href : "";
       const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";

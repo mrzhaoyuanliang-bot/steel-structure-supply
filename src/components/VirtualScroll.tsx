@@ -55,7 +55,7 @@ export const VirtualList = forwardRef<VirtualScrollRef, VirtualScrollProps<unkno
       if (containerRef.current && virtualRef.current) {
         virtualRef.current = containerRef.current;
       }
-    }, []);
+    }, [virtualRef]);
 
     // 暴露方法给父组件
     useImperativeHandle(
@@ -226,6 +226,7 @@ export function LazyImage({
 
   return (
     <div className={`lazy-image-container ${className}`} style={{ width, height }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         ref={imgRef}
         src={imageSrc}

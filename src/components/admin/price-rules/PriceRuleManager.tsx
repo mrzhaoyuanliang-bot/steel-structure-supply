@@ -1,7 +1,7 @@
 // src/components/admin/price-rules/PriceRuleManager.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw, Layers, Table2, Palette, Sparkles, Pencil, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 import RuleForm from "./RuleForm";
@@ -83,7 +83,7 @@ export default function PriceRuleManager() {
     "h-8 w-full rounded-md border border-gray-300 px-2 py-1 text-xs shadow-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none transition-all placeholder-gray-300";
   const labelClass = "mb-1 block text-xs font-medium text-gray-500";
 
-  async function fetchSources(pt = productType) {
+  const fetchSources = useCallback(async (pt = productType) => {
     try {
       const res = await fetch(
         `/api/admin/price-rules/sources?productType=${encodeURIComponent(pt)}`,
@@ -97,10 +97,10 @@ export default function PriceRuleManager() {
     } catch {
       setSourceOptions([]);
     }
-  }
+  }, [productType]);
 
   /* 拉取规则：按 productType + sourceKey */
-  async function fetchRules() {
+  const fetchRules = useCallback(async () => {
     setLoading(true);
     try {
       const qs = new URLSearchParams();
@@ -125,7 +125,7 @@ export default function PriceRuleManager() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [productType, sourceKey]);
 
   useEffect(() => {
     // 切产品：先拉来源列表，再拉规则
@@ -133,13 +133,13 @@ export default function PriceRuleManager() {
     fetchRules();
     // 切产品时退出编辑（避免跨产品编辑错）
     setEditingRule(null);
-  }, [productType]);
+  }, [productType, fetchRules, fetchSources]);
 
   useEffect(() => {
     // 切来源：刷新规则，退出编辑
     fetchRules();
     setEditingRule(null);
-  }, [sourceKey]);
+  }, [sourceKey, fetchRules]);
 
   function handleEdit(rule: Record<string, unknown>) {
     setEditingRule(rule);

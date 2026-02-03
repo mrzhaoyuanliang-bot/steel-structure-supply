@@ -35,6 +35,7 @@ export default function ThumbnailItem({
         }`}
       aria-label="切换图片"
     >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
         alt="thumbnail"

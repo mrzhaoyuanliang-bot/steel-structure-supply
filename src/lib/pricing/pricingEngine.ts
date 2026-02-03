@@ -45,7 +45,8 @@ export interface PricingStrategy {
 export class StandardPricingStrategy implements PricingStrategy {
   private readonly DEFAULT_SURCHARGE_RATE = 1.0033;
 
-  canHandle(productType: string): boolean {
+  canHandle(_productType: string): boolean {
+    void _productType;
     return true; // 标准策略处理所有产品类型
   }
 

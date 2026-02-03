@@ -43,7 +43,6 @@ export default function ProductHeroGallery({
   const showDesktopStrip = validExtraImages.length > 0 && gallery.length > 1;
 
   // 双层图片状态管理
-  const [thumbLoaded, setThumbLoaded] = useState(false);
   const [mainLoaded, setMainLoaded] = useState(false);
 
   // 获取缩略图和主图的URL
@@ -53,7 +52,6 @@ export default function ProductHeroGallery({
 
   // 重置加载状态当切换图片时
   useEffect(() => {
-    setThumbLoaded(false);
     setMainLoaded(false);
   }, [activeImage]);
 
@@ -76,7 +74,6 @@ export default function ProductHeroGallery({
             sizes="(max-width: 768px) 100vw, 66vw"
             className="object-contain p-2"
             unoptimized={isUploadsUrl(thumbUrl)}
-            onLoad={() => setThumbLoaded(true)}
           />
         </motion.div>
 

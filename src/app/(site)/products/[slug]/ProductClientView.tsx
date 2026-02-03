@@ -818,9 +818,14 @@ export default function ProductClientView({
     return originalSpec || selectedSpec || "多规格可选";
   }, [manualSpecOverride, originalSpec, selectedSpec]);
 
+  const productPrice = product.price;
+  const productUnit = product.unit;
+  const productOrigin = product.origin;
+  const productUpdatedAt = (product as ProductProps & { updatedAt?: string })?.updatedAt || null;
+
   const initialPriceState = useMemo<PriceState>(() => {
     const fallbackTax =
-      typeof product.price === "number" && product.price > 0 ? product.price : null;
+      typeof productPrice === "number" && productPrice > 0 ? productPrice : null;
 
     const tax = initialSmartPrice?.priceTax ?? fallbackTax ?? null;
     const net =
@@ -834,13 +839,10 @@ export default function ProductClientView({
 
       taxIncluded: tax,
       net,
-      updatedAt:
-        initialSmartPrice?.updatedAt ||
-        (product as ProductProps & { updatedAt?: string })?.updatedAt ||
-        null,
-      unit: product.unit || "吨",
+      updatedAt: initialSmartPrice?.updatedAt || productUpdatedAt || null,
+      unit: productUnit || "吨",
 
-      warehouseName: initialSmartPrice?.warehouseName || product.origin || "天津",
+      warehouseName: initialSmartPrice?.warehouseName || productOrigin || "天津",
       latitude: initialSmartPrice?.latitude ?? null,
       longitude: initialSmartPrice?.longitude ?? null,
 
@@ -850,14 +852,14 @@ export default function ProductClientView({
     initialSmartPrice?.key,
     initialSmartPrice?.latitude,
     initialSmartPrice?.longitude,
-    initialSmartPrice?.material,
     initialSmartPrice?.priceNet,
     initialSmartPrice?.priceTax,
     initialSmartPrice?.updatedAt,
     initialSmartPrice?.warehouseName,
-    product.price,
-    product.unit,
-    product.origin,
+    productPrice,
+    productUnit,
+    productOrigin,
+    productUpdatedAt,
   ]);
 
   const [priceState, setPriceState] = useState<PriceState>(() => initialPriceState);

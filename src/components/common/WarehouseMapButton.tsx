@@ -1,7 +1,7 @@
 // src/components/common/WarehouseMapButton.tsx
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LocateFixed, MapPin, MousePointerClick, Route, X } from "lucide-react";
 import { calculateDistance } from "@/lib/logistics";
@@ -189,7 +189,7 @@ export default function WarehouseMapButton(props: Props) {
   }, [open, loaded, whLat, whLng, warehouseName]);
 
   // ✅ 关键：定位必须在“用户点击”里触发，很多环境 effect 会被拦截
-  const handleLocate = () => {
+  const handleLocate = useCallback(() => {
     setLocErr(null);
 
     if (typeof window === "undefined") return;
@@ -297,7 +297,7 @@ export default function WarehouseMapButton(props: Props) {
       },
       { enableHighAccuracy: true, timeout: 6000, maximumAge: 60_000 }
     );
-  };
+  }, [loaded, open]);
 
   // 3) 更新用户位置 + 绘制连线
   useEffect(() => {
@@ -369,7 +369,7 @@ export default function WarehouseMapButton(props: Props) {
     if (!isValidCoord(uLat, uLng)) {
       handleLocate();
     }
-  }, [open, uLat, uLng]);
+  }, [open, uLat, uLng, handleLocate]);
 
   useEffect(() => {
     if (!amapLocatePending) return;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 
 interface BottomSheetProps {
@@ -20,8 +20,6 @@ export default function BottomSheet({
   showHeader = true,
   showCloseButton = true,
 }: BottomSheetProps) {
-  const sheetRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     if (!open) return;
 

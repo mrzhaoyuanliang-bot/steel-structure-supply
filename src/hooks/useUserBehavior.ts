@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { useAiContext } from "@/providers/AIContextProvider";
 import { sendBehavior } from "@/utils/behavior";
 
@@ -23,9 +24,10 @@ type ContextShape = {
 export default function useUserBehavior() {
   const { context, setContext } = useAiContext() as {
     context: ContextShape;
-    setContext: (value: ContextShape) => void;
+    setContext: Dispatch<SetStateAction<ContextShape>>;
   };
   const [viewTime, setViewTime] = useState(0);
+  const contextRef = useRef<ContextShape>(context);
 
   // ✅ 避免 scroll 事件疯狂上报：改为阈值上报（25/50/75/100）
   const lastScrollBucketRef = useRef<number>(0);
@@ -39,6 +41,10 @@ export default function useUserBehavior() {
       });
     };
   }, []);
+
+  useEffect(() => {
+    contextRef.current = context;
+  }, [context]);
 
   /* -------------------------------
    * ① 页面停留时间统计（秒）
@@ -60,10 +66,10 @@ export default function useUserBehavior() {
       const scrollValue = Math.max(0, Math.min(100, Math.floor(percent)));
 
       // 更新上下文
-      setContext({
-        ...context,
+      setContext((prev) => ({
+        ...prev,
         scrollPercent: scrollValue,
-      });
+      }));
 
       const bucket = scrollValue >= 100 ? 100 : scrollValue >= 75 ? 75 : scrollValue >= 50 ? 50 : scrollValue >= 25 ? 25 : 0;
       if (bucket > 0 && bucket !== lastScrollBucketRef.current) {
@@ -90,10 +96,10 @@ export default function useUserBehavior() {
       if (!text) return;
 
       if (text.includes("查看产品") || text.includes("价格查询")) {
-        setContext({
-          ...context,
+        setContext((prev) => ({
+          ...prev,
           clickedCTA: true,
-        });
+        }));
 
         safePost({
           page: window.location.pathname,
@@ -112,10 +118,10 @@ export default function useUserBehavior() {
    *   ✅ 改成每 5 秒上报一次，避免 1s 打爆接口
    * -------------------------------- */
   useEffect(() => {
-    setContext({
-      ...context,
+    setContext((prev) => ({
+      ...prev,
       viewTime,
-    });
+    }));
 
     const now = Date.now();
     if (now - lastStayReportRef.current < 5000) return;
@@ -132,17 +138,17 @@ export default function useUserBehavior() {
    * ⑤ 每 5 秒上报一次完整行为上下文
    * -------------------------------- */
   useEffect(() => {
-    if (!context) return;
-
     const timer = setInterval(() => {
+      const snapshot = contextRef.current;
+      if (!snapshot) return;
       safePost({
         page: window.location.pathname,
         behavior: "full_context",
-        detail: JSON.stringify(context),
-        value: context.viewTime || 0,
+        detail: JSON.stringify(snapshot),
+        value: snapshot.viewTime || 0,
       });
     }, 15000);
 
     return () => clearInterval(timer);
-  }, [context, safePost]);
+  }, [safePost]);
 }

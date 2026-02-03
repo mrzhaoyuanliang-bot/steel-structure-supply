@@ -4,6 +4,7 @@ import path from "path";
 import AdmZip from "adm-zip";
 import { PrismaClient } from "@prisma/client";
 import OpenAI from "openai";
+import { getUploadsRoot } from "@/utils/storage";
 
 const prisma = new PrismaClient();
 
@@ -16,7 +17,7 @@ const client = new OpenAI({
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const uploadDir = path.join(process.cwd(), "public/uploads");
+const uploadDir = getUploadsRoot();
 const logDir = path.join(process.cwd(), "logs");
 const logFile = path.join(logDir, "upload.log");
 

@@ -11,6 +11,7 @@ import path from "path";
 import fs from "fs/promises";
 import { Buffer } from "buffer";
 import sharp from "sharp";
+import { getUploadsRoot } from "@/utils/storage";
 
 export const runtime = "nodejs";
 
@@ -28,8 +29,8 @@ function toPinyinSimple(input: string) {
 /* ------------------------------
    ✅ 统一上传目录：main + gallery
 ------------------------------ */
-const MAIN_DIR = path.join(process.cwd(), "public", "uploads", "products", "main");
-const GALLERY_DIR = path.join(process.cwd(), "public", "uploads", "products", "gallery");
+const MAIN_DIR = path.join(getUploadsRoot(), "products", "main");
+const GALLERY_DIR = path.join(getUploadsRoot(), "products", "gallery");
 
 async function ensureDir(dir: string) {
   await fs.mkdir(dir, { recursive: true });

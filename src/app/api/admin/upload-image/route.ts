@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { getUploadsRoot } from "@/utils/storage";
 // ⭐ 修改 1: 使用全局 Prisma 实例
 import { prisma } from "@/lib/prisma";
 
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
     // 注意：这里使用的是本地文件系统。如果你部署到 Vercel，这里会失效，需要换成 OSS。
     // 如果是 VPS 或 Docker 部署，这样写没问题。
     const safeCategory = category.replace(/[^\w\u4e00-\u9fa5]/g, "_");
-    const uploadDir = path.join(process.cwd(), "public/uploads", safeCategory, String(productId));
+    const uploadDir = path.join(getUploadsRoot(), safeCategory, String(productId));
 
     // ✅ 确保文件夹存在
     if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });

@@ -4,11 +4,12 @@ import { Buffer } from "buffer";
 import path from "path";
 import fs from "fs/promises";
 import crypto from "crypto";
+import { getUploadsRoot } from "@/utils/storage";
 
 export const runtime = "nodejs";
 
 // 上传目录：public/uploads/general
-const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "general");
+const UPLOAD_DIR = path.join(getUploadsRoot(), "general");
 
 const ALLOWED_MIME = new Set([
   "image/jpeg",

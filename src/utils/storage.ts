@@ -8,6 +8,25 @@ import fs from "fs";
 import path from "path";
 import sharp from "sharp";
 
+export function getUploadsRoot(): string {
+  const envRoot = process.env.UPLOADS_ROOT;
+  if (envRoot && envRoot.trim()) return envRoot.trim();
+  return path.join(process.cwd(), "public", "uploads");
+}
+
+function normalizeUploadDir(uploadDir: string): string {
+  let dir = uploadDir.trim().replace(/^\/+/, "");
+  if (!dir || dir === "uploads") return "";
+  if (dir.startsWith("uploads/")) dir = dir.slice("uploads/".length);
+  return dir;
+}
+
+function resolveUploadsPath(filePath: string): string | null {
+  if (!filePath.startsWith("/uploads/")) return null;
+  const rel = filePath.replace(/^\/uploads\//, "");
+  return path.join(getUploadsRoot(), rel);
+}
+
 // --------------------------------------------------
 // 1. 上传核心函数（本地）
 // --------------------------------------------------
@@ -17,7 +36,8 @@ export async function uploadFileToOSS(
   uploadDir: string = "uploads"
 ): Promise<string> {
   // 确保上传目录存在
-  const fullUploadDir = path.join(process.cwd(), "public", uploadDir);
+  const normalizedDir = normalizeUploadDir(uploadDir);
+  const fullUploadDir = path.join(getUploadsRoot(), normalizedDir);
   if (!fs.existsSync(fullUploadDir)) {
     fs.mkdirSync(fullUploadDir, { recursive: true });
   }
@@ -51,7 +71,7 @@ export async function uploadFileToOSS(
     } else {
       fs.writeFileSync(filePath, buffer);
     }
-    const relPath = `/${uploadDir}/${uniqueFilename}`;
+    const relPath = `/uploads/${normalizedDir ? `${normalizedDir}/` : ""}${uniqueFilename}`;
     try {
       const stat = fs.statSync(filePath);
       if (!stat.isFile() || stat.size <= 0) {
@@ -76,7 +96,10 @@ export async function uploadFileToOSS(
 export async function deleteFileFromOSS(filePath: string): Promise<void> {
   try {
     if (filePath.startsWith("/uploads/") || filePath.startsWith("/images/")) {
-      const fullPath = path.join(process.cwd(), "public", filePath);
+      const fullPath = filePath.startsWith("/uploads/")
+        ? resolveUploadsPath(filePath)
+        : path.join(process.cwd(), "public", filePath);
+      if (!fullPath) return;
       if (fs.existsSync(fullPath)) {
         fs.unlinkSync(fullPath);
         console.log("✅ 本地文件已删除:", filePath);

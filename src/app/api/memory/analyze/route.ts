@@ -3,6 +3,7 @@ import { PrismaClient } from "@prisma/client";
 import AdmZip from "adm-zip";
 import fs from "fs";
 import path from "path";
+import { getUploadsRoot } from "@/utils/storage";
 import OpenAI from "openai";
 
 const prisma = new PrismaClient();
@@ -36,7 +37,7 @@ export async function GET(req: Request) {
     }
 
     // 2️⃣ 定位文件路径
-    const uploadsDir = path.join(process.cwd(), "public/uploads");
+    const uploadsDir = getUploadsRoot();
     const zipPath = path.join(uploadsDir, memory.file_url || "gangxintong-frontend.zip");
 
     if (!fs.existsSync(zipPath)) {

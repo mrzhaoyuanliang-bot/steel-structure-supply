@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { PrismaClient } from "@prisma/client";
 import fs from "fs";
 import path from "path";
+import { getUploadsRoot } from "@/utils/storage";
 import crypto from "crypto";
 
 const prisma = new PrismaClient();
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
     // 保存图片
     if (image) {
       const bytes = Buffer.from(await image.arrayBuffer());
-      const uploadDir = path.join(process.cwd(), "public/uploads/contact");
+      const uploadDir = path.join(getUploadsRoot(), "contact");
       if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
       const filename = `${Date.now()}-${image.name}`;

@@ -4,6 +4,7 @@ import path from "path";
 import fs from "fs";
 import { promises as fsp } from "fs";
 import sharp from "sharp";
+import { getUploadsRoot } from "@/utils/storage";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -11,7 +12,7 @@ export const maxDuration = 60;
 
 type UploadType = "covers" | "gallery";
 
-const ROOT_DIR = path.join(process.cwd(), "public", "uploads", "projects");
+const ROOT_DIR = path.join(getUploadsRoot(), "projects");
 const COVER_DIR = path.join(ROOT_DIR, "covers");
 const GALLERY_DIR = path.join(ROOT_DIR, "gallery");
 

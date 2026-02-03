@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
 import sharp from "sharp";
+import { getUploadsRoot } from "@/utils/storage";
 
 // ✅ Next.js App Router 新规范
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 // ✅ 上传保存路径
-const uploadDir = path.join(process.cwd(), "public/uploads");
+const uploadDir = getUploadsRoot();
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
 export async function POST(req: Request) {

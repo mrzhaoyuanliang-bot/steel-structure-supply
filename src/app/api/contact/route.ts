@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { PrismaClient } from "@prisma/client";
 import fs from "fs";
 import path from "path";
+import { getUploadsRoot } from "@/utils/storage";
 
 const prisma = new PrismaClient();
 export const runtime = "nodejs";
 
 // 确保目录存在
-const uploadDir = path.join(process.cwd(), "public/uploads/contact");
+const uploadDir = path.join(getUploadsRoot(), "contact");
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }

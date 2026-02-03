@@ -4,6 +4,7 @@ import fs from "fs";
 import path from "path";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { read, utils } from "xlsx";
+import { getUploadsRoot } from "@/utils/storage";
 
 const prisma = new PrismaClient();
 
@@ -13,7 +14,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 // ✅ 上传保存路径
-const uploadDir = path.join(process.cwd(), "public/uploads");
+const uploadDir = getUploadsRoot();
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
 type LooseRecord = Record<string, unknown>;

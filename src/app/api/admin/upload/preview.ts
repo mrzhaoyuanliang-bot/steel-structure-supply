@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
+import { getUploadsRoot } from "@/utils/storage";
 
 export const runtime = "nodejs";
 
@@ -19,7 +20,7 @@ export async function POST(req: Request) {
     // 2️⃣ 保存文件到 public/uploads
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
-    const uploadDir = path.join(process.cwd(), "public/uploads");
+    const uploadDir = getUploadsRoot();
     await mkdir(uploadDir, { recursive: true });
 
     const fileName = `${Date.now()}_${file.name.replace(/\s+/g, "_")}`;

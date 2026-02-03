@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDB } from "@/lib/db";
 import fs from "fs";
 import path from "path";
+import { getUploadsRoot } from "@/utils/storage";
 
 /**
  * ✅ 保存网站设置（上传 Logo / Banner / 基本信息）
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
     const banner = bannerValue instanceof File ? bannerValue : null;
 
     // 上传目录
-    const uploadDir = path.join(process.cwd(), "public", "uploads", "site");
+    const uploadDir = path.join(getUploadsRoot(), "site");
     if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
     let logo_url: string | null = null;

@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { getUploadsRoot } from "@/utils/storage";
 import formidable from "formidable";
 import type { IncomingMessage } from "http";
 
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
   try {
     // ===== 1️⃣ 解析上传的文件 =====
     const form = formidable({ multiples: false });
-    const uploadDir = path.join(process.cwd(), "public/uploads");
+    const uploadDir = getUploadsRoot();
     if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
     const [, files] = await new Promise<[unknown, FormFiles]>((resolve, reject) => {

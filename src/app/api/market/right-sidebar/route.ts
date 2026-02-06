@@ -284,7 +284,13 @@ export async function GET() {
     const indexRows = await safeQuery(
       db,
       `
-      SELECT date, baseDate, basePoint, indexPoint, indexChange, indexPct
+      SELECT
+        date,
+        base_date AS baseDate,
+        base_point AS basePoint,
+        index_point AS indexPoint,
+        index_change AS indexChange,
+        index_pct AS indexPct
       FROM market_index_daily
       ORDER BY date DESC
       LIMIT 1

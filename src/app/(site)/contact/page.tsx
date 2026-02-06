@@ -201,14 +201,6 @@ export default function ContactPage() {
         <p className="text-gray-800 font-bold mt-4 text-lg">扫码添加业务经理</p>
       </Modal>
 
-      {/* ======= AI 智能助手（悬浮按钮） ======= */}
-      <button
-        className="fixed bottom-6 right-6 w-12 h-12 bg-green-600 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-green-700"
-        onClick={() => alert("AI 智能助手：我可以帮你查价、解释规格、生成报价单…")}
-      >
-        🤖
-      </button>
-
       <footer className="mt-16 text-center text-xs text-gray-400">
         © {new Date().getFullYear()} {companyName} · AI 智能销售系统
       </footer>

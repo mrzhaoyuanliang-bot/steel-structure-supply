@@ -185,17 +185,17 @@ model news {
 }
 
 model marketindexdaily {
-  date        DateTime @id @db.Date
-  baseDate    DateTime @db.Date
-  basePoint   Int
-  basketJson  Json?
-  avgPriceJson Json?
-  indexPoint  Float
-  indexChange Float?
-  indexPct    Float?
-  asOf        DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  date         DateTime  @id @db.Date
+  baseDate     DateTime  @map("base_date") @db.Date
+  basePoint    Int       @map("base_point")
+  basketJson   Json?     @map("basket_json")
+  avgPriceJson Json?     @map("avg_price_json")
+  indexPoint   Float     @map("index_point")
+  indexChange  Float?    @map("index_change")
+  indexPct     Float?    @map("index_pct")
+  asOf         DateTime? @map("as_of")
+  createdAt    DateTime  @map("created_at") @default(now())
+  updatedAt    DateTime  @map("updated_at") @updatedAt
 
   @@map("market_index_daily")
 }
@@ -642,6 +642,8 @@ model user_behavior {
   @@index([productId, createdAt], map: "idx_user_behavior_product_time")
   @@index([behavior, createdAt], map: "idx_user_behavior_behavior_time")
   @@index([userId, createdAt], map: "idx_user_behavior_user_time")
+  @@index([ip], map: "idx_user_behavior_ip")
+  @@index([ip, createdAt], map: "idx_user_behavior_ip_time")
   @@index([createdAt], map: "idx_user_behavior_created_at")
   @@index([createdAt, behavior], map: "idx_user_behavior_time_behavior")
   @@index([createdAt, device], map: "idx_user_behavior_time_device")

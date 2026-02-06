@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { BASE_PRICE_PRODUCTS } from "../src/lib/productCatalog";
 
 const prisma = new PrismaClient();
@@ -143,28 +143,46 @@ async function main() {
         ? Number(((indexChange as number) / prevPoint * 100).toFixed(4))
         : null;
 
-    await prisma.marketindexdaily.upsert({
-      where: { date: dayStart },
-      create: {
-        date: dayStart,
-        baseDate: startDate,
-        basePoint: BASE_POINT,
-        basketJson: productTypes,
-        avgPriceJson: avgPriceByProduct,
-        indexPoint,
-        indexChange,
-        indexPct,
-        asOf: latestAsOf,
-      },
-      update: {
-        basketJson: productTypes,
-        avgPriceJson: avgPriceByProduct,
-        indexPoint,
-        indexChange,
-        indexPct,
-        asOf: latestAsOf,
-      },
-    });
+    const basketJson = JSON.stringify(productTypes);
+    const avgPriceJson = JSON.stringify(avgPriceByProduct);
+
+    await prisma.$executeRaw(Prisma.sql`
+      INSERT INTO market_index_daily (
+        date,
+        base_date,
+        base_point,
+        basket_json,
+        avg_price_json,
+        index_point,
+        index_change,
+        index_pct,
+        as_of,
+        created_at,
+        updated_at
+      ) VALUES (
+        ${dayStart},
+        ${startDate},
+        ${BASE_POINT},
+        ${basketJson},
+        ${avgPriceJson},
+        ${indexPoint},
+        ${indexChange},
+        ${indexPct},
+        ${latestAsOf},
+        NOW(),
+        NOW()
+      )
+      ON DUPLICATE KEY UPDATE
+        base_date = VALUES(base_date),
+        base_point = VALUES(base_point),
+        basket_json = VALUES(basket_json),
+        avg_price_json = VALUES(avg_price_json),
+        index_point = VALUES(index_point),
+        index_change = VALUES(index_change),
+        index_pct = VALUES(index_pct),
+        as_of = VALUES(as_of),
+        updated_at = NOW();
+    `);
 
     prevPoint = indexPoint;
     current.setDate(current.getDate() + 1);

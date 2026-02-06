@@ -4,6 +4,25 @@ import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
+type RadarCacheEntry = {
+  ts: number;
+  data: unknown;
+};
+
+const CACHE_TTL_MS = 30 * 1000;
+const MAX_CACHE_KEYS = 100;
+
+const getRadarCache = () => {
+  const g = globalThis as typeof globalThis & {
+    __customerRadarCache?: Map<string, RadarCacheEntry>;
+  };
+  if (!g.__customerRadarCache) g.__customerRadarCache = new Map();
+  return g.__customerRadarCache;
+};
+
+const buildCacheKey = (days: number, q: string, page: number, pageSize: number) =>
+  `list:${days}:${q}:${page}:${pageSize}`;
+
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
@@ -24,72 +43,96 @@ export async function GET(req: Request) {
       dateFilter = { gte: d };
     }
 
-    /** =============================
-     * 查询用户行为日志
-     * ============================ */
-    const rawLogs = await prisma.user_behavior.findMany({
-      where: {
-        ...(days > 0 ? { createdAt: dateFilter } : {}),
-        ...(q
-          ? {
-              OR: [
-                { ip: { contains: q } },
-                { productName: { contains: q } },
-                { page: { contains: q } },
-              ],
-            }
-          : {}),
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    const baseWhere = {
+      ...(days > 0 ? { createdAt: dateFilter } : {}),
+      ...(q
+        ? {
+            OR: [
+              { ip: { contains: q } },
+              { productName: { contains: q } },
+              { page: { contains: q } },
+            ],
+          }
+        : {}),
+    };
 
     /** =============================
-     * 按 IP 聚合
+     * 按 IP 聚合（数据库层）
      * ============================ */
     type GroupedEntry = {
       ip: string;
-      firstVisit: Date;
-      lastVisit: Date;
+      firstVisit: Date | null;
+      lastVisit: Date | null;
       views: number;
       favorites: number;
       calls: number;
       wechats: number;
       durationSum: number;
-      productSet: Set<number>;
-      logs: typeof rawLogs;
+      productCount: number;
     };
 
     const grouped: Record<string, GroupedEntry> = {};
+    const ipAgg = await prisma.user_behavior.groupBy({
+      by: ["ip"],
+      where: { ...baseWhere, ip: { not: null } },
+      _min: { createdAt: true },
+      _max: { createdAt: true },
+      _sum: { duration: true },
+    });
 
-    for (const log of rawLogs) {
-      if (!log.ip) continue;
+    for (const row of ipAgg) {
+      const ip = row.ip;
+      if (!ip) continue;
+      grouped[ip] = {
+        ip,
+        firstVisit: row._min.createdAt ?? null,
+        lastVisit: row._max.createdAt ?? null,
+        views: 0,
+        favorites: 0,
+        calls: 0,
+        wechats: 0,
+        durationSum: row._sum.duration ?? 0,
+        productCount: 0,
+      };
+    }
 
-      if (!grouped[log.ip]) {
-        grouped[log.ip] = {
-          ip: log.ip,
-          firstVisit: log.createdAt,
-          lastVisit: log.createdAt,
-          views: 0,
-          favorites: 0,
-          calls: 0,
-          wechats: 0,
-          durationSum: 0,
-          productSet: new Set(),
-          logs: [],
-        };
-      }
+    const behaviorAgg = await prisma.user_behavior.groupBy({
+      by: ["ip", "behavior"],
+      where: {
+        ...baseWhere,
+        ip: { not: null },
+        behavior: { in: ["view_time", "favorite", "call", "wechat"] },
+      },
+      _count: { _all: true },
+    });
 
-      const g = grouped[log.ip];
-      g.lastVisit = log.createdAt;
-      g.logs.push(log);
+    for (const row of behaviorAgg) {
+      const ip = row.ip;
+      if (!ip || !grouped[ip]) continue;
+      const count = row._count._all ?? 0;
+      if (row.behavior === "view_time") grouped[ip].views += count;
+      if (row.behavior === "favorite") grouped[ip].favorites += count;
+      if (row.behavior === "call") grouped[ip].calls += count;
+      if (row.behavior === "wechat") grouped[ip].wechats += count;
+    }
 
-      if (log.productId) g.productSet.add(log.productId);
+    const productAgg = await prisma.user_behavior.groupBy({
+      by: ["ip", "productId"],
+      where: { ...baseWhere, ip: { not: null }, productId: { not: null } },
+      _count: { _all: true },
+    });
 
-      if (log.behavior === "view_time") g.views++;
-      if (log.behavior === "favorite") g.favorites++;
-      if (log.behavior === "call") g.calls++;
-      if (log.behavior === "wechat") g.wechats++;
-      if (log.duration) g.durationSum += log.duration;
+    for (const row of productAgg) {
+      const ip = row.ip;
+      if (!ip || !grouped[ip]) continue;
+      grouped[ip].productCount += 1;
+    }
+
+    const cacheKey = buildCacheKey(days, q, page, pageSize);
+    const cache = getRadarCache();
+    const cached = cache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
+      return NextResponse.json(cached.data);
     }
 
     /** =============================
@@ -117,7 +160,7 @@ export async function GET(req: Request) {
         callCount: g.calls,
         wechatCount: g.wechats,
         totalDuration: g.durationSum,
-        productCount: g.productSet.size,
+        productCount: g.productCount,
         score,
         level,
       };
@@ -136,13 +179,23 @@ export async function GET(req: Request) {
     /** =============================
      * 返回前端要求的格式（非常关键）
      * ============================ */
-    return NextResponse.json({
+    const response = {
       ok: true,
       data: {
         customers: paged,
         total: scoredList.length,
+        page,
+        pageSize,
       },
-    });
+    };
+
+    cache.set(cacheKey, { ts: Date.now(), data: response });
+    if (cache.size > MAX_CACHE_KEYS) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey) cache.delete(oldestKey);
+    }
+
+    return NextResponse.json(response);
   } catch (e) {
     console.error("客户雷达列表错误：", e);
     return NextResponse.json({ ok: false, error: "服务器错误" });

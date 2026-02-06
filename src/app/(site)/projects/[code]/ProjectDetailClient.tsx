@@ -9,6 +9,7 @@ import rehypeRaw from "rehype-raw";
 import Modal from "@/components/product-detail/Modal";
 import "highlight.js/styles/github.css";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { MessageCircle } from "lucide-react";
 
 interface ProjectDetailClientProps {
   project: {
@@ -209,9 +210,7 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
             onClick={() => setShowQR(true)}
             className="inline-flex items-center justify-center px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors duration-200 shadow-sm hover:shadow-md"
           >
-            <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
-              <path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z" />
-            </svg>
+            <MessageCircle className="w-5 h-5 mr-2" />
             微信咨询
           </button>
           <button

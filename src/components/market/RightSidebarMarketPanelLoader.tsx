@@ -37,19 +37,38 @@ export default async function RightSidebarMarketPanelLoader({
     priceUpdatedAt = fmtTimeCN(readString(data.asOf));
 
     // moves -> PriceDeltaGroup
-    priceGroups = toArray(data.moves).map((g) => {
-      const group = isRecord(g) ? g : {};
-      return {
-        productName: readString(group.productName),
-        items: toArray(group.items).map((it) => {
-          const item = isRecord(it) ? it : {};
-          return {
-            warehouse: readString(item.warehouseName),
-            delta: toNumber(item.delta, 0),
-          };
-        }),
-      };
-    });
+    priceGroups = toArray(data.moves)
+      .map((g) => {
+        const group = isRecord(g) ? g : {};
+        const rawItems = Array.isArray(group.warehouses)
+          ? group.warehouses
+          : Array.isArray(group.items)
+          ? group.items
+          : [];
+        const items = rawItems
+          .map((it) => {
+            const item = isRecord(it) ? it : {};
+            const warehouse = readString(item.warehouseName || item.warehouse);
+            const today = toNumber(item.todayPrice ?? item.marketPrice ?? item.today, NaN);
+            const prev = toNumber(item.prevPrice ?? item.basePrice ?? item.prev, NaN);
+            const deltaRaw =
+              item.delta ??
+              item.priceChange ??
+              item.change ??
+              (Number.isFinite(today) && Number.isFinite(prev) ? today - prev : 0);
+            return {
+              warehouse,
+              delta: toNumber(deltaRaw, 0),
+            };
+          })
+          .filter((it) => it.warehouse);
+
+        return {
+          productName: readString(group.productName || group.productType),
+          items,
+        };
+      })
+      .filter((g) => g.items.length > 0);
 
     // index -> SxtIndexData
     if (isRecord(data.index)) {

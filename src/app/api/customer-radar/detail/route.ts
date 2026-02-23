@@ -59,13 +59,17 @@ export async function GET(req: Request) {
         MAX(createdAt) AS lastVisit,
         COUNT(DISTINCT DATE(createdAt)) AS visitDays,
         COUNT(
-          DISTINCT CONCAT(
-            IFNULL(productId, 'none'),
-            '|',
-            IFNULL(productName, ''),
-            '|',
-            IFNULL(specification, '')
-          )
+          DISTINCT CASE
+            WHEN productId IS NOT NULL OR productName IS NOT NULL THEN
+              CONCAT(
+                IFNULL(productId, 'none'),
+                '|',
+                IFNULL(productName, ''),
+                '|',
+                IFNULL(specification, '')
+              )
+            ELSE NULL
+          END
         ) AS productCount
       FROM user_behavior
       ${whereSql};
@@ -128,6 +132,7 @@ export async function GET(req: Request) {
         MAX(createdAt) AS lastVisit
       FROM user_behavior
       ${whereSql}
+      AND (productId IS NOT NULL OR productName IS NOT NULL)
       GROUP BY productId, productName, specification;
     `);
 

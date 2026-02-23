@@ -32,6 +32,12 @@ export async function GET(req: Request) {
     const q = searchParams.get("q") || ""; // 搜索 IP / 产品
     const days = Number(searchParams.get("days") || "7"); // 最近几天
     const offset = (page - 1) * pageSize;
+    const cacheKey = buildCacheKey(days, q, page, pageSize);
+    const cache = getRadarCache();
+    const cached = cache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
+      return NextResponse.json(cached.data);
+    }
 
     /** =============================
      *  时间过滤
@@ -126,13 +132,6 @@ export async function GET(req: Request) {
       const ip = row.ip;
       if (!ip || !grouped[ip]) continue;
       grouped[ip].productCount += 1;
-    }
-
-    const cacheKey = buildCacheKey(days, q, page, pageSize);
-    const cache = getRadarCache();
-    const cached = cache.get(cacheKey);
-    if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
-      return NextResponse.json(cached.data);
     }
 
     /** =============================

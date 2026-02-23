@@ -8,14 +8,35 @@ declare global {
   var __mysqlPool: Pool | undefined;
 }
 
+function readDbConfigFromDatabaseUrl() {
+  const raw = process.env.DATABASE_URL || "";
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (!url.protocol.startsWith("mysql")) return null;
+    return {
+      host: url.hostname || undefined,
+      port: url.port ? Number(url.port) : undefined,
+      user: decodeURIComponent(url.username || ""),
+      password: decodeURIComponent(url.password || ""),
+      database: url.pathname ? decodeURIComponent(url.pathname.replace(/^\//, "")) : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function createPool(): Pool {
-  const host = process.env.DB_HOST || "127.0.0.1";
-  const user = process.env.DB_USER || "root";
-  const password = process.env.DB_PASSWORD || "";
-  const database = process.env.DB_NAME || undefined;
+  const fromUrl = readDbConfigFromDatabaseUrl();
+  const host = process.env.DB_HOST || fromUrl?.host || "127.0.0.1";
+  const port = Number(process.env.DB_PORT || fromUrl?.port || 3306);
+  const user = process.env.DB_USER || fromUrl?.user || "root";
+  const password = process.env.DB_PASSWORD || fromUrl?.password || "";
+  const database = process.env.DB_NAME || fromUrl?.database || undefined;
 
   return mysql.createPool({
     host,
+    port,
     user,
     password,
     database,

@@ -1342,6 +1342,11 @@ export default function HomeClient({
                   priceGroups={finalPriceGroups}
                   indexData={finalIndexData}
                 />
+                {!finalPriceGroups.length && rightState.note ? (
+                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                    {rightState.note}
+                  </div>
+                ) : null}
               </div>
 
               <div className="px-4 sm:px-5 py-3 border-t bg-white shrink-0" />

@@ -287,6 +287,8 @@ model sitesettings {
   id                Int      @id @default(autoincrement())
   site_name         String?  @default("天津市钢信通商贸有限公司")
   site_name_en      String?  @default("Tianjin Steel Xintong Trading Co., Ltd.")
+  bannerTitle       String?  @map("banner_title")
+  bannerSubtitle    String?  @map("banner_subtitle")
   slogan            String?
   logo_url          String?
   wechat_qrcode_url String?

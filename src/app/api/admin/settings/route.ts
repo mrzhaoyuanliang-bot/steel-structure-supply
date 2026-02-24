@@ -46,6 +46,8 @@ export async function GET() {
       data: {
         ...(settings || {}),
         company_name: companyName || settings?.site_name || "",
+        banner_title: settings?.bannerTitle || "",
+        banner_subtitle: settings?.bannerSubtitle || "",
         slogan: settings?.slogan || "",
         contact_phone: settings?.phone || "",
         contact_wechat: settings?.email || "",
@@ -84,6 +86,8 @@ export async function POST(req: Request) {
       form.get("company_name") || form.get("site_name") || "钢信通商贸有限公司"
     );
     const slogan = String(form.get("slogan") || "");
+    const bannerTitle = String(form.get("banner_title") || "");
+    const bannerSubtitle = String(form.get("banner_subtitle") || "");
     const phone = String(form.get("contact_phone") || form.get("phone") || "");
     const wechatId = String(
       form.get("contact_wechat") || form.get("wechat_id") || form.get("email") || ""
@@ -97,6 +101,8 @@ export async function POST(req: Request) {
         where: { id: existing.id },
         data: {
           site_name,
+          bannerTitle: bannerTitle || null,
+          bannerSubtitle: bannerSubtitle || null,
           slogan,
           phone,
           email: wechatId,
@@ -110,6 +116,8 @@ export async function POST(req: Request) {
       await prisma.sitesettings.create({
         data: {
           site_name,
+          bannerTitle: bannerTitle || null,
+          bannerSubtitle: bannerSubtitle || null,
           slogan,
           phone,
           email: wechatId,

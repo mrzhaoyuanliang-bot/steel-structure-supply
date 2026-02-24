@@ -41,6 +41,8 @@ export async function GET() {
       ...row,
       company_name: pick(row, ["company_name", "site_name", "siteName"], null),
       company_name_en: pick(row, ["company_name_en", "site_name_en", "siteNameEn"], null),
+      banner_title: pick(row, ["banner_title", "bannerTitle"], null),
+      banner_subtitle: pick(row, ["banner_subtitle", "bannerSubtitle"], null),
     };
 
     return NextResponse.json({ ok: true, data }, { headers: NO_STORE_HEADERS });

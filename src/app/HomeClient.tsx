@@ -57,7 +57,15 @@ const resolveUrl = (u?: string | null) => {
 type BannerRow = { image_url: string; title?: string; link_url?: string };
 type NewsItem = { id: number | null; title: string; date: string | null; desc: string };
 type BasePriceProduct = { code?: string; label?: string };
-type SiteSettings = { company_name?: string | null; site_name?: string | null; slogan?: string | null };
+type SiteSettings = {
+  company_name?: string | null;
+  site_name?: string | null;
+  banner_title?: string | null;
+  banner_subtitle?: string | null;
+  bannerTitle?: string | null;
+  bannerSubtitle?: string | null;
+  slogan?: string | null;
+};
 type ProjectItem = {
   id?: number | string | null;
   code?: string | null;
@@ -628,14 +636,23 @@ export default function HomeClient({
 
   const companyName: string =
     settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
+  const bannerTitle: string =
+    settings?.banner_title ||
+    settings?.bannerTitle ||
+    settings?.company_name ||
+    settings?.site_name ||
+    "天津市钢信通商贸有限公司";
+  const bannerSubtitle: string =
+    settings?.banner_subtitle || settings?.bannerSubtitle || "";
 
   // ✅ H1 规则：统一 5 层级；长标题轻微收敛
   const h1Class = useMemo(() => {
-    const len = (companyName || "").length;
-    if (len >= 16)
-      return "text-4xl sm:text-5xl lg:text-5xl font-extrabold tracking-tight leading-[1.08]";
-    return UI.H1;
-  }, [companyName]);
+    const len = (bannerTitle || "").length;
+    if (len >= 20) {
+      return "text-[30px] sm:text-[34px] md:text-[36px] lg:text-[40px] font-bold leading-[1.2]";
+    }
+    return "text-[32px] sm:text-[36px] md:text-[40px] font-bold leading-[1.2]";
+  }, [bannerTitle]);
 
   const DEFAULT_HERO = "/images/hero-industrial-bg.webp";
   const HERO_BLUR = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
@@ -802,22 +819,22 @@ export default function HomeClient({
           <div className="mt-5 md:mt-6 grid lg:grid-cols-[1.35fr_0.65fr] gap-8 items-start lg:items-end">
             <div className="max-w-[740px] flex flex-col items-center md:items-start text-center md:text-left">
               <h1 className={`${h1Class} text-white drop-shadow-[0_4px_10px_rgba(0,0,0,0.55)]`}>
-                {companyName}
+                {bannerTitle}
               </h1>
 
-              <div className="mt-3 max-w-[46rem]">
-                <p className={`sm:hidden ${UI.Subhead} px-2 line-clamp-2`}>
-                  {settings?.slogan || "钢材价格与库存中控平台 · 厂家直发 · 真实报价"}
-                </p>
-                <div className="hidden sm:block">
-                  <TypingTagline
-                    phrases={[settings?.slogan || "钢材价格与库存中控平台 · 厂家直发 · 真实报价"]}
-                    typingSpeed={86}
-                    pause={1400}
-                    className={`${UI.Subhead} font-medium justify-center md:justify-start`}
-                  />
+              {bannerSubtitle ? (
+                <div className="mt-3 max-w-[46rem]">
+                  <p className="sm:hidden text-[16px] text-white/85 font-medium">{bannerSubtitle}</p>
+                  <div className="hidden sm:block">
+                    <TypingTagline
+                      phrases={[bannerSubtitle]}
+                      typingSpeed={86}
+                      pause={1400}
+                      className="text-[18px] text-white/85 font-medium justify-center md:justify-start"
+                    />
+                  </div>
                 </div>
-              </div>
+              ) : null}
 
               <div className="mt-6 grid grid-cols-2 gap-3 w-full max-w-[420px] sm:flex sm:w-auto sm:max-w-none sm:flex-row sm:gap-4">
                 <Link href="/prices" className="w-full">

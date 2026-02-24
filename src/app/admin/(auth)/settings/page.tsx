@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 export default function AdminSettingsPage() {
   const [form, setForm] = useState({
     company_name: "",
+    banner_title: "",
+    banner_subtitle: "",
     slogan: "",
     contact_phone: "",
     contact_wechat: "",
@@ -37,6 +39,8 @@ export default function AdminSettingsPage() {
         if (result.ok && result.data) {
           setForm({
             company_name: result.data.company_name || result.data.site_name || "",
+            banner_title: result.data.banner_title || result.data.bannerTitle || "",
+            banner_subtitle: result.data.banner_subtitle || result.data.bannerSubtitle || "",
             slogan: result.data.slogan || "",
             contact_phone: result.data.contact_phone || result.data.phone || "",
             contact_wechat: result.data.contact_wechat || result.data.email || "",
@@ -137,9 +141,16 @@ export default function AdminSettingsPage() {
               className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-400 focus:border-green-400 outline-none"
             />
             <input
-              name="slogan"
-              placeholder="宣传语"
-              value={form.slogan}
+              name="banner_title"
+              placeholder="Banner主标题"
+              value={form.banner_title}
+              onChange={handleChange}
+              className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-400 focus:border-green-400 outline-none"
+            />
+            <input
+              name="banner_subtitle"
+              placeholder="Banner副标题"
+              value={form.banner_subtitle}
               onChange={handleChange}
               className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-400 focus:border-green-400 outline-none"
             />
@@ -182,6 +193,8 @@ export default function AdminSettingsPage() {
             onClick={() =>
               setForm((prev) => ({
                 ...prev,
+                banner_title: "",
+                banner_subtitle: "",
                 slogan: "",
                 about_us: "",
               }))

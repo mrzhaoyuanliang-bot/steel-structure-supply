@@ -8,6 +8,10 @@ export type SiteSettings = {
   company_name_en?: string | null;
   site_name?: string | null;
   site_name_en?: string | null;
+  banner_title?: string | null;
+  banner_subtitle?: string | null;
+  bannerTitle?: string | null;
+  bannerSubtitle?: string | null;
   slogan?: string | null;
   logo_url?: string | null;
   wechat_qrcode_url?: string | null;

@@ -1,7 +1,7 @@
 // src/app/login/page.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ShieldCheck, Heart, Receipt, Loader2, ArrowRight, CheckCircle2 } from "lucide-react";
 
@@ -15,6 +15,28 @@ function isValidCnPhone(p: string) {
 }
 
 export default function LoginPage() {
+  return (
+    <Suspense fallback={<LoginPageFallback />}>
+      <LoginPageInner />
+    </Suspense>
+  );
+}
+
+function LoginPageFallback() {
+  return (
+    <main className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+      <div className="w-full max-w-md rounded-2xl bg-white border border-gray-100 shadow-sm p-6">
+        <div className="flex items-center gap-3">
+          <Loader2 className="animate-spin text-gray-700" size={18} />
+          <div className="text-sm font-semibold text-gray-600">正在检查登录状态…</div>
+        </div>
+        <div className="mt-3 text-xs text-gray-400">请稍候，系统正在为你准备登录体验。</div>
+      </div>
+    </main>
+  );
+}
+
+function LoginPageInner() {
   const router = useRouter();
   const sp = useSearchParams();
 
@@ -227,19 +249,7 @@ export default function LoginPage() {
   const canSend = isValidCnPhone(phone) && cooldown === 0 && !sending;
   const canLogin = isValidCnPhone(phone) && code.trim().length > 0 && !verifying;
 
-  if (checking) {
-    return (
-      <main className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-        <div className="w-full max-w-md rounded-2xl bg-white border border-gray-100 shadow-sm p-6">
-          <div className="flex items-center gap-3">
-            <Loader2 className="animate-spin text-gray-700" size={18} />
-            <div className="text-sm font-semibold text-gray-600">正在检查登录状态…</div>
-          </div>
-          <div className="mt-3 text-xs text-gray-400">请稍候，系统正在为你准备登录体验。</div>
-        </div>
-      </main>
-    );
-  }
+  if (checking) return <LoginPageFallback />;
 
   return (
     <main className="min-h-screen bg-gray-50 flex items-center justify-center px-4 py-10">

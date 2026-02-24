@@ -1,3 +1,4 @@
+// src/app/robots.ts
 import { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
@@ -5,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/admin/", "/api/"],
+      disallow: ["/admin/", "/api/", "/favorites", "/login", "/me"],
     },
     sitemap: "https://gangxintong.com/sitemap.xml",
   };

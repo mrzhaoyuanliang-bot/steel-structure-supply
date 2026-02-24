@@ -18,6 +18,8 @@
     "news:update": "tsx scripts/auto-news-update.ts",
     "news:sync": "tsx scripts/sync-news-to-db.ts",
     "news:schedule": "tsx scripts/auto-news-schedule.ts",
+    "slug:fix": "tsx scripts/fix-slugs.ts",
+    "slug:fix:dry": "tsx scripts/fix-slugs.ts --dry-run",
     "behavior:cleanup": "tsx scripts/cleanup-behavior.ts",
     "behavior:schedule": "tsx scripts/auto-behavior-clean.ts",
     "sales:director:report": "tsx scripts/auto-sales-director-report.ts",

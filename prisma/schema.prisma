@@ -473,6 +473,7 @@ model product {
   pricealert    pricealert[]
   productprice  productprice[]
   quote         quote[]
+  slugRedirects productslugredirect[]
 
   // ✅ 关系：必须一行
   standardRef  ProductStandard? @relation(fields: [standardCode], references: [code], map: "fk_product_standardCode", onDelete: SetNull, onUpdate: Cascade)
@@ -482,6 +483,20 @@ model product {
   @@index([standardCode], map: "idx_product_standardCode")
 
   @@map("product")
+}
+
+model productslugredirect {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  oldSlug   String   @unique(map: "uk_product_slug_redirect_old") @db.VarChar(255)
+  newSlug   String   @db.VarChar(255)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  product   product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId], map: "idx_product_slug_redirect_product")
+  @@index([newSlug], map: "idx_product_slug_redirect_new")
+  @@map("product_slug_redirect")
 }
 
 // 1. 价格矩阵表 (管类)

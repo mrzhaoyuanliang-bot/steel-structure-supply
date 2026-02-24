@@ -1,5 +1,5 @@
 // src/app/products/[slug]/page.tsx
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import ProductClientView from "./ProductClientView";
@@ -233,6 +233,16 @@ const getProductBySlug = async (slug: string) => {
   return product;
 };
 
+async function getNewSlugFromRedirect(oldSlug: string): Promise<string | null> {
+  const key = String(oldSlug || "").trim();
+  if (!key) return null;
+  const row = await prisma.productslugredirect.findUnique({
+    where: { oldSlug: key },
+    select: { newSlug: true },
+  });
+  return row?.newSlug ? String(row.newSlug).trim() : null;
+}
+
 /** ✅ 从 product_standard 补齐：slug/title/code（不依赖 Prisma model 命名） */
 async function getStandardMetaByCode(code: string | null | undefined) {
   const c = String(code || "").trim();
@@ -369,9 +379,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 ============================================================ */
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
+  const requestedSlug = String(slug || "").trim();
 
   const product = await getProductBySlug(slug);
-  if (!product) notFound();
+  if (!product) {
+    const redirectedSlug = await getNewSlugFromRedirect(requestedSlug);
+    if (redirectedSlug && redirectedSlug !== requestedSlug) {
+      permanentRedirect(`/products/${redirectedSlug}`);
+    }
+    notFound();
+  }
+
+  // 统一 canonical：若用旧路径（含 p-id / 纯 id）访问，永久跳转到当前 slug
+  const canonicalSlug = String(product.slug || "").trim();
+  if (canonicalSlug && canonicalSlug !== requestedSlug) {
+    permanentRedirect(`/products/${canonicalSlug}`);
+  }
 
   // ✅ 图片处理：仅对 OSS 链接签名
   const productWithSignedUrls = await signProductUrls(product);

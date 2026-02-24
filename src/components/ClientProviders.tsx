@@ -1,7 +1,7 @@
 // src/components/ClientProviders.tsx
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { Toaster } from "react-hot-toast";
 
 import { AiContextProvider } from "@/providers/AIContextProvider";
@@ -30,8 +30,11 @@ export default function ClientProviders({ children }: { children: React.ReactNod
   return (
     <>
       <AiContextProvider>
-        <AiBootstrapper />
         {children}
+        {/* 隔离 useSearchParams 等可能触发的挂起，避免整页首屏被阻塞 */}
+        <Suspense fallback={null}>
+          <AiBootstrapper />
+        </Suspense>
         <AiSmartHint />
       </AiContextProvider>
 

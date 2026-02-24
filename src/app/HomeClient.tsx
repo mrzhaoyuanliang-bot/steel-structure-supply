@@ -75,6 +75,12 @@ type ProjectItem = {
   mainImageUrl?: string | null;
 };
 
+type HomeBootstrapResponse = {
+  ok?: boolean;
+  priceRows?: HomePriceRow[];
+  projects?: ProjectItem[];
+};
+
 /**
  * ✅ 首页快照行（兼容两套字段）：
  * - 新统一：spec / priceTax / priceNet / updatedAt / key
@@ -467,6 +473,11 @@ export default function HomeClient({
   projects?: ProjectItem[];
 }) {
   const router = useRouter();
+  const [resolvedPriceRows, setResolvedPriceRows] = useState<HomePriceRow[]>(priceRows);
+  const [resolvedProjects, setResolvedProjects] = useState<ProjectItem[]>(projects);
+  const [homeDataLoading, setHomeDataLoading] = useState(
+    (priceRows?.length || 0) === 0 && (projects?.length || 0) === 0
+  );
 
   // ✅ 默认选中第一个主营品类（已去掉“全部”）
   const [snapshotTab, setSnapshotTab] = useState<SnapshotTab>(
@@ -482,6 +493,39 @@ export default function HomeClient({
   const { trackProductClick } = useProductClick();
 
   const [rightState, setRightState] = useState<RightSidebarState>({});
+
+  useEffect(() => {
+    setResolvedPriceRows(Array.isArray(priceRows) ? priceRows : []);
+  }, [priceRows]);
+
+  useEffect(() => {
+    setResolvedProjects(Array.isArray(projects) ? projects : []);
+  }, [projects]);
+
+  useEffect(() => {
+    let alive = true;
+    setHomeDataLoading(true);
+
+    fetch("/api/home/bootstrap", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((raw: unknown) => {
+        const data =
+          raw && typeof raw === "object" ? (raw as HomeBootstrapResponse) : ({} as HomeBootstrapResponse);
+        if (!alive || !data?.ok) return;
+
+        setResolvedPriceRows(Array.isArray(data.priceRows) ? data.priceRows : []);
+        setResolvedProjects(Array.isArray(data.projects) ? data.projects : []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!alive) return;
+        setHomeDataLoading(false);
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -634,8 +678,6 @@ export default function HomeClient({
     router.push(href);
   };
 
-  const companyName: string =
-    settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
   const bannerTitle: string =
     settings?.banner_title ||
     settings?.bannerTitle ||
@@ -677,7 +719,7 @@ export default function HomeClient({
   };
 
   const filteredSnapshotRows = useMemo(() => {
-    const rows = (priceRows || []).filter((r) => {
+    const rows = (resolvedPriceRows || []).filter((r) => {
       if (!r) return false;
       const { tax } = normalizeRow(r);
       return tax !== null && tax !== undefined && formatPriceDisplay(tax) !== "--";
@@ -686,11 +728,11 @@ export default function HomeClient({
     // ✅ 已去掉“全部”：始终按当前 tab 过滤；如果 key 为空则退回不过滤
     if (!snapshotTab?.key) return rows;
     return rows.filter((r) => (r.productType || "") === snapshotTab.key);
-  }, [priceRows, snapshotTab]);
+  }, [resolvedPriceRows, snapshotTab]);
 
   // ✅ 左侧快照：默认按「宽→厚→价」排序，支持升/降
   const snapshotRowsForRender = useMemo(() => {
-    const base = (filteredSnapshotRows.length ? filteredSnapshotRows : priceRows || []).slice(0);
+    const base = (filteredSnapshotRows.length ? filteredSnapshotRows : resolvedPriceRows || []).slice(0);
 
     const dir = snapshotDir === "desc" ? -1 : 1;
 
@@ -735,10 +777,10 @@ export default function HomeClient({
 
     // ✅ 固定显示 10 条（手机/桌面都生效）
     return base.slice(0, 10);
-  }, [filteredSnapshotRows, priceRows, snapshotDir]);
+  }, [filteredSnapshotRows, resolvedPriceRows, snapshotDir]);
 
   const snapshotUpdatedText = useMemo(() => {
-    const rows = filteredSnapshotRows.length ? filteredSnapshotRows : priceRows || [];
+    const rows = filteredSnapshotRows.length ? filteredSnapshotRows : resolvedPriceRows || [];
     const times = rows
       .map((r) => (r.updatedAt ? new Date(r.updatedAt).getTime() : 0))
       .filter((t) => t > 0);
@@ -750,7 +792,7 @@ export default function HomeClient({
     return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(
       d.getDate()
     ).padStart(2, "0")} 更新`;
-  }, [filteredSnapshotRows, priceRows]);
+  }, [filteredSnapshotRows, resolvedPriceRows]);
 
   // ✅ 桌面端：让“左快照”和“右侧栏”同高（左右底部对齐）
   const DESKTOP_MARKET_PANEL_H = 680;
@@ -1110,7 +1152,16 @@ export default function HomeClient({
               <div className="flex-1 min-h-0">
                 {/* Mobile list */}
                 <div className="block md:hidden">
-                  {snapshotRowsView.length === 0 ? (
+                  {homeDataLoading && snapshotRowsView.length === 0 ? (
+                    <div className="p-3 space-y-3">
+                      {Array.from({ length: 4 }).map((_, i) => (
+                        <div
+                          key={`snapshot-skeleton-${i}`}
+                          className="h-[122px] rounded-2xl border border-gray-100 bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100 animate-pulse"
+                        />
+                      ))}
+                    </div>
+                  ) : snapshotRowsView.length === 0 ? (
                     <div className="py-16 text-center text-gray-400">暂无报价</div>
                   ) : (
                     <div className="p-3 space-y-3">
@@ -1230,7 +1281,7 @@ export default function HomeClient({
                         {snapshotRowsView.length === 0 ? (
                           <tr>
                             <td colSpan={5} className="py-16 text-gray-400">
-                              暂无报价
+                              {homeDataLoading ? "加载中..." : "暂无报价"}
                             </td>
                           </tr>
                         ) : (
@@ -1378,7 +1429,14 @@ export default function HomeClient({
           <SectionTitle title="热门项目 · 加工与定制" />
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-8">
-            {(projects || []).slice(0, 4).map((project) => {
+            {homeDataLoading && (resolvedProjects || []).length === 0
+              ? Array.from({ length: 4 }).map((_, i) => (
+                  <div
+                    key={`project-skeleton-${i}`}
+                    className="h-[320px] rounded-3xl border border-slate-200 bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100 animate-pulse"
+                  />
+                ))
+              : (resolvedProjects || []).slice(0, 4).map((project) => {
               if (!project) return null;
               return (
                 <div

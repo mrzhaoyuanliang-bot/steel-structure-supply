@@ -310,22 +310,30 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
     const nextStandard = (data.standard as string) || product.standard;
     const nextProductType = product.productType || null;
 
-    const slugBase = buildProductSlugBase({
-      name: nextName,
-      category: nextCategory,
-      spec: nextSpec,
-      material: nextMaterial,
-      standard: nextStandard,
-      productType: nextProductType,
-    });
-    const nextSlug = await ensureUniqueProductSlug(slugBase, async (candidate) => {
-      const hit = await prisma.product.findFirst({
-        where: { slug: candidate, NOT: { id } },
-        select: { id: true },
-      });
-      return !!hit;
-    });
     const previousSlug = String(product.slug || "").trim();
+    const hasCoreSlugChange =
+      String(nextName || "").trim() !== String(product.name || "").trim() ||
+      String(nextSpec || "").trim() !== String(product.spec || "").trim() ||
+      String(nextProductType || "").trim() !== String(product.productType || "").trim();
+
+    let nextSlug = previousSlug;
+    if (hasCoreSlugChange || !previousSlug) {
+      const slugBase = buildProductSlugBase({
+        name: nextName,
+        category: nextCategory,
+        spec: nextSpec,
+        material: nextMaterial,
+        standard: nextStandard,
+        productType: nextProductType,
+      });
+      nextSlug = await ensureUniqueProductSlug(slugBase, async (candidate) => {
+        const hit = await prisma.product.findFirst({
+          where: { slug: candidate, NOT: { id } },
+          select: { id: true },
+        });
+        return !!hit;
+      });
+    }
 
     const updated = await prisma.$transaction(async (tx) => {
       const row = await tx.product.update({
@@ -347,7 +355,7 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
         },
       });
 
-      if (previousSlug && previousSlug !== nextSlug) {
+      if (hasCoreSlugChange && previousSlug && previousSlug !== nextSlug) {
         await tx.productslugredirect.upsert({
           where: { oldSlug: previousSlug },
           create: {

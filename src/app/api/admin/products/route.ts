@@ -6,6 +6,7 @@ import { PRODUCT_CATALOG } from "@/lib/productCatalog";
 import { buildProductDescription } from "@/lib/content/productDescription";
 import { buildProductDescriptionPrompt } from "@/lib/content/productDescription";
 import { callQwenChat } from "@/lib/ai/qwen";
+import { buildProductSlugBase, ensureUniqueProductSlug } from "@/lib/seo/productSlug";
 import crypto from "crypto";
 import path from "path";
 import fs from "fs/promises";
@@ -114,14 +115,6 @@ async function saveFileLocal(file: File, uploadType: "main" | "gallery") {
 
   // ✅ 不再生成缩略图（统一使用主图）
   return { url };
-}
-
-function makeSlug(name: string, id: number) {
-  const safe = name
-    .trim()
-    .toLowerCase()
-    .replace(/[^\w]+/g, "-");
-  return `${safe}-${id}`;
 }
 
 /**
@@ -441,7 +434,21 @@ export async function POST(req: Request) {
           },
         });
 
-        const finalSlug = makeSlug(name, temp.id);
+        const slugBase = buildProductSlugBase({
+          name,
+          category,
+          spec,
+          material,
+          standard,
+          productType,
+        });
+        const finalSlug = await ensureUniqueProductSlug(slugBase, async (candidate) => {
+          const hit = await tx.product.findUnique({
+            where: { slug: candidate },
+            select: { id: true },
+          });
+          return !!hit;
+        });
 
         // 确保主图路径规范
         const normalizedMainImage = normalizePath(main_image);

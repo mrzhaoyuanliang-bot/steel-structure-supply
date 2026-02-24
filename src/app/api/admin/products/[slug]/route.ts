@@ -10,6 +10,7 @@ import { deleteFileFromOSS } from "@/utils/storage";
 import { buildProductDescription } from "@/lib/content/productDescription";
 import { buildProductDescriptionPrompt } from "@/lib/content/productDescription";
 import { callQwenChat } from "@/lib/ai/qwen";
+import { buildProductSlugBase, ensureUniqueProductSlug } from "@/lib/seo/productSlug";
 
 const prisma = new PrismaClient();
 
@@ -302,23 +303,71 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
 
     const nextSpecJson = (data.spec_json ?? product.spec_json) as Prisma.InputJsonValue;
     const nextGallery = (data.gallery ?? product.gallery) as Prisma.InputJsonValue;
+    const nextName = (data.name as string) || product.name;
+    const nextCategory = (data.category as string) || product.category;
+    const nextSpec = (data.spec as string) || product.spec;
+    const nextMaterial = (data.material as string) || product.material;
+    const nextStandard = (data.standard as string) || product.standard;
+    const nextProductType = product.productType || null;
 
-    const updated = await prisma.product.update({
-      where: { id },
-      data: {
-        name: (data.name as string) || product.name,
-        category: (data.category as string) || product.category,
-        spec: (data.spec as string) || product.spec,
-        spec_json: nextSpecJson,
-        material: (data.material as string) || product.material,
-        standard: (data.standard as string) || product.standard,
-        origin: (data.origin as string) || product.origin,
-        features: (data.features as string) || product.features,
-        description: finalDescription,
-        main_image: finalMainImage,
-        main_image_thumb: finalThumb,
-        gallery: nextGallery,
-      },
+    const slugBase = buildProductSlugBase({
+      name: nextName,
+      category: nextCategory,
+      spec: nextSpec,
+      material: nextMaterial,
+      standard: nextStandard,
+      productType: nextProductType,
+    });
+    const nextSlug = await ensureUniqueProductSlug(slugBase, async (candidate) => {
+      const hit = await prisma.product.findFirst({
+        where: { slug: candidate, NOT: { id } },
+        select: { id: true },
+      });
+      return !!hit;
+    });
+    const previousSlug = String(product.slug || "").trim();
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.product.update({
+        where: { id },
+        data: {
+          slug: nextSlug,
+          name: nextName,
+          category: nextCategory,
+          spec: nextSpec,
+          spec_json: nextSpecJson,
+          material: nextMaterial,
+          standard: nextStandard,
+          origin: (data.origin as string) || product.origin,
+          features: (data.features as string) || product.features,
+          description: finalDescription,
+          main_image: finalMainImage,
+          main_image_thumb: finalThumb,
+          gallery: nextGallery,
+        },
+      });
+
+      if (previousSlug && previousSlug !== nextSlug) {
+        await tx.productslugredirect.upsert({
+          where: { oldSlug: previousSlug },
+          create: {
+            productId: id,
+            oldSlug: previousSlug,
+            newSlug: nextSlug,
+          },
+          update: {
+            productId: id,
+            newSlug: nextSlug,
+          },
+        });
+
+        await tx.productslugredirect.updateMany({
+          where: { productId: id, newSlug: previousSlug },
+          data: { newSlug: nextSlug },
+        });
+      }
+
+      return row;
     });
 
     return NextResponse.json({ ok: true, item: updated, msg: "更新成功" });

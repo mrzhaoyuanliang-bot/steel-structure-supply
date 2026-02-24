@@ -2,6 +2,7 @@
 import { prisma } from "@/lib/prisma";
 import type { UnifiedQuoteRow } from "@/lib/pricing/unifiedSnapshot";
 import { runFavoritePriceAlert } from "@/lib/sales/favoritePriceAlert";
+import { publishNewsFromBasket } from "@/lib/newsBasketAutoNews";
 
 function toNum(v: unknown): number | null {
   const n = Number(v);
@@ -62,6 +63,16 @@ export async function upsertFlatPrices(
   setTimeout(() => {
     void runFavoritePriceAlert().catch((err) => {
       console.error("❌ 收藏价格短信触发失败:", err?.message || err);
+    });
+  }, 0);
+
+  // 扁平表更新后，自动触发“新闻报价篮子”发布（失败不影响主流程）
+  setTimeout(() => {
+    void publishNewsFromBasket({
+      trigger: `flat_sync:${productType}`,
+      targetProductType: productType,
+    }).catch((err) => {
+      console.error("❌ 自动发布新闻失败:", err?.message || err);
     });
   }, 0);
 

@@ -200,6 +200,25 @@ model marketindexdaily {
   @@map("market_index_daily")
 }
 
+model newspricebasket {
+  id            Int      @id @default(autoincrement())
+  productType   String   @db.VarChar(50)
+  specText      String   @db.VarChar(100)
+  warehouseName String   @db.VarChar(100)
+  sourceKey     String   @default("") @db.VarChar(120)
+  sourceName    String?  @db.VarChar(100)
+  note          String?  @db.VarChar(255)
+  enabled       Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([productType, specText, warehouseName, sourceKey], map: "uq_news_price_basket")
+  @@index([productType, enabled], map: "idx_news_price_basket_filter")
+  @@index([updatedAt], map: "idx_news_price_basket_updated")
+  @@map("news_price_basket")
+}
+
 model operationlog {
   id        Int      @id @default(autoincrement())
   admin     String?

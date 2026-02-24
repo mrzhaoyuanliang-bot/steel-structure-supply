@@ -21,13 +21,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     );
   }
 
-  // ✅ 前台：Footer 紧跟内容（不使用 flex-1 / min-h-screen）
+  // ✅ 前台：使用 min-h-screen + flex，让 Footer 始终贴底
   return (
     <Suspense>
       <ClientProviders>
-        <div className="bg-gray-50">
+        <div className="min-h-screen bg-gray-50 flex flex-col">
           <Navbar />
-          <main className={`${isHome ? "pt-0" : "pt-[68px] md:pt-[72px]"}`}>{children}</main>
+          <main className={`flex-1 ${isHome ? "pt-0" : "pt-[68px] md:pt-[72px]"}`}>{children}</main>
           <Footer />
         </div>
       </ClientProviders>

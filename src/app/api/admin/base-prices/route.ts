@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
+import { publishNewsFromBasket } from "@/lib/newsBasketAutoNews";
 
 export const runtime = "nodejs";
 
@@ -152,6 +153,15 @@ export async function POST(req: NextRequest) {
       return newRecord;
     });
 
+    setTimeout(() => {
+      void publishNewsFromBasket({
+        trigger: `base_price_post:${productType}`,
+        targetProductType: productType,
+      }).catch((err) => {
+        console.error("❌ 基础价变更后自动发布新闻失败:", err?.message || err);
+      });
+    }, 0);
+
     return noStoreJson({ ok: true, basePriceId: result.id, message: "保存成功" });
   } catch (err) {
     console.error("保存基础价失败:", err);
@@ -206,14 +216,17 @@ export async function PATCH(req: NextRequest) {
           productType: true,
           factory: true,
           basePrice: true,
+          includeTax: true,
           warehouseName: true,
         },
       });
       if (!old) throw new Error("未找到基础价记录");
 
-      const nextFactory = factory ? old.factory || "" : "";
-      const nextWarehouse = (warehouseName ? old.warehouseName || "" : "").trim();
+      const nextFactory = factory !== undefined ? factory : old.factory || "";
+      const nextWarehouse =
+        warehouseName !== undefined ? warehouseName.trim() : String(old.warehouseName || "").trim();
       const nextBasePrice = basePrice !== undefined ? basePrice : old.basePrice;
+      const nextIncludeTax = includeTax !== undefined ? includeTax : Boolean(old.includeTax);
 
       if (!Number.isFinite(nextBasePrice)) throw new Error("basePrice 无效");
 
@@ -241,13 +254,22 @@ export async function PATCH(req: NextRequest) {
         warehouseName: nextWarehouse || nextFactory,
         basePrice: nextBasePrice,
         sourceType: "FACTORY",
-        sourceKey: factory ? old.factory || "" : "",
-        sourceName: factory ? old.factory || "" : "",
-        includeTax: includeTax ? true : false,
+        sourceKey: nextFactory || "",
+        sourceName: nextFactory || "",
+        includeTax: nextIncludeTax,
       });
 
       return row;
     });
+
+    setTimeout(() => {
+      void publishNewsFromBasket({
+        trigger: `base_price_patch:${id}`,
+        targetProductType: updated.productType,
+      }).catch((err) => {
+        console.error("❌ 基础价变更后自动发布新闻失败:", err?.message || err);
+      });
+    }, 0);
 
     return noStoreJson({ ok: true, basePriceId: updated.id, message: "修改成功" });
   } catch (err) {

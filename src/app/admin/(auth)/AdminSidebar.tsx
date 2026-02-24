@@ -68,6 +68,7 @@ export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }
       { href: "/admin/settings", label: "网站设置", icon: Settings },
       { href: "/admin/products", label: "产品管理", icon: Package },
       { href: "/admin/prices", label: "价格管理", icon: DollarSign },
+      { href: "/admin/news-basket", label: "新闻报价篮子", icon: Newspaper },
 
       // ✅ 新增：加工项目管理入口
       { href: "/admin/projects", label: "加工项目", icon: Wrench },

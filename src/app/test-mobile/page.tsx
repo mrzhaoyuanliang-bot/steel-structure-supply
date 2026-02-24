@@ -5,11 +5,13 @@ import { useState, useEffect } from "react";
 export default function TestMobilePage() {
   const [isMobile, setIsMobile] = useState(false);
   const [userAgent, setUserAgent] = useState("");
+  const [screenWidth, setScreenWidth] = useState<number | null>(null);
 
   useEffect(() => {
     const mobile = /Mobi|Android|iPhone/i.test(navigator.userAgent);
     setIsMobile(mobile);
     setUserAgent(navigator.userAgent);
+    setScreenWidth(window.innerWidth);
   }, []);
 
   return (
@@ -23,10 +25,11 @@ export default function TestMobilePage() {
           <strong>UserAgent:</strong> {userAgent}
         </p>
         <p>
-          <strong>屏幕宽度:</strong> {window.innerWidth}px
+          <strong>屏幕宽度:</strong> {screenWidth ?? "-"}px
         </p>
         <p>
-          <strong>是否小于768px:</strong> {window.innerWidth < 768 ? "是" : "否"}
+          <strong>是否小于768px:</strong>{" "}
+          {screenWidth == null ? "-" : screenWidth < 768 ? "是" : "否"}
         </p>
       </div>
 

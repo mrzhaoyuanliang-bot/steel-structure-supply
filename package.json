@@ -114,6 +114,7 @@
     "zod": "^4.1.12"
   },
   "prisma": {
+    "schema": "prisma/schema.prisma",
     "seed": "tsx --transpile-only prisma/seed.ts"
   }
 }

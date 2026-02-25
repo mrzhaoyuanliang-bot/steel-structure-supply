@@ -207,3 +207,12 @@ src/
 - Ask for confirmation if a change may affect data consistency or favorites keys
 - All changes must pass TypeScript type checking
 - If unsure, STOP and ask instead of guessing
+
+### 🌿 Branch Protection Rules (Must Follow)
+
+- `main` branch is read-only for coding agents: no file edits, no commits, no direct push
+- Any code change, optimization, or refactor must be done on `dev` branch first
+- Before any write action, check current branch:
+  - If current branch is `main`, stop immediately
+  - Remind user to switch to `dev`
+  - Refuse to modify code until branch is switched

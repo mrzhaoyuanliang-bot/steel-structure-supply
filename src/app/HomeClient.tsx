@@ -979,13 +979,21 @@ export default function HomeClient({
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {["热轧带钢", "镀锌带钢", "镀锌卷板", "彩涂卷", "C/Z 型钢"].map((x) => (
-                      <span
-                        key={x}
-                        className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-[12px] font-semibold text-gray-700"
+                    {[
+                      { label: "热轧带钢", type: "strip_hot" },
+                      { label: "镀锌带钢", type: "strip_galvanized" },
+                      { label: "镀锌卷板", type: "coil_galvanized" },
+                      { label: "彩涂卷", type: "coil_color" },
+                      { label: "C/Z 型钢", type: "c_steel" },
+                    ].map((x) => (
+                      <button
+                        key={x.label}
+                        type="button"
+                        onClick={() => router.push(`/products?type=${encodeURIComponent(x.type)}`)}
+                        className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-[12px] font-semibold text-gray-700 hover:bg-gray-100 transition"
                       >
-                        {x}
-                      </span>
+                        {x.label}
+                      </button>
                     ))}
                   </div>
 

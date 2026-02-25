@@ -210,10 +210,10 @@ export async function GET() {
         const sortedRows = [...rows].sort((a, b) => {
           const wa = normalizeWarehouseKey(a.warehouseName || "");
           const wb = normalizeWarehouseKey(b.warehouseName || "");
-          const pa = prevMap.get(`${pt}__${wa}`)?.prevPrice ?? 0;
-          const pb = prevMap.get(`${pt}__${wb}`)?.prevPrice ?? 0;
-          const da = safeNum(a.todayPrice, 0) - safeNum(pa, 0);
-          const db = safeNum(b.todayPrice, 0) - safeNum(pb, 0);
+          const prevA = prevMap.get(`${pt}__${wa}`) || null;
+          const prevB = prevMap.get(`${pt}__${wb}`) || null;
+          const da = prevA ? safeNum(a.todayPrice, 0) - safeNum(prevA.prevPrice, 0) : 0;
+          const db = prevB ? safeNum(b.todayPrice, 0) - safeNum(prevB.prevPrice, 0) : 0;
           return Math.abs(db) - Math.abs(da);
         });
 
@@ -222,11 +222,14 @@ export async function GET() {
           const whKey = normalizeWarehouseKey(wh);
           const todayPrice = safeNum(r.todayPrice, 0);
           const prev = prevMap.get(`${pt}__${whKey}`) || null;
-          const prevPrice = prev ? safeNum(prev.prevPrice, 0) : 0;
-          const delta = isTodayMode ? safeNum(todayPrice - prevPrice, 0) : 0;
+          const hasPrev = !!prev;
+          const prevPrice = hasPrev ? safeNum(prev.prevPrice, 0) : todayPrice;
+          const delta = isTodayMode && hasPrev ? safeNum(todayPrice - prevPrice, 0) : 0;
 
           const changePercent =
-            isTodayMode && prevPrice > 0 ? Number(((delta / prevPrice) * 100).toFixed(2)) : 0;
+            isTodayMode && hasPrev && prevPrice > 0
+              ? Number(((delta / prevPrice) * 100).toFixed(2))
+              : 0;
 
           return {
             warehouseName: wh,

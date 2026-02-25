@@ -270,8 +270,10 @@ export async function publishNewsFromBasket(input?: {
     if (targetProductType && productType !== targetProductType) continue;
     const okRows = rows.filter((x) => x.status === "ok");
     if (!okRows.length) continue;
+    const changedRows = okRows.filter((x) => Math.abs(toNum(x.delta, 0)) > 0);
+    if (!changedRows.length) continue;
 
-    const anchor = okRows[0];
+    const anchor = changedRows[0];
     const existing = await prisma.news.findFirst({
       where: {
         createdAt: { gte: todayStart, lt: todayEnd },
@@ -301,7 +303,7 @@ export async function publishNewsFromBasket(input?: {
         title: anchor.title,
         newsId: updated.id,
         action: "updated",
-        itemCount: okRows.length,
+        itemCount: changedRows.length,
       });
       continue;
     }
@@ -323,7 +325,7 @@ export async function publishNewsFromBasket(input?: {
       title: anchor.title,
       newsId: created.id,
       action: "created",
-      itemCount: okRows.length,
+      itemCount: changedRows.length,
     });
   }
 

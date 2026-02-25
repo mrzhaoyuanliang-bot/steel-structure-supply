@@ -932,10 +932,10 @@ export default function HomeClient({
 
             {/* ✅ 右侧 4 个信任卡片 */}
             <div className="hidden lg:grid grid-cols-2 gap-4 justify-self-end w-full max-w-[560px] auto-rows-fr lg:mt-[56px] xl:mt-[64px]">
-              <HeroCapCard icon={Truck} title="物流" desc="专车自提快速出库" />
-              <HeroCapCard icon={FileCheck2} title="结算" desc="支持对公结算 · 可开专票" />
-              <HeroCapCard icon={ShieldCheck} title="保障" desc="缺货包赔售后响应" />
-              <HeroCapCard icon={Factory} title="直供" desc="厂家直发规格齐全" />
+              <HeroCapCard icon={FileCheck2} title="对公结算" desc="支持对公付款与专票流程" />
+              <HeroCapCard icon={Truck} title="快速发货" desc="合同确认后可安排当天装车" />
+              <HeroCapCard icon={ShieldCheck} title="库存保障" desc="下单前一对一核库存与交期" />
+              <HeroCapCard icon={Factory} title="工厂直供" desc="主流规格长期稳定供货" />
             </div>
           </div>
         </div>
@@ -953,29 +953,29 @@ export default function HomeClient({
                       <Factory className="w-4 h-4 text-gray-600" />
                     </span>
                     <h3 className="text-base sm:text-lg font-extrabold text-gray-900">
-                      我们长期在做什么
+                      4步完成询价到成交
                     </h3>
                   </div>
                   <p className="mt-1 text-sm text-gray-500">
-                    主营现货 + 加工服务，长期稳定供货（信息会随业务持续更新）。
+                    收藏规格 -&gt; 查看更新 -&gt; 沟通库存 -&gt; 签约发货
                   </p>
                 </div>
 
                 <span className="shrink-0 inline-flex items-center rounded-full border border-gray-200 bg-white px-3 py-1 text-[12px] font-semibold text-gray-700">
-                  长期供货
+                  4步流程
                 </span>
               </div>
             </div>
 
             <div className="px-4 sm:px-5 py-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* 1) 主营品类 */}
+                {/* 1) 收藏品种规格 */}
                 <div className="rounded-2xl border border-gray-200 bg-white p-4">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
                       <Layers className="w-4 h-4 text-gray-600" />
                     </span>
-                    <div className="text-sm font-extrabold text-gray-900">主营品类</div>
+                    <div className="text-sm font-extrabold text-gray-900">① 收藏品种</div>
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -990,52 +990,56 @@ export default function HomeClient({
                   </div>
 
                   <div className="mt-3 text-xs text-gray-500">
-                    以稳定供货为第一优先，热门规格优先保障。
+                    先收藏，后续一键回看。
                   </div>
                 </div>
 
-                {/* 2) 常见规格范围 */}
+                {/* 2) 价格更新后查看收藏 */}
                 <div className="rounded-2xl border border-gray-200 bg-white p-4">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
                       <Ruler className="w-4 h-4 text-gray-600" />
                     </span>
-                    <div className="text-sm font-extrabold text-gray-900">常见规格范围</div>
+                    <div className="text-sm font-extrabold text-gray-900">② 价格更新</div>
                   </div>
 
                   <div className="mt-3 space-y-2 text-sm">
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-gray-600">厚度</span>
-                      <span className="font-semibold text-gray-900">1.5 – 6.0 mm</span>
+                      <span className="text-gray-600">收藏夹</span>
+                      <span className="font-semibold text-gray-900">实时看涨跌</span>
                     </div>
                     <div className="h-px bg-gray-100" />
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-gray-600">宽度</span>
-                      <span className="font-semibold text-gray-900">150 – 600 mm</span>
+                      <span className="text-gray-600">含税/不含税</span>
+                      <span className="font-semibold text-gray-900">快速核对报价</span>
                     </div>
                     <div className="h-px bg-gray-100" />
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-gray-600">材质</span>
-                      <span className="font-semibold text-gray-900">Q195 / Q235（可定）</span>
+                      <span className="text-gray-600">价格变化</span>
+                      <span className="font-semibold text-gray-900">及时沟通锁价</span>
                     </div>
                   </div>
 
                   <div className="mt-3 text-xs text-gray-500">
-                    具体以当日库存与厂家报价为准，非标规格可沟通。
+                    收藏夹可实时查看价格变化与更新。
                   </div>
                 </div>
 
-                {/* 3) 加工与定制 */}
+                {/* 3) 下单前确认库存 */}
                 <div className="rounded-2xl border border-gray-200 bg-white p-4">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
                       <Wrench className="w-4 h-4 text-gray-600" />
                     </span>
-                    <div className="text-sm font-extrabold text-gray-900">加工与定制</div>
+                    <div className="text-sm font-extrabold text-gray-900">③ 生成报价</div>
                   </div>
 
                   <ul className="mt-3 space-y-2 text-sm">
-                    {["支持纵剪 / 分条", "支持定尺加工", "可按需求给交期与报价方案"].map((x) => (
+                    {[
+                      "确认规格和数量后快速出报价",
+                      "含税/不含税价格可对照查看",
+                      "报价确认后再进入下单流程",
+                    ].map((x) => (
                       <li key={x} className="flex items-start gap-2">
                         <span className="mt-0.5 inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-50 border border-gray-200">
                           <CheckCircle2 className="w-3.5 h-3.5 text-gray-700" />
@@ -1046,58 +1050,58 @@ export default function HomeClient({
                   </ul>
 
                   <div className="mt-3 text-xs text-gray-500">
-                    需求不确定也没关系，发规格/数量/交期，我们给你方案。
+                    规格数量确认后，报价更快更准确。
                   </div>
                 </div>
 
-                {/* 4) 服务区域 */}
+                {/* 4) 签订合同与发货 */}
                 <div className="rounded-2xl border border-gray-200 bg-white p-4">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
                       <MapPin className="w-4 h-4 text-gray-600" />
                     </span>
-                    <div className="text-sm font-extrabold text-gray-900">服务区域</div>
+                    <div className="text-sm font-extrabold text-gray-900">④ 签订合同</div>
                   </div>
 
                   <div className="mt-3 space-y-2 text-sm">
                     <div className="flex items-center gap-2 text-gray-700 font-semibold">
                       <Truck className="w-4 h-4 text-gray-500" />
-                      华北 / 华东常年供货
+                      确认合同后当天可排车发货
                     </div>
                     <div className="flex items-center gap-2 text-gray-700 font-semibold">
                       <Clock className="w-4 h-4 text-gray-500" />
-                      周边区域支持快速发货
+                      支持对公结算与专票流程
                     </div>
                     <div className="flex items-center gap-2 text-gray-700 font-semibold">
                       <MapPin className="w-4 h-4 text-gray-500" />
-                      其他地区可协调物流
+                      支持自提或物流配送安排
                     </div>
                   </div>
 
                   <div className="mt-3 text-xs text-gray-500">
-                    以现货与交期为准，支持对接物流或自提安排。
+                    合同确认后快速推进发货交付。
                   </div>
                 </div>
               </div>
 
               <div className="mt-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="text-xs text-gray-500">
-                  提示：非标/急单建议直接沟通，以便给出更准确交期与报价。
+                  流程建议：先收藏规格、再看更新、下单前确认库存、签订合同后发货。
                 </div>
 
                 <div className="flex items-center gap-2">
                   <Link
-                    href="/prices"
+                    href="/favorites"
                     className="inline-flex items-center gap-2 rounded-full bg-gray-900 text-white px-4 py-2 text-[12px] sm:text-sm font-semibold hover:bg-gray-800 transition"
                   >
-                    继续查价
+                    查看收藏
                     <ChevronRight className="w-4 h-4" />
                   </Link>
                   <Link
-                    href="/products"
+                    href="/contact"
                     className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white text-gray-800 px-4 py-2 text-[12px] sm:text-sm font-semibold hover:bg-gray-50 transition"
                   >
-                    浏览产品
+                    联系客服
                   </Link>
                 </div>
               </div>

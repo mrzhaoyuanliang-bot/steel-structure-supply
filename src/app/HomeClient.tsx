@@ -953,11 +953,11 @@ export default function HomeClient({
                       <Factory className="w-4 h-4 text-gray-600" />
                     </span>
                     <h3 className="text-base sm:text-lg font-extrabold text-gray-900">
-                      4步完成询价到成交
+                      4步完成询价采购
                     </h3>
                   </div>
-                  <p className="mt-1 text-sm text-gray-500">
-                    收藏规格 -&gt; 查看更新 -&gt; 沟通库存 -&gt; 签约发货
+                  <p className="mt-1 text-[13px] sm:text-sm text-gray-500 whitespace-nowrap">
+                    收藏规格→查看更新→沟通库存→签约发货
                   </p>
                 </div>
 

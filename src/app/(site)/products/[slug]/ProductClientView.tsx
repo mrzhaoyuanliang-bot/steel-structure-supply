@@ -1747,6 +1747,34 @@ export default function ProductClientView({
           clearNonce={clearNonce}
         />
 
+        <div className="mt-2 mb-3 rounded-2xl border border-gray-200 bg-white px-4 py-4 sm:px-5 sm:py-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="text-sm sm:text-base font-extrabold text-gray-900">
+                采购流程建议：收藏规格 → 查看更新 → 确认库存 → 签订合同 → 装车发货
+              </div>
+              <div className="mt-1 text-xs text-gray-500">钢材价格当日可能有波动，联系客户确认。</div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => router.push("/favorites")}
+                className="inline-flex items-center justify-center rounded-full bg-gray-900 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-gray-800 transition"
+              >
+                去收藏
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push("/contact")}
+                className="inline-flex items-center justify-center rounded-full border border-gray-200 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-gray-800 hover:bg-gray-50 transition"
+              >
+                联系销售
+              </button>
+            </div>
+          </div>
+        </div>
+
         {/* bottom detail */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
           <div className="w-full flex flex-col">

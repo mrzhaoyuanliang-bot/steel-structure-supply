@@ -953,11 +953,11 @@ export default function HomeClient({
                       <Factory className="w-4 h-4 text-gray-600" />
                     </span>
                     <h3 className="text-base sm:text-lg font-extrabold text-gray-900">
-                      4步完成询价到成交
+                      4步完成询价采购
                     </h3>
                   </div>
-                  <p className="mt-1 text-sm text-gray-500">
-                    收藏规格 -&gt; 查看更新 -&gt; 沟通库存 -&gt; 签约发货
+                  <p className="mt-1 text-[13px] sm:text-sm text-gray-500 whitespace-nowrap">
+                    收藏规格→查看更新→沟通库存→签约发货
                   </p>
                 </div>
 
@@ -979,13 +979,21 @@ export default function HomeClient({
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {["热轧带钢", "镀锌带钢", "镀锌卷板", "彩涂卷", "C/Z 型钢"].map((x) => (
-                      <span
-                        key={x}
-                        className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-[12px] font-semibold text-gray-700"
+                    {[
+                      { label: "热轧带钢", type: "strip_hot" },
+                      { label: "镀锌带钢", type: "strip_galvanized" },
+                      { label: "镀锌卷板", type: "coil_galvanized" },
+                      { label: "彩涂卷", type: "coil_color" },
+                      { label: "C/Z 型钢", type: "c_steel" },
+                    ].map((x) => (
+                      <button
+                        key={x.label}
+                        type="button"
+                        onClick={() => router.push(`/products?type=${encodeURIComponent(x.type)}`)}
+                        className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-[12px] font-semibold text-gray-700 hover:bg-gray-100 transition"
                       >
-                        {x}
-                      </span>
+                        {x.label}
+                      </button>
                     ))}
                   </div>
 

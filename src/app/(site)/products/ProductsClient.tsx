@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useCallback } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import ProductCard from "@/components/ProductCard";
 import useSearchBehavior from "@/hooks/useSearchBehavior";
@@ -16,6 +17,7 @@ type ProductItem = {
   name: string;
   spec?: string | null;
   category?: string | null;
+  productType?: string | null;
   slug?: string | null;
   main_image?: string | null;
   main_image_thumb?: string | null;
@@ -23,6 +25,29 @@ type ProductItem = {
   warehouseName?: string | null;
   distance?: number | null;
 };
+
+const TYPE_KEYWORDS: Record<string, string[]> = {
+  strip_hot: ["strip_hot", "热轧带钢", "热带"],
+  strip_galvanized: ["strip_galvanized", "镀锌带钢"],
+  coil_galvanized: ["coil_galvanized", "镀锌卷板", "镀锌卷钢"],
+  coil_color: ["coil_color", "彩涂卷", "彩涂卷钢"],
+  c_steel: ["c_steel", "z_steel", "c型钢", "z型钢", "c/z", "c/z 型钢"],
+};
+
+function matchProductTypeFilter(product: ProductItem, typeFilter: string): boolean {
+  const filter = String(typeFilter || "")
+    .trim()
+    .toLowerCase();
+  if (!filter) return true;
+
+  const targets = [product.productType, product.category, product.name]
+    .map((v) => String(v || "").toLowerCase())
+    .filter(Boolean);
+  if (targets.length === 0) return false;
+
+  const keywords = TYPE_KEYWORDS[filter] || [filter];
+  return keywords.some((keyword) => targets.some((t) => t.includes(keyword)));
+}
 
 /** * 🛠️ 分类映射工具：保持原有逻辑并增强容错性
  */
@@ -46,6 +71,12 @@ function getCategoryGroup(raw?: string | null): CategoryGroup {
 }
 
 export default function ProductsClient({ initialProducts }: { initialProducts: ProductItem[] }) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const typeFilter = String(searchParams.get("type") || "")
+    .trim()
+    .toLowerCase();
+
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<CategoryGroup>("全部");
 
@@ -70,6 +101,7 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
       // 1. 分类匹配
       const group = getCategoryGroup(p.category);
       const matchCategory = selectedCategory === "全部" || group === selectedCategory;
+      const matchType = matchProductTypeFilter(p, typeFilter);
 
       // 2. 搜索内容匹配逻辑
       const productName = (p.name || "").toLowerCase();
@@ -89,15 +121,18 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
             productName.includes(term) || productSpec.includes(term) || productType.includes(term)
         );
 
-      return matchCategory && matchSearch;
+      return matchCategory && matchType && matchSearch;
     });
-  }, [initialProducts, search, selectedCategory]);
+  }, [initialProducts, search, selectedCategory, typeFilter]);
 
   // 重置操作
   const handleReset = useCallback(() => {
     setSearch("");
     setSelectedCategory("全部");
-  }, []);
+    if (typeFilter) {
+      router.replace("/products");
+    }
+  }, [router, typeFilter]);
 
   return (
     <div className="container mx-auto px-4 pt-6 pb-12">

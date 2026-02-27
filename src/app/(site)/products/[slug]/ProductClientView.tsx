@@ -1770,7 +1770,7 @@ export default function ProductClientView({
                   </span>
                 ))}
               </div>
-              <div className="mt-1 text-xs text-gray-500">钢材价格当日可能有波动，联系业务经理确认。</div>
+              <div className="mt-1 text-xs text-gray-500">钢材价格当日可能有波动，联系销售经理确认。</div>
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto">

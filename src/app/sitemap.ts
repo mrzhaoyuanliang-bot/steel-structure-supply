@@ -1,0 +1,120 @@
+// src/app/sitemap.ts
+import type { MetadataRoute } from "next";
+import { prisma } from "@/lib/prisma";
+
+export const runtime = "nodejs";
+export const revalidate = 3600;
+
+function getBaseUrl() {
+  const raw = process.env.NEXT_PUBLIC_BASE_URL || "https://gangxintong.com";
+  return raw.replace(/\/+$/, "");
+}
+
+function maxDate(input: Array<Date | null | undefined>): Date {
+  const dates = input.filter((v): v is Date => v instanceof Date);
+  if (dates.length === 0) return new Date();
+  return new Date(Math.max(...dates.map((d) => d.getTime())));
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const baseUrl = getBaseUrl();
+
+  const [products, newsList, projects] = await Promise.all([
+    prisma.product.findMany({
+      select: { id: true, slug: true, updatedAt: true },
+      orderBy: { updatedAt: "desc" },
+    }),
+    prisma.news.findMany({
+      where: {
+        AND: [
+          { NOT: [{ title: "" }, { title: "未命名新闻" }] },
+          { OR: [{ status: "published" }, { status: null }] },
+        ],
+      },
+      select: { id: true, updatedAt: true },
+      orderBy: { updatedAt: "desc" },
+    }),
+    prisma.project.findMany({
+      where: { isPublished: true },
+      select: { code: true, updatedAt: true },
+      orderBy: { updatedAt: "desc" },
+    }),
+  ]);
+
+  const latestProductUpdatedAt = maxDate(products.map((p) => p.updatedAt));
+  const latestNewsUpdatedAt = maxDate(newsList.map((n) => n.updatedAt));
+  const latestProjectUpdatedAt = maxDate(projects.map((p) => p.updatedAt));
+
+  const staticPages: MetadataRoute.Sitemap = [
+    {
+      url: `${baseUrl}/`,
+      lastModified: maxDate([latestProductUpdatedAt, latestNewsUpdatedAt, latestProjectUpdatedAt]),
+      changeFrequency: "daily",
+      priority: 1,
+    },
+    {
+      url: `${baseUrl}/prices`,
+      lastModified: latestProductUpdatedAt,
+      changeFrequency: "daily",
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/products`,
+      lastModified: latestProductUpdatedAt,
+      changeFrequency: "daily",
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/projects`,
+      lastModified: latestProjectUpdatedAt,
+      changeFrequency: "weekly",
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/news`,
+      lastModified: latestNewsUpdatedAt,
+      changeFrequency: "daily",
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/contact`,
+      lastModified: latestProjectUpdatedAt,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    },
+    {
+      url: `${baseUrl}/weights/universal`,
+      lastModified: latestProductUpdatedAt,
+      changeFrequency: "monthly",
+      priority: 0.5,
+    },
+  ];
+
+  const productPages: MetadataRoute.Sitemap = products.map((product) => {
+    const detailPath = product.slug ? `/products/${product.slug}` : `/products/p-${product.id}`;
+    return {
+      url: `${baseUrl}${detailPath}`,
+      lastModified: product.updatedAt,
+      changeFrequency: "weekly",
+      priority: 0.75,
+    };
+  });
+
+  const newsPages: MetadataRoute.Sitemap = newsList.map((news) => ({
+    url: `${baseUrl}/news/${news.id}`,
+    lastModified: news.updatedAt,
+    changeFrequency: "daily",
+    priority: 0.7,
+  }));
+
+  const projectPages: MetadataRoute.Sitemap = projects
+    .filter((project) => String(project.code || "").trim().length > 0)
+    .map((project) => ({
+      url: `${baseUrl}/projects/${encodeURIComponent(project.code)}`,
+      lastModified: project.updatedAt,
+      changeFrequency: "weekly",
+      priority: 0.7,
+    }));
+
+  return [...staticPages, ...productPages, ...newsPages, ...projectPages];
+}

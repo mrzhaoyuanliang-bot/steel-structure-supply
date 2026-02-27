@@ -1,0 +1,89 @@
+// src/app/admin/(auth)/layout.tsx
+"use client";
+
+import { ReactNode, useEffect, useState } from "react";
+import AdminSidebar from "./AdminSidebar";
+import { usePathname } from "next/navigation";
+import { Menu, X } from "lucide-react";
+import { cacheManager } from "@/lib/cache-utils";
+
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+
+  // ✅ 手机侧边栏开关
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // ✅ 移除自动重定向，避免水合错误
+
+  // ✅ 路由变化时：自动关闭手机侧边栏
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [pathname]);
+
+  // ✅ 检查缓存更新（仅在管理后台）
+  useEffect(() => {
+    // 延迟检查，避免页面加载时立即触发
+    const timer = setTimeout(() => {
+      cacheManager.checkAndAutoUpdate();
+    }, 2000); // 2秒后检查
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-gray-50 text-gray-900">
+      {/* ===================== 手机顶部栏 ===================== */}
+      <header className="md:hidden sticky top-0 z-40 bg-white border-b">
+        <div className="h-12 px-3 flex items-center justify-between">
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="p-2 rounded-md hover:bg-gray-100 active:bg-gray-200"
+            aria-label="打开菜单"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+
+          <div className="text-sm font-semibold text-gray-800">钢信通后台</div>
+
+          {/* 右侧占位，保持居中 */}
+          <div className="w-9" />
+        </div>
+      </header>
+
+      {/* ===================== 主体布局 ===================== */}
+      <div className="flex min-h-[calc(100vh-48px)] md:min-h-screen">
+        {/* ✅ 桌面侧边栏（固定显示） */}
+        <div className="hidden md:block">
+          <AdminSidebar />
+        </div>
+
+        {/* ✅ 手机侧边栏：遮罩 + 抽屉 */}
+        {sidebarOpen && (
+          <div className="md:hidden fixed inset-0 z-50">
+            {/* 遮罩 */}
+            <div className="absolute inset-0 bg-black/40" onClick={() => setSidebarOpen(false)} />
+
+            {/* 抽屉 */}
+            <div className="absolute inset-y-0 left-0 w-[78%] max-w-[320px] bg-white shadow-xl">
+              <div className="h-12 px-3 flex items-center justify-between border-b">
+                <div className="text-sm font-semibold text-gray-800">钢信通后台</div>
+                <button
+                  onClick={() => setSidebarOpen(false)}
+                  className="p-2 rounded-md hover:bg-gray-100 active:bg-gray-200"
+                  aria-label="关闭菜单"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <AdminSidebar onNavigate={() => setSidebarOpen(false)} />
+            </div>
+          </div>
+        )}
+
+        {/* ✅ 主内容区域 */}
+        <main className="flex-1 overflow-y-auto p-3 md:p-8">{children}</main>
+      </div>
+    </div>
+  );
+}

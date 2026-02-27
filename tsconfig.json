@@ -1,0 +1,61 @@
+{
+  "compilerOptions": {
+    /* 🌐 语言与语法支持 */
+    "target": "ESNext",
+    "lib": ["DOM", "DOM.Iterable", "ESNext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true, // ✅ 启用严格模式（类型更安全）
+    "noImplicitAny": false, // 允许隐式 any 类型
+    "strictNullChecks": false, // 放宽空值检查
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+
+    /* 📦 模块与导入 */
+    "esModuleInterop": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler", // ✅ Next.js 官方推荐设置
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx", // ✅ App Router 必须
+    "incremental": true,
+    "allowSyntheticDefaultImports": true,
+
+    /* 🧭 路径别名（全项目通用） */
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"],
+      "@/app/*": ["src/app/*"],
+      "@/components/*": ["src/components/*"],
+      "@/data/*": ["src/data/*"],
+      "@/lib/*": ["src/lib/*"],
+      "@/hooks/*": ["src/hooks/*"],
+      "@/utils/*": ["src/utils/*"],
+      "@/public/*": ["public/*"],
+      "@/scripts/*": ["scripts/*"]
+    },
+
+    /* 🧩 Next.js 插件支持 */
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ]
+  },
+
+  /* 📂 包含范围（Next.js + TS + 脚本） */
+  "include": [
+    "next-env.d.ts",
+    "src/**/*",
+    "scripts/**/*",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/*.spec.tsx"
+  ],
+
+  /* 🚫 排除目录（构建与依赖） */
+  "exclude": ["node_modules", ".next", "dist", "build", "e2e"]
+}

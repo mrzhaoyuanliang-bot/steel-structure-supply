@@ -1,0 +1,66 @@
+import { prisma } from "@/lib/prisma";
+import Link from "next/link";
+
+// 这是一个服务端组件（去掉了 "use client"）
+export default async function NewsPage() {
+  // 1. 直接在服务端调用数据库，不走网络请求 API，速度最快
+  // 同时做了过滤：只显示有标题的新闻，并按创建时间倒序排列
+  const news = await prisma.news.findMany({
+    where: {
+      NOT: [{ title: "" }, { title: "未命名新闻" }],
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
+
+  return (
+    <main className="max-w-5xl mx-auto px-4 py-12">
+      <div className="flex justify-between items-center mb-8">
+        <h1 className="text-3xl font-bold text-gray-900">行业新闻</h1>
+      </div>
+
+      {/* 2. 无新闻时的处理 */}
+      {news.length === 0 ? (
+        <div className="py-20 text-center">
+          <p className="text-gray-500">暂无新闻数据，请稍后再试。</p>
+        </div>
+      ) : (
+        /* 3. 新闻列表 - 此时数据已随 HTML 一起到达，无需等待加载状态 */
+        <div className="grid gap-6 md:grid-cols-2">
+          {news.map((item) => (
+            <Link key={item.id} href={`/news/${item.id}`}>
+              <article className="group h-full bg-white border border-gray-200 rounded-2xl shadow-sm hover:shadow-md hover:border-yellow-400 transition-all duration-300 p-6 cursor-pointer flex flex-col">
+                <h2 className="text-xl font-semibold text-gray-800 group-hover:text-yellow-600 mb-2 line-clamp-2">
+                  {item.title}
+                </h2>
+
+                <p className="text-sm text-gray-400 mb-3 flex items-center">
+                  <span className="mr-2">📅</span>
+                  {new Date(item.createdAt).toLocaleDateString("zh-CN", {
+                    year: "numeric",
+                    month: "2-digit",
+                    day: "2-digit",
+                  })}
+                  {item.category && (
+                    <span className="ml-3 px-2 py-0.5 bg-gray-100 text-gray-500 rounded text-xs">
+                      {item.category}
+                    </span>
+                  )}
+                </p>
+
+                <p className="text-gray-600 text-sm leading-relaxed line-clamp-3 mb-4">
+                  {item.description || "暂无摘要内容..."}
+                </p>
+
+                <div className="mt-auto pt-2 text-yellow-600 text-sm font-medium flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  查看详情 <span className="ml-1">→</span>
+                </div>
+              </article>
+            </Link>
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}

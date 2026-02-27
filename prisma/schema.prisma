@@ -1,0 +1,894 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "darwin-arm64"]
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Favorite {
+  id            Int      @id @default(autoincrement())
+  productId     Int
+  userId        String   @db.VarChar(50)
+
+  key           String   @db.VarChar(255)
+
+  specification String?
+  thickness     String?
+
+  createdAt     DateTime @default(now())
+  product       product  @relation(fields: [productId], references: [id])
+
+  @@unique([userId, key], map: "uq_favorites_user_key")
+  @@index([productId], map: "favorites_productId_fkey")
+  @@index([userId, key], map: "idx_favorites_user_key")
+  @@map("favorites")
+}
+
+model AiMemory {
+  id          Int      @id @default(autoincrement())
+  project     String
+  module      String?
+  memory_type String?
+  source_type String?  @default("chat")
+  content     String?  @db.LongText     // ⭐ 支持 4GB 超大文本
+  aiSummary   String?  @db.LongText     // ⭐ 同样支持数万字
+  file_url    String?
+  importance  Int      @default(1)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  @@map("ai_memory")
+}
+
+model aiactionlog {
+  id        Int      @id @default(autoincrement())
+  type      String
+  target    String?
+  content   String?
+  status    String?  @default("success")
+  createdAt DateTime @default(now())
+}
+
+model banner {
+  id        Int      @id @default(autoincrement())
+  title     String?
+  image_url String?
+  link_url  String?
+  order     Int?     @default(0)
+  createdAt DateTime @default(now())
+}
+
+model sales_lead {
+  id          Int      @id @default(autoincrement())
+  source      String?  @default("behavior") @db.VarChar(40)
+  name        String?  @db.VarChar(100)
+  phone       String?  @db.VarChar(30)
+  wechat      String?  @db.VarChar(50)
+  productName String?  @db.VarChar(200)
+  productSpec String?  @db.VarChar(120)
+  intentScore Int      @default(0)
+  status      String?  @default("new") @db.VarChar(30)
+  lastActionAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([phone], map: "sales_lead_phone_idx")
+  @@index([status], map: "sales_lead_status_idx")
+  @@index([createdAt], map: "sales_lead_created_idx")
+}
+
+model quote_task {
+  id          Int      @id @default(autoincrement())
+  leadId      Int?
+  productName String?  @db.VarChar(200)
+  productSpec String?  @db.VarChar(120)
+  status      String?  @default("pending") @db.VarChar(30)
+  managerNote String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([leadId], map: "quote_task_lead_idx")
+  @@index([status], map: "quote_task_status_idx")
+}
+
+model sales_action_log {
+  id         Int      @id @default(autoincrement())
+  leadId     Int?
+  actionType String?  @db.VarChar(30)
+  channel    String?  @db.VarChar(30)
+  payload    String?  @db.Text
+  result     String?  @db.Text
+  createdAt  DateTime @default(now())
+
+  @@index([leadId], map: "sales_action_lead_idx")
+  @@index([actionType], map: "sales_action_type_idx")
+  @@index([createdAt], map: "sales_action_created_idx")
+}
+
+model favorite_price_alert {
+  id         Int      @id @default(autoincrement())
+  userId     String   @db.VarChar(50)
+  key        String   @db.VarChar(255)
+  lastTax    Float?
+  lastNet    Float?
+  lastSentAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, key], map: "uq_fav_alert_user_key")
+  @@index([userId], map: "fav_alert_user_idx")
+  @@index([key], map: "fav_alert_key_idx")
+}
+
+model contactlog {
+  id           Int      @id @default(autoincrement())
+  customerId   Int
+  contact_date DateTime @default(now())
+  method       String?
+  summary      String?
+  result       String?
+  next_action  String?
+  customer     customer @relation(fields: [customerId], references: [id], map: "ContactLog_customerId_fkey")
+
+  @@index([customerId], map: "ContactLog_customerId_fkey")
+}
+
+model customer {
+  id           Int          @id @default(autoincrement())
+  name         String
+  phone        String?      @db.VarChar(20)
+  company      String?      @db.VarChar(100)
+  region       String?
+  intention    String?
+  source       String?
+  status       String?      @default("待跟进")
+  last_contact DateTime?
+  notes        String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime
+  contactlog   contactlog[]
+}
+
+model financerecord {
+  id          Int      @id @default(autoincrement())
+  category    String   @db.VarChar(50)
+  type        String?  @db.VarChar(20)
+  productId   Int?
+  amount      Float
+  currency    String?  @default("CNY") @db.VarChar(10)
+  record_date DateTime @default(now())
+  remark      String?  @db.VarChar(255)
+  file_url    String?
+  source      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt   // ⭐ 自动更新时间，无需在代码里传
+  product     product? @relation(fields: [productId], references: [id], map: "FinanceRecord_productId_fkey")
+
+  @@index([productId], map: "FinanceRecord_productId_fkey")
+}
+
+model news {
+  id          Int      @id @default(autoincrement())
+  title       String
+  category    String?  @default("行业新闻")
+  content     String
+  keywords    String?
+  description String?
+  author      String?  @default("钢信通AI")
+  status      String?  @default("published")
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt   // ⭐ 自动更新时间
+}
+
+model marketindexdaily {
+  date         DateTime  @id @db.Date
+  baseDate     DateTime  @map("base_date") @db.Date
+  basePoint    Int       @map("base_point")
+  basketJson   Json?     @map("basket_json")
+  avgPriceJson Json?     @map("avg_price_json")
+  indexPoint   Float     @map("index_point")
+  indexChange  Float?    @map("index_change")
+  indexPct     Float?    @map("index_pct")
+  asOf         DateTime? @map("as_of")
+  createdAt    DateTime  @map("created_at") @default(now())
+  updatedAt    DateTime  @map("updated_at") @updatedAt
+
+  @@map("market_index_daily")
+}
+
+model newspricebasket {
+  id            Int      @id @default(autoincrement())
+  productType   String   @db.VarChar(50)
+  specText      String   @db.VarChar(100)
+  warehouseName String   @db.VarChar(100)
+  sourceKey     String   @default("") @db.VarChar(120)
+  sourceName    String?  @db.VarChar(100)
+  note          String?  @db.VarChar(255)
+  enabled       Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([productType, specText, warehouseName, sourceKey], map: "uq_news_price_basket")
+  @@index([productType, enabled], map: "idx_news_price_basket_filter")
+  @@index([updatedAt], map: "idx_news_price_basket_updated")
+  @@map("news_price_basket")
+}
+
+model operationlog {
+  id        Int      @id @default(autoincrement())
+  admin     String?
+  action    String
+  detail    String?
+  ip        String?
+  createdAt DateTime @default(now())
+}
+
+model pricealert {
+  id          Int       @id @default(autoincrement())
+  productId   Int
+  factory     String?
+  threshold   Float
+  direction   String
+  userId      String?
+  createdAt   DateTime  @default(now())
+  triggeredAt DateTime?
+  product     product   @relation(fields: [productId], references: [id], map: "PriceAlert_productId_fkey")
+
+  @@index([productId], map: "PriceAlert_productId_fkey")
+}
+
+model productprice {
+  id            Int      @id @default(autoincrement())
+  productId     Int?
+  factory       String   @db.VarChar(100)
+  product_name  String?  @db.VarChar(100)
+  specification String?  @db.VarChar(100)
+  thickness     String?  @db.VarChar(50)
+  tax_price     Float?
+  net_price     Float?
+  weight        Float?
+  quantity      Int?
+  upload_date   DateTime @default(now())
+  uploader      String?  @db.VarChar(50)
+  source        String?  @db.VarChar(50)
+  createdAt     DateTime @default(now())
+  update_time   DateTime @default(now())
+  extra_data    Json?
+  product       product? @relation(fields: [productId], references: [id], map: "ProductPrice_productId_fkey")
+
+  @@index([productId], map: "ProductPrice_productId_fkey")
+}
+
+model quote {
+  id          Int      @id @default(autoincrement())
+  productId   Int
+  customer    String?  @db.VarChar(100)
+  price       Float
+  remark      String?
+  createdAt   DateTime @default(now())
+  taxIncluded Boolean? @default(true)
+  netPrice    Float?
+    // ⭐ 新增字段：记录报价来源（人工 / AI）
+  source      String?  @default("manual") @db.VarChar(50)
+  
+
+  
+  product     product  @relation(fields: [productId], references: [id], map: "Quote_productId_fkey")
+
+  @@index([productId], map: "Quote_productId_fkey")
+}
+
+model sitesettings {
+  id                Int      @id @default(autoincrement())
+  site_name         String?  @default("天津市钢信通商贸有限公司")
+  site_name_en      String?  @default("Tianjin Steel Xintong Trading Co., Ltd.")
+  bannerTitle       String?  @map("banner_title")
+  bannerSubtitle    String?  @map("banner_subtitle")
+  slogan            String?
+  logo_url          String?
+  wechat_qrcode_url String?
+  phone             String?
+  email             String?
+  address           String?
+  icp               String?
+  seo_title         String?
+  seo_keywords      String?
+  seo_desc          String?
+  updatedAt         DateTime @updatedAt   // ← 自动更新
+}
+
+model uploadlog {
+  id          Int      @id @default(autoincrement())
+  filename    String
+  upload_time DateTime @default(now())
+  uploader    String?
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  phone     String? @unique
+  role      String   @default("user")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model aichatlog {
+  id        Int      @id @default(autoincrement())
+  userId    String?  @db.VarChar(50)
+  question  String?
+  answer    String?
+  page      String?
+  createdAt DateTime @default(now())
+
+  @@map("ai_chat_log")
+}
+
+model productbaseprice {
+  id               Int      @id @default(autoincrement())
+  productType      String   @db.VarChar(50)
+
+  // ✅ 现有字段：factory 仍保留（兼容你现有逻辑/老数据）
+  factory          String?  @db.VarChar(100)
+
+  // ✅ 新增：来源维度（厂家/供应商/爬虫/市场）
+  // - sourceType: FACTORY | SUPPLIER | MARKET | SPIDER | MANUAL ...
+  // - sourceKey : 稳定唯一键，如 "FACTORY:天钢"
+  // - sourceName: 展示名，如 "天钢"
+  sourceType       String?  @default("FACTORY") @db.VarChar(20)
+  sourceKey        String?  @db.VarChar(120)
+  sourceName       String?  @db.VarChar(100)
+
+  basePrice        Float
+  currency         String?  @default("CNY") @db.VarChar(10)
+  includeTax       Boolean  @default(true)
+  remark           String?
+  updatedAt        DateTime @default(now()) @updatedAt
+  discountRate     Float    @default(0.08)
+  profitWithTax    Float?   @default(0)
+  profitWithoutTax Float?   @default(0)
+
+  warehouseName    String?  @db.VarChar(100)
+  latitude         Float?
+  longitude        Float?
+
+  specJson         Json?
+  specGeneratedAt  DateTime?
+
+  @@index([updatedAt], map: "idx_product_base_price_updatedAt")
+  @@index([productType], map: "idx_product_base_price_type")
+  @@index([sourceKey], map: "idx_product_base_price_source")
+
+  @@map("product_base_price")
+}
+
+// ✅ 扁平报价表：用于前台看板/列表快速查询（从快照解析后落库）
+model productpriceflat {
+  id            Int      @id @default(autoincrement())
+  productType   String   @db.VarChar(50)
+
+  spec          String   @db.VarChar(100)
+  thickness     String?  @db.VarChar(50)
+  material      String?  @db.VarChar(50)
+
+  priceTax      Float
+  priceNet      Float?
+  unit          String?  @default("吨") @db.VarChar(10)
+
+  warehouseName String?  @db.VarChar(100)
+  latitude      Float?
+  longitude     Float?
+
+  sourceType    String?  @db.VarChar(20)
+  sourceKey     String?  @db.VarChar(120)
+  sourceName    String?  @db.VarChar(100)
+  sourceTable   String?  @db.VarChar(32)
+
+  key           String?  @db.VarChar(255)
+  updatedAt     DateTime @default(now()) @updatedAt
+
+  @@index([productType], map: "idx_price_flat_type")
+  @@index([productType, spec], map: "idx_price_flat_type_spec")
+  @@index([productType, spec, thickness, material], map: "idx_price_flat_match")
+  @@index([updatedAt], map: "idx_price_flat_updated")
+  @@index([key], map: "idx_price_flat_key")
+  @@unique([productType, spec, thickness, material, warehouseName], map: "uq_price_flat_main")
+
+  @@map("product_price_flat")
+}
+
+ model productpricerule {
+  id          Int      @id @default(autoincrement())
+  productType String   @db.VarChar(50)
+  ruleType    String   @db.VarChar(50)
+  condition   String?  @db.VarChar(100)
+  adjustValue Float
+  remark      String?
+  isActive    Boolean  @default(true)
+
+  // ✅ NEW：来源维度（厂家/来源）
+  // - sourceType：暂时固定 "factory"（以后可扩展 "market"/"platform"...）
+  // - sourceName：来源名，如 "天钢" / "丰隆"；通用规则可为 NULL
+  sourceType  String?  @db.VarChar(32)
+  sourceName  String?  @db.VarChar(128)
+
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@map("product_price_rule")
+  @@index([productType, sourceName])
+  @@index([productType, ruleType, condition, sourceName])
+}
+
+model profit_rules {
+  id               Int      @id @default(autoincrement())
+  productType      String   @unique @db.VarChar(50)
+  profitWithTax    Float
+  profitWithoutTax Float
+  updatedAt        DateTime @default(now()) @updatedAt
+
+  @@map("profit_rules")
+}
+
+model product {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(191)
+  category     String   @db.VarChar(191)
+
+  spec         String?  @db.VarChar(191)
+  price        Float?
+  price_no_tax Float?
+  unit         String?  @default("元/吨") @db.VarChar(191)
+
+  description  String?  @db.Text
+  material     String?  @db.VarChar(191)
+
+  standard     String?  @db.VarChar(191)
+
+  // ✅ 你库里真实存在：standardCode varchar(50) + 外键到 product_standard(code)
+  standardCode String?  @db.VarChar(50)
+
+  origin       String?  @db.VarChar(191)
+  features     String?  @db.VarChar(191)
+  main_image   String?  @db.VarChar(191)
+  main_image_thumb String? @db.VarChar(191)
+
+  gallery      Json?
+
+  createdAt    DateTime @default(now()) @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @db.DateTime(3)
+
+  slug         String?  @unique(map: "product_slug_unique") @db.VarChar(255)
+  productType  String?  @db.VarChar(50)
+  base_price_id Int?
+
+  spec_json    Json?
+  ai_context   Json?
+
+  favorites     Favorite[]
+  financerecord financerecord[]
+  pricealert    pricealert[]
+  productprice  productprice[]
+  quote         quote[]
+  slugRedirects productslugredirect[]
+
+  // ✅ 关系：必须一行
+  standardRef  ProductStandard? @relation(fields: [standardCode], references: [code], map: "fk_product_standardCode", onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([productType], map: "idx_productType")
+  @@index([base_price_id], map: "idx_base_price_id")
+  @@index([standardCode], map: "idx_product_standardCode")
+
+  @@map("product")
+}
+
+model productslugredirect {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  oldSlug   String   @unique(map: "uk_product_slug_redirect_old") @db.VarChar(255)
+  newSlug   String   @db.VarChar(255)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  product   product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId], map: "idx_product_slug_redirect_product")
+  @@index([newSlug], map: "idx_product_slug_redirect_new")
+  @@map("product_slug_redirect")
+}
+
+// 1. 价格矩阵表 (管类)
+model PipeMatrix {
+  id             Int       @id @default(autoincrement())
+  
+  // 基础信息
+  productType    String    @map("product_type") @db.VarChar(50)
+  specRaw        String?   @map("spec_raw") @db.VarChar(50)
+  
+  // 规格
+  side           Decimal   @db.Decimal(10, 4)
+  thickness      Decimal   @db.Decimal(10, 4)
+  weightPerMeter Decimal?  @map("weight_per_meter") @db.Decimal(10, 4)
+  
+  // 价格
+  priceTax       Decimal   @map("price_tax") @db.Decimal(10, 2)
+  priceNet       Decimal?  @map("price_net") @db.Decimal(10, 2)
+  
+  // ⭐ 新增：库存字段 (允许为空，支持文本如"有货"或数字"100")
+  inventory      String?   @db.VarChar(50)
+
+  unit           String    @default("CNY/TON") @db.VarChar(20)
+  factory        String    @db.VarChar(100)
+  
+  // 关联供应商
+  supplierId     Int       @map("supplier_id") 
+  supplier       Supplier? @relation(fields: [supplierId], references: [id])
+  
+  // 仓库与定位
+  warehouseName  String?   @map("warehouse_name") @db.VarChar(100)
+  latitude       Float?
+  longitude      Float?
+  
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@map("pipe_matrix")
+  
+  // 索引
+  @@index([productType, side, thickness])
+  @@index([supplierId])
+}
+
+
+// 2. 管类快照表
+model PipeSnapshot {
+  id            Int      @id @default(autoincrement())
+  productType   String   @db.VarChar(50)
+  factory       String   @db.VarChar(100)
+  warehouseName String?  @db.VarChar(100)
+  latitude      Float?
+  longitude     Float?
+  snapshotJson  Json
+  createdAt     DateTime @default(now())
+
+  // 映射到数据库实际表名
+  @@map("pipe_snapshot")
+
+  // 👇 关键修改：加上 map: "pipe_snapshot_idx"
+  // 这样 Prisma 就知道数据库里那个已存在的索引就是它，不会报错，也不会试图重建
+  @@index([productType, factory, createdAt(sort: Desc)], map: "pipe_snapshot_idx")
+}
+
+/// 管类支重矩阵
+model PipeWeightMatrix {
+  id             Int      @id @default(autoincrement())
+  productType    String   @db.VarChar(50)
+  side           Float
+  thickness      Float
+  weightPerMeter Float
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@index([productType, side, thickness])
+  @@map("pipe_weight_matrix")
+}
+
+/// 型钢价格表：角钢 / 槽钢 / H 型钢
+model SteelProfilePrice {
+  id             Int      @id @default(autoincrement())
+  profileType    String   @db.VarChar(50)
+  spec           String   @db.VarChar(50)
+  weightPerMeter Float
+  priceTax       Float
+  priceNet       Float?
+  
+  // ⭐ 新增：库存字段
+  inventory      String?  @db.VarChar(50)
+
+  factory        String?  @db.VarChar(100)
+  updatedAt      DateTime @default(now()) @updatedAt
+  warehouseName  String?  @db.VarChar(100)
+  latitude       Float?
+  longitude      Float?
+
+  @@index([profileType, spec, weightPerMeter])
+  @@map("steel_profile_price")
+}
+
+
+/// 型钢报价快照（用于前端一键回显）
+model SteelSnapshot {
+  id            Int      @id @default(autoincrement())
+  profileType   String   @db.VarChar(50)  // angle_steel 等
+  factory       String   @db.VarChar(100)
+  warehouseName String?  @db.VarChar(100)
+  latitude      Float?
+  longitude     Float?
+  
+  snapshotJson  Json     // ⭐ 核心：存完整的表单数据
+  
+  createdAt     DateTime @default(now())
+
+  // 映射到数据库实际表名
+  @@map("steel_snapshot")
+  
+  // 定义复合索引，与您刚才手动执行的 SQL 对应
+  @@index([profileType, factory, createdAt(sort: Desc)], map: "steel_snapshot_idx")
+}
+
+
+/// 供应商基本信息
+model Supplier {
+  id            Int            @id @default(autoincrement())
+  name          String         @db.VarChar(100)
+  shortName     String?        @db.VarChar(50)
+  contactPhone  String?        @db.VarChar(50)
+  warehouseName String?        @db.VarChar(100)
+  warehouseAddr String?        @db.VarChar(200)
+  latitude      Float?
+  longitude     Float?
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @default(now()) @updatedAt
+  
+  supplierRules SupplierRule[]
+  
+  // 👇👇👇 必须加上这一行（反向关联）
+  PipeMatrix    PipeMatrix[]
+
+  @@map("suppliers")
+}
+
+/// 供应商维度的覆盖规则：税点下浮 + 利润（覆盖 product_base_price 默认值）
+model SupplierRule {
+  id                       Int      @id @default(autoincrement())
+  supplierId               Int
+  productType              String   @db.VarChar(50)
+  discountRateOverride     Float?
+  profitWithTaxOverride    Float?
+  profitWithoutTaxOverride Float?
+  updatedAt                DateTime @default(now()) @updatedAt
+  supplier                 Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@unique([supplierId, productType])
+  @@map("supplier_rules")
+}
+
+model user_behavior {
+  id            Int      @id @default(autoincrement())
+  userId        String?  @db.VarChar(50)
+  page          String?
+  behavior      String?
+  detail        String?
+  value         Float?
+  createdAt     DateTime @default(now())
+  duration      Float?
+  productId     Int?
+  productName   String?  @db.VarChar(100)
+  specification String?  @db.VarChar(100)
+  sourceUrl     String?  @db.VarChar(255)
+  device        String?  @db.VarChar(100)
+  os            String?  @db.VarChar(100)
+  browser       String?  @db.VarChar(100)
+  ip            String?  @db.VarChar(100)
+  ua            String?  @db.VarChar(255)
+  latitude      Float?
+  longitude     Float?
+
+  @@index([productId, createdAt], map: "idx_user_behavior_product_time")
+  @@index([behavior, createdAt], map: "idx_user_behavior_behavior_time")
+  @@index([userId, createdAt], map: "idx_user_behavior_user_time")
+  @@index([ip], map: "idx_user_behavior_ip")
+  @@index([ip, createdAt], map: "idx_user_behavior_ip_time")
+  @@index([createdAt], map: "idx_user_behavior_created_at")
+  @@index([createdAt, behavior], map: "idx_user_behavior_time_behavior")
+  @@index([createdAt, device], map: "idx_user_behavior_time_device")
+}
+
+model behavior_daily_stats {
+  id            Int      @id @default(autoincrement())
+  date          DateTime @db.Date
+  productId     Int      @default(0)
+  productName   String?  @db.VarChar(100)
+  specification String   @default("") @db.VarChar(100)
+  behavior      String?  @db.VarChar(50)
+  count         Int      @default(0)
+  totalDuration Float    @default(0)
+  updatedAt     DateTime @default(now()) @updatedAt
+
+  @@index([date], map: "idx_behavior_daily_date")
+  @@index([productId, date], map: "idx_behavior_daily_product_date")
+  @@index([behavior, date], map: "idx_behavior_daily_behavior_date")
+  @@unique([date, productId, behavior, specification], map: "uk_behavior_daily_main")
+
+  @@map("behavior_daily_stats")
+}
+model ContactRequest {
+  id        Int      @id @default(autoincrement())
+  phone     String
+  message   String?
+  imageUrl  String?
+  status    String   @default("pending")  // pending | resolved
+  createdAt DateTime @default(now())
+}
+model MarketBasePriceSnapshot {
+  id            BigInt   @id @default(autoincrement())
+  snapshotAt    DateTime @default(now()) @db.DateTime(3)
+
+  productType   String   @db.VarChar(50)
+
+  // ✅ 新增：来源维度（厂家）
+  sourceType    String?  @default("FACTORY") @db.VarChar(20)
+  sourceKey     String?  @db.VarChar(120)   // e.g. "FACTORY:天钢"
+  sourceName    String?  @db.VarChar(100)   // e.g. "天钢"
+
+  warehouseName String   @db.VarChar(100)
+
+  basePrice     Decimal  @db.Decimal(10, 2)
+  includeTax    Boolean  @default(true) @db.TinyInt
+  currency      String   @default("CNY") @db.VarChar(10)
+
+  createdAt     DateTime @default(now()) @db.DateTime(3)
+
+  // ✅ 唯一键升级：允许同一时间/品类/仓库 多厂家并存
+  @@unique([snapshotAt, productType, warehouseName, sourceKey], map: "uk_snapshot_item")
+
+  @@index([snapshotAt], map: "idx_snapshotAt")
+  @@index([productType, warehouseName], map: "idx_prod_wh")
+  @@index([productType, sourceKey], map: "idx_prod_source")
+
+  @@map("market_base_price_snapshot")
+}
+model ProductStandard {
+  id       Int     @id @default(autoincrement())
+  code     String  @unique(map: "uk_product_standard_code") @db.VarChar(50)
+  slug     String  @unique(map: "uk_product_standard_slug") @db.VarChar(80)
+
+  title    String  @db.VarChar(200)
+  summary  String? @db.VarChar(500)
+  content  String? @db.LongText
+  category String? @db.VarChar(50)
+
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  updatedAt DateTime @updatedAt @db.DateTime(3)
+
+  // ✅ 反向关联：你的 Product 模型叫 `product`（小写），这里就必须是 product[]
+  products  product[]
+
+  // ✅ 如果你库里确实有这个索引（你截图显示 idx_product_standard_category），就保留
+  @@index([category], map: "idx_product_standard_category")
+
+  @@map("product_standard")
+}
+// prisma/schema.prisma 追加
+
+model site_article {
+  id          Int      @id @default(autoincrement())
+  slug        String   @unique(map: "uk_site_article_slug") @db.VarChar(120)
+  title       String   @db.VarChar(200)
+  summary     String?  @db.VarChar(500)
+  content     String?  @db.LongText
+  category    String?  @db.VarChar(50)     // e.g. "calc/weight"
+  tags        String?  @db.VarChar(200)    // 逗号分隔
+  isPublished Int      @default(1)         // 0/1，避免 tinyint 在 prisma 里歧义
+
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @db.DateTime(3)
+
+  @@index([category], map: "idx_site_article_category")
+  @@index([updatedAt], map: "idx_site_article_updatedAt")
+  @@map("site_article")
+}
+// prisma/schema.prisma
+
+model WeightFormulaPage {
+  id         Int     @id @default(autoincrement())
+  slug       String  @unique @db.VarChar(64)
+  title      String  @db.VarChar(255)
+  summary    String? @db.VarChar(500)
+  contentMd  String? @db.LongText
+  configJson Json?
+
+  updatedAt  DateTime @updatedAt
+  createdAt  DateTime @default(now())
+
+  mappings   ProductWeightMapping[]
+
+  @@map("weight_formula_page")
+}
+
+model ProductWeightMapping {
+  id          Int      @id @default(autoincrement())
+  productCode String   @unique @db.VarChar(64)
+  displayUnit String   @db.VarChar(16)
+  defaultLenM Decimal? @db.Decimal(6,2)
+
+  pageSlug    String   @db.VarChar(64)
+  page        WeightFormulaPage @relation(fields: [pageSlug], references: [slug], onDelete: Restrict, onUpdate: Cascade)
+
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  @@index([pageSlug])
+  @@map("product_weight_mapping")
+}
+
+model SectionWeightRow {
+  id        Int     @id @default(autoincrement())
+  kind      String  @db.VarChar(16)
+  spec      String  @db.VarChar(64)
+  alias     String? @db.VarChar(128)
+  kgPerM    Decimal @db.Decimal(10,3)
+  note      String? @db.VarChar(255)
+
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@index([kind])
+  @@index([spec])
+  @@map("section_weight_row")
+}
+// prisma/schema.prisma
+
+model SpecIndex {
+  id          BigInt   @id @default(autoincrement())
+  productType String   @db.VarChar(64)
+
+  // ✅ 规格核心
+  specFull    String   @db.VarChar(128)
+  spec        String?  @db.VarChar(128)
+
+  width       Decimal? @db.Decimal(10, 3)
+  thickness   Decimal? @db.Decimal(10, 3)
+  material    String?  @db.VarChar(32)
+
+  weight      Decimal? @db.Decimal(14, 6)
+  unit        String?  @db.VarChar(16)
+
+  // ✅ 现有 key
+  rowKey      String   @db.VarChar(255)
+  searchKey   String?  @db.VarChar(512)
+
+  // ✅ 新增：来源维度（厂家/供应商…）
+  sourceType  String?  @default("FACTORY") @db.VarChar(20)
+  sourceKey   String?  @db.VarChar(120)
+  sourceName  String?  @db.VarChar(100)
+
+  // ✅ 新增：仓库维度（可空，但建议写入，便于搜索和展示）
+  warehouseName String? @db.VarChar(100)
+
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  // ✅ 唯一键升级：避免多厂家互相覆盖
+  @@unique([productType, rowKey, sourceKey, warehouseName], map: "uq_spec_index_type_key")
+
+  @@index([productType], map: "idx_spec_index_type")
+  @@index([productType, width], map: "idx_spec_index_width")
+  @@index([productType, thickness], map: "idx_spec_index_thickness")
+  @@index([productType, material], map: "idx_spec_index_material")
+
+  @@index([productType, sourceKey], map: "idx_spec_index_source")
+  @@index([productType, warehouseName], map: "idx_spec_index_wh")
+
+  @@map("spec_index")
+}
+// prisma/schema.prisma
+
+model Project {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique @db.VarChar(64) // project_strip_slitting_leveling
+  title       String   @db.VarChar(255)
+  summary     String?  @db.VarChar(500)
+  heroImage   String?  @db.VarChar(500) // /uploads/projects/covers/xxx.jpg
+  heroImageThumb String?  @db.VarChar(500) // ✅ 封面缩略图（首页/列表用）
+  galleryJson Json?    // 图库图片URL数组: ["url1", "url2", ...]
+  galleryThumbJson Json? // 图库缩略图映射: [{"original": "url1", "thumbnail": "/uploads/projects/gallery-thumbs/xxx.webp"}, ...]
+  contentMd   String?  @db.LongText
+  sort        Int      @default(100)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isPublished, sort])
+}

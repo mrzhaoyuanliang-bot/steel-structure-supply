@@ -875,6 +875,46 @@ model SpecIndex {
 }
 // prisma/schema.prisma
 
+model DqzsteelRawPrice {
+  id            BigInt   @id @default(autoincrement())
+  batchId       String   @map("batch_id") @db.VarChar(64)
+  factoryId     String?  @map("factory_id") @db.VarChar(64)
+  factoryName   String   @map("factory_name") @db.VarChar(128)
+  sourceKey     String?  @map("source_key") @db.VarChar(120)
+  productType   String   @map("product_type") @db.VarChar(50)
+  dqzProductName String  @map("dqz_product_name") @db.VarChar(100)
+  spec          String   @db.VarChar(100)
+  basePrice     Decimal  @map("base_price") @db.Decimal(10, 2)
+  finalPriceTax Decimal? @map("final_price_tax") @db.Decimal(10, 2)
+  finalPriceNet Decimal? @map("final_price_net") @db.Decimal(10, 2)
+  priceYesterday Decimal? @map("price_yesterday") @db.Decimal(10, 2)
+  pack          String?  @db.VarChar(120)
+  remark        String?  @db.VarChar(255)
+  dqzUpdatedAt  String?  @map("dqz_updated_at") @db.VarChar(32)
+  warehouseName String?  @map("warehouse_name") @db.VarChar(100)
+  rawJson       Json?    @map("raw_json")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([batchId], map: "idx_dqz_raw_batch")
+  @@index([productType, factoryName], map: "idx_dqz_raw_product_factory")
+  @@map("dqzsteel_raw_prices")
+}
+
+model ImportBatchLog {
+  id           BigInt   @id @default(autoincrement())
+  batchId      String   @unique(map: "uk_import_batch_id") @map("batch_id") @db.VarChar(64)
+  source       String   @db.VarChar(50)
+  payloadCount Int      @map("payload_count")
+  createdCount Int      @map("created_count")
+  updatedCount Int      @map("updated_count")
+  skippedCount Int      @map("skipped_count")
+  errorCount   Int      @map("error_count")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([source, createdAt], map: "idx_import_batch_source_time")
+  @@map("import_batch_logs")
+}
+
 model Project {
   id          Int      @id @default(autoincrement())
   code        String   @unique @db.VarChar(64) // project_strip_slitting_leveling

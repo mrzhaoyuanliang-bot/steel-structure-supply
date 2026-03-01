@@ -12,6 +12,15 @@ type PipeMatrixPayloadRow = {
 
 export const runtime = "nodejs";
 
+const PIPE_PRODUCT_TYPES = [
+  "galvanized_square_pipe",
+  "square_pipe",
+  "rect_pipe",
+  "pipe_black",
+  "pipe_gi",
+  "spiral_weld_pipe",
+];
+
 type LooseRecord = Record<string, unknown>;
 
 const asRecord = (value: unknown): LooseRecord | null =>
@@ -220,7 +229,7 @@ export async function GET(req: NextRequest) {
 
     if (batchId) {
       const rows = await prisma.dqzsteelRawPrice.findMany({
-        where: { batchId },
+        where: { batchId, productType: { in: PIPE_PRODUCT_TYPES } },
         orderBy: { id: "asc" },
       });
       if (!rows.length) {
@@ -266,6 +275,7 @@ export async function GET(req: NextRequest) {
           orderBy: { updatedAt: "desc" },
         }),
         prisma.dqzsteelRawPrice.findMany({
+          where: { productType: { in: PIPE_PRODUCT_TYPES } },
           orderBy: { createdAt: "desc" },
           select: {
             batchId: true,

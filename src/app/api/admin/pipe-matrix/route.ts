@@ -1,9 +1,14 @@
 import { NextResponse, NextRequest } from "next/server";
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 
-// 建议从 lib 导入以防连接数爆炸
-// import { prisma } from "@/lib/prisma";
-const prisma = new PrismaClient();
+type PipeMatrixPayloadRow = {
+  specRaw?: string;
+  spec?: string;
+  side?: number | string;
+  thickness?: number | string;
+  priceTax?: number | string;
+};
 
 export const runtime = "nodejs";
 
@@ -50,6 +55,7 @@ export async function POST(req: Request) {
       profitWithTax,
       profitWithoutTax,
       includeTax,
+      draftBatchId,
       rows,
     } = bodyRecord;
 
@@ -57,7 +63,8 @@ export async function POST(req: Request) {
     const factoryStr = toStringSafe(factory).trim();
     const warehouseNameStr = toStringSafe(warehouseName).trim();
     const warehouseNameValue = warehouseNameStr || null;
-    const rowsList = Array.isArray(rows) ? rows : null;
+    const rowsList = Array.isArray(rows) ? (rows as PipeMatrixPayloadRow[]) : null;
+    const draftBatchIdStr = toStringSafe(draftBatchId).trim();
 
     if (!productTypeStr || !factoryStr || !rowsList) {
       return NextResponse.json({ ok: false, error: "缺少必要字段" }, { status: 400 });
@@ -176,6 +183,19 @@ export async function POST(req: Request) {
           snapshotJson: snapshotPayload,
         },
       });
+
+      if (draftBatchIdStr) {
+        await tx.dqzsteelRawPrice.deleteMany({
+          where: { batchId: draftBatchIdStr },
+        });
+        await tx.importBatchLog.updateMany({
+          where: { batchId: draftBatchIdStr, source: "dqzsteel_raw" },
+          data: {
+            source: "dqzsteel_applied",
+            updatedCount: matrixRows.length,
+          },
+        });
+      }
     });
 
     return NextResponse.json({ ok: true, message: "保存并计算成功" });
@@ -194,38 +214,139 @@ export async function POST(req: Request) {
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
+    const batchId = searchParams.get("batchId");
     const productType = searchParams.get("productType");
     const factory = searchParams.get("factory");
 
+    if (batchId) {
+      const rows = await prisma.dqzsteelRawPrice.findMany({
+        where: { batchId },
+        orderBy: { id: "asc" },
+      });
+      if (!rows.length) {
+        return NextResponse.json({ ok: false, error: "草稿批次不存在或已处理" }, { status: 404 });
+      }
+      const first = rows[0];
+      const details = {
+        mode: "draft",
+        draftBatchId: batchId,
+        productType: first.productType,
+        factory: first.factoryName,
+        warehouseName: first.warehouseName || "",
+        latitude: null,
+        longitude: null,
+        discountRate: 0.08,
+        profitWithTax: 60,
+        profitWithoutTax: 40,
+        includeTax: true,
+        rows: rows.map((r) => ({
+          spec: r.spec,
+          specRaw: r.spec,
+          thickness: Number(String(r.spec).split("*")[1] || 0),
+          priceTax: Number(r.basePrice),
+        })),
+        rawRows: rows.map((r) => ({
+          spec: r.spec,
+          specRaw: r.spec,
+          thickness: Number(String(r.spec).split("*")[1] || 0),
+          priceTax: Number(r.basePrice),
+          dqzUpdatedAt: r.dqzUpdatedAt,
+          pack: r.pack,
+          remark: r.remark,
+        })),
+      };
+      return NextResponse.json({ ok: true, data: details });
+    }
+
     // 1. 列表模式
     if (!productType && !factory) {
-      const rules = await prisma.supplierRule.findMany({
-        include: { supplier: true },
-        orderBy: { updatedAt: "desc" },
-      });
+      const [rules, rawRows] = await Promise.all([
+        prisma.supplierRule.findMany({
+          include: { supplier: true },
+          orderBy: { updatedAt: "desc" },
+        }),
+        prisma.dqzsteelRawPrice.findMany({
+          orderBy: { createdAt: "desc" },
+          select: {
+            batchId: true,
+            productType: true,
+            factoryName: true,
+            warehouseName: true,
+            createdAt: true,
+          },
+        }),
+      ]);
+
+      const draftMap = new Map<
+        string,
+        {
+          batchId: string;
+          productType: string;
+          factoryName: string;
+          warehouseName: string | null;
+          createdAt: Date;
+          rowCount: number;
+        }
+      >();
+      for (const r of rawRows) {
+        const hit = draftMap.get(r.batchId);
+        if (hit) {
+          hit.rowCount += 1;
+          continue;
+        }
+        draftMap.set(r.batchId, {
+          batchId: r.batchId,
+          productType: r.productType,
+          factoryName: r.factoryName,
+          warehouseName: r.warehouseName,
+          createdAt: r.createdAt,
+          rowCount: 1,
+        });
+      }
+
+      const draftList = Array.from(draftMap.values())
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .map((d) => ({
+          id: `draft:${d.batchId}`,
+          mode: "draft",
+          batchId: d.batchId,
+          productType: d.productType,
+          factory: d.factoryName,
+          warehouseName: d.warehouseName,
+          discountRate: null,
+          profitWithTax: null,
+          updatedAt: d.createdAt,
+          rowCount: d.rowCount,
+        }));
+
       return NextResponse.json({
         ok: true,
-        list: rules.map((r) => ({
-          id: r.id,
-          productType: r.productType,
-          factory: r.supplier.name,
-          warehouseName: r.supplier.warehouseName,
-          discountRate: r.discountRateOverride,
-          profitWithTax: r.profitWithTaxOverride,
-          updatedAt: r.updatedAt,
-        })),
+        list: [
+          ...draftList,
+          ...rules.map((r) => ({
+            id: `saved:${r.id}`,
+            mode: "saved",
+            batchId: null,
+            rowCount: null,
+            productType: r.productType,
+            factory: r.supplier.name,
+            warehouseName: r.supplier.warehouseName,
+            discountRate: r.discountRateOverride,
+            profitWithTax: r.profitWithTaxOverride,
+            updatedAt: r.updatedAt,
+          })),
+        ],
       });
     }
 
     // 2. 详情模式
-    // ⭐ 修复 TS 错误：在进入 where 查询前，确保它们不为 null
     if (!productType || !factory) {
       return NextResponse.json({ ok: false, error: "缺少参数" }, { status: 400 });
     }
 
     const snapshot = await prisma.pipeSnapshot.findFirst({
       where: {
-        productType: productType, // 此时 TS 知道它不是 null
+        productType: productType,
         factory: factory,
       },
       orderBy: { createdAt: "desc" },
@@ -250,16 +371,26 @@ export async function GET(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
+    const batchId = searchParams.get("batchId");
     const productType = searchParams.get("productType");
     const factory = searchParams.get("factory");
 
-    // ⭐ 修复 TS 错误：显式检查，确保非空
+    if (batchId) {
+      await prisma.$transaction(async (tx) => {
+        await tx.dqzsteelRawPrice.deleteMany({ where: { batchId } });
+        await tx.importBatchLog.updateMany({
+          where: { batchId, source: "dqzsteel_raw" },
+          data: { source: "dqzsteel_deleted" },
+        });
+      });
+      return NextResponse.json({ ok: true });
+    }
+
     if (!productType || !factory) {
       return NextResponse.json({ ok: false, error: "缺少参数" }, { status: 400 });
     }
 
     await prisma.$transaction(async (tx) => {
-      // 此时 TS 会推断 productType 和 factory 为 string
       await tx.pipeMatrix.deleteMany({ where: { productType, factory } });
       await tx.pipeSnapshot.deleteMany({ where: { productType, factory } });
 

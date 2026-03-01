@@ -134,7 +134,36 @@
       if (targetTable) break;
     }
 
-    if (!targetTable || !headerMap) return [];
+    if (!targetTable) {
+      // 兜底：找“看起来最像价格表”的 table（第7列可解析为价格，且有较多数据行）
+      let best = null;
+      let bestScore = 0;
+      for (const table of tables) {
+        const rows = Array.from(table.querySelectorAll("tr"));
+        let score = 0;
+        rows.forEach((row) => {
+          const tds = Array.from(row.querySelectorAll("td"));
+          if (tds.length < 8) return;
+          const product = cleanText(tds[0]);
+          const spec = cleanText(tds[1]);
+          const price = parseNumber(cleanText(tds[6]));
+          if (product && spec && price != null && price > 0) score += 1;
+        });
+        if (score > bestScore) {
+          bestScore = score;
+          best = table;
+        }
+      }
+      if (best && bestScore > 2) {
+        targetTable = best;
+        headerMap = { product: 0, spec: 1, price: 6, yesterday: 7, pack: 8, remark: 9, updatedAt: 10 };
+      }
+    }
+
+    if (!targetTable) return [];
+    if (!headerMap) {
+      headerMap = { product: 0, spec: 1, price: 6, yesterday: 7, pack: 8, remark: 9, updatedAt: 10 };
+    }
 
     const rows = Array.from(targetTable.querySelectorAll("tr"));
     const output = [];

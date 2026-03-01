@@ -118,6 +118,7 @@ export default function PipeMatrixCard() {
   const [showMap, setShowMap] = useState(false);
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
+  const [draftBatchId, setDraftBatchId] = useState<string | null>(null);
 
   const listRef = useRef<{ refreshList?: () => void } | null>(null);
   const keyOf = (spec: string, thickness: string) => `${spec}__${thickness}`;
@@ -163,6 +164,7 @@ export default function PipeMatrixCard() {
     setDelta("");
     setIncludeTax(true);
     setIsEditMode(false);
+    setDraftBatchId(null);
     setMessage(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -236,6 +238,7 @@ export default function PipeMatrixCard() {
             profitWithTax: Number(profitWithTax),
             profitWithoutTax: Number(profitWithoutTax),
             includeTax,
+            draftBatchId,
             rows: priceRows,
           }),
         }),
@@ -270,6 +273,7 @@ export default function PipeMatrixCard() {
     if (record.profitWithoutTax) setProfitWithoutTax(String(record.profitWithoutTax));
     if (record.latitude) setLatitude(String(record.latitude));
     if (record.longitude) setLongitude(String(record.longitude));
+    setDraftBatchId(record.draftBatchId ? String(record.draftBatchId) : null);
 
     setIncludeTax(record.includeTax !== false);
 
@@ -704,7 +708,7 @@ export default function PipeMatrixCard() {
               className={`flex items-center gap-2 px-6 py-2.5 rounded text-white text-sm font-medium shadow transition ${saving ? "bg-gray-400 cursor-not-allowed" : isEditMode ? "bg-orange-500 hover:bg-orange-600 hover:shadow-lg" : "bg-emerald-600 hover:bg-emerald-700 hover:shadow-lg"}`}
             >
               <Save className="w-4 h-4" />{" "}
-              {saving ? "保存中..." : isEditMode ? "更新配置" : "保存配置 (含支重)"}
+              {saving ? "保存中..." : draftBatchId ? "审核并入库" : isEditMode ? "更新配置" : "保存配置 (含支重)"}
             </button>
           </div>
         </div>

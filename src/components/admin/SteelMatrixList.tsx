@@ -51,11 +51,8 @@ const SteelMatrixList = forwardRef((props: Props, ref) => {
       const res = await fetch("/api/admin/steel-profile");
       const data = await res.json();
       if (data.ok) {
-        // 过滤：只显示型钢类的 (防止管类混进来，如果有重用表的情况)
-        const filtered = (data.list || []).filter(
-          (i: Record<string, unknown>) => STEEL_NAME_MAP[String(i.productType || "")]
-        );
-        setSavedList(filtered);
+        // 后端已按型钢类型返回，这里不过滤，避免新类型被前端硬编码误伤
+        setSavedList(data.list || []);
       }
     } catch (error) {
       console.error(error);
@@ -133,13 +130,14 @@ const SteelMatrixList = forwardRef((props: Props, ref) => {
             <div className="flex gap-2">
               <button
                 onClick={() => handleEditClick(item)}
-                className="p-2 text-blue-600 hover:bg-blue-100 rounded"
+                className="flex items-center gap-1 px-4 py-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg hover:bg-blue-100 hover:border-blue-200 transition"
               >
                 <Edit className="w-4 h-4" />
+                <span className="text-sm">编辑</span>
               </button>
               <button
                 onClick={() => handleDeleteClick(item)}
-                className="p-2 text-red-600 hover:bg-red-100 rounded"
+                className="flex items-center justify-center px-4 py-2 bg-white text-gray-400 border border-gray-200 rounded-lg hover:bg-red-50 hover:text-red-600 hover:border-red-100 transition"
               >
                 <Trash2 className="w-4 h-4" />
               </button>

@@ -1,4 +1,5 @@
 (() => {
+  if (window.top !== window) return;
   if (window.__DQZ_GXT_IMPORT_LOADED__) return;
   window.__DQZ_GXT_IMPORT_LOADED__ = true;
 
@@ -52,7 +53,11 @@
 
     if (!date) return compact;
 
-    const datePart = date.replace(/[/.]/g, "-");
+    const datePart = date
+      .replace(/[/.]/g, "-")
+      .split("-")
+      .map((part, idx) => (idx === 0 ? part : part.padStart(2, "0")))
+      .join("-");
     let timePart = time || "00:00:00";
     if (/^\d{1,2}:\d{1,2}$/.test(timePart)) timePart += ":00";
     const segments = timePart.split(":").map((x) => x.padStart(2, "0"));
@@ -61,18 +66,16 @@
   }
 
   function detectFactoryName() {
+    const titleLikeEls = Array.from(
+      document.querySelectorAll("h1, h2, h3, .title, b, strong, font")
+    );
+    const fromDom = titleLikeEls
+      .map((el) => cleanText(el))
+      .find((v) => /(公司|贸易|钢铁|商贸|物资)/.test(v) && v.length >= 6);
+    if (fromDom) return fromDom;
+
     const title = (document.title || "").replace(/\s+/g, " ").trim();
-    if (!title) return "";
-
-    const splitter = ["-", "_", "|", "丨"];
-    for (const sep of splitter) {
-      if (title.includes(sep)) {
-        const left = title.split(sep)[0].trim();
-        if (left) return left;
-      }
-    }
-
-    return title;
+    return title || "";
   }
 
   function buildHeaderMap(headerCells) {
@@ -105,141 +108,39 @@
       }
     });
 
-    let tables = [];
-    docs.forEach((d) => {
-      tables = tables.concat(Array.from(d.querySelectorAll("table")));
-    });
-
-    let targetTable = null;
-    let headerMap = null;
-
-    for (const table of tables) {
-      const rows = Array.from(table.querySelectorAll("tr"));
-      for (const row of rows) {
-        const cells = Array.from(row.querySelectorAll("th,td"));
-        if (cells.length < 8) continue;
-
-        const allText = cells.map(cleanText).join("|");
-        if (
-          allText.includes("产品类型") &&
-          allText.includes("规格") &&
-          allText.includes("价格") &&
-          allText.includes("更新时间")
-        ) {
-          targetTable = table;
-          headerMap = buildHeaderMap(cells);
-          break;
-        }
-      }
-      if (targetTable) break;
-    }
-
-    function pickBestDataTable() {
-      let best = null;
-      let bestScore = 0;
-      for (const table of tables) {
-        const rows = Array.from(table.querySelectorAll("tr"));
-        let score = 0;
-        rows.forEach((row) => {
-          const tds = Array.from(row.querySelectorAll("td"));
-          if (tds.length < 8) return;
-          const product = cleanText(tds[0]);
-          const spec = cleanText(tds[1]);
-          const price = parseNumber(cleanText(tds[6]));
-          if (product && spec && price != null && price > 0) score += 1;
-        });
-        if (score > bestScore) {
-          bestScore = score;
-          best = table;
-        }
-      }
-      if (best && bestScore > 2) {
-        return {
-          table: best,
-          map: { product: 0, spec: 1, price: 6, yesterday: 7, pack: 8, remark: 9, updatedAt: 10 },
-        };
-      }
-      return null;
-    }
-
-    if (!targetTable) {
-      const picked = pickBestDataTable();
-      if (picked) {
-        targetTable = picked.table;
-        headerMap = picked.map;
-      }
-    }
-
-    if (!targetTable) return [];
-    if (!headerMap) {
-      headerMap = { product: 0, spec: 1, price: 6, yesterday: 7, pack: 8, remark: 9, updatedAt: 10 };
-    }
-
-    const rows = Array.from(targetTable.querySelectorAll("tr"));
     const output = [];
+    docs.forEach((d) => {
+      const rows = Array.from(d.querySelectorAll("table tr"));
+      rows.forEach((row) => {
+        const cells = Array.from(row.querySelectorAll("td"));
+        if (cells.length < 8) return;
 
-    rows.forEach((row) => {
-      const cells = Array.from(row.querySelectorAll("td"));
-      if (cells.length < 8) return;
+        const product = cleanText(cells[0]);
+        const spec = cleanText(cells[1]);
+        if (!product || !spec || product === "产品类型" || spec === "规格") return;
 
-      const product = cleanText(cells[headerMap.product ?? 0]);
-      const spec = cleanText(cells[headerMap.spec ?? 1]);
+        const basePrice = parseNumber(cleanText(cells[6]));
+        if (!Number.isFinite(basePrice) || basePrice <= 0) return;
 
-      if (!product || !spec || product === "产品类型" || spec === "规格") return;
-
-      const basePrice = parseNumber(cleanText(cells[headerMap.price ?? 6]));
-      if (basePrice == null) return;
-
-      const priceYesterday = parseNumber(cleanText(cells[headerMap.yesterday ?? 7]));
-      const pack = cleanText(cells[headerMap.pack ?? 8]);
-      const remark = cleanText(cells[headerMap.remark ?? 9]);
-
-      const updatedCell = cells[headerMap.updatedAt ?? 10];
-      const updatedAt = normalizeUpdatedAt(updatedCell ? updatedCell.innerText || "" : "");
-
-      output.push({
-        dqzProductName: product,
-        spec,
-        basePrice,
-        priceYesterday,
-        pack,
-        remark,
-        updatedAt,
+        output.push({
+          dqzProductName: product,
+          spec,
+          basePrice,
+          priceYesterday: parseNumber(cleanText(cells[7])),
+          pack: cleanText(cells[8]),
+          remark: cleanText(cells[9]),
+          updatedAt: normalizeUpdatedAt((cells[10] && (cells[10].innerText || cells[10].textContent)) || ""),
+        });
       });
     });
 
-    // 有些 dqz 页面表头和数据拆在不同 table：命中表头后 output 可能为空，再兜底找数据表
-    if (!output.length) {
-      const picked = pickBestDataTable();
-      if (picked && picked.table !== targetTable) {
-        const fallbackRows = Array.from(picked.table.querySelectorAll("tr"));
-        fallbackRows.forEach((row) => {
-          const cells = Array.from(row.querySelectorAll("td"));
-          if (cells.length < 8) return;
-          const product = cleanText(cells[picked.map.product]);
-          const spec = cleanText(cells[picked.map.spec]);
-          if (!product || !spec || product === "产品类型" || spec === "规格") return;
-          const basePrice = parseNumber(cleanText(cells[picked.map.price]));
-          if (basePrice == null) return;
-          const priceYesterday = parseNumber(cleanText(cells[picked.map.yesterday]));
-          const pack = cleanText(cells[picked.map.pack]);
-          const remark = cleanText(cells[picked.map.remark]);
-          const updatedCell = cells[picked.map.updatedAt];
-          const updatedAt = normalizeUpdatedAt(updatedCell ? updatedCell.innerText || "" : "");
-          output.push({
-            dqzProductName: product,
-            spec,
-            basePrice,
-            priceYesterday,
-            pack,
-            remark,
-            updatedAt,
-          });
-        });
-      }
-    }
-
-    return output;
+    // 去重，避免同页主文档+子 frame 重复统计
+    const dedup = new Map();
+    output.forEach((row) => {
+      const key = [row.dqzProductName, row.spec, row.basePrice, row.updatedAt].join("|");
+      if (!dedup.has(key)) dedup.set(key, row);
+    });
+    return Array.from(dedup.values());
   }
 
   function getFactoryIdFromUrl() {
@@ -350,6 +251,14 @@
   }
 
   function mountButton() {
+    const path = window.location.pathname || "";
+    if (
+      !/\/Software\/Salesman\/SpotPrice\/ProducerguanggaoDetail\.jsp/i.test(path) &&
+      !/\/Software\/Salesman\/SpotPriceJquery\/ProducerDetail\.jsp/i.test(path)
+    ) {
+      return;
+    }
+
     if (document.getElementById(BUTTON_ID)) return;
     if (!document.body) return;
 

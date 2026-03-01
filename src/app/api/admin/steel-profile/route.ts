@@ -9,6 +9,16 @@ const prisma = new PrismaClient();
 
 export const runtime = "nodejs";
 
+const STEEL_PROFILE_TYPES = [
+  "angle_steel",
+  "angle_steel_gi",
+  "u_steel",
+  "u_steel_gi",
+  "h_steel",
+  "i_beam",
+  "flat_bar",
+];
+
 type LooseRecord = Record<string, unknown>;
 
 const asRecord = (value: unknown): LooseRecord | null =>
@@ -52,12 +62,14 @@ export async function POST(req: Request) {
       profitWithTax,
       profitWithoutTax,
       includeTax, // ⭐ 新增：进价是否含税 (true/false)
+      draftBatchId,
     } = bodyRecord;
 
     const profileTypeStr = toStringSafe(profileType).trim();
     const factoryStr = toStringSafe(factory).trim();
     const warehouseNameStr = toStringSafe(warehouseName).trim();
     const warehouseNameValue = warehouseNameStr || null;
+    const draftBatchIdStr = toStringSafe(draftBatchId).trim();
     const latitudeNum = latitude != null ? toNumber(latitude) : null;
     const longitudeNum = longitude != null ? toNumber(longitude) : null;
 
@@ -182,6 +194,19 @@ export async function POST(req: Request) {
           snapshotJson: snapshotPayload,
         },
       });
+
+      if (draftBatchIdStr) {
+        await tx.dqzsteelRawPrice.deleteMany({
+          where: { batchId: draftBatchIdStr },
+        });
+        await tx.importBatchLog.updateMany({
+          where: { batchId: draftBatchIdStr, source: "dqzsteel_raw" },
+          data: {
+            source: "dqzsteel_applied",
+            updatedCount: calculatedRows.length,
+          },
+        });
+      }
     });
 
     return NextResponse.json({ ok: true, message: "保存并计算成功" });
@@ -200,32 +225,123 @@ export async function POST(req: Request) {
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
+    const batchId = searchParams.get("batchId");
     const profileType = searchParams.get("profileType");
     const factory = searchParams.get("factory");
 
+    if (batchId) {
+      const rows = await prisma.dqzsteelRawPrice.findMany({
+        where: {
+          batchId,
+          productType: { in: STEEL_PROFILE_TYPES },
+        },
+        orderBy: { id: "asc" },
+      });
+      if (!rows.length) {
+        return NextResponse.json({ ok: false, error: "草稿批次不存在或已处理" }, { status: 404 });
+      }
+      const first = rows[0];
+      return NextResponse.json({
+        ok: true,
+        mode: "draft",
+        draftBatchId: batchId,
+        profileType: first.productType,
+        productType: first.productType,
+        factory: first.factoryName,
+        warehouseName: first.warehouseName || "",
+        latitude: null,
+        longitude: null,
+        discountRate: 0.08,
+        profitWithTax: 60,
+        profitWithoutTax: 40,
+        includeTax: true,
+        rows: rows.map((r) => ({
+          spec: r.spec,
+          weightPerMeter: "",
+          priceTax: Number(r.basePrice),
+        })),
+      });
+    }
+
     // 模式 1: 获取列表
     if (!factory) {
-      const snapshots = await prisma.steelSnapshot.findMany({
-        distinct: ["profileType", "factory"],
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          profileType: true,
-          factory: true,
-          warehouseName: true,
-          createdAt: true,
-        },
-      });
+      const [snapshots, rawRows] = await Promise.all([
+        prisma.steelSnapshot.findMany({
+          distinct: ["profileType", "factory"],
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            profileType: true,
+            factory: true,
+            warehouseName: true,
+            createdAt: true,
+          },
+        }),
+        prisma.dqzsteelRawPrice.findMany({
+          where: { productType: { in: STEEL_PROFILE_TYPES } },
+          orderBy: { createdAt: "desc" },
+          select: {
+            batchId: true,
+            productType: true,
+            factoryName: true,
+            warehouseName: true,
+            createdAt: true,
+          },
+        }),
+      ]);
 
-      const list = snapshots.map((s) => ({
-        id: s.id,
+      const draftMap = new Map<
+        string,
+        {
+          batchId: string;
+          productType: string;
+          factoryName: string;
+          warehouseName: string | null;
+          createdAt: Date;
+          rowCount: number;
+        }
+      >();
+      for (const r of rawRows) {
+        const hit = draftMap.get(r.batchId);
+        if (hit) {
+          hit.rowCount += 1;
+          continue;
+        }
+        draftMap.set(r.batchId, {
+          batchId: r.batchId,
+          productType: r.productType,
+          factoryName: r.factoryName,
+          warehouseName: r.warehouseName,
+          createdAt: r.createdAt,
+          rowCount: 1,
+        });
+      }
+
+      const draftList = Array.from(draftMap.values())
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .map((d) => ({
+          id: `draft:${d.batchId}`,
+          mode: "draft",
+          batchId: d.batchId,
+          productType: d.productType,
+          factory: d.factoryName,
+          warehouseName: d.warehouseName,
+          updatedAt: d.createdAt,
+          rowCount: d.rowCount,
+        }));
+
+      const savedList = snapshots.map((s) => ({
+        id: `saved:${s.id}`,
+        mode: "saved",
+        batchId: null,
+        rowCount: null,
         productType: s.profileType,
         factory: s.factory,
         warehouseName: s.warehouseName,
         updatedAt: s.createdAt,
       }));
 
-      return NextResponse.json({ ok: true, list });
+      return NextResponse.json({ ok: true, list: [...draftList, ...savedList] });
     }
 
     // 模式 2: 获取详情
@@ -263,8 +379,20 @@ export async function GET(req: NextRequest) {
 // ==========================================
 export async function DELETE(req: NextRequest) {
   const { searchParams } = new URL(req.url);
+  const batchId = searchParams.get("batchId");
   const profileType = searchParams.get("profileType");
   const factory = searchParams.get("factory");
+
+  if (batchId) {
+    await prisma.$transaction(async (tx) => {
+      await tx.dqzsteelRawPrice.deleteMany({ where: { batchId } });
+      await tx.importBatchLog.updateMany({
+        where: { batchId, source: "dqzsteel_raw" },
+        data: { source: "dqzsteel_deleted" },
+      });
+    });
+    return NextResponse.json({ ok: true });
+  }
 
   if (!profileType || !factory) return NextResponse.json({ ok: false });
 

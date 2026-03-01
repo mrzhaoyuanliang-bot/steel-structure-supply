@@ -1,3 +1,105 @@
+import { PRODUCT_CATALOG_MAP, resolveProductCode } from "@/lib/productCatalog";
+
+const IMPORT_SUPPORTED_CODES = new Set([
+  "galvanized_square_pipe",
+  "square_pipe",
+  "rect_pipe",
+  "pipe_black",
+  "pipe_gi",
+  "spiral_weld_pipe",
+  "angle_steel",
+  "angle_steel_gi",
+  "u_steel",
+  "u_steel_gi",
+  "h_steel",
+  "i_beam",
+  "flat_bar",
+]);
+
+// 明确覆盖：先走手工映射，再走 catalog 智能匹配
 export const dqzsteelProductMap: Record<string, string> = {
   镀锌钢管: "pipe_gi",
+  焊接钢管: "pipe_black",
+  角钢: "angle_steel",
+  镀锌角钢: "angle_steel_gi",
+  槽钢: "u_steel",
+  镀锌槽钢: "u_steel_gi",
+  H型钢: "h_steel",
+  H型钢材: "h_steel",
+  工字钢: "i_beam",
+  扁钢: "flat_bar",
 };
+
+function normalizeName(input: string) {
+  return input
+    .trim()
+    .replace(/[（）]/g, "")
+    .replace(/\s+/g, "")
+    .replace(/钢管/g, "管")
+    .replace(/焊接管/g, "焊管")
+    .replace(/方矩管/g, "方矩管");
+}
+
+export function resolveDqzsteelProductCode(dqzProductName: string): string | null {
+  const raw = (dqzProductName || "").trim();
+  if (!raw) return null;
+
+  const manual = dqzsteelProductMap[raw];
+  if (manual && IMPORT_SUPPORTED_CODES.has(manual)) return manual;
+
+  const normalized = normalizeName(raw);
+  const normalizedManual = dqzsteelProductMap[normalized];
+  if (normalizedManual && IMPORT_SUPPORTED_CODES.has(normalizedManual)) return normalizedManual;
+
+  const byCatalog = resolveProductCode(raw) || resolveProductCode(normalized);
+  if (byCatalog && IMPORT_SUPPORTED_CODES.has(byCatalog)) return byCatalog;
+
+  // 最后兜底：按 catalog label/alias 的包含关系匹配（与下拉品类保持一致）
+  for (const code of IMPORT_SUPPORTED_CODES) {
+    const item = PRODUCT_CATALOG_MAP[code];
+    if (!item) continue;
+    const label = normalizeName(item.label || "");
+    if (label && normalized.includes(label)) return code;
+    if (Array.isArray(item.alias)) {
+      const hit = item.alias.some((a) => {
+        const n = normalizeName(a || "");
+        return n && normalized.includes(n);
+      });
+      if (hit) return code;
+    }
+  }
+
+  return null;
+}
+
+function parseSpecSides(spec: string): [number, number] | null {
+  const parts = (spec || "")
+    .replace(/[×xX]/g, "*")
+    .split("*")
+    .map((s) => Number(String(s || "").trim()))
+    .filter((n) => Number.isFinite(n));
+  if (parts.length < 2) return null;
+  return [parts[0], parts[1]];
+}
+
+export function resolveDqzsteelProductCodeWithSpec(
+  dqzProductName: string,
+  spec: string
+): string | null {
+  const name = (dqzProductName || "").trim();
+  const normalized = normalizeName(name);
+
+  // “方矩管”按规格自动拆分：A*B*T => A==B 方管，否则矩管
+  if (name.includes("方矩管") || normalized.includes("方矩管")) {
+    const sides = parseSpecSides(spec);
+    if (!sides) return resolveDqzsteelProductCode(dqzProductName);
+    const [a, b] = sides;
+    const isSquare = Math.abs(a - b) < 1e-6;
+    if (isSquare) {
+      return name.includes("镀锌") ? "galvanized_square_pipe" : "square_pipe";
+    }
+    return "rect_pipe";
+  }
+
+  return resolveDqzsteelProductCode(dqzProductName);
+}

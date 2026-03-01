@@ -10,12 +10,12 @@ import SteelMatrixList from "./SteelMatrixList";
 // =========================================================================
 const PRODUCT_CATALOG = [
   { code: "angle_steel", label: "角钢", category: "型钢" },
-  { code: "channel_steel", label: "槽钢", category: "型钢" },
+  { code: "u_steel", label: "槽钢", category: "型钢" },
   { code: "i_beam", label: "工字钢", category: "型钢" },
-  { code: "h_beam", label: "H型钢", category: "型钢" },
+  { code: "h_steel", label: "H型钢", category: "型钢" },
   { code: "flat_bar", label: "扁钢", category: "型钢" },
-  { code: "gi_angle", label: "镀锌角钢", category: "型钢" },
-  { code: "gi_channel", label: "镀锌槽钢", category: "型钢" },
+  { code: "angle_steel_gi", label: "镀锌角钢", category: "型钢" },
+  { code: "u_steel_gi", label: "镀锌槽钢", category: "型钢" },
 ];
 
 const STEEL_PRODUCTS = PRODUCT_CATALOG.filter((p) => p.category === "型钢");
@@ -52,6 +52,7 @@ export default function SteelProfileMatrixCard() {
   const [message, setMessage] = useState<string | null>(null);
   const [showMap, setShowMap] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false); // 标记编辑模式
+  const [draftBatchId, setDraftBatchId] = useState<string | null>(null);
 
   const listRef = useRef<{ refreshList?: () => void } | null>(null);
 
@@ -70,6 +71,7 @@ export default function SteelProfileMatrixCard() {
     setDelta("");
     setIncludeTax(true);
     setIsEditMode(false);
+    setDraftBatchId(null);
     setMessage(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -98,6 +100,7 @@ export default function SteelProfileMatrixCard() {
 
     // ⭐ 回显含税状态
     setIncludeTax(record.includeTax !== false);
+    setDraftBatchId(record.draftBatchId ? String(record.draftBatchId) : null);
 
     let targetRows: SteelRow[] = [];
     if (record.rows && Array.isArray(record.rows) && record.rows.length > 0) {
@@ -179,6 +182,7 @@ export default function SteelProfileMatrixCard() {
         profitWithTax: Number(profitWithTax),
         profitWithoutTax: Number(profitWithoutTax),
         includeTax, // ⭐ 传给后端
+        draftBatchId,
         rows: rows.map((r) => ({
           spec: r.spec,
           weightPerMeter: Number(r.weightPerMeter),
@@ -484,7 +488,8 @@ export default function SteelProfileMatrixCard() {
               disabled={saving}
               className={`flex items-center gap-2 px-6 py-2.5 rounded text-white text-sm font-medium shadow ${saving ? "bg-orange-300 cursor-not-allowed" : "bg-orange-600 hover:bg-orange-700 hover:shadow-lg"}`}
             >
-              <Save className="w-4 h-4" /> {saving ? "保存中..." : "保存型钢矩阵"}
+              <Save className="w-4 h-4" />{" "}
+              {saving ? "保存中..." : draftBatchId ? "审核并入库" : "保存型钢矩阵"}
             </button>
           </div>
         </div>

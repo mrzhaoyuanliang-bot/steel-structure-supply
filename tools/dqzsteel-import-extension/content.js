@@ -134,8 +134,7 @@
       if (targetTable) break;
     }
 
-    if (!targetTable) {
-      // 兜底：找“看起来最像价格表”的 table（第7列可解析为价格，且有较多数据行）
+    function pickBestDataTable() {
       let best = null;
       let bestScore = 0;
       for (const table of tables) {
@@ -155,8 +154,19 @@
         }
       }
       if (best && bestScore > 2) {
-        targetTable = best;
-        headerMap = { product: 0, spec: 1, price: 6, yesterday: 7, pack: 8, remark: 9, updatedAt: 10 };
+        return {
+          table: best,
+          map: { product: 0, spec: 1, price: 6, yesterday: 7, pack: 8, remark: 9, updatedAt: 10 },
+        };
+      }
+      return null;
+    }
+
+    if (!targetTable) {
+      const picked = pickBestDataTable();
+      if (picked) {
+        targetTable = picked.table;
+        headerMap = picked.map;
       }
     }
 
@@ -197,6 +207,37 @@
         updatedAt,
       });
     });
+
+    // 有些 dqz 页面表头和数据拆在不同 table：命中表头后 output 可能为空，再兜底找数据表
+    if (!output.length) {
+      const picked = pickBestDataTable();
+      if (picked && picked.table !== targetTable) {
+        const fallbackRows = Array.from(picked.table.querySelectorAll("tr"));
+        fallbackRows.forEach((row) => {
+          const cells = Array.from(row.querySelectorAll("td"));
+          if (cells.length < 8) return;
+          const product = cleanText(cells[picked.map.product]);
+          const spec = cleanText(cells[picked.map.spec]);
+          if (!product || !spec || product === "产品类型" || spec === "规格") return;
+          const basePrice = parseNumber(cleanText(cells[picked.map.price]));
+          if (basePrice == null) return;
+          const priceYesterday = parseNumber(cleanText(cells[picked.map.yesterday]));
+          const pack = cleanText(cells[picked.map.pack]);
+          const remark = cleanText(cells[picked.map.remark]);
+          const updatedCell = cells[picked.map.updatedAt];
+          const updatedAt = normalizeUpdatedAt(updatedCell ? updatedCell.innerText || "" : "");
+          output.push({
+            dqzProductName: product,
+            spec,
+            basePrice,
+            priceYesterday,
+            pack,
+            remark,
+            updatedAt,
+          });
+        });
+      }
+    }
 
     return output;
   }
@@ -290,7 +331,11 @@
         return;
       }
 
-      const msg = `导入完成 批次:${data.batchId || "-"} 新增:${data.created ?? 0} 更新:${data.updated ?? 0} 跳过:${data.skipped ?? 0}`;
+      const batchTips =
+        Array.isArray(data.batches) && data.batches.length > 1
+          ? `批次:${data.batches.length}个`
+          : `批次:${data.batchId || "-"}`;
+      const msg = `导入完成 ${batchTips} 新增:${data.created ?? 0} 更新:${data.updated ?? 0} 跳过:${data.skipped ?? 0}`;
       showToast(msg);
 
       if (Array.isArray(data.errors) && data.errors.length) {

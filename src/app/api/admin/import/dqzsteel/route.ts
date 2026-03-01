@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { dqzsteelProductMap } from "@/lib/importers/dqzsteelProductMap";
+import { resolveDqzsteelProductCodeWithSpec } from "@/lib/importers/dqzsteelProductMap";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -82,25 +82,28 @@ export async function POST(req: NextRequest) {
 
     const batchFactoryName = toStr(bodyRecord.factoryName) || null;
     const batchFactoryId = toStr(bodyRecord.factoryId) || null;
-    const batchId = crypto.randomUUID();
 
     let created = 0;
     let skipped = 0;
     const errors: Array<{ index: number; spec?: string; reason: string }> = [];
-    const rawRows: Prisma.DqzsteelRawPriceCreateManyInput[] = [];
+    const preparedRows: Omit<Prisma.DqzsteelRawPriceCreateManyInput, "batchId">[] = [];
 
     for (let i = 0; i < rowsRaw.length; i += 1) {
       const rowRaw = asRecord(rowsRaw[i]);
 
       const dqzProductName = toStr(rowRaw.dqzProductName);
-      const mappedProductType = dqzsteelProductMap[dqzProductName] || "";
+      const spec = normalizeSpec(toStr(rowRaw.spec));
+      const mappedProductType = resolveDqzsteelProductCodeWithSpec(dqzProductName, spec) || "";
       if (!mappedProductType) {
         skipped += 1;
-        errors.push({ index: i, spec: toStr(rowRaw.spec), reason: `未配置品类映射: ${dqzProductName}` });
+        errors.push({
+          index: i,
+          spec: toStr(rowRaw.spec),
+          reason: `未匹配到下拉品类: ${dqzProductName}`,
+        });
         continue;
       }
 
-      const spec = normalizeSpec(toStr(rowRaw.spec));
       if (!spec) {
         skipped += 1;
         errors.push({ index: i, reason: "规格为空" });
@@ -125,8 +128,7 @@ export async function POST(req: NextRequest) {
       const sourceKey = buildSourceKey(factoryId, factoryName);
       const warehouseName = toStr(rowRaw.warehouseName) || null;
 
-      rawRows.push({
-        batchId,
+      preparedRows.push({
         factoryId,
         factoryName,
         sourceKey,
@@ -148,35 +150,66 @@ export async function POST(req: NextRequest) {
       created += 1;
     }
 
-    if (rawRows.length === 0) {
+    if (preparedRows.length === 0) {
       return jsonWithCors({ ok: false, msg: "没有可导入的有效数据", skipped, errors }, { status: 400 });
     }
 
+    const grouped = new Map<string, Omit<Prisma.DqzsteelRawPriceCreateManyInput, "batchId">[]>();
+    for (const row of preparedRows) {
+      if (!grouped.has(row.productType)) grouped.set(row.productType, []);
+      grouped.get(row.productType)!.push(row);
+    }
+
+    const batchResults: Array<{
+      batchId: string;
+      productType: string;
+      created: number;
+      updated: number;
+      skipped: number;
+    }> = [];
+
     await prisma.$transaction(async (tx) => {
-      await tx.dqzsteelRawPrice.createMany({ data: rawRows });
-      await tx.importBatchLog.create({
-        data: {
+      for (const [productType, rows] of grouped.entries()) {
+        const batchId = crypto.randomUUID();
+        const rowsWithBatchId = rows.map((r) => ({ ...r, batchId }));
+        await tx.dqzsteelRawPrice.createMany({ data: rowsWithBatchId });
+        await tx.importBatchLog.create({
+          data: {
+            batchId,
+            source: "dqzsteel_raw",
+            payloadCount: rows.length,
+            createdCount: rows.length,
+            updatedCount: 0,
+            skippedCount: 0,
+            errorCount: 0,
+            createdAt: new Date(),
+          },
+        });
+        batchResults.push({
           batchId,
-          source: "dqzsteel_raw",
-          payloadCount: rowsRaw.length,
-          createdCount: created,
-          updatedCount: 0,
-          skippedCount: skipped,
-          errorCount: errors.length,
-          createdAt: new Date(),
-        },
-      });
+          productType,
+          created: rows.length,
+          updated: 0,
+          skipped: 0,
+        });
+      }
     });
+
+    const mainBatchId = batchResults[0]?.batchId || null;
 
     return jsonWithCors({
       ok: true,
       mode: "draft",
-      batchId,
+      batchId: mainBatchId,
+      batches: batchResults,
       created,
       updated: 0,
       skipped,
       errors,
-      msg: "已保存为待审核草稿，请到管类矩阵页面编辑并保存入库",
+      msg:
+        batchResults.length > 1
+          ? `已按品类拆分为 ${batchResults.length} 个待审核草稿，请到对应矩阵页面编辑并保存入库`
+          : "已保存为待审核草稿，请到对应矩阵页面编辑并保存入库",
     });
   } catch (err) {
     return jsonWithCors(

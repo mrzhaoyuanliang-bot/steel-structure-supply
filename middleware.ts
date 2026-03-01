@@ -64,7 +64,8 @@ export async function middleware(request: NextRequest) {
   if (
     pathname === "/admin/login" ||
     pathname === "/api/admin/auth/login" ||
-    pathname === "/api/admin/auth/logout"
+    pathname === "/api/admin/auth/logout" ||
+    pathname === "/api/admin/import/dqzsteel"
   ) {
     return NextResponse.next();
   }

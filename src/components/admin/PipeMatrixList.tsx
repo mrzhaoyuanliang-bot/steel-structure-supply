@@ -28,7 +28,10 @@ const formatDate = (dateStr: string) => {
 };
 
 interface SavedConfigItem {
-  id: number;
+  id: string;
+  mode?: "saved" | "draft";
+  batchId?: string | null;
+  rowCount?: number | null;
   productType: string;
   factory: string;
   warehouseName: string | null;
@@ -75,8 +78,10 @@ const PipeMatrixList = forwardRef((props: Props, ref) => {
   const handleEditClick = async (item: SavedConfigItem) => {
     setLoading(true);
     try {
-      // ⭐ 关键修复：URL 编码
-      const url = `/api/admin/pipe-matrix?productType=${encodeURIComponent(item.productType)}&factory=${encodeURIComponent(item.factory)}`;
+      const url =
+        item.mode === "draft" && item.batchId
+          ? `/api/admin/pipe-matrix?batchId=${encodeURIComponent(item.batchId)}`
+          : `/api/admin/pipe-matrix?productType=${encodeURIComponent(item.productType)}&factory=${encodeURIComponent(item.factory)}`;
       const res = await fetch(url);
       const result = await res.json();
 
@@ -97,13 +102,19 @@ const PipeMatrixList = forwardRef((props: Props, ref) => {
   // 点击删除
   const handleDeleteClick = async (item: SavedConfigItem) => {
     const cnName = getProductName(item.productType);
-    if (!confirm(`确定要删除【${item.factory}】的【${cnName}】配置吗？\n此操作不可恢复。`)) {
+    const prompt =
+      item.mode === "draft"
+        ? `确定要删除草稿批次【${item.factory} / ${cnName}】吗？\n此操作不可恢复。`
+        : `确定要删除【${item.factory}】的【${cnName}】配置吗？\n此操作不可恢复。`;
+    if (!confirm(prompt)) {
       return;
     }
 
     try {
-      // ⭐ 关键修复：URL 编码
-      const url = `/api/admin/pipe-matrix?productType=${encodeURIComponent(item.productType)}&factory=${encodeURIComponent(item.factory)}`;
+      const url =
+        item.mode === "draft" && item.batchId
+          ? `/api/admin/pipe-matrix?batchId=${encodeURIComponent(item.batchId)}`
+          : `/api/admin/pipe-matrix?productType=${encodeURIComponent(item.productType)}&factory=${encodeURIComponent(item.factory)}`;
       const res = await fetch(url, { method: "DELETE" });
       const data = await res.json();
       if (data.ok) {
@@ -159,14 +170,23 @@ const PipeMatrixList = forwardRef((props: Props, ref) => {
                   <span className="bg-blue-50 text-blue-700 text-xs px-2.5 py-1 rounded-full border border-blue-100">
                     {item.factory}
                   </span>
+                  {item.mode === "draft" && (
+                    <span className="bg-orange-50 text-orange-700 text-xs px-2.5 py-1 rounded-full border border-orange-100">
+                      待审核草稿{item.rowCount ? ` · ${item.rowCount}行` : ""}
+                    </span>
+                  )}
                 </div>
                 <div className="text-sm text-gray-500 flex flex-wrap gap-x-6 gap-y-1">
-                  <span>
-                    税点: <b className="text-gray-700">{item.discountRate ?? "-"}</b>
-                  </span>
-                  <span>
-                    含税利润: <b className="text-gray-700">{item.profitWithTax ?? "-"}</b>
-                  </span>
+                  {item.mode !== "draft" && (
+                    <span>
+                      税点: <b className="text-gray-700">{item.discountRate ?? "-"}</b>
+                    </span>
+                  )}
+                  {item.mode !== "draft" && (
+                    <span>
+                      含税利润: <b className="text-gray-700">{item.profitWithTax ?? "-"}</b>
+                    </span>
+                  )}
                   <span>仓库: {item.warehouseName || "未设置"}</span>
                 </div>
                 <div className="text-xs text-gray-400 mt-2">

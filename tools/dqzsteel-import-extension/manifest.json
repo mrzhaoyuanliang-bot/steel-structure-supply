@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "dqzsteel 一键入库钢信通",
+  "version": "1.0.0",
+  "description": "在 dqzsteel 页面抓取价格并一键导入钢信通后台。",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "http://www.dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
+    "https://www.dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
+    "http://dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
+    "https://dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
+    "https://gangxintong.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://www.dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
+        "https://www.dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
+        "http://dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
+        "https://dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "options_page": "options.html",
+  "action": {
+    "default_title": "dqzsteel 导入配置"
+  }
+}

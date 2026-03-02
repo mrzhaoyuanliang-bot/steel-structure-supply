@@ -363,9 +363,7 @@ export async function GET(req: NextRequest) {
       flatWhere.OR = [{ thickness: qThk }, { thickness: String(Number(qThk)) }];
     }
     if (qMat) {
-      const andFilters: LooseRecord[] = [
-        { OR: [{ material: qMat }, { material: "" }, { material: null }] },
-      ];
+      const andFilters: LooseRecord[] = [{ material: qMat }];
       flatWhere.AND = andFilters;
     }
 
@@ -435,7 +433,6 @@ export async function GET(req: NextRequest) {
         if (qMat) {
           filtered = filtered.filter((x) => {
             const xm = normStr(x.material);
-            if (!xm) return true;
             return xm === qMat;
           });
         }

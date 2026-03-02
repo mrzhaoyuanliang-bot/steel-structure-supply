@@ -936,6 +936,7 @@ export default function ProductClientView({
   const [listErr, setListErr] = useState<string | null>(null);
   const [rows, setRows] = useState<UnifiedPriceRow[]>([]);
   const [total, setTotal] = useState<number>(0);
+  const listReqSeqRef = useRef(0);
 
   const [page, setPage] = useState<number>(1);
   const pageSize = 12;
@@ -962,9 +963,11 @@ export default function ProductClientView({
   const [clearNonce, setClearNonce] = useState(0);
 
   const clearQuery = useCallback(() => {
+    listReqSeqRef.current += 1;
     setQSpec("");
     setQThk("");
     setQMat("");
+    setListLoading(false);
     setListErr(null);
     setRows([]);
     setTotal(0);
@@ -1238,6 +1241,7 @@ export default function ProductClientView({
 
       const next = opts?.nextPage ?? page;
       const reset = !!opts?.reset;
+      const reqSeq = ++listReqSeqRef.current;
 
       setListLoading(true);
       setListErr(null);
@@ -1250,6 +1254,7 @@ export default function ProductClientView({
         pageSize,
       });
 
+      if (reqSeq !== listReqSeqRef.current) return;
       setListLoading(false);
 
       const isProbeFirstPage = reset && next === 1;
@@ -1270,6 +1275,7 @@ export default function ProductClientView({
         const favSet = await apiCheckFavoriteBatch(
           normalized.map((r) => String(r.key || "").trim()).filter(Boolean)
         );
+        if (reqSeq !== listReqSeqRef.current) return;
         if (favSet) {
           normalizedWithFav = normalized.map((r) => {
             const k = String(r.key || "").trim();

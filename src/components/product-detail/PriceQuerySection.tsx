@@ -284,6 +284,7 @@ export default function PriceQuerySection(props: {
     if (rowsCount) return `${rowsCount} 条`;
     return "—";
   }, [rowsCount, total]);
+  const thicknessLabel = parseStrategy === "STEEL_HASH_RANGE" ? "支重" : "厚度";
 
   if (!show) return null;
 
@@ -399,7 +400,7 @@ export default function PriceQuerySection(props: {
 
             {/* 厚度 */}
             <div className="col-span-12 md:col-span-3 relative">
-              <div className="text-[11px] text-gray-500 mb-1">厚度</div>
+              <div className="text-[11px] text-gray-500 mb-1">{thicknessLabel}</div>
               {!isMobile ? (
                 <>
                   <input
@@ -428,7 +429,7 @@ export default function PriceQuerySection(props: {
                         setQThk(value);
                         setFocusKey(null);
                       }}
-                      placeholder="暂无厚度选项"
+                      placeholder={`暂无${thicknessLabel}选项`}
                     />
                   )}
                 </>
@@ -436,7 +437,7 @@ export default function PriceQuerySection(props: {
                 <>
                   <input
                     value={thkOptions.length ? qThk : ""}
-                    placeholder="点击选择厚度"
+                    placeholder={`点击选择${thicknessLabel}`}
                     className="w-full h-12 bg-white border border-gray-200 rounded-2xl px-4 text-sm outline-none focus:border-blue-300 cursor-pointer"
                     onClick={() =>
                       setMobilePickerKey((prev) => (prev === "thk" ? null : "thk"))
@@ -629,7 +630,7 @@ export default function PriceQuerySection(props: {
                             {spec}
                           </span>
                           <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
-                            厚 {thk}
+                            {thicknessLabel} {thk}
                           </span>
                           <span className="inline-flex items-center bg-slate-50 text-gray-700 px-2.5 py-1 rounded-full text-xs font-bold border border-gray-100">
                             {mat}
@@ -676,7 +677,7 @@ export default function PriceQuerySection(props: {
             <div className="grid grid-cols-12 bg-gray-50 text-xs text-gray-500 font-semibold px-4 py-3">
               <div className="col-span-2">仓库</div>
               <div className="col-span-3">规格</div>
-              <div className="col-span-1">厚度</div>
+              <div className="col-span-1">{thicknessLabel}</div>
               <div className="col-span-2">材质</div>
               <div className="col-span-2 text-right">含税价</div>
               <div className="col-span-1 text-right">不含税</div>

@@ -915,6 +915,24 @@ model ImportBatchLog {
   @@map("import_batch_logs")
 }
 
+model DqzImportSource {
+  id              BigInt   @id @default(autoincrement())
+  name            String   @db.VarChar(100)
+  url             String   @unique(map: "uk_dqz_source_url") @db.VarChar(500)
+  enabled         Boolean  @default(true)
+  sortOrder       Int      @default(0) @map("sort_order")
+  productTypeHint String?  @map("product_type_hint") @db.VarChar(50)
+  factoryId       String?  @map("factory_id") @db.VarChar(64)
+  factoryName     String?  @map("factory_name") @db.VarChar(128)
+  warehouseName   String?  @map("warehouse_name") @db.VarChar(100)
+  notes           String?  @db.VarChar(255)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([enabled, sortOrder], map: "idx_dqz_source_enabled_sort")
+  @@map("dqz_import_sources")
+}
+
 model Project {
   id          Int      @id @default(autoincrement())
   code        String   @unique @db.VarChar(64) // project_strip_slitting_leveling

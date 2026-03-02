@@ -2,13 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { ChevronUp } from "lucide-react";
-import { usePathname } from "next/navigation";
 
 export default function ScrollToTop() {
   const [visible, setVisible] = useState(false);
-  const pathname = usePathname();
-
-  const isProductDetail = pathname?.startsWith("/products/") ?? false;
 
   useEffect(() => {
     const handleScroll = () => {
@@ -17,8 +13,6 @@ export default function ScrollToTop() {
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
-
-  if (isProductDetail) return null;
 
   return (
     <button

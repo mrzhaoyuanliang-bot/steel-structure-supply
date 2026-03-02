@@ -224,9 +224,15 @@ export function parseSpecMAX_MIN(specRaw: string): {
   }
 
   // ✅ 有一段是“6分/1寸”这类：spec 维持原样，厚度尽量取最后一段的数字
+  const firstPart = toStr(parts[0]);
   const last = parts[parts.length - 1];
   const m = String(last).match(/([0-9]+(?:\.[0-9]+)?)/);
   const t = m?.[1] ?? null;
+
+  // 例如：2.5寸*2.5 -> spec=2.5寸，thickness=2.5
+  if (parts.length >= 2 && firstPart) {
+    return { spec: firstPart, thickness: t, max: null, min: null };
+  }
 
   return { spec: show.replace(/[×xX]/g, "*").trim(), thickness: t, max: null, min: null };
 }

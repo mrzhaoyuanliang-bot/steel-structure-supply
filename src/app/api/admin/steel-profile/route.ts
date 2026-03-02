@@ -218,7 +218,7 @@ export async function POST(req: Request) {
           where: { batchId: draftBatchIdStr },
         });
         await tx.importBatchLog.updateMany({
-          where: { batchId: draftBatchIdStr, source: "dqzsteel_raw" },
+          where: { batchId: draftBatchIdStr, source: { in: ["dqzsteel_raw", "excel_raw"] } },
           data: {
             source: "dqzsteel_applied",
             updatedCount: calculatedRows.length,
@@ -420,7 +420,7 @@ export async function DELETE(req: NextRequest) {
     await prisma.$transaction(async (tx) => {
       await tx.dqzsteelRawPrice.deleteMany({ where: { batchId } });
       await tx.importBatchLog.updateMany({
-        where: { batchId, source: "dqzsteel_raw" },
+        where: { batchId, source: { in: ["dqzsteel_raw", "excel_raw"] } },
         data: { source: "dqzsteel_deleted" },
       });
     });

@@ -131,6 +131,7 @@ interface PriceState {
 
 type QuoteFieldKey = "width" | "thickness" | "material" | "model";
 type QuoteField = { key: QuoteFieldKey; label: string; options: string[] };
+type QuoteSpecThicknessPair = { spec: string; thickness: string };
 
 // API 响应类型定义
 interface ApiBestPriceResponse {
@@ -157,6 +158,7 @@ interface ApiToggleFavoriteResponse {
 interface ApiQuoteOptionsResponse {
   ok: boolean;
   fields?: QuoteField[];
+  specThicknessPairs?: QuoteSpecThicknessPair[];
   message?: string;
 }
 
@@ -473,7 +475,7 @@ async function apiCheckFavoriteBatch(keys: string[]): Promise<Record<string, tru
 ============================================================ */
 async function apiQuoteOptions(
   code: string
-): Promise<{ ok: boolean; fields: QuoteField[]; error?: string }> {
+): Promise<{ ok: boolean; fields: QuoteField[]; pairs: QuoteSpecThicknessPair[]; error?: string }> {
   try {
     const usp = new URLSearchParams();
     usp.set("code", String(code || "").trim());
@@ -484,10 +486,24 @@ async function apiQuoteOptions(
     });
     const json = (await res.json().catch(() => null)) as ApiQuoteOptionsResponse | null;
     if (!json?.ok)
-      return { ok: false, fields: [] as QuoteField[], error: json?.message || "获取失败" };
-    return { ok: true, fields: (json.fields || []) as QuoteField[] };
+      return {
+        ok: false,
+        fields: [] as QuoteField[],
+        pairs: [] as QuoteSpecThicknessPair[],
+        error: json?.message || "获取失败",
+      };
+    return {
+      ok: true,
+      fields: (json.fields || []) as QuoteField[],
+      pairs: (json.specThicknessPairs || []) as QuoteSpecThicknessPair[],
+    };
   } catch (e: unknown) {
-    return { ok: false, fields: [] as QuoteField[], error: getErrorMessage(e) || "请求失败" };
+    return {
+      ok: false,
+      fields: [] as QuoteField[],
+      pairs: [] as QuoteSpecThicknessPair[],
+      error: getErrorMessage(e) || "请求失败",
+    };
   }
 }
 
@@ -926,6 +942,7 @@ export default function ProductClientView({
 
   // ✅ 下拉提示数据（quote-options）
   const [quoteFields, setQuoteFields] = useState<QuoteField[]>([]);
+  const [quotePairs, setQuotePairs] = useState<QuoteSpecThicknessPair[]>([]);
   const [quoteLoading, setQuoteLoading] = useState(false);
 
   // ✅ 用于判断“该产品类型是否具备价格查询能力”，无数据则隐藏“规格查询”整块
@@ -963,12 +980,14 @@ export default function ProductClientView({
 
     if (!res.ok) {
       setQuoteFields([]);
+      setQuotePairs([]);
       setHasQuoteFields(false);
       return;
     }
 
     const fields = res.fields || [];
     setQuoteFields(fields);
+    setQuotePairs(res.pairs || []);
     setHasQuoteFields(fields.length > 0);
   }, [currentProductType]);
 
@@ -1131,7 +1150,8 @@ export default function ProductClientView({
       if (res.ok && res.data) {
         applyRowToCard(res.data, {
           mode: mode === "search" ? "manual" : "auto",
-          fillInputs: mode === "search",
+          // 搜索后保持用户输入的查询条件，不用命中行反向覆盖输入框
+          fillInputs: mode === "search" ? false : mode === "clear" ? false : true,
           updateDisplaySpec: true,
           updateDisplayMaterial: true,
         });
@@ -1145,7 +1165,8 @@ export default function ProductClientView({
           if (altRes.ok && altRes.data) {
             applyRowToCard(altRes.data, {
               mode: mode === "search" ? "manual" : "auto",
-              fillInputs: mode === "search",
+              // 搜索后保持用户输入的查询条件，不用命中行反向覆盖输入框
+              fillInputs: mode === "search" ? false : mode === "clear" ? false : true,
               updateDisplaySpec: true,
               updateDisplayMaterial: true,
             });
@@ -1374,6 +1395,19 @@ export default function ProductClientView({
       const s = normSpecSep(parsed.spec || "");
       if (s) setQSpec(s);
       // thickness 如果产品表里存了，可在这里补；否则留空让用户选
+    } else if (parseStrategy === "MAX_MIN") {
+      // 分寸类（如 2.5寸*2.5）：初始化时拆成“规格 + 厚度”
+      const s = normSpecSep(parsed.spec || "");
+      if (s.includes("*")) {
+        const parts = s.split("*").filter(Boolean);
+        const left = parts[0] || "";
+        const right = parts[1] || "";
+        if (left) setQSpec(left);
+        if (right) setQThk(extractLastNumber(right) || right);
+      } else {
+        if (s) setQSpec(s);
+        if (parsed.thickness) setQThk(String(parsed.thickness));
+      }
     } else if (parseStrategy === "ABC_T") {
       const s = normSpecSep(parsed.spec || "");
       if (s) setQSpec(s);
@@ -1557,11 +1591,52 @@ export default function ProductClientView({
     return uniq;
   }, [getField]);
 
-  const thkOptions = useMemo(() => {
+  const thkOptionsRaw = useMemo(() => {
     const base = (getField("thickness")?.options || []).map((o) => String(o));
     const uniq = Array.from(new Set(base)).slice(0, 200);
     return uniq;
   }, [getField]);
+
+  const canonOpt = useCallback((v: string) => {
+    const s = String(v || "").trim();
+    if (!s) return "";
+    const n = Number(s);
+    if (Number.isFinite(n)) return String(n);
+    return s;
+  }, []);
+
+  const pairMaps = useMemo(() => {
+    const bySpec = new Map<string, Set<string>>();
+    const byThk = new Map<string, Set<string>>();
+    for (const p of quotePairs || []) {
+      const s = canonOpt(String(p?.spec || ""));
+      const t = canonOpt(String(p?.thickness || ""));
+      if (!s || !t) continue;
+
+      if (!bySpec.has(s)) bySpec.set(s, new Set<string>());
+      bySpec.get(s)!.add(t);
+
+      if (!byThk.has(t)) byThk.set(t, new Set<string>());
+      byThk.get(t)!.add(s);
+    }
+    return { bySpec, byThk };
+  }, [canonOpt, quotePairs]);
+
+  const thkOptions = useMemo(() => {
+    const selectedSpec = canonOpt(qSpec);
+    if (!selectedSpec) return thkOptionsRaw;
+    const allowed = pairMaps.bySpec.get(selectedSpec);
+    if (!allowed || allowed.size === 0) return thkOptionsRaw;
+    return thkOptionsRaw.filter((o) => allowed.has(canonOpt(o)));
+  }, [canonOpt, pairMaps.bySpec, qSpec, thkOptionsRaw]);
+
+  const specOptionsFiltered = useMemo(() => {
+    const selectedThk = canonOpt(qThk);
+    if (!selectedThk) return specOptions;
+    const allowed = pairMaps.byThk.get(selectedThk);
+    if (!allowed || allowed.size === 0) return specOptions;
+    return specOptions.filter((o) => allowed.has(canonOpt(o)));
+  }, [canonOpt, pairMaps.byThk, qThk, specOptions]);
 
   const matOptions = useMemo(() => {
     const base = (getField("material")?.options || []).map((o) => String(o));
@@ -1580,11 +1655,11 @@ export default function ProductClientView({
   const mobileSuggest = useMemo(() => {
     if (!isMobile) return { spec: [] as string[], thk: [] as string[], mat: [] as string[] };
     return {
-      spec: filterOptions(specOptions, qSpec),
+      spec: filterOptions(specOptionsFiltered, qSpec),
       thk: filterOptions(thkOptions, qThk),
       mat: filterOptions(matOptions, qMat),
     };
-  }, [filterOptions, isMobile, matOptions, qMat, qSpec, qThk, specOptions, thkOptions]);
+  }, [filterOptions, isMobile, matOptions, qMat, qSpec, qThk, specOptionsFiltered, thkOptions]);
 
   const closeSuggestSoon = useCallback(() => {
     window.setTimeout(() => setFocusKey(null), 120);
@@ -1701,7 +1776,7 @@ export default function ProductClientView({
           focusKey={focusKey}
           setFocusKey={setFocusKey}
           closeSuggestSoon={closeSuggestSoon}
-          specOptions={specOptions}
+          specOptions={specOptionsFiltered}
           thkOptions={thkOptions}
           matOptions={matOptions}
           mobileSuggest={mobileSuggest}

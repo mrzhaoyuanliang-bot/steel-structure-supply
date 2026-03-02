@@ -167,6 +167,12 @@ export default function SteelProfileMatrixCard() {
   const handleSave = async () => {
     if (!factory) return setMessage("⚠️ 请填写厂家名称");
     if (rows.length === 0) return setMessage("⚠️ 请至少添加一行数据");
+    const invalidWeightRow = rows.find(
+      (r) => !String(r.weightPerMeter || "").trim() || Number(r.weightPerMeter) <= 0
+    );
+    if (invalidWeightRow) {
+      return setMessage(`⚠️ 规格【${invalidWeightRow.spec || "-"}】支重不能为空且必须大于0`);
+    }
 
     setSaving(true);
     setMessage(null);
@@ -238,7 +244,7 @@ export default function SteelProfileMatrixCard() {
             onClick={resetForm}
             className="flex items-center gap-1 text-xs text-gray-500 hover:text-blue-600"
           >
-            <RefreshCw className="w-3.5 h-3.5" /> 重置 / 清空
+            <RefreshCw className="w-3.5 h-3.5" /> {isEditMode ? "取消编辑" : "重置 / 清空"}
           </button>
         </div>
 
@@ -483,6 +489,12 @@ export default function SteelProfileMatrixCard() {
           </div>
           <div className="flex items-center gap-3">
             {loading && <span className="text-xs text-gray-400 animate-pulse">正在加载...</span>}
+            <button
+              onClick={resetForm}
+              className="px-5 py-2.5 rounded-lg border border-gray-300 text-gray-600 text-sm font-medium hover:bg-gray-50 transition"
+            >
+              {isEditMode ? "取消编辑" : "清空"}
+            </button>
             <button
               onClick={handleSave}
               disabled={saving}

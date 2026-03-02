@@ -9,6 +9,10 @@
     "https://www.dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
     "http://dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
     "https://dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
+    "http://www.dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*",
+    "https://www.dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*",
+    "http://dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*",
+    "https://dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*",
     "https://gangxintong.com/*"
   ],
   "content_scripts": [
@@ -17,11 +21,14 @@
         "http://www.dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
         "https://www.dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
         "http://dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
-        "https://dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*"
+        "https://dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
+        "http://www.dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*",
+        "https://www.dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*",
+        "http://dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*",
+        "https://dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*"
       ],
       "js": ["content.js"],
-      "run_at": "document_idle",
-      "all_frames": true
+      "run_at": "document_idle"
     }
   ],
   "options_page": "options.html",

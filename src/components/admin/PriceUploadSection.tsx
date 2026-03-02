@@ -4,7 +4,6 @@ import { useState } from "react";
 import {
   UploadCloud,
   FileSpreadsheet,
-  ScanLine,
   Download,
   CheckCircle,
   Loader2,
@@ -13,6 +12,7 @@ import {
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
 import * as XLSX from "xlsx";
 import { toast } from "react-hot-toast";
+import DqzSourceManager from "@/components/admin/DqzSourceManager";
 
 export default function PriceUploadSection() {
   const [productCode, setProductCode] = useState("");
@@ -78,7 +78,11 @@ export default function PriceUploadSection() {
       const data = await res.json();
 
       if (data.ok) {
-        toast.success(`🎉 上传成功！已解析入库 ${data.count} 条数据`);
+        if (data?.mode === "draft") {
+          toast.success(data?.msg || `🎉 上传成功！已生成待审核草稿 ${data.count} 条`);
+        } else {
+          toast.success(`🎉 上传成功！已解析入库 ${data.count} 条数据`);
+        }
         setFile(null);
       } else {
         toast.error("上传失败: " + data.error);
@@ -101,7 +105,7 @@ export default function PriceUploadSection() {
             </div>
             <div>
               <h3 className="text-sm font-bold text-gray-800">Excel 价格表上传</h3>
-              <p className="text-[10px] text-gray-500">自动识别品类并分发到对应数据库</p>
+              <p className="text-[10px] text-gray-500">自动解析为待审核草稿，去对应矩阵页审核入库</p>
             </div>
           </div>
           <button
@@ -171,13 +175,13 @@ export default function PriceUploadSection() {
             <div className="flex items-start gap-2 bg-blue-50 p-2 rounded text-[10px] text-blue-600">
               <Info className="w-3 h-3 mt-0.5 shrink-0" />
               <span>
-                当前选择：<strong>{currentProduct.label}</strong>。 系统将解析数据并存入
+                当前选择：<strong>{currentProduct.label}</strong>。 系统将解析并写入
                 <strong>
                   {getProductCategory(productCode) === "base"
                     ? " 基础价格表"
                     : getProductCategory(productCode) === "pipe"
-                      ? " 管材矩阵表"
-                      : " 型钢矩阵表"}
+                      ? " 管类矩阵待审核列表"
+                      : " 型钢矩阵待审核列表"}
                 </strong>
                 。
               </span>
@@ -199,43 +203,13 @@ export default function PriceUploadSection() {
               <Loader2 className="w-3.5 h-3.5 animate-spin" /> 处理中...
             </>
           ) : (
-            "确认解析并入库"
+            "确认解析并生成待审核"
           )}
         </button>
       </div>
 
-      {/* === 右侧：AI 识别 (占位) === */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm flex flex-col opacity-80 hover:opacity-100 transition-opacity">
-        <div className="flex items-center gap-2 mb-6">
-          <div className="p-2 bg-emerald-50 rounded-lg">
-            <ScanLine className="w-5 h-5 text-emerald-600" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-gray-800">图片识别上传 (AI)</h3>
-            <p className="text-[10px] text-gray-500">支持 JPG/PNG/PDF，自动提取表格</p>
-          </div>
-        </div>
-
-        <div className="flex-1 flex flex-col justify-center items-center text-center space-y-4 bg-gray-50/50 rounded-xl border border-dashed border-gray-200 p-8">
-          <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-sm">
-            <ScanLine className="w-6 h-6 text-emerald-500" />
-          </div>
-          <div>
-            <h4 className="text-sm font-bold text-gray-700">功能开发中</h4>
-            <p className="text-xs text-gray-400 mt-2 leading-relaxed">
-              供应商直接对价格表拍照，
-              <br />
-              AI 自动识别并清洗数据入库。
-            </p>
-          </div>
-          <button
-            disabled
-            className="px-4 py-2 bg-gray-200 text-gray-500 text-xs rounded-lg cursor-not-allowed"
-          >
-            暂未开放
-          </button>
-        </div>
-      </div>
+      {/* === 右侧：dqz 采集源管理 === */}
+      <DqzSourceManager />
     </div>
   );
 }

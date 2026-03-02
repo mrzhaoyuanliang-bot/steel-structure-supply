@@ -1,11 +1,8 @@
 // src/app/api/admin/steel-profile/route.ts
 
 import { NextResponse, NextRequest } from "next/server";
-import { Prisma, PrismaClient } from "@prisma/client";
-
-// 建议从 lib 导入全局实例
-// import { prisma } from "@/lib/prisma";
-const prisma = new PrismaClient();
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
@@ -31,6 +28,27 @@ const toNumber = (value: unknown, fallback = 0) => {
 
 const toStringSafe = (value: unknown, fallback = "") =>
   typeof value === "string" ? value : value == null ? fallback : String(value);
+
+function extractWeightFromSpecRange(spec: string): number | null {
+  const s = String(spec || "")
+    .replace(/[－—–~～]/g, "-")
+    .replace(/\s+/g, "");
+  if (!s) return null;
+
+  // 优先取最后一段区间（例如 2.5#*4.5-5 或 50*32*4*13-14）
+  const matches = Array.from(s.matchAll(/(\d+(?:\.\d+)?)\-(\d+(?:\.\d+)?)/g));
+  if (matches.length > 0) {
+    const m = matches[matches.length - 1];
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    if (Number.isFinite(a) && Number.isFinite(b)) {
+      const avg = (a + b) / 2;
+      return Number(avg.toFixed(3));
+    }
+  }
+
+  return null;
+}
 
 /**
  * 🛠️ 辅助函数：钢铁行业取整规则
@@ -200,7 +218,7 @@ export async function POST(req: Request) {
           where: { batchId: draftBatchIdStr },
         });
         await tx.importBatchLog.updateMany({
-          where: { batchId: draftBatchIdStr, source: "dqzsteel_raw" },
+          where: { batchId: draftBatchIdStr, source: { in: ["dqzsteel_raw", "excel_raw"] } },
           data: {
             source: "dqzsteel_applied",
             updatedCount: calculatedRows.length,
@@ -257,7 +275,7 @@ export async function GET(req: NextRequest) {
         includeTax: true,
         rows: rows.map((r) => ({
           spec: r.spec,
-          weightPerMeter: "",
+          weightPerMeter: extractWeightFromSpecRange(r.spec) ?? "",
           priceTax: Number(r.basePrice),
         })),
       });
@@ -265,9 +283,8 @@ export async function GET(req: NextRequest) {
 
     // 模式 1: 获取列表
     if (!factory) {
-      const [snapshots, rawRows] = await Promise.all([
+      const [allSnapshots, rawRows] = await Promise.all([
         prisma.steelSnapshot.findMany({
-          distinct: ["profileType", "factory"],
           orderBy: { createdAt: "desc" },
           select: {
             id: true,
@@ -289,6 +306,22 @@ export async function GET(req: NextRequest) {
           },
         }),
       ]);
+
+      const latestSnapshotMap = new Map<
+        string,
+        {
+          id: number;
+          profileType: string;
+          factory: string;
+          warehouseName: string | null;
+          createdAt: Date;
+        }
+      >();
+      for (const s of allSnapshots) {
+        const key = `${s.profileType}__${s.factory}`;
+        if (!latestSnapshotMap.has(key)) latestSnapshotMap.set(key, s);
+      }
+      const snapshots = Array.from(latestSnapshotMap.values());
 
       const draftMap = new Map<
         string,
@@ -387,7 +420,7 @@ export async function DELETE(req: NextRequest) {
     await prisma.$transaction(async (tx) => {
       await tx.dqzsteelRawPrice.deleteMany({ where: { batchId } });
       await tx.importBatchLog.updateMany({
-        where: { batchId, source: "dqzsteel_raw" },
+        where: { batchId, source: { in: ["dqzsteel_raw", "excel_raw"] } },
         data: { source: "dqzsteel_deleted" },
       });
     });

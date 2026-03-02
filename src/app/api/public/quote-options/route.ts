@@ -13,6 +13,7 @@ const NO_STORE_HEADERS = {
 };
 
 type FieldKey = "width" | "thickness" | "material" | "model";
+type SpecThicknessPair = { spec: string; thickness: string };
 
 function clip(s: string | null, max = 80) {
   if (!s) return "";
@@ -56,6 +57,54 @@ function sortStringsSafe(arr: unknown[]) {
     .filter((s) => s);
   strs.sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
   return Array.from(new Set(strs));
+}
+
+function canonicalOptionValue(v: unknown) {
+  if (v === null || v === undefined) return "";
+  const s = String(v).trim();
+  if (!s) return "";
+  const n = Number(s);
+  if (Number.isFinite(n)) return String(n);
+  return s;
+}
+
+function hasPricedValue(row: Record<string, unknown>) {
+  const picks = [
+    row.priceTax,
+    row.taxPrice,
+    row.price,
+    row.finalTaxPrice,
+    row.final_price,
+    row.offerPrice,
+  ];
+  return picks.some((x) => {
+    const n = Number(x);
+    return Number.isFinite(n) && n > 0;
+  });
+}
+
+function buildSpecThicknessPairs(rows: unknown[], specKey: "spec" | "width"): SpecThicknessPair[] {
+  const out: SpecThicknessPair[] = [];
+  const seen = new Set<string>();
+
+  for (const r of rows || []) {
+    const rr = r && typeof r === "object" ? (r as Record<string, unknown>) : {};
+    if (!hasPricedValue(rr)) continue;
+
+    const rawSpec = specKey === "width" ? rr.width ?? rr.stripWidth : rr.spec;
+    const rawThk = rr.thickness;
+
+    const spec = canonicalOptionValue(rawSpec);
+    const thickness = canonicalOptionValue(rawThk);
+    if (!spec || !thickness) continue;
+
+    const k = `${spec}__${thickness}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push({ spec, thickness });
+  }
+
+  return out;
 }
 
 function isStripCategory(category: string, code: string) {
@@ -120,9 +169,10 @@ export async function GET(req: Request) {
       pushField(fields, "width", "宽度", sortNumbersSafe(widths));
       pushField(fields, "thickness", "厚度", sortNumbersSafe(thicks));
       pushField(fields, "material", "材质", sortStringsSafe(mats));
+      const specThicknessPairs = buildSpecThicknessPairs(rows as unknown[], "width");
 
       return NextResponse.json(
-        { ok: true, code, label: item?.label || code, fields },
+        { ok: true, code, label: item?.label || code, fields, specThicknessPairs },
         { headers: NO_STORE_HEADERS }
       );
     }
@@ -139,9 +189,10 @@ export async function GET(req: Request) {
 
       pushField(fields, "model", "规格", sortStringsSafe(models));
       pushField(fields, "thickness", "厚度", sortNumbersSafe(thicks));
+      const specThicknessPairs = buildSpecThicknessPairs(rows as unknown[], "spec");
 
       return NextResponse.json(
-        { ok: true, code, label: item?.label || code, fields },
+        { ok: true, code, label: item?.label || code, fields, specThicknessPairs },
         { headers: NO_STORE_HEADERS }
       );
     }
@@ -158,8 +209,9 @@ export async function GET(req: Request) {
 
       pushField(fields, "model", "型号", sortStringsSafe(models));
       pushField(fields, "thickness", "厚度", sortNumbersSafe(thicks));
+      const specThicknessPairs = buildSpecThicknessPairs(rows as unknown[], "spec");
       return NextResponse.json(
-        { ok: true, code, label: item?.label || code, fields },
+        { ok: true, code, label: item?.label || code, fields, specThicknessPairs },
         { headers: NO_STORE_HEADERS }
       );
     }

@@ -3,8 +3,31 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import * as XLSX from "xlsx";
+import { PRODUCT_CATALOG_MAP } from "@/lib/productCatalog";
+import { resolveDqzsteelProductCodeWithSpec } from "@/lib/importers/dqzsteelProductMap";
 
 export const runtime = "nodejs";
+
+const PIPE_PRODUCT_TYPES = new Set([
+  "galvanized_square_pipe",
+  "square_pipe",
+  "rect_pipe",
+  "pipe_black",
+  "pipe_gi",
+  "spiral_weld_pipe",
+]);
+
+const STEEL_PROFILE_TYPES = new Set([
+  "angle_steel",
+  "angle_steel_gi",
+  "u_steel",
+  "u_steel_gi",
+  "h_steel",
+  "i_beam",
+  "flat_bar",
+]);
+
+const DRAFT_SUPPORTED_TYPES = new Set([...PIPE_PRODUCT_TYPES, ...STEEL_PROFILE_TYPES]);
 
 type LooseRecord = Record<string, unknown>;
 
@@ -18,6 +41,28 @@ const toNumber = (value: unknown, fallback = 0) => {
 
 const toStringSafe = (value: unknown, fallback = "") =>
   typeof value === "string" ? value : value == null ? fallback : String(value);
+
+const toNullableNumber = (value: unknown): number | null => {
+  const n =
+    typeof value === "number" ? value : Number(String(value ?? "").replace(/[,\s]/g, "").trim());
+  return Number.isFinite(n) ? n : null;
+};
+
+const normalizeSpec = (value: string) =>
+  String(value || "")
+    .replace(/[×xX]/g, "*")
+    .replace(/\s+/g, "")
+    .trim();
+
+const readCell = (row: LooseRecord | null, names: string[], fallback = "") => {
+  if (!row) return fallback;
+  for (const name of names) {
+    const v = row[name];
+    const s = toStringSafe(v).trim();
+    if (s) return s;
+  }
+  return fallback;
+};
 
 /**
  * 辅助：解析管类规格获取边长 (用于 PipeMatrix 的 side 字段排序)
@@ -118,167 +163,150 @@ export async function POST(req: Request) {
     // =========================================================
     // 分发逻辑 B: 管类 (Pipe) -> PipeMatrix + PipeSnapshot
     // =========================================================
-    else if (category === "pipe") {
-      let supplier = await prisma.supplier.findFirst({ where: { name: factory } });
-      if (!supplier) {
-        supplier = await prisma.supplier.create({
-          data: { name: factory, shortName: factory, isActive: true },
+    else if (category === "pipe" || category === "profile") {
+      const selectedProductType = toStringSafe(productType).trim();
+      if (!DRAFT_SUPPORTED_TYPES.has(selectedProductType)) {
+        return NextResponse.json(
+          { ok: false, error: `当前品类不支持待审核草稿导入: ${selectedProductType}` },
+          { status: 400 }
+        );
+      }
+
+      type DraftRow = Omit<Prisma.DqzsteelRawPriceCreateManyInput, "batchId">;
+      const preparedRows: DraftRow[] = [];
+      const errors: Array<{ index: number; reason: string; spec?: string }> = [];
+      let skipped = 0;
+
+      for (let i = 0; i < jsonData.length; i += 1) {
+        const rowTyped = asRecord(jsonData[i]);
+        const specRaw = readCell(rowTyped, ["规格", "Spec", "spec", "型号", "model"]);
+        const thkRaw = readCell(rowTyped, ["厚度", "Thickness", "thickness", "壁厚"]);
+        const priceTaxNum = toNullableNumber(
+          readCell(rowTyped, ["含税价", "Price", "price", "单价", "价格"])
+        );
+        const priceYesterdayNum = toNullableNumber(readCell(rowTyped, ["昨日", "昨日价"]));
+        const pack = readCell(rowTyped, ["包装形式", "包装", "包"]);
+        const remarkBase = readCell(rowTyped, ["备注", "remark", "Remark"]);
+        const warehouseName = readCell(rowTyped, ["仓库", "仓库名", "库房"]) || null;
+        const updatedAt = readCell(rowTyped, ["更新时间", "更新", "time", "update_time"]) || null;
+        const productNameFromRow = readCell(rowTyped, ["产品类型", "品类", "product", "产品"]);
+        const weightPerMeter = readCell(rowTyped, ["支重", "米重", "Weight", "weight"]);
+
+        if (!specRaw) {
+          skipped += 1;
+          errors.push({ index: i, reason: "规格为空" });
+          continue;
+        }
+        if (priceTaxNum == null || priceTaxNum <= 0) {
+          skipped += 1;
+          errors.push({ index: i, reason: "含税价无效", spec: specRaw });
+          continue;
+        }
+
+        let specNormalized = normalizeSpec(specRaw);
+        const thkNum = toNullableNumber(thkRaw);
+        if (thkNum != null && thkNum > 0 && !specNormalized.includes("*")) {
+          specNormalized = `${specNormalized}*${thkNum}`;
+        }
+
+        const resolvedType =
+          resolveDqzsteelProductCodeWithSpec(
+            productNameFromRow || PRODUCT_CATALOG_MAP[selectedProductType]?.label || "",
+            specNormalized
+          ) || selectedProductType;
+
+        if (!DRAFT_SUPPORTED_TYPES.has(resolvedType)) {
+          skipped += 1;
+          errors.push({ index: i, reason: `品类不支持待审核导入: ${resolvedType}`, spec: specRaw });
+          continue;
+        }
+
+        const sourceKey = `EXCEL:manual:${factory}`.slice(0, 120);
+        const remark =
+          category === "profile" && weightPerMeter
+            ? `${remarkBase ? `${remarkBase} ` : ""}支重:${weightPerMeter}`.trim()
+            : remarkBase || null;
+
+        preparedRows.push({
+          factoryId: null,
+          factoryName: factory,
+          sourceKey,
+          productType: resolvedType,
+          dqzProductName: productNameFromRow || PRODUCT_CATALOG_MAP[resolvedType]?.label || "Excel导入",
+          spec: specNormalized,
+          basePrice: priceTaxNum,
+          finalPriceTax: null,
+          finalPriceNet: null,
+          priceYesterday: priceYesterdayNum,
+          pack: pack || null,
+          remark,
+          dqzUpdatedAt: updatedAt,
+          warehouseName,
+          rawJson: (rowTyped || {}) as Prisma.InputJsonValue,
+          createdAt: new Date(),
         });
       }
 
-      // 清洗数据
-      const validRows = jsonData
-        .map((row) => {
-          const rowTyped = asRecord(row);
-          const spec = toStringSafe(
-            rowTyped?.["规格"] ?? rowTyped?.["Spec"] ?? rowTyped?.["spec"] ?? ""
-          );
-          const thickness = toNumber(
-            rowTyped?.["厚度"] ?? rowTyped?.["Thickness"] ?? rowTyped?.["thickness"] ?? 0
-          );
-          const priceTax = toNumber(
-            rowTyped?.["含税价"] ?? rowTyped?.["Price"] ?? rowTyped?.["price"] ?? 0
-          );
-          const priceNet = toNumber(rowTyped?.["不含税价"] ?? 0);
+      if (preparedRows.length === 0) {
+        return NextResponse.json(
+          { ok: false, error: "没有可导入的有效数据", skipped, errors },
+          { status: 400 }
+        );
+      }
 
-          // 读取库存
-          const inventory = toStringSafe(
-            rowTyped?.["库存"] ?? rowTyped?.["Stock"] ?? rowTyped?.["数量"] ?? "有货"
-          );
+      const grouped = new Map<string, DraftRow[]>();
+      for (const row of preparedRows) {
+        if (!grouped.has(row.productType)) grouped.set(row.productType, []);
+        grouped.get(row.productType)!.push(row);
+      }
 
-          if (!spec || !thickness || !priceTax) return null;
-
-          return {
-            productType,
-            factory,
-            spec,
-            specRaw: spec,
-            side: parseSideFromStr(spec),
-            thickness,
-            priceTax,
-            priceNet: priceNet || null,
-            inventory,
-            supplierId: supplier!.id,
-            warehouseName: supplier!.warehouseName,
-          };
-        })
-        .filter(Boolean) as Array<{
+      const batchResults: Array<{
+        batchId: string;
         productType: string;
-        factory: string;
-        spec: string;
-        specRaw: string;
-        side: number;
-        thickness: number;
-        priceTax: number;
-        priceNet: number | null;
-        inventory: string;
-        supplierId: number;
-        warehouseName: string | null;
-      }>;
-
-      // 事务写入
-      await prisma.$transaction(async (tx) => {
-        await tx.pipeMatrix.deleteMany({ where: { productType, factory } });
-
-        if (validRows.length > 0) {
-          await tx.pipeMatrix.createMany({ data: validRows });
-        }
-
-        // 写入快照
-        await tx.pipeSnapshot.create({
-          data: {
-            productType,
-            factory,
-            warehouseName: supplier!.warehouseName,
-            snapshotJson: {
-              rows: validRows.map((r) => ({
-                spec: r.spec,
-                thickness: r.thickness,
-                priceTax: r.priceTax,
-                inventory: r.inventory,
-              })),
-              source: "excel_upload",
-              uploadTime: new Date(),
-            },
-          },
-        });
-      });
-      count = validRows.length;
-    }
-
-    // =========================================================
-    // 分发逻辑 C: 型钢类 (Profile) -> SteelProfilePrice + SteelSnapshot
-    // =========================================================
-    else if (category === "profile") {
-      let supplier = await prisma.supplier.findFirst({ where: { name: factory } });
-      if (!supplier) {
-        supplier = await prisma.supplier.create({
-          data: { name: factory, shortName: factory, isActive: true },
-        });
-      }
-
-      const validRows = jsonData
-        .map((row) => {
-          const rowTyped = asRecord(row);
-          const spec = toStringSafe(
-            rowTyped?.["规格"] ?? rowTyped?.["Spec"] ?? rowTyped?.["型号"] ?? ""
-          );
-          const weight = toNumber(rowTyped?.["支重"] ?? rowTyped?.["Weight"] ?? rowTyped?.["米重"] ?? 0);
-          const priceTax = toNumber(rowTyped?.["含税价"] ?? rowTyped?.["Price"] ?? 0);
-
-          // 读取库存
-          const inventory = toStringSafe(
-            rowTyped?.["库存"] ?? rowTyped?.["Stock"] ?? rowTyped?.["数量"] ?? "有货"
-          );
-
-          if (!spec || !priceTax) return null;
-
-          return {
-            profileType: productType,
-            factory,
-            spec,
-            weightPerMeter: weight,
-            priceTax,
-            inventory,
-            warehouseName: supplier!.warehouseName,
-          };
-        })
-        .filter(Boolean) as Array<{
-        profileType: string;
-        factory: string;
-        spec: string;
-        weightPerMeter: number;
-        priceTax: number;
-        inventory: string;
-        warehouseName: string | null;
-      }>;
+        created: number;
+        skipped: number;
+      }> = [];
 
       await prisma.$transaction(async (tx) => {
-        await tx.steelProfilePrice.deleteMany({ where: { profileType: productType, factory } });
-
-        if (validRows.length > 0) {
-          await tx.steelProfilePrice.createMany({ data: validRows });
-        }
-
-        await tx.steelSnapshot.create({
-          data: {
-            profileType: productType,
-            factory,
-            warehouseName: supplier!.warehouseName,
-            snapshotJson: {
-              rows: validRows.map((r) => ({
-                spec: r.spec,
-                weightPerMeter: r.weightPerMeter,
-                priceTax: r.priceTax,
-                inventory: r.inventory,
-              })),
-              source: "excel_upload",
-              uploadTime: new Date(),
+        for (const [pt, rows] of grouped.entries()) {
+          const batchId = crypto.randomUUID();
+          await tx.dqzsteelRawPrice.createMany({
+            data: rows.map((r) => ({ ...r, batchId })),
+          });
+          await tx.importBatchLog.create({
+            data: {
+              batchId,
+              source: "excel_raw",
+              payloadCount: rows.length,
+              createdCount: rows.length,
+              updatedCount: 0,
+              skippedCount: 0,
+              errorCount: 0,
+              createdAt: new Date(),
             },
-          },
-        });
+          });
+          batchResults.push({
+            batchId,
+            productType: pt,
+            created: rows.length,
+            skipped: 0,
+          });
+        }
       });
-      count = validRows.length;
+
+      count = preparedRows.length;
+      return NextResponse.json({
+        ok: true,
+        mode: "draft",
+        count,
+        skipped,
+        errors,
+        batches: batchResults,
+        msg:
+          batchResults.length > 1
+            ? `已按品类拆分为 ${batchResults.length} 个待审核草稿，请到对应矩阵页面审核并入库`
+            : "已保存为待审核草稿，请到对应矩阵页面审核并入库",
+      });
     }
 
     return NextResponse.json({ ok: true, count });

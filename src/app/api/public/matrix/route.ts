@@ -46,6 +46,17 @@ function normSpecSep(s: unknown) {
 function sameNum(a: number, b: number, eps = 1e-6) {
   return Math.abs(a - b) <= eps;
 }
+function matchSpec(strategy: string, rowSpecRaw: unknown, querySpecRaw: string) {
+  const rowSpec = normSpecSep(rowSpecRaw);
+  const qSpec = normSpecSep(querySpecRaw);
+  if (!qSpec) return true;
+  if (!rowSpec) return false;
+
+  if (strategy === "WT") return rowSpec.startsWith(qSpec);
+
+  // 管类/型钢：避免 contains 误命中（如 2.5 命中 1寸*2.5）
+  return rowSpec === qSpec || rowSpec.startsWith(`${qSpec}*`);
+}
 function isLikelyThickness(n: number) {
   return Number.isFinite(n) && n > 0 && n <= 30;
 }
@@ -151,6 +162,11 @@ function parseQ(qRaw: string, strategy: string) {
     }
 
     if (a.includes("*") && bn !== null && isLikelyThickness(bn)) {
+      return { spec: normSpecSep(a), thickness: String(bn), material: "" };
+    }
+
+    // 管材等：支持 “4分 1.8” 这种两段输入（第二段为厚度）
+    if (normStr(a) && bn !== null && isLikelyThickness(bn)) {
       return { spec: normSpecSep(a), thickness: String(bn), material: "" };
     }
 
@@ -358,7 +374,7 @@ export async function GET(req: NextRequest) {
     }
 
     const flatWhere: Record<string, unknown> = { productType: code };
-    if (qSpec) flatWhere.spec = { contains: qSpec };
+    if (qSpec) flatWhere.spec = { startsWith: qSpec };
     if (qThk) {
       flatWhere.OR = [{ thickness: qThk }, { thickness: String(Number(qThk)) }];
     }
@@ -416,7 +432,7 @@ export async function GET(req: NextRequest) {
           filtered = filtered.filter((x) => {
             const s1 = normSpecSep(x.spec || "");
             const s2 = normSpecSep(x.specRaw || "");
-            return s1.includes(qSpec) || s2.includes(qSpec);
+            return matchSpec(strategy, s1, qSpec) || matchSpec(strategy, s2, qSpec);
           });
         }
 

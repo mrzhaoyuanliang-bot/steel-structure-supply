@@ -4,6 +4,7 @@ import { readUnifiedSnapshotRows } from "@/lib/pricing/snapshotReader";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
+import { getParseStrategy } from "@/lib/productCatalog";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,6 +40,25 @@ function extractWidth(spec: string) {
   const s = normSpecSep(spec);
   const m = s.match(/^(\d+(?:\.\d+)?)(?:\*|$)/);
   return m ? Number(m[1]) : NaN;
+}
+function sameNum(a: number, b: number, eps = 1e-6) {
+  return Math.abs(a - b) <= eps;
+}
+function matchSpec(strategy: string, rowSpecRaw: unknown, querySpecRaw: string) {
+  const rowSpec = normSpecSep(rowSpecRaw);
+  const qSpec = normSpecSep(querySpecRaw);
+  if (!qSpec) return true;
+  if (!rowSpec) return false;
+
+  if (strategy === "WT") {
+    const rw = extractWidth(rowSpec);
+    const qw = extractWidth(qSpec);
+    if (Number.isFinite(rw) && Number.isFinite(qw)) return sameNum(rw, qw);
+    return rowSpec === qSpec;
+  }
+
+  // 管类/型钢：避免 contains 误命中（如 2.5 命中 1寸*2.5）
+  return rowSpec === qSpec || rowSpec.startsWith(`${qSpec}*`);
 }
 function shape(row: LooseRecord, canSeeNet: boolean) {
   const latitude = toNum(row.latitude);
@@ -90,21 +110,24 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "缺少 productType/code" }, { status: 400 });
     }
 
+    const strategy = getParseStrategy(productType);
     const specNorm = spec ? normSpecSep(spec) : "";
     const thickNum = thicknessRaw ? toNum(thicknessRaw) : null;
     const mm = material ? String(material).trim().toUpperCase() : "";
     const widthNum = specNorm ? extractWidth(specNorm) : NaN;
 
     const specKey =
-      Number.isFinite(widthNum) && widthNum > 0
-        ? String(widthNum)
+      strategy === "WT"
+        ? Number.isFinite(widthNum) && widthNum > 0
+          ? String(widthNum)
+          : ""
         : specNorm
           ? specNorm
           : "";
     const thkKey = thickNum != null ? String(thickNum) : "";
 
     const andFilters: LooseRecord[] = [{ productType }];
-    if (specKey) andFilters.push({ spec: specKey });
+    if (specKey) andFilters.push({ spec: { startsWith: specKey } });
     if (thkKey)
       andFilters.push({
         OR: [{ thickness: thkKey }, { thickness: String(Number(thkKey)) }],
@@ -172,6 +195,28 @@ export async function GET(req: NextRequest) {
           sourceTable: rr.sourceTable || null,
         } as LooseRecord;
       });
+
+      if (specNorm || thickNum != null || mm) {
+        rows = rows.filter((x) => {
+          const specOk = !specNorm || matchSpec(strategy, x.spec, specNorm);
+
+          const thkOk =
+            thickNum == null ||
+            (() => {
+              const xt = toNum(x.thickness);
+              return xt != null && sameNum(xt, thickNum);
+            })();
+
+          const matOk =
+            !mm ||
+            (() => {
+              const xm = String(x.material || "").trim().toUpperCase();
+              return !xm || xm === mm;
+            })();
+
+          return specOk && thkOk && matOk;
+        });
+      }
     }
 
     const list = rows;

@@ -1,12 +1,13 @@
 // src/components/product-detail/ProductRightPanel.tsx
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import { TrendingDown, TrendingUp, CheckCircle2, Share2 } from "lucide-react";
 import WarehouseMapButton from "@/components/common/WarehouseMapButton";
 import Link from "next/link";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 
-import { getWeightDisplayForCard } from "@/lib/weightCalc";
+import { getWeightDisplayForCard, isPipeType, isProfileType } from "@/lib/weightCalc";
 
 function formatCNY(n: number) {
   return new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 }).format(n);
@@ -135,16 +136,94 @@ export default function ProductRightPanel(props: {
 
   const stdTooltip = stdTitle || stdTextRaw || stdCodeRaw || "点击查看执行标准说明";
 
-  let weight = { ok: false, reason: "无法计算" } as ReturnType<typeof getWeightDisplayForCard>;
-  try {
-    weight = getWeightDisplayForCard({
-      productCode: productType,
-      spec: modelText,
-      defaultPipeLengthM: 6,
-    });
-  } catch (err) {
-    console.warn("Weight calc failed (stripWidth missing):", err);
-  }
+  const [tableWeight, setTableWeight] = useState<{
+    loading: boolean;
+    weightPerMeter: number | null;
+    weightPerPiece: number | null;
+  }>({ loading: false, weightPerMeter: null, weightPerPiece: null });
+
+  useEffect(() => {
+    const pt = String(productType || "").trim();
+    const spec = String(modelText || "").trim();
+    if (!pt || !spec) {
+      setTableWeight({ loading: false, weightPerMeter: null, weightPerPiece: null });
+      return;
+    }
+
+    let alive = true;
+    setTableWeight((s) => ({ ...s, loading: true }));
+
+    fetch(`/api/public/weight-by-spec?productType=${encodeURIComponent(pt)}&spec=${encodeURIComponent(spec)}`, {
+      cache: "no-store",
+      credentials: "include",
+    })
+      .then((r) => r.json().catch(() => null))
+      .then((json) => {
+        if (!alive) return;
+        const data = json?.ok ? json?.data : null;
+        const wpm = Number(data?.weightPerMeter);
+        const wpp = Number(data?.weightPerPiece);
+        setTableWeight({
+          loading: false,
+          weightPerMeter: Number.isFinite(wpm) && wpm > 0 ? wpm : null,
+          weightPerPiece: Number.isFinite(wpp) && wpp > 0 ? wpp : null,
+        });
+      })
+      .catch(() => {
+        if (!alive) return;
+        setTableWeight({ loading: false, weightPerMeter: null, weightPerPiece: null });
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [modelText, productType]);
+
+  const weight = useMemo(() => {
+    const pipe = isPipeType(productType);
+    const profile = isProfileType(productType);
+
+    if (tableWeight.weightPerMeter != null || tableWeight.weightPerPiece != null) {
+      if (pipe) {
+        const lengthM = 6;
+        const kgpc =
+          tableWeight.weightPerPiece != null
+            ? tableWeight.weightPerPiece
+            : (tableWeight.weightPerMeter || 0) * lengthM;
+        return {
+          ok: true as const,
+          mode: "kg_per_pc" as const,
+          value: kgpc,
+          label: `${kgpc.toFixed(2)} kg/支`,
+          lengthM,
+        };
+      }
+
+      const kgm =
+        tableWeight.weightPerMeter != null
+          ? tableWeight.weightPerMeter
+          : (tableWeight.weightPerPiece || 0) / 6;
+      return {
+        ok: true as const,
+        mode: "kg_per_m" as const,
+        value: kgm,
+        label: `${kgm.toFixed(3)} kg/m`,
+      };
+    }
+
+    // 型钢只读表：无表值不做函数兜底
+    if (profile) return { ok: false as const, reason: "暂无理论重量" };
+
+    try {
+      return getWeightDisplayForCard({
+        productCode: productType,
+        spec: modelText,
+        defaultPipeLengthM: 6,
+      });
+    } catch {
+      return { ok: false as const, reason: "无法计算" };
+    }
+  }, [modelText, productType, tableWeight.weightPerMeter, tableWeight.weightPerPiece]);
 
   const weightHref = "/weights/universal";
 

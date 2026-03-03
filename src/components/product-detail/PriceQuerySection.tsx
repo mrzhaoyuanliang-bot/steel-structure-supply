@@ -236,6 +236,8 @@ export default function PriceQuerySection(props: {
 
   useEffect(() => {
     if (!isMobile) return;
+    // 进入详情页时保持“清空态”，不要自动回填首个选项
+    if (!qSpec) return;
     if (allowEmptyRef.current && !qSpec) return;
     if (allowEmptyRef.current && qSpec) allowEmptyRef.current = false;
     if (specOptions.length && !specOptions.includes(qSpec)) setQSpec(specOptions[0]);
@@ -243,6 +245,8 @@ export default function PriceQuerySection(props: {
 
   useEffect(() => {
     if (!isMobile) return;
+    // 进入详情页时保持“清空态”，不要自动回填首个选项
+    if (!qThk) return;
     if (allowEmptyRef.current && !qThk) return;
     if (allowEmptyRef.current && qThk) allowEmptyRef.current = false;
     if (thkOptions.length && !thkOptions.includes(qThk)) setQThk(thkOptions[0]);
@@ -250,6 +254,8 @@ export default function PriceQuerySection(props: {
 
   useEffect(() => {
     if (!isMobile) return;
+    // 进入详情页时保持“清空态”，不要自动回填首个选项
+    if (!qMat) return;
     if (allowEmptyRef.current && !qMat) return;
     if (allowEmptyRef.current && qMat) allowEmptyRef.current = false;
     if (matOptions.length && !matOptions.includes(qMat)) setQMat(matOptions[0]);

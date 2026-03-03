@@ -17,6 +17,7 @@ const PRODUCT_CATALOG = [
 const PIPE_PRODUCTS = PRODUCT_CATALOG.filter((p) => p.category === "管材");
 
 function parseSide(spec: string): number | null {
+  const head = String(spec || "").split(/[×xX*]/)[0].trim();
   const roundMap: Record<string, number> = {
     "4分": 21.3,
     "6分": 26.9,
@@ -33,15 +34,15 @@ function parseSide(spec: string): number | null {
     "6寸": 165,
     "8寸": 219,
   };
-  if (roundMap[spec]) return roundMap[spec];
-  const first = spec.split(/[×xX*]/)[0].trim();
-  const n = parseFloat(first);
+  if (roundMap[head]) return roundMap[head];
+  const n = parseFloat(head);
   return Number.isNaN(n) ? null : n;
 }
 
 const calculateTheoreticalWeight = (productType: string, spec: string, thickness: number) => {
   const t = thickness;
   if (!t || t <= 0) return "";
+  const head = String(spec || "").split(/[×xX*]/)[0].trim();
   const roundPipeMap: Record<string, number> = {
     "4分": 21.3,
     "6分": 26.9,
@@ -60,8 +61,8 @@ const calculateTheoreticalWeight = (productType: string, spec: string, thickness
   };
   let parts: number[] = [];
   const isRoundType = !productType.includes("square") && !productType.includes("rect");
-  if (isRoundType && roundPipeMap[spec]) {
-    parts = [roundPipeMap[spec]];
+  if (isRoundType && roundPipeMap[head]) {
+    parts = [roundPipeMap[head]];
   } else {
     parts = spec
       .toLowerCase()
@@ -117,11 +118,45 @@ export default function PipeMatrixCard() {
   const [message, setMessage] = useState<string | null>(null);
   const [showMap, setShowMap] = useState(false);
   const [showWeightModal, setShowWeightModal] = useState(false);
+  const [savingWeightOnly, setSavingWeightOnly] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [draftBatchId, setDraftBatchId] = useState<string | null>(null);
 
   const listRef = useRef<{ refreshList?: () => void } | null>(null);
   const keyOf = (spec: string, thickness: string) => `${spec}__${thickness}`;
+  const weightKeyOf = (side: number, thickness: string) => `${side}__${Number(thickness)}`;
+
+  const buildWeightRows = () => {
+    const rows: Array<{ side: number; thickness: number; weightPerMeter: number }> = [];
+    for (const spec of specList) {
+      const sideVal = parseSide(spec);
+      if (!sideVal) continue;
+      for (const th of thicknessList) {
+        const key = weightKeyOf(sideVal, th);
+        let wVal = weightMatrix[key];
+        if (!wVal) {
+          wVal = calculateTheoreticalWeight(productType, spec, Number(th));
+        }
+        if (wVal && Number(wVal) > 0) {
+          rows.push({ side: sideVal, thickness: Number(th), weightPerMeter: Number(wVal) });
+        }
+      }
+    }
+    return rows;
+  };
+
+  const persistWeightMatrix = async () => {
+    const weightRows = buildWeightRows();
+    const res = await fetch("/api/admin/pipe-weight-matrix", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        productType,
+        rows: weightRows,
+      }),
+    });
+    return res.json();
+  };
 
   useEffect(() => {
     async function fetchWeightMatrix(pt: string) {
@@ -131,7 +166,10 @@ export default function PipeMatrixCard() {
         if (!data.ok) return;
         const wm: Record<string, string> = {};
         (data.items || []).forEach((r: Record<string, unknown>) => {
-          const key = keyOf(String(r.side), String(r.thickness));
+          const side = Number(r.side);
+          const th = String(r.thickness ?? "");
+          if (!Number.isFinite(side) || !th) return;
+          const key = weightKeyOf(side, th);
           wm[key] = String(r.weightPerMeter);
         });
         setWeightMatrix((prev) => ({ ...prev, ...wm }));
@@ -206,25 +244,8 @@ export default function PipeMatrixCard() {
       }
     }
 
-    const weightRows = [];
-    for (const spec of specList) {
-      const sideVal = parseSide(spec);
-      if (!sideVal) continue;
-      for (const th of thicknessList) {
-        const key = keyOf(spec, th);
-        let wVal = weightMatrix[key];
-        if (!wVal) {
-          wVal = calculateTheoreticalWeight(productType, spec, Number(th));
-          if (wVal) setWeightMatrix((prev) => ({ ...prev, [key]: wVal }));
-        }
-        if (wVal && Number(wVal) > 0) {
-          weightRows.push({ side: sideVal, thickness: Number(th), weightPerMeter: Number(wVal) });
-        }
-      }
-    }
-
     try {
-      const [priceRes] = await Promise.all([
+      const [priceRes, weightRes] = await Promise.all([
         fetch("/api/admin/pipe-matrix", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -242,10 +263,17 @@ export default function PipeMatrixCard() {
             rows: priceRows,
           }),
         }),
+        fetch("/api/admin/pipe-weight-matrix", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ productType, rows: buildWeightRows() }),
+        }),
       ]);
 
       const pData = await priceRes.json();
+      const wData = await weightRes.json();
       if (!pData.ok) throw new Error("价格保存失败: " + pData.error);
+      if (!wData.ok) throw new Error("支重保存失败: " + wData.error);
 
       alert("✅ 保存成功！");
       if (listRef.current) listRef.current.refreshList();
@@ -367,14 +395,16 @@ export default function PipeMatrixCard() {
                       {spec}
                     </td>
                     {thicknessList.map((th) => {
-                      const key = keyOf(spec, th);
+                      const sideVal = parseSide(spec);
+                      const key = sideVal ? weightKeyOf(sideVal, th) : "";
                       return (
                         <td key={th} className="border-r border-b p-0">
                           <input
                             className="w-full h-10 px-1 text-center bg-transparent focus:bg-white outline-none"
                             placeholder={calculateTheoreticalWeight(productType, spec, Number(th))}
-                            value={weightMatrix[key] || ""}
+                            value={(key && weightMatrix[key]) || ""}
                             onChange={(e) =>
+                              key &&
                               setWeightMatrix((prev) => ({ ...prev, [key]: e.target.value }))
                             }
                           />
@@ -394,10 +424,26 @@ export default function PipeMatrixCard() {
               取消
             </button>
             <button
-              onClick={() => setShowWeightModal(false)}
+              onClick={async () => {
+                try {
+                  setSavingWeightOnly(true);
+                  const resp = await persistWeightMatrix();
+                  if (!resp?.ok) {
+                    setMessage(`❌ 支重保存失败：${resp?.error || "未知错误"}`);
+                    return;
+                  }
+                  setMessage("✅ 支重已保存");
+                  setShowWeightModal(false);
+                } catch (e) {
+                  setMessage(`❌ 支重保存失败：${e instanceof Error ? e.message : String(e)}`);
+                } finally {
+                  setSavingWeightOnly(false);
+                }
+              }}
+              disabled={savingWeightOnly}
               className="px-6 py-2 bg-gray-800 text-white rounded hover:bg-gray-700"
             >
-              完成调整
+              {savingWeightOnly ? "保存中..." : "完成调整"}
             </button>
           </div>
         </div>

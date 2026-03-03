@@ -1077,10 +1077,14 @@ export default function ProductClientView({
   const [qMat, setQMat] = useState<string>("");
   const [clearNonce, setClearNonce] = useState(0);
   const qMatRef = useRef("");
+  const qThkRef = useRef("");
 
   useEffect(() => {
     qMatRef.current = strOrEmpty(qMat);
   }, [qMat]);
+  useEffect(() => {
+    qThkRef.current = strOrEmpty(qThk);
+  }, [qThk]);
 
   const clearQuery = useCallback(() => {
     listReqSeqRef.current += 1;
@@ -1175,6 +1179,10 @@ export default function ProductClientView({
       const thkFromKey = deriveThicknessFromKey(rr.key);
 
       let finalThk = rawThk || thkFromSpec || thkFromKey || null;
+      if (!finalThk) {
+        const fromInput = strOrEmpty(qThkRef.current);
+        if (fromInput) finalThk = fromInput;
+      }
 
       // --- 规格兜底 ---
       let finalSpec = rawSpec || modelText || "—";

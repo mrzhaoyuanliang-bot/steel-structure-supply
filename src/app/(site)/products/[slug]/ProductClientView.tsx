@@ -828,6 +828,40 @@ function compareRowsForDisplay(a: UnifiedPriceRow, b: UnifiedPriceRow) {
   return wa.localeCompare(wb, "zh-CN", { numeric: true, sensitivity: "base" });
 }
 
+function rowMatchesBoardQuery(
+  row: UnifiedPriceRow,
+  parseStrategy: ParseStrategy,
+  qSpecRaw: string,
+  qThkRaw: string
+) {
+  const qSpec = strOrEmpty(qSpecRaw);
+  const qThk = strOrEmpty(qThkRaw);
+  const rowSpecRaw = strOrEmpty(row.spec);
+  const rowThkRaw = row.thickness != null ? strOrEmpty(row.thickness) : deriveThicknessFromSpec(rowSpecRaw);
+
+  if (!qSpec && !qThk) return true;
+
+  if (qSpec) {
+    const qNorm = normalizeSpecForPairMatch(parseStrategy, qSpec);
+    const rowNorm = normalizeSpecForPairMatch(parseStrategy, rowSpecRaw);
+    if (!qNorm) return false;
+
+    if (parseStrategy === "MAX_MIN" || parseStrategy === "AB_C") {
+      if (!(rowNorm === qNorm || rowNorm.startsWith(`${qNorm}*`))) return false;
+    } else {
+      if (rowNorm !== qNorm) return false;
+    }
+  }
+
+  if (qThk) {
+    const qT = normalizeThicknessForPairMatch(qThk);
+    const rowT = normalizeThicknessForPairMatch(rowThkRaw || "");
+    if (!qT || !rowT || qT !== rowT) return false;
+  }
+
+  return true;
+}
+
 function getErrorMessage(error: unknown): string | null {
   if (!error) return null;
   if (error instanceof Error) return error.message || null;
@@ -1320,6 +1354,13 @@ export default function ProductClientView({
       const res = await tryFetch(qSpec, qThk);
 
       if (res.ok && res.data) {
+        if (
+          mode !== "search" &&
+          !rowMatchesBoardQuery(res.data, parseStrategy, strOrEmpty(qSpec), strOrEmpty(qThk))
+        ) {
+          setPriceState((s) => ({ ...s, loading: false }));
+          return false;
+        }
         applyRowToCard(res.data, {
           mode: mode === "search" ? "manual" : "auto",
           // 搜索后保持用户输入的查询条件，不用命中行反向覆盖输入框

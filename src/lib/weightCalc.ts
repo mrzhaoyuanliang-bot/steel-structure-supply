@@ -94,6 +94,13 @@ export function isCoilOrStripType(productCode?: string | null) {
   );
 }
 
+export function isProfileType(productCode?: string | null) {
+  const pt = String(productCode || "").trim();
+  if (!pt) return false;
+  const item = getCatalogItem(pt);
+  return item?.category === "型钢";
+}
+
 /** ✅ C/Z：从产品词典拿“展开宽 stripWidth”，不允许任何兜底推导 */
 function getCZStripWidthFromCatalog(productCode: string, model: string): number | null {
   const it = getCatalogItem(productCode);

@@ -11,7 +11,7 @@ import useCallBehavior from "@/hooks/useCallBehavior";
 import useViewTimeTracker from "@/hooks/useViewTimeTracker";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 
-import { getParseStrategy } from "@/lib/productCatalog";
+import { getParseStrategy, resolveProductCode } from "@/lib/productCatalog";
 
 import Modal from "@/components/product-detail/Modal";
 import DefaultDescription from "@/components/product-detail/DefaultDescription";
@@ -175,13 +175,13 @@ function resolveProductType(product: {
   code?: string | null;
   type?: string | null;
 }) {
-  return (
+  const raw =
     product?.productType ||
     product?.product_type ||
     product?.productTypeCode ||
     product?.code ||
-    "strip_hot"
-  );
+    "strip_hot";
+  return resolveProductCode(raw) || raw;
 }
 function normSpecSep(s: string | number | null | undefined) {
   return String(s ?? "")
@@ -586,6 +586,12 @@ function buildQueryFromInputs(opts: {
     return [s, thk, mat].filter(Boolean).join(" ").trim();
   }
 
+  if (opts.parseStrategy === "MAX_MIN") {
+    const s = normSpecSep(spec);
+    const combined = s && thk ? `${s}*${thk}` : s ? s : thk ? thk : "";
+    return [combined, mat].filter(Boolean).join(" ").trim();
+  }
+
   return [spec, thk, mat].filter(Boolean).join(" ").trim();
 }
 
@@ -700,6 +706,23 @@ function buildBoardQueryFromInputs(opts: {
     return { spec: combined, thickness: "" };
   }
 
+  if (opts.parseStrategy === "MAX_MIN") {
+    const segs = spec.split("*").filter(Boolean);
+    let baseSpec = spec;
+    let thickness = thk;
+    if (segs.length >= 2) {
+      const last = segs[segs.length - 1] || "";
+      const n = Number(last);
+      if (!thickness && Number.isFinite(n)) {
+        thickness = String(n);
+      }
+      if (thickness) {
+        baseSpec = segs.slice(0, -1).join("*") || segs[0] || spec;
+      }
+    }
+    return { spec: baseSpec || spec, thickness };
+  }
+
   const combined = buildTargetSpecFromInputs({
     parseStrategy: opts.parseStrategy,
     spec,
@@ -708,9 +731,135 @@ function buildBoardQueryFromInputs(opts: {
   return { spec: combined, thickness: thk };
 }
 
+function canonNumberish(v: string) {
+  const s = String(v || "").trim();
+  if (!s) return "";
+  const n = Number(s);
+  if (Number.isFinite(n)) return String(n);
+  return s;
+}
+
+function normalizeThicknessForPairMatch(v: string) {
+  const s = strOrEmpty(v);
+  const m = s.match(/[0-9]+(?:\.[0-9]+)?/);
+  return canonNumberish(m?.[0] || s);
+}
+
+function normalizeSpecForPairMatch(parseStrategy: ParseStrategy, rawSpec: string) {
+  const s = normSpecSep(strOrEmpty(rawSpec));
+  if (!s) return "";
+
+  if (parseStrategy === "WT") {
+    const nums = (s.match(/[0-9]+(?:\.[0-9]+)?/g) || []).map((x) => Number(x));
+    if (nums.length >= 2) {
+      const width = Math.max(nums[0], nums[1]);
+      return canonNumberish(String(width));
+    }
+    return canonNumberish(nums.length ? String(nums[0]) : s);
+  }
+
+  if (parseStrategy === "ABC_T") {
+    const segs = s.split("*").filter(Boolean);
+    const core = segs.length >= 4 ? segs.slice(0, -1) : segs;
+    return core.map((x) => canonNumberish(x)).join("*");
+  }
+
+  return s
+    .split("*")
+    .filter(Boolean)
+    .map((x) => canonNumberish(x))
+    .join("*");
+}
+
 function finiteNum(v: unknown): number | null {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
+}
+
+function specSortScore(specRaw: string) {
+  const s = strOrEmpty(specRaw);
+  if (!s) return Number.POSITIVE_INFINITY;
+
+  // 管材：X分 -> X/8寸；X寸 -> X
+  const fen = s.match(/^([0-9]+(?:\.[0-9]+)?)\s*分$/);
+  if (fen) {
+    const n = Number(fen[1]);
+    if (Number.isFinite(n)) return n / 8;
+  }
+  const cun = s.match(/^([0-9]+(?:\.[0-9]+)?)\s*寸$/);
+  if (cun) {
+    const n = Number(cun[1]);
+    if (Number.isFinite(n)) return n;
+  }
+
+  // 通用：抓取第一个数字做主排序键
+  const m = s.match(/[0-9]+(?:\.[0-9]+)?/);
+  if (m) {
+    const n = Number(m[0]);
+    if (Number.isFinite(n)) return n;
+  }
+  return Number.POSITIVE_INFINITY;
+}
+
+function compareRowsForDisplay(a: UnifiedPriceRow, b: UnifiedPriceRow) {
+  const sa = strOrEmpty(a.spec);
+  const sb = strOrEmpty(b.spec);
+  const sNumA = specSortScore(sa);
+  const sNumB = specSortScore(sb);
+  if (sNumA !== sNumB) return sNumA - sNumB;
+  if (sa !== sb) return sa.localeCompare(sb, "zh-CN", { numeric: true, sensitivity: "base" });
+
+  const ta = finiteNum(a.thickness);
+  const tb = finiteNum(b.thickness);
+  if (ta != null && tb != null && ta !== tb) return ta - tb;
+  if (ta != null && tb == null) return -1;
+  if (ta == null && tb != null) return 1;
+
+  const ma = strOrEmpty(a.material);
+  const mb = strOrEmpty(b.material);
+  if (ma !== mb) return ma.localeCompare(mb, "zh-CN", { numeric: true, sensitivity: "base" });
+
+  const pa = typeof a.priceTax === "number" ? a.priceTax : Number.POSITIVE_INFINITY;
+  const pb = typeof b.priceTax === "number" ? b.priceTax : Number.POSITIVE_INFINITY;
+  if (pa !== pb) return pa - pb;
+
+  const wa = strOrEmpty(a.warehouseName);
+  const wb = strOrEmpty(b.warehouseName);
+  return wa.localeCompare(wb, "zh-CN", { numeric: true, sensitivity: "base" });
+}
+
+function rowMatchesBoardQuery(
+  row: UnifiedPriceRow,
+  parseStrategy: ParseStrategy,
+  qSpecRaw: string,
+  qThkRaw: string
+) {
+  const qSpec = strOrEmpty(qSpecRaw);
+  const qThk = strOrEmpty(qThkRaw);
+  const rowSpecRaw = strOrEmpty(row.spec);
+  const rowThkRaw = row.thickness != null ? strOrEmpty(row.thickness) : deriveThicknessFromSpec(rowSpecRaw);
+
+  if (!qSpec && !qThk) return true;
+
+  if (qSpec) {
+    const qNorm = normalizeSpecForPairMatch(parseStrategy, qSpec);
+    const rowNorm = normalizeSpecForPairMatch(parseStrategy, rowSpecRaw);
+    if (!qNorm) return false;
+
+    if (parseStrategy === "MAX_MIN" || parseStrategy === "AB_C") {
+      if (!(rowNorm === qNorm || rowNorm.startsWith(`${qNorm}*`))) return false;
+    } else {
+      if (rowNorm !== qNorm) return false;
+    }
+  }
+
+  if (qThk) {
+    const qT = normalizeThicknessForPairMatch(qThk);
+    const rowT = normalizeThicknessForPairMatch(rowThkRaw || "");
+    if (!qT || !rowT || qT !== rowT) return false;
+  }
+
+  return true;
 }
 
 function getErrorMessage(error: unknown): string | null {
@@ -936,6 +1085,7 @@ export default function ProductClientView({
   const [listErr, setListErr] = useState<string | null>(null);
   const [rows, setRows] = useState<UnifiedPriceRow[]>([]);
   const [total, setTotal] = useState<number>(0);
+  const listReqSeqRef = useRef(0);
 
   const [page, setPage] = useState<number>(1);
   const pageSize = 12;
@@ -960,19 +1110,30 @@ export default function ProductClientView({
   const [qThk, setQThk] = useState<string>("");
   const [qMat, setQMat] = useState<string>("");
   const [clearNonce, setClearNonce] = useState(0);
+  const qMatRef = useRef("");
+  const qThkRef = useRef("");
+
+  useEffect(() => {
+    qMatRef.current = strOrEmpty(qMat);
+  }, [qMat]);
+  useEffect(() => {
+    qThkRef.current = strOrEmpty(qThk);
+  }, [qThk]);
 
   const clearQuery = useCallback(() => {
+    listReqSeqRef.current += 1;
     setQSpec("");
     setQThk("");
     setQMat("");
+    setListLoading(false);
     setListErr(null);
     setRows([]);
     setTotal(0);
     setPage(1);
   }, []);
 
-  const fetchQuoteFields = useCallback(async () => {
-    if (!currentProductType) return;
+  const fetchQuoteFields = useCallback(async (): Promise<QuoteField[]> => {
+    if (!currentProductType) return [];
 
     setQuoteLoading(true);
     const res = await apiQuoteOptions(currentProductType);
@@ -982,23 +1143,32 @@ export default function ProductClientView({
       setQuoteFields([]);
       setQuotePairs([]);
       setHasQuoteFields(false);
-      return;
+      return [];
     }
 
     const fields = res.fields || [];
     setQuoteFields(fields);
     setQuotePairs(res.pairs || []);
     setHasQuoteFields(fields.length > 0);
+    return fields;
   }, [currentProductType]);
 
+  const hasMaterialOptions = useMemo(() => {
+    const matField = getField("material");
+    return !!(matField?.options && matField.options.length > 0);
+  }, [getField]);
+
   const buildFinalQ = useCallback(() => {
+    const normalizedSpec = strOrEmpty(qSpec);
+    const normalizedThk = strOrEmpty(qThk);
+    const normalizedMat = hasMaterialOptions ? normalizeMat(qMat) : "";
     return buildQueryFromInputs({
       parseStrategy,
-      spec: qSpec,
-      thickness: qThk,
-      material: qMat,
+      spec: normalizedSpec,
+      thickness: normalizedThk,
+      material: normalizedMat,
     });
-  }, [parseStrategy, qSpec, qThk, qMat]);
+  }, [hasMaterialOptions, parseStrategy, qMat, qSpec, qThk]);
 
   const applyRowToCard = useCallback(
     (
@@ -1043,6 +1213,10 @@ export default function ProductClientView({
       const thkFromKey = deriveThicknessFromKey(rr.key);
 
       let finalThk = rawThk || thkFromSpec || thkFromKey || null;
+      if (!finalThk) {
+        const fromInput = strOrEmpty(qThkRef.current);
+        if (fromInput) finalThk = fromInput;
+      }
 
       // --- 规格兜底 ---
       let finalSpec = rawSpec || modelText || "—";
@@ -1089,11 +1263,38 @@ export default function ProductClientView({
             if (finalThk) finalSpec = `${strOrEmpty(finalSpec)}*${String(finalThk)}`;
           }
         } else if (parseStrategy === "ABC_T") {
-          setQSpec(normSpecSep(finalSpec));
-          setQThk(finalThk ? String(finalThk) : "");
+          const base = normSpecSep(finalSpec);
+          const t = finalThk ? String(finalThk) : "";
+          setQSpec(base);
+          setQThk(t);
+          if (base) {
+            const segs = base.split("*").filter(Boolean);
+            finalSpec = t ? (segs.length >= 4 ? base : `${base}*${t}`) : base;
+          }
+        } else if (parseStrategy === "MAX_MIN" || parseStrategy === "AB_C") {
+          const base = strOrEmpty(finalSpec);
+          const t = finalThk ? String(finalThk) : "";
+          setQSpec(base);
+          setQThk(t);
+          if (base && t) {
+            finalSpec = `${base}*${t}`;
+          }
         } else {
           setQSpec(strOrEmpty(finalSpec));
           setQThk(finalThk ? String(finalThk) : "");
+        }
+      }
+
+      // ✅ 展示兜底：即使不回填输入框（如 search 模式），看板型号也应包含厚度
+      if (parseStrategy === "WT") {
+        const s = normSpecSep(finalSpec);
+        if (s && !s.includes("*") && finalThk) {
+          finalSpec = `${s}*${String(finalThk)}`;
+        }
+      } else if ((parseStrategy === "MAX_MIN" || parseStrategy === "AB_C") && finalThk) {
+        const s = strOrEmpty(finalSpec);
+        if (s && !s.includes("*")) {
+          finalSpec = `${s}*${String(finalThk)}`;
         }
       }
 
@@ -1128,11 +1329,16 @@ export default function ProductClientView({
   );
 
   const fetchBoardPrice = useCallback(
-    async (opts?: { mode?: "init" | "search" | "clear"; spec?: string; thickness?: string }) => {
+    async (opts?: {
+      mode?: "init" | "search" | "clear";
+      spec?: string;
+      thickness?: string;
+      material?: string;
+    }) => {
       const mode = opts?.mode || "init";
       const qSpec = opts?.spec ?? originalBoardQuery.spec;
       const qThk = opts?.thickness ?? originalBoardQuery.thickness;
-      const material = normalizeMat(product.material || "");
+      const qMat = hasMaterialOptions ? normalizeMat(opts?.material ?? qMatRef.current) : "";
 
       setPriceState((p) => ({ ...p, loading: true, err: null, hint: null }));
 
@@ -1141,13 +1347,20 @@ export default function ProductClientView({
           productType: currentProductType,
           spec,
           thickness,
-          material,
+          material: qMat || undefined,
           canSeeNet: canSeeNet,
         });
 
       const res = await tryFetch(qSpec, qThk);
 
       if (res.ok && res.data) {
+        if (
+          mode !== "search" &&
+          !rowMatchesBoardQuery(res.data, parseStrategy, strOrEmpty(qSpec), strOrEmpty(qThk))
+        ) {
+          setPriceState((s) => ({ ...s, loading: false }));
+          return false;
+        }
         applyRowToCard(res.data, {
           mode: mode === "search" ? "manual" : "auto",
           // 搜索后保持用户输入的查询条件，不用命中行反向覆盖输入框
@@ -1187,10 +1400,10 @@ export default function ProductClientView({
       applyRowToCard,
       canSeeNet,
       currentProductType,
+      hasMaterialOptions,
       originalBoardQuery.spec,
       originalBoardQuery.thickness,
       parseStrategy,
-      product.material,
     ]
   );
 
@@ -1233,16 +1446,17 @@ export default function ProductClientView({
   }, [fetchBoardPrice, isAuthed, manualSpecOverride, priceState.net, priceState.taxIncluded]);
 
   const fetchList = useCallback(
-    async (opts?: { reset?: boolean; nextPage?: number }) => {
+    async (opts?: { reset?: boolean; nextPage?: number; forcedQ?: string }) => {
       if (!currentProductType) return;
 
       const next = opts?.nextPage ?? page;
       const reset = !!opts?.reset;
+      const reqSeq = ++listReqSeqRef.current;
 
       setListLoading(true);
       setListErr(null);
 
-      const finalQ = buildFinalQ();
+      const finalQ = opts?.forcedQ ?? buildFinalQ();
       const res = await apiPublicMatrixList({
         productType: currentProductType,
         q: finalQ ? finalQ : undefined,
@@ -1250,9 +1464,11 @@ export default function ProductClientView({
         pageSize,
       });
 
+      if (reqSeq !== listReqSeqRef.current) return;
       setListLoading(false);
 
-      const isProbeFirstPage = reset && next === 1;
+      // 仅在“空查询首屏探测”时更新可用性，避免被默认筛选词误判为“无价格表”
+      const isProbeFirstPage = reset && next === 1 && !strOrEmpty(finalQ || "");
 
       if (!res.ok) {
         setListErr(res.error || "查询失败");
@@ -1270,6 +1486,7 @@ export default function ProductClientView({
         const favSet = await apiCheckFavoriteBatch(
           normalized.map((r) => String(r.key || "").trim()).filter(Boolean)
         );
+        if (reqSeq !== listReqSeqRef.current) return;
         if (favSet) {
           normalizedWithFav = normalized.map((r) => {
             const k = String(r.key || "").trim();
@@ -1305,11 +1522,7 @@ export default function ProductClientView({
   // ✅ 列表展示：固定按“最优到厂价”（含税价从低到高）
   const displayRows = useMemo(() => {
     const copy = [...rows];
-    copy.sort((a, b) => {
-      const pa = typeof a.priceTax === "number" ? a.priceTax : 9e15;
-      const pb = typeof b.priceTax === "number" ? b.priceTax : 9e15;
-      return pa - pb;
-    });
+    copy.sort(compareRowsForDisplay);
     return copy;
   }, [rows]);
 
@@ -1354,8 +1567,8 @@ export default function ProductClientView({
     };
   }, [currentProductType, priceState.warehouseName, product.origin]);
 
-  // ✅ 初次加载：先把“发布时的型号/材质”放进输入框，然后拉选项 + 拉一页
-  // 目的：列表可直接展示相关规格，右侧看板独立取价
+  // ✅ 初次加载：价格表按“清空态”展示（输入框为空 + 空查询列表）
+  // 右侧看板仍独立按产品默认规则取价
   const didInitListRef = useRef(false);
   useEffect(() => {
     if (didInitListRef.current) return;
@@ -1363,64 +1576,18 @@ export default function ProductClientView({
     if (isAuthed == null) return;
     didInitListRef.current = true;
 
-    // 1) 初始化输入框（只做一次）
-    const initMat = normalizeMat(product.material || "");
-    if (initMat) setQMat(initMat);
+    const run = async () => {
+      // 1) 拉下拉选项
+      await fetchQuoteFields();
 
-    const parsed = parseSpecForBestPrice(currentProductType, product.spec);
+      // 2) 首屏输入框固定空值，列表走空查询（与“清空”一致）
+      setQSpec("");
+      setQThk("");
+      setQMat("");
+      await fetchList({ reset: true, nextPage: 1, forcedQ: "" });
+    };
 
-    if (parseStrategy === "WT") {
-      // parsed.spec: "295*2.5"（宽*厚）或其它
-      const s = normSpecSep(parsed.spec || "");
-      if (s.includes("*")) {
-        const parts = s.split("*").filter(Boolean);
-        if (parts.length >= 2) {
-          const a = Number(parts[0]);
-          const b = Number(parts[1]);
-          if (Number.isFinite(a) && Number.isFinite(b)) {
-            setQSpec(String(Math.max(a, b)));
-            setQThk(String(Math.min(a, b)));
-          } else {
-            setQSpec(parts[0] || "");
-            setQThk(parts[1] || "");
-          }
-        }
-      } else {
-        // 只有一个值：当作宽
-        if (s) setQSpec(s);
-        if (parsed.thickness) setQThk(String(parsed.thickness));
-      }
-    } else if (parseStrategy === "MODEL_THICKNESS") {
-      // C/Z：spec=型号（不拆），厚度通常在输入框里单独填
-      const s = normSpecSep(parsed.spec || "");
-      if (s) setQSpec(s);
-      // thickness 如果产品表里存了，可在这里补；否则留空让用户选
-    } else if (parseStrategy === "MAX_MIN") {
-      // 分寸类（如 2.5寸*2.5）：初始化时拆成“规格 + 厚度”
-      const s = normSpecSep(parsed.spec || "");
-      if (s.includes("*")) {
-        const parts = s.split("*").filter(Boolean);
-        const left = parts[0] || "";
-        const right = parts[1] || "";
-        if (left) setQSpec(left);
-        if (right) setQThk(extractLastNumber(right) || right);
-      } else {
-        if (s) setQSpec(s);
-        if (parsed.thickness) setQThk(String(parsed.thickness));
-      }
-    } else if (parseStrategy === "ABC_T") {
-      const s = normSpecSep(parsed.spec || "");
-      if (s) setQSpec(s);
-      if (parsed.thickness) setQThk(String(parsed.thickness));
-    } else {
-      const s = normSpecSep(parsed.spec || "");
-      if (s) setQSpec(s);
-      if (parsed.thickness) setQThk(String(parsed.thickness));
-    }
-
-    // 2) 拉下拉选项 + 拉列表（会触发“推荐行覆盖卡片并回填输入框”）
-    fetchQuoteFields();
-    fetchList({ reset: true, nextPage: 1 });
+    void run();
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentProductType, isAuthed]);
@@ -1444,7 +1611,7 @@ export default function ProductClientView({
       setHasQuoteFields(true);
 
       fetchQuoteFields();
-      fetchList({ reset: true, nextPage: 1 });
+      fetchList({ reset: true, nextPage: 1, forcedQ: "" });
     }
     lastTypeRef.current = t;
 
@@ -1583,60 +1750,59 @@ export default function ProductClientView({
 ============================================================ */
   const [focusKey, setFocusKey] = useState<null | "spec" | "thk" | "mat">(null);
 
+  const pairMaps = useMemo(() => {
+    const bySpec = new Map<string, Set<string>>();
+    const specLabel = new Map<string, string>();
+    const thkLabel = new Map<string, string>();
+
+    for (const p of quotePairs || []) {
+      const rawSpec = String(p?.spec || "");
+      const rawThk = String(p?.thickness || "");
+      const s = normalizeSpecForPairMatch(parseStrategy, rawSpec);
+      const t = normalizeThicknessForPairMatch(rawThk);
+      if (!s || !t) continue;
+
+      if (!specLabel.has(s)) specLabel.set(s, strOrEmpty(rawSpec) || s);
+      if (!thkLabel.has(t)) thkLabel.set(t, strOrEmpty(rawThk) || t);
+
+      if (!bySpec.has(s)) bySpec.set(s, new Set<string>());
+      bySpec.get(s)!.add(t);
+    }
+
+    return { bySpec, specLabel, thkLabel };
+  }, [parseStrategy, quotePairs]);
+
   const specOptions = useMemo(() => {
     const base = (getField("width")?.options || getField("model")?.options || []).map((o) =>
       String(o)
     );
     const uniq = Array.from(new Set(base)).slice(0, 200);
-    return uniq;
-  }, [getField]);
+    if (uniq.length) return uniq;
+    return Array.from(pairMaps.specLabel.values()).slice(0, 200);
+  }, [getField, pairMaps.specLabel]);
 
   const thkOptionsRaw = useMemo(() => {
     const base = (getField("thickness")?.options || []).map((o) => String(o));
     const uniq = Array.from(new Set(base)).slice(0, 200);
-    return uniq;
-  }, [getField]);
-
-  const canonOpt = useCallback((v: string) => {
-    const s = String(v || "").trim();
-    if (!s) return "";
-    const n = Number(s);
-    if (Number.isFinite(n)) return String(n);
-    return s;
-  }, []);
-
-  const pairMaps = useMemo(() => {
-    const bySpec = new Map<string, Set<string>>();
-    const byThk = new Map<string, Set<string>>();
-    for (const p of quotePairs || []) {
-      const s = canonOpt(String(p?.spec || ""));
-      const t = canonOpt(String(p?.thickness || ""));
-      if (!s || !t) continue;
-
-      if (!bySpec.has(s)) bySpec.set(s, new Set<string>());
-      bySpec.get(s)!.add(t);
-
-      if (!byThk.has(t)) byThk.set(t, new Set<string>());
-      byThk.get(t)!.add(s);
-    }
-    return { bySpec, byThk };
-  }, [canonOpt, quotePairs]);
+    if (uniq.length) return uniq;
+    return Array.from(pairMaps.thkLabel.values()).slice(0, 200);
+  }, [getField, pairMaps.thkLabel]);
 
   const thkOptions = useMemo(() => {
-    const selectedSpec = canonOpt(qSpec);
+    const selectedSpec = normalizeSpecForPairMatch(parseStrategy, qSpec);
     if (!selectedSpec) return thkOptionsRaw;
     const allowed = pairMaps.bySpec.get(selectedSpec);
-    if (!allowed || allowed.size === 0) return thkOptionsRaw;
-    return thkOptionsRaw.filter((o) => allowed.has(canonOpt(o)));
-  }, [canonOpt, pairMaps.bySpec, qSpec, thkOptionsRaw]);
+    if (!allowed || allowed.size === 0) return [];
+
+    const filtered = thkOptionsRaw.filter((o) => allowed.has(normalizeThicknessForPairMatch(o)));
+    if (filtered.length) return filtered;
+
+    return Array.from(allowed).map((k) => pairMaps.thkLabel.get(k) || k);
+  }, [pairMaps.bySpec, pairMaps.thkLabel, parseStrategy, qSpec, thkOptionsRaw]);
 
   const specOptionsFiltered = useMemo(() => {
-    const selectedThk = canonOpt(qThk);
-    if (!selectedThk) return specOptions;
-    const allowed = pairMaps.byThk.get(selectedThk);
-    if (!allowed || allowed.size === 0) return specOptions;
-    return specOptions.filter((o) => allowed.has(canonOpt(o)));
-  }, [canonOpt, pairMaps.byThk, qThk, specOptions]);
+    return specOptions;
+  }, [specOptions]);
 
   const matOptions = useMemo(() => {
     const base = (getField("material")?.options || []).map((o) => String(o));
@@ -1788,17 +1954,30 @@ export default function ProductClientView({
           onSearch={() => {
             // ✅ 搜索：看板独立取价（最优到厂价），列表单独刷新
             setManualSpecOverride(false);
+            const normalizedSpec = strOrEmpty(qSpec);
+            const normalizedThk = strOrEmpty(qThk);
+            const normalizedMat = hasMaterialOptions ? normalizeMat(qMat) : "";
+            if (hasMaterialOptions && normalizedMat !== qMat) {
+              setQMat(normalizedMat);
+            }
             const boardQuery = buildBoardQueryFromInputs({
               parseStrategy,
-              spec: qSpec,
-              thickness: qThk,
+              spec: normalizedSpec,
+              thickness: normalizedThk,
+            });
+            const finalQ = buildQueryFromInputs({
+              parseStrategy,
+              spec: normalizedSpec,
+              thickness: normalizedThk,
+              material: normalizedMat,
             });
             void fetchBoardPrice({
               mode: "search",
               spec: boardQuery.spec,
               thickness: boardQuery.thickness,
+              material: normalizedMat,
             });
-            fetchList({ reset: true, nextPage: 1 });
+            fetchList({ reset: true, nextPage: 1, forcedQ: finalQ || undefined });
           }}
           onClear={() => {
             // ✅ 清空：不回填输入框，卡片回到发布型号对应价格
@@ -1810,8 +1989,8 @@ export default function ProductClientView({
             setManualSpecOverride(false);
 
             // ✅ 清空后仍展示一页默认列表（不回填输入框）
-            void fetchBoardPrice({ mode: "clear" });
-            fetchList({ reset: true, nextPage: 1 });
+            void fetchBoardPrice({ mode: "clear", material: "" });
+            fetchList({ reset: true, nextPage: 1, forcedQ: "" });
           }}
           onLoadMore={() => fetchList({ reset: false, nextPage: page + 1 })}
           disableLoadMore={listLoading || (total > 0 ? rows.length >= total : false)}

@@ -10,9 +10,9 @@ type WeightRow = {
   weightPerMeter?: unknown;
 };
 
-const toNumber = (value: unknown, fallback = 0) => {
+const toNumber = (value: unknown) => {
   const num = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(num) ? num : fallback;
+  return Number.isFinite(num) ? num : null;
 };
 
 /* ======================================================
@@ -36,12 +36,29 @@ export async function POST(req: Request) {
       );
     }
 
-    // 如果没数据，直接返回成功（视为空操作）
-    if (rows.length === 0) {
-      return NextResponse.json({ ok: true, message: "无数据需保存" });
+    const normalizedRows = (rows as WeightRow[])
+      .map((r) => ({
+        productType: String(productType),
+        side: toNumber(r.side),
+        thickness: toNumber(r.thickness),
+        weightPerMeter: toNumber(r.weightPerMeter),
+      }))
+      .filter(
+        (r) =>
+          r.side != null &&
+          r.thickness != null &&
+          r.weightPerMeter != null &&
+          r.side > 0 &&
+          r.thickness > 0 &&
+          r.weightPerMeter > 0
+      );
+
+    // 如果没有效数据，拒绝写库，避免清空旧表
+    if (normalizedRows.length === 0) {
+      return NextResponse.json({ ok: false, error: "无有效支重数据" }, { status: 400 });
     }
 
-    console.log(`[WeightMatrix] 正在保存 ${productType}, 共 ${rows.length} 条数据...`);
+    console.log(`[WeightMatrix] 正在保存 ${productType}, 共 ${normalizedRows.length} 条数据...`);
 
     // 2. 事务处理
     await prisma.$transaction(async (tx) => {
@@ -54,12 +71,12 @@ export async function POST(req: Request) {
       // Step B: 批量写入新数据
       // 注意：Prisma 的 createMany 非常快
       await tx.pipeWeightMatrix.createMany({
-        data: (rows as WeightRow[]).map((r) => ({
-          productType,
-          side: toNumber(r.side),
-          thickness: toNumber(r.thickness),
-          weightPerMeter: toNumber(r.weightPerMeter),
-        })),
+        data: normalizedRows as Array<{
+          productType: string;
+          side: number;
+          thickness: number;
+          weightPerMeter: number;
+        }>,
       });
     });
 

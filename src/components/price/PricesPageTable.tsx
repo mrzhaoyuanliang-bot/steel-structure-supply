@@ -190,6 +190,9 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
   const sp = useSearchParams();
 
   const [selectedCode, setSelectedCode] = useState(() => BASE_PRODUCTS[0]?.code || "strip_hot");
+  const [publishedOptions, setPublishedOptions] = useState<Array<{ code: string; label: string }>>(
+    []
+  );
 
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<RowRecord[]>([]);
@@ -252,6 +255,56 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
     if (BASE_PRODUCTS.length > 0) setSelectedCode(BASE_PRODUCTS[0].code);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [BASE_PRODUCTS.length]);
+
+  // 读取已发布产品列表（来自 product 表），按 productType 去重后用于下拉快捷切换
+  useEffect(() => {
+    let alive = true;
+
+    async function loadPublishedProducts() {
+      try {
+        const labelMap = new Map(BASE_PRODUCTS.map((p) => [p.code, p.label]));
+        const dedup = new Map<string, { code: string; label: string }>();
+
+        let pageNo = 1;
+        let totalPages = 1;
+
+        while (pageNo <= totalPages) {
+          const res = await fetch(`/api/products?page=${pageNo}&pageSize=100`, {
+            cache: "no-store",
+            credentials: "include",
+          });
+          const data = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            items?: Array<{ productType?: string | null; name?: string | null }>;
+            totalPages?: number;
+          };
+          if (!res.ok || !data?.ok || !Array.isArray(data.items) || !alive) break;
+
+          totalPages = Math.max(1, Number(data.totalPages || 1));
+          for (const item of data.items) {
+            const code = String(item?.productType || "").trim();
+            if (!code || dedup.has(code)) continue;
+            const label = labelMap.get(code) || String(item?.name || code).trim() || code;
+            dedup.set(code, { code, label });
+          }
+          pageNo += 1;
+        }
+
+        if (!alive) return;
+        setPublishedOptions(Array.from(dedup.values()));
+      } catch {
+        // ignore
+      }
+    }
+    loadPublishedProducts();
+    return () => {
+      alive = false;
+    };
+  }, [BASE_PRODUCTS]);
+
+  const hasSelectedInPublished = useMemo(() => {
+    return publishedOptions.some((opt) => opt.code === selectedCode);
+  }, [publishedOptions, selectedCode]);
 
   // ✅ 条件变化回到第一页
   useEffect(() => {
@@ -385,19 +438,38 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
         {/* ✅ 品类 Pills（轻信息，不做按钮阵列） */}
         <section className="mt-6">
           <div className={`${UI.Card} p-2`}>
-            <div className="flex gap-2 overflow-x-auto no-scrollbar py-1 px-1">
-              {BASE_PRODUCTS.map((prod) => (
-                <button
-                  key={prod.code}
-                  onClick={() => setSelectedCode(prod.code)}
-                  className={`shrink-0 px-3 py-1.5 ${UI.PillText} ${
-                    selectedCode === prod.code ? UI.Pill : UI.PillIdle
-                  }`}
-                  title={prod.label}
-                >
-                  {prod.label}
-                </button>
-              ))}
+            <div className="flex items-center gap-2 py-1 px-1">
+              <div className="flex gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1">
+                {BASE_PRODUCTS.map((prod) => (
+                  <button
+                    key={prod.code}
+                    onClick={() => setSelectedCode(prod.code)}
+                    className={`shrink-0 px-3 py-1.5 ${UI.PillText} ${
+                      selectedCode === prod.code ? UI.Pill : UI.PillIdle
+                    }`}
+                    title={prod.label}
+                  >
+                    {prod.label}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                className="h-9 min-w-[168px] max-w-[220px] rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-500"
+                value={selectedCode}
+                onChange={(e) => setSelectedCode(e.target.value)}
+                title="已发布产品快捷选择"
+              >
+                {publishedOptions.length === 0 && <option value={selectedCode}>已发布产品</option>}
+                {!hasSelectedInPublished && (
+                  <option value={selectedCode}>{selectedLabel || "当前产品"}</option>
+                )}
+                {publishedOptions.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
         </section>

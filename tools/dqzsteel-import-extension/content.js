@@ -4,8 +4,8 @@
   window.__DQZ_GXT_IMPORT_LOADED__ = true;
 
   const SINGLE_BUTTON_ID = "dqzsteel-import-btn";
-  const BATCH_BUTTON_ID = "dqzsteel-batch-import-btn";
   const TOAST_ID = "dqzsteel-import-toast";
+  const ROW_HISTORY_KEY = "gangxintongDqzRowHistory";
 
   function showToast(message, isError = false) {
     const old = document.getElementById(TOAST_ID);
@@ -121,7 +121,16 @@
 
     const dedup = new Map();
     output.forEach((row) => {
-      const key = [row.dqzProductName, row.spec, row.basePrice, row.updatedAt].join("|");
+      // 去重键要足够细，避免把“同规格同价格但包装/备注不同”的有效行误合并
+      const key = [
+        row.dqzProductName,
+        row.spec,
+        row.basePrice,
+        row.priceYesterday ?? "",
+        row.pack || "",
+        row.remark || "",
+        row.updatedAt || "",
+      ].join("|");
       if (!dedup.has(key)) dedup.set(key, row);
     });
     return Array.from(dedup.values());
@@ -135,12 +144,129 @@
     return parseTableRowsFromDocument(document);
   }
 
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  async function waitRowsReady({
+    parser,
+    timeoutMs = 20000,
+    intervalMs = 800,
+    minRows = 1,
+    minWaitMs = 0,
+  }) {
+    const start = Date.now();
+    let lastRows = [];
+    let bestRows = [];
+    let stableCount = 0;
+    let lastLen = -1;
+    while (Date.now() - start < timeoutMs) {
+      try {
+        const rows = parser();
+        lastRows = Array.isArray(rows) ? rows : [];
+        if (lastRows.length > bestRows.length) bestRows = lastRows;
+
+        if (lastRows.length === lastLen) {
+          stableCount += 1;
+        } else {
+          stableCount = 0;
+          lastLen = lastRows.length;
+        }
+
+        // 自动模式下增加最短等待时间，避免过早卡在默认分页（如 50 行）
+        if (
+          lastRows.length >= minRows &&
+          stableCount >= 3 &&
+          Date.now() - start >= Math.max(0, minWaitMs)
+        ) {
+          return bestRows.length >= lastRows.length ? bestRows : lastRows;
+        }
+      } catch {
+        // ignore and retry
+      }
+      await sleep(intervalMs);
+    }
+    // 超时时返回观测到的最大行数，避免拿到后期变少的瞬时结果
+    return bestRows.length > 0 ? bestRows : lastRows;
+  }
+
   function getFactoryIdFromUrl(urlText = window.location.href) {
     try {
       return new URL(urlText).searchParams.get("FACTORY_ID") || "";
     } catch {
       return "";
     }
+  }
+
+  function buildHistoryKey({ sourceUrl, factoryId, factoryName }) {
+    const url = String(sourceUrl || "").trim();
+    const id = String(factoryId || "").trim();
+    const name = String(factoryName || "").trim();
+    if (id) return `${url}#${id}`;
+    return `${url}#${name || "unknown"}`;
+  }
+
+  async function readRowHistory() {
+    const data = await chrome.storage.local.get({ [ROW_HISTORY_KEY]: {} });
+    const rec = data && data[ROW_HISTORY_KEY];
+    return rec && typeof rec === "object" ? rec : {};
+  }
+
+  async function saveRowHistory(history) {
+    await chrome.storage.local.set({ [ROW_HISTORY_KEY]: history || {} });
+  }
+
+  async function updateRowHistory(historyKey, rowCount) {
+    if (!historyKey || !Number.isFinite(rowCount) || rowCount <= 0) return;
+    const history = await readRowHistory();
+    const prev = history[historyKey] || {};
+    const prevMax = Number(prev.maxRows || 0);
+    const next = {
+      maxRows: Math.max(prevMax, rowCount),
+      lastRows: rowCount,
+      updatedAt: Date.now(),
+    };
+    history[historyKey] = next;
+    await saveRowHistory(history);
+  }
+
+  async function enforceRowThreshold({
+    rows,
+    parser,
+    waitConfig,
+    historyKey,
+    sourceName,
+  }) {
+    const list = Array.isArray(rows) ? rows : [];
+    const history = await readRowHistory();
+    const prev = history[historyKey] || {};
+    const maxRows = Number(prev.maxRows || 0);
+    const minRows = maxRows >= 50 ? Math.floor(maxRows * 0.6) : 0;
+
+    if (minRows <= 0 || list.length >= minRows) {
+      return list;
+    }
+
+    showToast(
+      `检测到 ${sourceName || "当前来源"} 行数偏低（${list.length}/${maxRows}），正在重试一次...`,
+      false
+    );
+
+    const retryRows = await waitRowsReady({
+      parser,
+      timeoutMs: waitConfig.timeoutMs + 8000,
+      intervalMs: waitConfig.intervalMs,
+      minRows: waitConfig.minRows,
+    });
+    const chosen = retryRows.length >= list.length ? retryRows : list;
+
+    if (chosen.length < minRows) {
+      throw new Error(
+        `采集行数异常：本次${chosen.length}行，历史峰值${maxRows}行（阈值${minRows}行）`
+      );
+    }
+
+    return chosen;
   }
 
   async function readConfig() {
@@ -166,7 +292,13 @@
   async function ensureConfigInteractive(apiBaseUrlOverride = "") {
     const current = await readConfig();
     const currentApiBaseUrl = apiBaseUrlOverride || current.apiBaseUrl;
-    if (current.token) return current;
+    if (current.token) {
+      // 允许后台通过 URL 参数强制指定当前导入目标（本地/线上切换）
+      return {
+        token: current.token,
+        apiBaseUrl: currentApiBaseUrl || current.apiBaseUrl,
+      };
+    }
 
     const tokenInput = window.prompt("请输入钢信通 X-Admin-Import-Token：", "");
     const token = (tokenInput || "").trim();
@@ -217,74 +349,6 @@
     return data;
   }
 
-  async function loadDocumentByIframe(url) {
-    return new Promise((resolve, reject) => {
-      const iframe = document.createElement("iframe");
-      iframe.style.position = "fixed";
-      iframe.style.left = "-99999px";
-      iframe.style.top = "-99999px";
-      iframe.style.width = "1200px";
-      iframe.style.height = "800px";
-      iframe.src = url;
-
-      const timeout = setTimeout(() => {
-        cleanup();
-        reject(new Error("页面加载超时"));
-      }, 15000);
-
-      function cleanup() {
-        clearTimeout(timeout);
-        iframe.onload = null;
-        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-      }
-
-      iframe.onload = () => {
-        try {
-          const doc = iframe.contentWindow && iframe.contentWindow.document;
-          if (!doc) throw new Error("无法读取页面文档");
-          const ready = doc.readyState;
-          if (ready === "loading") {
-            setTimeout(() => {
-              try {
-                const d2 = iframe.contentWindow && iframe.contentWindow.document;
-                if (!d2) throw new Error("页面未就绪");
-                cleanup();
-                resolve(d2);
-              } catch (e) {
-                cleanup();
-                reject(e);
-              }
-            }, 1000);
-            return;
-          }
-          cleanup();
-          resolve(doc);
-        } catch (e) {
-          cleanup();
-          reject(e);
-        }
-      };
-
-      document.body.appendChild(iframe);
-    });
-  }
-
-  async function fetchBatchSources({ token, apiBaseUrl }) {
-    const url = `${apiBaseUrl.replace(/\/$/, "")}/api/admin/import/dqzsteel/sources`;
-    const resp = await fetch(url, {
-      method: "GET",
-      headers: {
-        "X-Admin-Import-Token": token,
-      },
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok || !data || data.ok === false) {
-      const msg = data?.msg || data?.error || `请求失败(${resp.status})`;
-      throw new Error(msg);
-    }
-    return Array.isArray(data.list) ? data.list : [];
-  }
-
   async function runSingleImport(button, opts = {}) {
     button.disabled = true;
     const oldText = button.textContent;
@@ -300,14 +364,38 @@
       const token = config.token;
       const apiBaseUrl = apiBaseUrlOverride || config.apiBaseUrl;
 
-      const rows = parseTableRows();
+      const factoryId = getFactoryIdFromUrl();
+      const rowsReady = await waitRowsReady({
+        parser: parseTableRows,
+        timeoutMs: opts.autoImport ? 30000 : 8000,
+        intervalMs: 800,
+        minRows: 1,
+        minWaitMs: opts.autoImport ? 8000 : 0,
+      });
+      const factoryName = detectFactoryNameFromDocument(document);
+      const historyKey = buildHistoryKey({
+        sourceUrl: window.location.href,
+        factoryId,
+        factoryName,
+      });
+      const rows = await enforceRowThreshold({
+        rows: rowsReady,
+        parser: parseTableRows,
+        waitConfig: {
+          timeoutMs: opts.autoImport ? 30000 : 8000,
+          intervalMs: 800,
+          minRows: 1,
+          minWaitMs: opts.autoImport ? 8000 : 0,
+        },
+        historyKey,
+        sourceName: factoryName,
+      });
+
       if (!rows.length) {
         showToast("未识别到可导入的表格数据", true);
         return;
       }
 
-      const factoryName = detectFactoryNameFromDocument(document);
-      const factoryId = getFactoryIdFromUrl();
       const data = await postRows({
         rows,
         factoryId,
@@ -317,6 +405,7 @@
         token,
         apiBaseUrl,
       });
+      await updateRowHistory(historyKey, rows.length);
 
       const batchTips =
         Array.isArray(data.batches) && data.batches.length > 1
@@ -337,87 +426,6 @@
     }
   }
 
-  async function runBatchImport(button) {
-    button.disabled = true;
-    const oldText = button.textContent;
-    button.textContent = "批量中...";
-
-    try {
-      const config = await ensureConfigInteractive();
-      if (!config || !config.token) {
-        showToast("未配置 token，已取消批量入库", true);
-        return;
-      }
-      const { token, apiBaseUrl } = config;
-
-      const sources = await fetchBatchSources({ token, apiBaseUrl });
-      if (!sources.length) {
-        showToast("未配置可用采集源，请先在后台新增 URL", true);
-        return;
-      }
-
-      let success = 0;
-      let failed = 0;
-      let totalRows = 0;
-      const failTips = [];
-
-      for (let i = 0; i < sources.length; i += 1) {
-        const source = sources[i] || {};
-        const sourceUrl = String(source.url || "").trim();
-        if (!sourceUrl) {
-          failed += 1;
-          failTips.push(`#${i + 1} URL 为空`);
-          continue;
-        }
-
-        try {
-          const doc = await loadDocumentByIframe(sourceUrl);
-          const rows = parseTableRowsFromDocument(doc);
-          if (!rows.length) {
-            failed += 1;
-            failTips.push(`#${i + 1} 未识别到数据`);
-            continue;
-          }
-
-          const factoryId = String(source.factoryId || "").trim() || getFactoryIdFromUrl(sourceUrl);
-          const factoryName =
-            String(source.factoryName || "").trim() || detectFactoryNameFromDocument(doc) || "未知厂家";
-          const warehouseName = String(source.warehouseName || "").trim();
-
-          const data = await postRows({
-            rows,
-            factoryId,
-            factoryName,
-            warehouseName,
-            sourceUrl,
-            token,
-            apiBaseUrl,
-          });
-
-          totalRows += Number(data.created || 0);
-          success += 1;
-        } catch (err) {
-          failed += 1;
-          failTips.push(`#${i + 1} ${err?.message || err}`);
-        }
-      }
-
-      if (success === 0) {
-        showToast(`批量入库失败：${failTips.slice(0, 2).join("；") || "全部失败"}`, true);
-      } else if (failed > 0) {
-        showToast(`批量完成：成功${success}个，失败${failed}个，导入${totalRows}行`);
-        console.warn("dqzsteel batch import failures:", failTips);
-      } else {
-        showToast(`批量完成：成功${success}个，导入${totalRows}行`);
-      }
-    } catch (error) {
-      showToast(`批量导入异常: ${error?.message || error}`, true);
-    } finally {
-      button.disabled = false;
-      button.textContent = oldText;
-    }
-  }
-
   function mountButtons() {
     const path = window.location.pathname || "";
     const isDqzPriceDetail =
@@ -428,7 +436,7 @@
       return;
     }
 
-    if (document.getElementById(SINGLE_BUTTON_ID) || document.getElementById(BATCH_BUTTON_ID)) return;
+    if (document.getElementById(SINGLE_BUTTON_ID)) return;
     if (!document.body) return;
 
     const singleBtn = document.createElement("button");
@@ -451,33 +459,15 @@
       void runSingleImport(singleBtn);
     });
 
-    const batchBtn = document.createElement("button");
-    batchBtn.id = BATCH_BUTTON_ID;
-    batchBtn.textContent = "批量采集入库";
-    batchBtn.style.position = "fixed";
-    batchBtn.style.top = "62px";
-    batchBtn.style.right = "20px";
-    batchBtn.style.zIndex = "2147483647";
-    batchBtn.style.padding = "8px 12px";
-    batchBtn.style.background = "#2563eb";
-    batchBtn.style.color = "#fff";
-    batchBtn.style.border = "none";
-    batchBtn.style.borderRadius = "8px";
-    batchBtn.style.fontSize = "12px";
-    batchBtn.style.fontWeight = "700";
-    batchBtn.style.cursor = "pointer";
-    batchBtn.style.boxShadow = "0 8px 20px rgba(0,0,0,0.2)";
-    batchBtn.addEventListener("click", () => {
-      void runBatchImport(batchBtn);
-    });
-
     document.body.appendChild(singleBtn);
-    document.body.appendChild(batchBtn);
 
     const runtime = readRuntimeParams();
     if (runtime.autoImport) {
       setTimeout(() => {
-        void runSingleImport(singleBtn, { apiBaseUrlOverride: runtime.apiBaseUrlOverride });
+        void runSingleImport(singleBtn, {
+          apiBaseUrlOverride: runtime.apiBaseUrlOverride,
+          autoImport: true,
+        });
       }, 400);
     }
   }

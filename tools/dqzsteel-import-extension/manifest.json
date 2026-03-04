@@ -13,7 +13,11 @@
     "https://www.dqzsteel.com/Software/Salesman/SpotPriceJquery/*",
     "http://dqzsteel.com/Software/Salesman/SpotPriceJquery/*",
     "https://dqzsteel.com/Software/Salesman/SpotPriceJquery/*",
-    "https://gangxintong.com/*"
+    "https://gangxintong.com/*",
+    "http://localhost:3000/*",
+    "https://localhost:3000/*",
+    "http://127.0.0.1:3000/*",
+    "https://127.0.0.1:3000/*"
   ],
   "content_scripts": [
     {

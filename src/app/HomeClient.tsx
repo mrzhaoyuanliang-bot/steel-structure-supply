@@ -33,7 +33,7 @@ import useProductClick from "@/hooks/useProductClick";
 
 import TypingTagline from "@/components/TypingTagline";
 import SectionTitle from "@/components/SectionTitle";
-import { BASE_PRICE_PRODUCTS } from "@/lib/productCatalog";
+import { BASE_PRICE_PRODUCTS, PRODUCT_CATALOG } from "@/lib/productCatalog";
 
 // ✅ 新右侧栏：价格涨跌 + 指数（通用组件）
 import RightSidebarMarketPanel from "@/components/market/RightSidebarMarketPanel";
@@ -79,6 +79,12 @@ type HomeBootstrapResponse = {
   ok?: boolean;
   priceRows?: HomePriceRow[];
   projects?: ProjectItem[];
+};
+
+type PublishedProductLite = {
+  id?: number | null;
+  name?: string | null;
+  productType?: string | null;
 };
 
 /**
@@ -475,6 +481,9 @@ export default function HomeClient({
   const router = useRouter();
   const [resolvedPriceRows, setResolvedPriceRows] = useState<HomePriceRow[]>(priceRows);
   const [resolvedProjects, setResolvedProjects] = useState<ProjectItem[]>(projects);
+  const [publishedProductTags, setPublishedProductTags] = useState<Array<{ label: string; type: string }>>(
+    []
+  );
   const [homeDataLoading, setHomeDataLoading] = useState(
     (priceRows?.length || 0) === 0 && (projects?.length || 0) === 0
   );
@@ -522,6 +531,55 @@ export default function HomeClient({
         setHomeDataLoading(false);
       });
 
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+
+    async function loadPublishedProductTags() {
+      try {
+        const labelMap = new Map(
+          PRODUCT_CATALOG.map((p) => [String(p.code || "").trim(), String(p.label || "").trim()])
+        );
+        const dedup = new Map<string, { label: string; type: string }>();
+        let pageNo = 1;
+        let totalPages = 1;
+
+        while (pageNo <= totalPages) {
+          const res = await fetch(`/api/products?page=${pageNo}&pageSize=100`, {
+            cache: "no-store",
+          });
+          const data = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            items?: PublishedProductLite[];
+            totalPages?: number;
+          };
+          if (!res.ok || !data?.ok || !Array.isArray(data.items)) break;
+
+          totalPages = Math.max(1, Number(data.totalPages || 1));
+
+          for (const raw of data.items) {
+            const type = String(raw?.productType || "").trim();
+            if (!type || dedup.has(type)) continue;
+            const label = labelMap.get(type) || String(raw?.name || type).trim() || type;
+            dedup.set(type, { label, type });
+          }
+
+          pageNo += 1;
+        }
+
+        if (!alive) return;
+        setPublishedProductTags(Array.from(dedup.values()));
+      } catch {
+        if (!alive) return;
+        setPublishedProductTags([]);
+      }
+    }
+
+    loadPublishedProductTags();
     return () => {
       alive = false;
     };
@@ -979,15 +1037,18 @@ export default function HomeClient({
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {[
-                      { label: "热轧带钢", type: "strip_hot" },
-                      { label: "镀锌带钢", type: "strip_galvanized" },
-                      { label: "镀锌卷板", type: "coil_galvanized" },
-                      { label: "彩涂卷", type: "coil_color" },
-                      { label: "C/Z 型钢", type: "c_steel" },
-                    ].map((x) => (
+                    {(publishedProductTags.length
+                      ? publishedProductTags
+                      : [
+                          { label: "热轧带钢", type: "strip_hot" },
+                          { label: "镀锌带钢", type: "strip_galvanized" },
+                          { label: "镀锌卷板", type: "coil_galvanized" },
+                          { label: "彩涂卷", type: "coil_color" },
+                          { label: "C/Z 型钢", type: "c_steel" },
+                        ]
+                    ).map((x) => (
                       <button
-                        key={x.label}
+                        key={`${x.type}-${x.label}`}
                         type="button"
                         onClick={() => router.push(`/products?type=${encodeURIComponent(x.type)}`)}
                         className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-[12px] font-semibold text-gray-700 hover:bg-gray-100 transition"

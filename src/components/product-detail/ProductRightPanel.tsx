@@ -25,6 +25,19 @@ function normalizeStandardCode(input?: string | null) {
   return s.trim();
 }
 
+function buildProfileSpecCandidates(specRaw: string): string[] {
+  const s = String(specRaw || "").trim();
+  if (!s) return [];
+  const out = [s];
+
+  // 兼容型钢两种写法：5#17-17.5 <-> 5#*17-17.5
+  const addStar = s.match(/^([0-9]+(?:\.[0-9]+)?#)([^*].+)$/);
+  if (addStar) out.push(`${addStar[1]}*${addStar[2]}`);
+
+  out.push(s.replace(/#\*/g, "#"));
+  return Array.from(new Set(out.filter(Boolean)));
+}
+
 export type RightPanelPriceState = {
   loading: boolean;
   taxIncluded: number | null;
@@ -152,27 +165,41 @@ export default function ProductRightPanel(props: {
 
     let alive = true;
     setTableWeight((s) => ({ ...s, loading: true }));
-
-    fetch(`/api/public/weight-by-spec?productType=${encodeURIComponent(pt)}&spec=${encodeURIComponent(spec)}`, {
-      cache: "no-store",
-      credentials: "include",
-    })
-      .then((r) => r.json().catch(() => null))
-      .then((json) => {
-        if (!alive) return;
-        const data = json?.ok ? json?.data : null;
-        const wpm = Number(data?.weightPerMeter);
-        const wpp = Number(data?.weightPerPiece);
-        setTableWeight({
-          loading: false,
-          weightPerMeter: Number.isFinite(wpm) && wpm > 0 ? wpm : null,
-          weightPerPiece: Number.isFinite(wpp) && wpp > 0 ? wpp : null,
-        });
-      })
-      .catch(() => {
+    const specCandidates = isProfileType(pt) ? buildProfileSpecCandidates(spec) : [spec];
+    const run = async () => {
+      try {
+        for (const candidate of specCandidates) {
+          const res = await fetch(
+            `/api/public/weight-by-spec?productType=${encodeURIComponent(pt)}&spec=${encodeURIComponent(candidate)}`,
+            {
+              cache: "no-store",
+              credentials: "include",
+            }
+          );
+          const json = await res.json().catch(() => null);
+          const data = json?.ok ? json?.data : null;
+          const wpm = Number(data?.weightPerMeter);
+          const wpp = Number(data?.weightPerPiece);
+          const hitWpm = Number.isFinite(wpm) && wpm > 0 ? wpm : null;
+          const hitWpp = Number.isFinite(wpp) && wpp > 0 ? wpp : null;
+          if (hitWpm != null || hitWpp != null) {
+            if (!alive) return;
+            setTableWeight({
+              loading: false,
+              weightPerMeter: hitWpm,
+              weightPerPiece: hitWpp,
+            });
+            return;
+          }
+        }
         if (!alive) return;
         setTableWeight({ loading: false, weightPerMeter: null, weightPerPiece: null });
-      });
+      } catch {
+        if (!alive) return;
+        setTableWeight({ loading: false, weightPerMeter: null, weightPerPiece: null });
+      }
+    };
+    void run();
 
     return () => {
       alive = false;

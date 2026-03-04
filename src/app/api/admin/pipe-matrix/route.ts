@@ -34,6 +34,15 @@ const toNumber = (value: unknown, fallback = 0) => {
 const toStringSafe = (value: unknown, fallback = "") =>
   typeof value === "string" ? value : value == null ? fallback : String(value);
 
+const extractTailThickness = (specRaw: unknown): number => {
+  const s = toStringSafe(specRaw, "").trim().replace(/[×xX]/g, "*");
+  if (!s) return 0;
+  const segs = s.split("*").map((x) => x.trim()).filter(Boolean);
+  if (!segs.length) return 0;
+  const tail = Number(segs[segs.length - 1]);
+  return Number.isFinite(tail) ? tail : 0;
+};
+
 /**
  * 🛠️ 辅助函数：钢铁行业取整规则
  * 个位 < 3 舍去 (变成0)
@@ -251,13 +260,13 @@ export async function GET(req: NextRequest) {
         rows: rows.map((r) => ({
           spec: r.spec,
           specRaw: r.spec,
-          thickness: Number(String(r.spec).split("*")[1] || 0),
+          thickness: extractTailThickness(r.spec),
           priceTax: Number(r.basePrice),
         })),
         rawRows: rows.map((r) => ({
           spec: r.spec,
           specRaw: r.spec,
-          thickness: Number(String(r.spec).split("*")[1] || 0),
+          thickness: extractTailThickness(r.spec),
           priceTax: Number(r.basePrice),
           dqzUpdatedAt: r.dqzUpdatedAt,
           pack: r.pack,

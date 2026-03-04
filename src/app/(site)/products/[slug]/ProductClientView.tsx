@@ -1291,6 +1291,13 @@ export default function ProductClientView({
         if (s && !s.includes("*") && finalThk) {
           finalSpec = `${s}*${String(finalThk)}`;
         }
+      } else if (parseStrategy === "MODEL_THICKNESS" && finalThk) {
+        const s = normSpecSep(finalSpec);
+        const segs = s.split("*").filter(Boolean);
+        // C/Z 看板展示必须包含厚度；当行数据把厚度拆在 thickness 字段时这里补回
+        if (s && segs.length < 4) {
+          finalSpec = `${s}*${String(finalThk)}`;
+        }
       } else if ((parseStrategy === "MAX_MIN" || parseStrategy === "AB_C") && finalThk) {
         const s = strOrEmpty(finalSpec);
         if (s && !s.includes("*")) {
@@ -1356,6 +1363,7 @@ export default function ProductClientView({
       if (res.ok && res.data) {
         if (
           mode !== "search" &&
+          parseStrategy !== "STEEL_HASH_RANGE" &&
           !rowMatchesBoardQuery(res.data, parseStrategy, strOrEmpty(qSpec), strOrEmpty(qThk))
         ) {
           setPriceState((s) => ({ ...s, loading: false }));
@@ -1369,6 +1377,20 @@ export default function ProductClientView({
           updateDisplayMaterial: true,
         });
         return true;
+      }
+
+      // 型钢首屏容错：发布规格可能是区间锚点，若未命中则回退到该品类可售最佳价
+      if (parseStrategy === "STEEL_HASH_RANGE" && mode !== "search") {
+        const fallbackAny = await tryFetch(undefined, undefined);
+        if (fallbackAny.ok && fallbackAny.data) {
+          applyRowToCard(fallbackAny.data, {
+            mode: "auto",
+            fillInputs: false,
+            updateDisplaySpec: false,
+            updateDisplayMaterial: true,
+          });
+          return true;
+        }
       }
 
       if (parseStrategy === "MODEL_THICKNESS" && qSpec) {

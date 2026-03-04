@@ -11,7 +11,7 @@ import { readUnifiedSnapshotRows } from "@/lib/pricing/snapshotReader";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { PRODUCT_CATALOG, getParseStrategy } from "@/lib/productCatalog";
+import { PRODUCT_CATALOG, getParseStrategy, getProductCategory } from "@/lib/productCatalog";
 import { calculateDistance, estimateFreightPerTon, getFreightIndex } from "@/lib/logistics";
 
 export const runtime = "nodejs";
@@ -27,6 +27,8 @@ type MatrixRow = LooseRecord & {
   key?: string | null;
   priceTax?: number | null;
   priceNet?: number | null;
+  weightPerMeter?: number | null;
+  weight?: number | null;
   latitude?: number | null;
   longitude?: number | null;
 };
@@ -237,6 +239,8 @@ function shapeRow(code: string, r: unknown, productId: number | null, productSlu
 
     priceTax: toNum(rr.priceTax || rr.taxPrice || rr.tax_price || rr.price_tax),
     priceNet: toNum(rr.priceNet || rr.netPrice || rr.net_price || rr.price_net),
+    weightPerMeter: toNum(rr.weightPerMeter || rr.weight_per_meter || rr.wpm),
+    weight: toNum(rr.weight),
     updatedAt:
       rr.updatedAt ||
       rr.updateTime ||
@@ -354,6 +358,7 @@ export async function GET(req: NextRequest) {
     });
 
     const strategy = getParseStrategy(code);
+    const isSteelProfileOnly = getProductCategory(code) === "型钢" && code !== "c_steel" && code !== "z_steel";
     const pq = q ? parseQ(q, strategy) : { spec: "", thickness: "", material: "" };
     let qSpec = normSpecSep(pq.spec);
     let qThk = normStr(pq.thickness);
@@ -383,7 +388,8 @@ export async function GET(req: NextRequest) {
       flatWhere.AND = andFilters;
     }
 
-    const totalFlat = await prisma.productpriceflat.count({ where: flatWhere });
+    // 型钢（非 C/Z）只走型钢快照/表，避免扁平表丢失支重字段与价格口径被抹平
+    const totalFlat = isSteelProfileOnly ? 0 : await prisma.productpriceflat.count({ where: flatWhere });
     let filtered: MatrixRow[] = [];
 
     if (totalFlat > 0) {

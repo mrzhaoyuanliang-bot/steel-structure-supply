@@ -5,27 +5,27 @@
   "description": "在 dqzsteel 页面抓取价格并一键导入钢信通后台。",
   "permissions": ["storage"],
   "host_permissions": [
-    "http://www.dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
-    "https://www.dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
-    "http://dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
-    "https://dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
-    "http://www.dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*",
-    "https://www.dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*",
-    "http://dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*",
-    "https://dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*",
+    "http://www.dqzsteel.com/Software/Salesman/SpotPrice/*",
+    "https://www.dqzsteel.com/Software/Salesman/SpotPrice/*",
+    "http://dqzsteel.com/Software/Salesman/SpotPrice/*",
+    "https://dqzsteel.com/Software/Salesman/SpotPrice/*",
+    "http://www.dqzsteel.com/Software/Salesman/SpotPriceJquery/*",
+    "https://www.dqzsteel.com/Software/Salesman/SpotPriceJquery/*",
+    "http://dqzsteel.com/Software/Salesman/SpotPriceJquery/*",
+    "https://dqzsteel.com/Software/Salesman/SpotPriceJquery/*",
     "https://gangxintong.com/*"
   ],
   "content_scripts": [
     {
       "matches": [
-        "http://www.dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
-        "https://www.dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
-        "http://dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
-        "https://dqzsteel.com/Software/Salesman/SpotPrice/ProducerguanggaoDetail.jsp*",
-        "http://www.dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*",
-        "https://www.dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*",
-        "http://dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*",
-        "https://dqzsteel.com/Software/Salesman/SpotPriceJquery/ProducerDetail.jsp*"
+        "http://www.dqzsteel.com/Software/Salesman/SpotPrice/*",
+        "https://www.dqzsteel.com/Software/Salesman/SpotPrice/*",
+        "http://dqzsteel.com/Software/Salesman/SpotPrice/*",
+        "https://dqzsteel.com/Software/Salesman/SpotPrice/*",
+        "http://www.dqzsteel.com/Software/Salesman/SpotPriceJquery/*",
+        "https://www.dqzsteel.com/Software/Salesman/SpotPriceJquery/*",
+        "http://dqzsteel.com/Software/Salesman/SpotPriceJquery/*",
+        "https://dqzsteel.com/Software/Salesman/SpotPriceJquery/*"
       ],
       "js": ["content.js"],
       "run_at": "document_idle"

@@ -420,10 +420,11 @@
 
   function mountButtons() {
     const path = window.location.pathname || "";
-    if (
-      !/\/Software\/Salesman\/SpotPrice\/ProducerguanggaoDetail\.jsp/i.test(path) &&
-      !/\/Software\/Salesman\/SpotPriceJquery\/ProducerDetail\.jsp/i.test(path)
-    ) {
+    const isDqzPriceDetail =
+      (/\/Software\/Salesman\/SpotPrice\//i.test(path) ||
+        /\/Software\/Salesman\/SpotPriceJquery\//i.test(path)) &&
+      /Producer.*Detail\.jsp/i.test(path);
+    if (!isDqzPriceDetail) {
       return;
     }
 

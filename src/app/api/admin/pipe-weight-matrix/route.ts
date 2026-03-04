@@ -6,6 +6,7 @@ export const runtime = "nodejs";
 
 type WeightRow = {
   side?: unknown;
+  side2?: unknown;
   thickness?: unknown;
   weightPerMeter?: unknown;
 };
@@ -40,6 +41,7 @@ export async function POST(req: Request) {
       .map((r) => ({
         productType: String(productType),
         side: toNumber(r.side),
+        side2: toNumber(r.side2),
         thickness: toNumber(r.thickness),
         weightPerMeter: toNumber(r.weightPerMeter),
       }))
@@ -70,14 +72,16 @@ export async function POST(req: Request) {
 
       // Step B: 批量写入新数据
       // 注意：Prisma 的 createMany 非常快
-      await tx.pipeWeightMatrix.createMany({
+      const createArgs = {
         data: normalizedRows as Array<{
           productType: string;
           side: number;
+          side2?: number | null;
           thickness: number;
           weightPerMeter: number;
         }>,
-      });
+      } as unknown as Parameters<typeof tx.pipeWeightMatrix.createMany>[0];
+      await tx.pipeWeightMatrix.createMany(createArgs);
     });
 
     console.log("[WeightMatrix] 保存成功");
@@ -107,13 +111,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "缺少 productType" }, { status: 400 });
     }
 
-    const items = await prisma.pipeWeightMatrix.findMany({
+    const findArgs = {
       where: { productType },
       orderBy: [
         { side: "asc" }, // 按边长/外径排序
+        { side2: "asc" }, // 矩形管第二边
         { thickness: "asc" }, // 按厚度排序
       ],
-    });
+    } as unknown as Parameters<typeof prisma.pipeWeightMatrix.findMany>[0];
+    const items = await prisma.pipeWeightMatrix.findMany(findArgs);
 
     return NextResponse.json({ ok: true, items });
   } catch (err) {

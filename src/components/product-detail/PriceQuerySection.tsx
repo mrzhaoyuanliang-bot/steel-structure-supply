@@ -10,6 +10,8 @@ export type UnifiedPriceRow = {
   warehouseName?: string | null;
   spec?: string | null;
   thickness?: string | number | null;
+  weightPerMeter?: number | null;
+  weight?: number | null;
   material?: string | null;
   priceTax?: number | null;
   priceNet?: number | null;
@@ -614,7 +616,24 @@ export default function PriceQuerySection(props: {
 
                 const wh = strOrEmpty(rr.warehouseName) || "—";
                 const spec = strOrEmpty(rr.spec) || "—";
-                const thk = rr.thickness != null ? String(rr.thickness) : "—";
+                const steelWpm =
+                  parseStrategy === "STEEL_HASH_RANGE"
+                    ? (() => {
+                        const wpm =
+                          typeof rr.weightPerMeter === "number"
+                            ? rr.weightPerMeter
+                            : typeof rr.weight === "number"
+                              ? rr.weight
+                              : null;
+                        return wpm != null ? wpm.toFixed(3).replace(/\.?0+$/, "") : null;
+                      })()
+                    : null;
+                const thk =
+                  parseStrategy === "STEEL_HASH_RANGE"
+                    ? steelWpm || "—"
+                    : rr.thickness != null
+                      ? String(rr.thickness)
+                      : "—";
                 const mat = strOrEmpty(rr.material) || "—";
                 const fav = !!rr.is_favorite;
 
@@ -713,7 +732,24 @@ export default function PriceQuerySection(props: {
 
                   const wh = strOrEmpty(rr.warehouseName) || "—";
                   const spec = strOrEmpty(rr.spec) || "—";
-                  const thk = rr.thickness != null ? String(rr.thickness) : "—";
+                  const steelWpm =
+                    parseStrategy === "STEEL_HASH_RANGE"
+                      ? (() => {
+                          const wpm =
+                            typeof rr.weightPerMeter === "number"
+                              ? rr.weightPerMeter
+                              : typeof rr.weight === "number"
+                                ? rr.weight
+                                : null;
+                          return wpm != null ? wpm.toFixed(3).replace(/\.?0+$/, "") : null;
+                        })()
+                      : null;
+                  const thk =
+                    parseStrategy === "STEEL_HASH_RANGE"
+                      ? steelWpm || "—"
+                      : rr.thickness != null
+                        ? String(rr.thickness)
+                        : "—";
                   const mat = strOrEmpty(rr.material) || "—";
                   const fav = !!rr.is_favorite;
 

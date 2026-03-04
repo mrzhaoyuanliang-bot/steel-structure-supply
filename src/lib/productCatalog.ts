@@ -384,6 +384,31 @@ export const PRODUCT_CATALOG_MAP: Record<string, ProductCatalogItem> = Object.fr
   PRODUCT_CATALOG.map((p) => [p.code, p])
 );
 
+// 兼容历史编码：统一转成当前词典 code，避免详情页/看板/重量接口失配
+const LEGACY_PRODUCT_CODE_MAP: Record<string, string> = {
+  strip_gi: "strip_galvanized",
+  coil_gi: "coil_galvanized",
+  coil_ppgi: "coil_color",
+  angle_gi_steel: "angle_steel_gi",
+  channel_steel: "u_steel",
+  channel_gi_steel: "u_steel_gi",
+  pipe_square: "square_pipe",
+  pipe_gi_square: "galvanized_square_pipe",
+  pipe_weld: "pipe_black",
+
+  // 老站/旧数据常见 id
+  fangguan: "square_pipe",
+  duxinfangguan: "galvanized_square_pipe",
+  duxinguan: "pipe_gi",
+  jiaogang: "angle_steel",
+  duxinjiaogang: "angle_steel_gi",
+  caogang: "u_steel",
+  duxincaogang: "u_steel_gi",
+  duxincao: "u_steel_gi",
+  rezhadaigang: "strip_hot",
+  duxindaigang: "strip_galvanized",
+};
+
 export function getCatalogItem(code?: string | null): ProductCatalogItem | null {
   const c = String(code || "").trim();
   if (!c) return null;
@@ -414,6 +439,8 @@ export function resolveProductCode(input?: string | null): string | null {
 
   // 直接命中 code
   if (PRODUCT_CATALOG_MAP[s]) return s;
+  const legacyMapped = LEGACY_PRODUCT_CODE_MAP[s] || LEGACY_PRODUCT_CODE_MAP[s.toLowerCase()];
+  if (legacyMapped && PRODUCT_CATALOG_MAP[legacyMapped]) return legacyMapped;
 
   const hit = PRODUCT_CATALOG.find((p) => {
     if (p.label === s) return true;

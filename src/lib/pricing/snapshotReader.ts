@@ -98,19 +98,25 @@ function finalizeRows(
   rows: UnifiedQuoteRow[],
   o: Required<Omit<ReadUnifiedSnapshotOptions, "canSeeNet">>
 ) {
-  // 先排（不影响收藏 key，但影响“截断 takeFinal”时能保住大厚度）
-  sortByThicknessDesc(rows);
+  // ⚠️ 必须先按“快照原始顺序(最新在前)”去重，再做展示排序：
+  // 若先排序再去重，会把旧快照低价行错误保留下来（型钢会出现全表同价/历史价穿透）
+  let deduped: UnifiedQuoteRow[];
 
   // ✅ 展示：同规格多仓库 + 多来源
   if (o.includeWarehouseVariants && o.includeSourceVariants) {
-    return uniqByKeyWithWarehouseAndSource(rows, o.takeFinal);
+    deduped = uniqByKeyWithWarehouseAndSource(rows);
+  } else if (o.includeWarehouseVariants) {
+    // ✅ 展示：同规格多仓库
+    deduped = uniqByKeyWithWarehouse(rows);
+  } else {
+    // ✅ 默认：收藏/首页仍然用 key 去重
+    deduped = uniqByKey(rows);
   }
 
-  // ✅ 展示：同规格多仓库
-  if (o.includeWarehouseVariants) return uniqByKeyWithWarehouse(rows, o.takeFinal);
+  // 去重后再排，兼顾展示稳定性与“截断时优先保留大厚度”
+  sortByThicknessDesc(deduped);
 
-  // ✅ 默认：收藏/首页仍然用 key 去重
-  return uniqByKey(rows, o.takeFinal);
+  return typeof o.takeFinal === "number" ? deduped.slice(0, Math.max(0, o.takeFinal)) : deduped;
 }
 
 export async function readUnifiedSnapshotRows(

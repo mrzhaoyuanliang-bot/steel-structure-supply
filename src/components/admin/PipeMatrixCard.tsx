@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { Save, RefreshCw, X, MapPin, Calculator } from "lucide-react";
 import MapPicker from "@/components/common/MapPicker";
 import PipeMatrixList from "./PipeMatrixList";
@@ -37,6 +37,49 @@ function parseSide(spec: string): number | null {
   if (roundMap[head]) return roundMap[head];
   const n = parseFloat(head);
   return Number.isNaN(n) ? null : n;
+}
+
+function parsePipeSides(spec: string): { side: number | null; side2: number | null } {
+  const s = String(spec || "").trim();
+  if (!s) return { side: null, side2: null };
+
+  const headSide = parseSide(s);
+  const parts = s
+    .toLowerCase()
+    .split(/[x*×]/)
+    .map((x) => parseFloat(x))
+    .filter((n) => !Number.isNaN(n));
+
+  if (parts.length >= 2 && parts[0] !== parts[1]) {
+    return { side: parts[0], side2: parts[1] };
+  }
+  return { side: headSide, side2: null };
+}
+
+function normalizePipeSpecForWeight(productType: string, spec: string): string {
+  const s = String(spec || "").trim();
+  if (!s) return "";
+  const head = s.split(/[×xX*]/)[0].trim();
+
+  // 圆管口径优先保留“4分/6分/1寸”等文本头，避免被尾部厚度污染
+  if (!productType.includes("square") && !productType.includes("rect")) {
+    return head || s;
+  }
+
+  const parts = s
+    .toLowerCase()
+    .split(/[x*×]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+  if (productType.includes("rect")) {
+    if (parts.length >= 2) return `${parts[0]}*${parts[1]}`;
+    return parts[0] || s;
+  }
+
+  // square：保留边长对（40*40）；若只有一段，退化为单边
+  if (parts.length >= 2) return `${parts[0]}*${parts[1]}`;
+  return parts[0] || s;
 }
 
 const calculateTheoreticalWeight = (productType: string, spec: string, thickness: number) => {
@@ -124,24 +167,57 @@ export default function PipeMatrixCard() {
 
   const listRef = useRef<{ refreshList?: () => void } | null>(null);
   const keyOf = (spec: string, thickness: string) => `${spec}__${thickness}`;
-  const weightKeyOf = (side: number, thickness: string) => `${side}__${Number(thickness)}`;
+  const weightKeyOf = (side: number, thickness: string, side2?: number | null) =>
+    `${side}__${side2 == null ? "-" : side2}__${Number(thickness)}`;
+  const weightSpecList = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          specList
+            .map((s) => normalizePipeSpecForWeight(productType, s))
+            .map((s) => String(s || "").trim())
+            .filter(Boolean)
+        )
+      ).sort((a, b) => {
+        const pa = parsePipeSides(a);
+        const pb = parsePipeSides(b);
+        if ((pa.side || 0) !== (pb.side || 0)) return (pa.side || 0) - (pb.side || 0);
+        return (pa.side2 || 0) - (pb.side2 || 0);
+      }),
+    [productType, specList]
+  );
 
   const buildWeightRows = () => {
-    const rows: Array<{ side: number; thickness: number; weightPerMeter: number }> = [];
-    for (const spec of specList) {
-      const sideVal = parseSide(spec);
+    const dedup = new Map<
+      string,
+      { side: number; side2: number | null; thickness: number; weightPerMeter: number }
+    >();
+    const rows: Array<{
+      side: number;
+      side2?: number | null;
+      thickness: number;
+      weightPerMeter: number;
+    }> = [];
+    for (const spec of weightSpecList) {
+      const { side: sideVal, side2: side2Val } = parsePipeSides(spec);
       if (!sideVal) continue;
       for (const th of thicknessList) {
-        const key = weightKeyOf(sideVal, th);
+        const key = weightKeyOf(sideVal, th, side2Val);
         let wVal = weightMatrix[key];
         if (!wVal) {
           wVal = calculateTheoreticalWeight(productType, spec, Number(th));
         }
         if (wVal && Number(wVal) > 0) {
-          rows.push({ side: sideVal, thickness: Number(th), weightPerMeter: Number(wVal) });
+          dedup.set(key, {
+            side: sideVal,
+            side2: side2Val,
+            thickness: Number(th),
+            weightPerMeter: Number(wVal),
+          });
         }
       }
     }
+    rows.push(...dedup.values());
     return rows;
   };
 
@@ -167,9 +243,12 @@ export default function PipeMatrixCard() {
         const wm: Record<string, string> = {};
         (data.items || []).forEach((r: Record<string, unknown>) => {
           const side = Number(r.side);
+          const side2Raw = r.side2;
+          const side2 =
+            side2Raw == null || side2Raw === "" ? null : Number.isFinite(Number(side2Raw)) ? Number(side2Raw) : null;
           const th = String(r.thickness ?? "");
           if (!Number.isFinite(side) || !th) return;
-          const key = weightKeyOf(side, th);
+          const key = weightKeyOf(side, th, side2);
           wm[key] = String(r.weightPerMeter);
         });
         setWeightMatrix((prev) => ({ ...prev, ...wm }));
@@ -346,9 +425,11 @@ export default function PipeMatrixCard() {
     const handleAutoCalculate = () => {
       if (!confirm("确定要根据国标公式自动计算所有空缺的支重吗？")) return;
       const nextMatrix = { ...weightMatrix };
-      specList.forEach((spec) => {
+      weightSpecList.forEach((spec) => {
         thicknessList.forEach((th) => {
-          const key = keyOf(spec, th);
+          const { side: sideVal, side2: side2Val } = parsePipeSides(spec);
+          if (!sideVal) return;
+          const key = weightKeyOf(sideVal, th, side2Val);
           if (!nextMatrix[key]) {
             const val = calculateTheoreticalWeight(productType, spec, Number(th));
             if (val) nextMatrix[key] = val;
@@ -389,14 +470,14 @@ export default function PipeMatrixCard() {
                 </tr>
               </thead>
               <tbody className="bg-white">
-                {specList.map((spec) => (
+                {weightSpecList.map((spec) => (
                   <tr key={spec} className="hover:bg-blue-50">
                     <td className="border-r border-b px-4 py-2 font-medium bg-gray-50 sticky left-0">
                       {spec}
                     </td>
                     {thicknessList.map((th) => {
-                      const sideVal = parseSide(spec);
-                      const key = sideVal ? weightKeyOf(sideVal, th) : "";
+                      const { side: sideVal, side2: side2Val } = parsePipeSides(spec);
+                      const key = sideVal ? weightKeyOf(sideVal, th, side2Val) : "";
                       return (
                         <td key={th} className="border-r border-b p-0">
                           <input

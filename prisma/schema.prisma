@@ -565,11 +565,12 @@ model PipeWeightMatrix {
   id             Int      @id @default(autoincrement())
   productType    String   @db.VarChar(50)
   side           Float
+  side2          Float?
   thickness      Float
   weightPerMeter Float
   updatedAt      DateTime @default(now()) @updatedAt
 
-  @@index([productType, side, thickness])
+  @@index([productType, side, side2, thickness])
   @@map("pipe_weight_matrix")
 }
 

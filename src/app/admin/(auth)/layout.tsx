@@ -64,7 +64,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             <div className="absolute inset-0 bg-black/40" onClick={() => setSidebarOpen(false)} />
 
             {/* 抽屉 */}
-            <div className="absolute inset-y-0 left-0 w-[78%] max-w-[320px] bg-white shadow-xl">
+            <div className="absolute inset-y-0 left-0 w-[78%] max-w-[320px] bg-white shadow-xl flex flex-col">
               <div className="h-12 px-3 flex items-center justify-between border-b">
                 <div className="text-sm font-semibold text-gray-800">钢信通后台</div>
                 <button
@@ -76,7 +76,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 </button>
               </div>
 
-              <AdminSidebar onNavigate={() => setSidebarOpen(false)} />
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+                <AdminSidebar onNavigate={() => setSidebarOpen(false)} />
+              </div>
             </div>
           </div>
         )}

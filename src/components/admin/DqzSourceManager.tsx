@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Save, Trash2, RefreshCw } from "lucide-react";
+import { Plus, Save, Trash2, RefreshCw, Play, PencilLine } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 type SourceItem = {
@@ -128,17 +128,6 @@ export default function DqzSourceManager() {
     });
   }
 
-  function buildExecUrl(rawUrl: string) {
-    try {
-      const u = new URL(rawUrl);
-      u.searchParams.set("GXT_AUTO_IMPORT", "1");
-      u.searchParams.set("GXT_API_BASE", window.location.origin);
-      return u.toString();
-    } catch {
-      return rawUrl;
-    }
-  }
-
   async function handleDelete(item: SourceItem) {
     if (!confirm(`确定删除采集源【${item.name}】吗？`)) return;
     try {
@@ -157,29 +146,13 @@ export default function DqzSourceManager() {
   }
 
   function handleRunOne(item: SourceItem) {
-    if (!item.url) return;
-    window.open(buildExecUrl(item.url), "_blank", "noopener,noreferrer");
-    toast.success("已打开并自动采集（若未登录 dqz 会失败）");
-  }
-
-  function handleRunBatch() {
-    const enabled = list.filter((x) => x.enabled !== false);
-    if (!enabled.length) {
-      toast.error("没有可执行的启用采集源");
+    if (!item.url) return toast.error("URL 为空");
+    const opened = window.open(item.url, "_blank", "noopener,noreferrer");
+    if (opened) {
+      toast.success("已打开 dqz 页面，请下拉加载完成后手动点击插件入库");
       return;
     }
-
-    // 浏览器会限制大量弹窗，最多先开 3 个，避免被拦截
-    const targets = enabled.slice(0, 3);
-    targets.forEach((x) => {
-      if (x.url) window.open(buildExecUrl(x.url), "_blank", "noopener,noreferrer");
-    });
-
-    if (enabled.length > 3) {
-      toast("已打开前 3 个采集页（浏览器限制弹窗），其余请手动点执行");
-      return;
-    }
-    toast.success(`已打开 ${targets.length} 个采集页`);
+    toast.error("页面打开失败，请检查浏览器弹窗拦截设置");
   }
 
   return (
@@ -187,12 +160,6 @@ export default function DqzSourceManager() {
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-bold text-gray-800">dqz 采集源配置</h3>
         <div className="flex items-center gap-2">
-          <button
-            onClick={handleRunBatch}
-            className="text-xs text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg border border-emerald-100 transition-colors"
-          >
-            批量执行
-          </button>
           <button
             onClick={() => void fetchList()}
             className="text-xs text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg border border-blue-100 transition-colors flex items-center gap-1"
@@ -288,19 +255,21 @@ export default function DqzSourceManager() {
               <div className="flex items-center gap-1">
                 <button
                   onClick={() => handleRunOne(item)}
-                  className="text-xs px-2 py-1 rounded border text-emerald-600 border-emerald-200 hover:bg-emerald-50"
+                  className="inline-flex items-center justify-center gap-1.5 h-8 min-w-[58px] px-2.5 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold whitespace-nowrap transition-colors"
                 >
+                  <Play className="w-3.5 h-3.5" />
                   执行
                 </button>
                 <button
                   onClick={() => handleEdit(item)}
-                  className="text-xs px-2 py-1 rounded border text-blue-600 border-blue-200 hover:bg-blue-50"
+                  className="inline-flex items-center justify-center gap-1.5 h-8 min-w-[58px] px-2.5 rounded-md border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold whitespace-nowrap transition-colors"
                 >
+                  <PencilLine className="w-3.5 h-3.5" />
                   编辑
                 </button>
                 <button
                   onClick={() => void handleDelete(item)}
-                  className="text-xs px-2 py-1 rounded border text-red-600 border-red-200 hover:bg-red-50"
+                  className="inline-flex items-center justify-center h-8 min-w-[32px] px-2 rounded-md border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

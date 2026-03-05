@@ -80,6 +80,15 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<CategoryGroup>("全部");
 
+  const handleCategoryChange = useCallback(
+    (cat: CategoryGroup) => {
+      setSelectedCategory(cat);
+      // 从首页带着 ?type= 进来时，手动切分类应解除 URL 类型锁定
+      if (typeFilter) router.replace("/products");
+    },
+    [router, typeFilter]
+  );
+
   // 引入原有埋点追踪钩子
   const { trackSearchInput, trackSearchSubmit } = useSearchBehavior();
 
@@ -171,7 +180,7 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
             {["全部", "带钢", "管材", "型钢", "其他"].map((cat) => (
               <button
                 key={cat}
-                onClick={() => setSelectedCategory(cat as CategoryGroup)}
+                onClick={() => handleCategoryChange(cat as CategoryGroup)}
                 className={`px-5 py-2 rounded-xl text-sm font-bold transition-all ${
                   selectedCategory === cat
                     ? "bg-white text-gray-900 shadow-sm scale-[1.02]"

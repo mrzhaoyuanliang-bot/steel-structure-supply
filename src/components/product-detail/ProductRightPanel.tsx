@@ -209,6 +209,7 @@ export default function ProductRightPanel(props: {
   const weight = useMemo(() => {
     const pipe = isPipeType(productType);
     const profile = isProfileType(productType);
+    const isCzSteel = productType === "c_steel" || productType === "z_steel";
 
     if (tableWeight.weightPerMeter != null || tableWeight.weightPerPiece != null) {
       if (pipe) {
@@ -223,6 +224,21 @@ export default function ProductRightPanel(props: {
           value: kgpc,
           label: `${kgpc.toFixed(2)} kg/支`,
           lengthM,
+        };
+      }
+
+      // 型钢详情卡片展示“支重”口径（kg/支）
+      // 但 C/Z 型钢属于基础价格类，按米重口径展示（kg/m）
+      if (profile && !isCzSteel) {
+        const kgpc =
+          tableWeight.weightPerPiece != null
+            ? tableWeight.weightPerPiece
+            : (tableWeight.weightPerMeter || 0);
+        return {
+          ok: true as const,
+          mode: "kg_per_pc" as const,
+          value: kgpc,
+          label: `${kgpc.toFixed(3)} kg/支`,
         };
       }
 

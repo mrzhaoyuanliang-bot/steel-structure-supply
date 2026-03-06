@@ -5,7 +5,6 @@ import { ReactNode, useEffect, useState } from "react";
 import AdminSidebar from "./AdminSidebar";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
-import { cacheManager } from "@/lib/cache-utils";
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -19,16 +18,6 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   useEffect(() => {
     setSidebarOpen(false);
   }, [pathname]);
-
-  // ✅ 检查缓存更新（仅在管理后台）
-  useEffect(() => {
-    // 延迟检查，避免页面加载时立即触发
-    const timer = setTimeout(() => {
-      cacheManager.checkAndAutoUpdate();
-    }, 2000); // 2秒后检查
-
-    return () => clearTimeout(timer);
-  }, []);
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">

@@ -2,22 +2,7 @@
 
 import React, { useState, useEffect, forwardRef, useImperativeHandle, useCallback } from "react";
 import { Edit, Trash2, RefreshCw } from "lucide-react";
-
-// ⭐ 建议：将此常量移至 @/constants/product.ts，然后在各处 import
-// import { PRODUCT_CATALOG } from "@/constants/product";
-const PRODUCT_CATALOG = [
-  { code: "galvanized_square_pipe", label: "镀锌方管", category: "管材" },
-  { code: "square_pipe", label: "方管", category: "管材" },
-  { code: "rect_pipe", label: "矩形方管", category: "管材" },
-  { code: "pipe_black", label: "焊管（黑管）", category: "管材" },
-  { code: "pipe_gi", label: "镀锌管", category: "管材" },
-  { code: "spiral_weld_pipe", label: "螺旋焊管", category: "管材" },
-];
-
-const getProductName = (code: string) => {
-  const product = PRODUCT_CATALOG.find((p) => p.code === code);
-  return product ? product.label : code;
-};
+import { resolveProductLabel } from "@/lib/productCatalog";
 
 // 格式化时间，避免 hydration 错误 (也可以用 dayjs)
 const formatDate = (dateStr: string) => {
@@ -101,7 +86,7 @@ const PipeMatrixList = forwardRef((props: Props, ref) => {
 
   // 点击删除
   const handleDeleteClick = async (item: SavedConfigItem) => {
-    const cnName = getProductName(item.productType);
+    const cnName = resolveProductLabel(item.productType);
     const prompt =
       item.mode === "draft"
         ? `确定要删除草稿批次【${item.factory} / ${cnName}】吗？\n此操作不可恢复。`
@@ -165,7 +150,7 @@ const PipeMatrixList = forwardRef((props: Props, ref) => {
               <div>
                 <div className="flex items-center gap-3 mb-2">
                   <span className="font-bold text-lg text-gray-800">
-                    {getProductName(item.productType)}
+                    {resolveProductLabel(item.productType)}
                   </span>
                   <span className="bg-blue-50 text-blue-700 text-xs px-2.5 py-1 rounded-full border border-blue-100">
                     {item.factory}

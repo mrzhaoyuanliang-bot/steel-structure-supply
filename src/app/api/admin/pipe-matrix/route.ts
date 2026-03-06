@@ -280,6 +280,9 @@ export async function GET(req: NextRequest) {
     if (!productType && !factory) {
       const [rules, rawRows] = await Promise.all([
         prisma.supplierRule.findMany({
+          where: {
+            productType: { in: PIPE_PRODUCT_TYPES },
+          },
           include: { supplier: true },
           orderBy: { updatedAt: "desc" },
         }),

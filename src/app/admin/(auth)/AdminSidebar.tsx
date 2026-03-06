@@ -105,9 +105,9 @@ export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }
   };
 
   return (
-    <aside className="w-full md:w-[260px] min-h-screen bg-white border-r border-gray-100 flex flex-col px-4 py-6">
+    <aside className="w-full md:w-[260px] h-full md:min-h-screen bg-white border-r border-gray-100 flex flex-col px-4 py-6 overflow-hidden">
       {/* 顶部品牌区 */}
-      <div className="mb-5">
+      <div className="mb-5 shrink-0">
         <div className="flex items-center gap-3">
           {/* Logo块（苹果式：柔和底 + 轻边框） */}
           <div className="w-10 h-10 rounded-2xl bg-yellow-50 border border-yellow-100 flex items-center justify-center">
@@ -124,7 +124,7 @@ export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }
       </div>
 
       {/* 导航区（卡片容器） */}
-      <div className="flex-1">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 [touch-action:pan-y] [webkit-overflow-scrolling:touch]">
         <nav className="rounded-2xl border border-gray-100 bg-gray-50/40 p-2 space-y-1">
           {menuItems.map(({ href, label, icon: Icon, showBadge }) => {
             const active = isActiveHref(href);
@@ -184,7 +184,7 @@ export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }
       </div>
 
       {/* 底部操作区 */}
-      <div className="pt-5">
+      <div className="mt-4 shrink-0 border-t border-gray-100 bg-white pt-5">
         <button
           onClick={handleLogout}
           className={[

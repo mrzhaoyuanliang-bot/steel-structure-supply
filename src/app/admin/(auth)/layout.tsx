@@ -19,6 +19,17 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     setSidebarOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    if (!sidebarOpen) return;
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [sidebarOpen]);
+
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
       {/* ===================== 手机顶部栏 ===================== */}
@@ -53,7 +64,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             <div className="absolute inset-0 bg-black/40" onClick={() => setSidebarOpen(false)} />
 
             {/* 抽屉 */}
-            <div className="absolute inset-y-0 left-0 w-[78%] max-w-[320px] bg-white shadow-xl flex flex-col">
+            <div className="absolute inset-y-0 left-0 w-[78%] max-w-[320px] bg-white shadow-xl flex flex-col overflow-hidden">
               <div className="h-12 px-3 flex items-center justify-between border-b">
                 <div className="text-sm font-semibold text-gray-800">钢信通后台</div>
                 <button
@@ -65,7 +76,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 </button>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [touch-action:pan-y] [webkit-overflow-scrolling:touch]">
                 <AdminSidebar onNavigate={() => setSidebarOpen(false)} />
               </div>
             </div>

@@ -85,7 +85,22 @@ const withPWAConfig = withPWA({
   buildExcludes: [/middleware-manifest\.json$/],
   runtimeCaching: [
     {
-      urlPattern: /^https?.*/,
+      urlPattern: ({ url }) =>
+        url.pathname.startsWith("/_next/") ||
+        url.pathname.startsWith("/admin") ||
+        url.pathname.startsWith("/api/"),
+      handler: "NetworkOnly",
+      options: {
+        cacheName: "network-only-routes",
+      },
+    },
+    {
+      urlPattern: ({ url, request }) =>
+        request.method === "GET" &&
+        /^https?:$/.test(url.protocol) &&
+        !url.pathname.startsWith("/_next/") &&
+        !url.pathname.startsWith("/admin") &&
+        !url.pathname.startsWith("/api/"),
       handler: "NetworkFirst",
       options: {
         cacheName: "https-calls",

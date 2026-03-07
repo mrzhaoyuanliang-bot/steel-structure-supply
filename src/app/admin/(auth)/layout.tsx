@@ -76,7 +76,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 </button>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [touch-action:pan-y] [webkit-overflow-scrolling:touch]">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
                 <AdminSidebar onNavigate={() => setSidebarOpen(false)} />
               </div>
             </div>

@@ -124,7 +124,7 @@ export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }
       </div>
 
       {/* 导航区（卡片容器） */}
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 [touch-action:pan-y] [webkit-overflow-scrolling:touch]">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
         <nav className="rounded-2xl border border-gray-100 bg-gray-50/40 p-2 space-y-1">
           {menuItems.map(({ href, label, icon: Icon, showBadge }) => {
             const active = isActiveHref(href);

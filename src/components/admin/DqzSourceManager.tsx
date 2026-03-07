@@ -44,6 +44,17 @@ const emptyForm: FormState = {
   notes: "",
 };
 
+const PRODUCT_TYPE_HINT_OPTIONS = [
+  { value: "", label: "不限制品类" },
+  { value: "angle_steel", label: "角钢" },
+  { value: "angle_steel_gi", label: "镀锌角钢" },
+  { value: "u_steel", label: "槽钢" },
+  { value: "u_steel_gi", label: "镀锌槽钢" },
+  { value: "h_steel", label: "H型钢" },
+  { value: "i_beam", label: "工字钢" },
+  { value: "flat_bar", label: "扁钢" },
+];
+
 export default function DqzSourceManager() {
   const [list, setList] = useState<SourceItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -206,6 +217,17 @@ export default function DqzSourceManager() {
           value={form.warehouseName}
           onChange={(e) => setField("warehouseName", e.target.value)}
         />
+        <select
+          className="h-9 border rounded-lg px-3 text-xs bg-white"
+          value={form.productTypeHint}
+          onChange={(e) => setField("productTypeHint", e.target.value)}
+        >
+          {PRODUCT_TYPE_HINT_OPTIONS.map((item) => (
+            <option key={item.value || "all"} value={item.value}>
+              {item.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="flex items-center gap-2 mb-3">
@@ -277,6 +299,7 @@ export default function DqzSourceManager() {
             </div>
             <div className="mt-1 text-[11px] text-gray-500">
               状态：{item.enabled ? "启用" : "停用"} ｜ 排序：{item.sortOrder}
+              {item.productTypeHint ? ` ｜ 品类：${item.productTypeHint}` : ""}
               {item.factoryName ? ` ｜ 厂家：${item.factoryName}` : ""}
             </div>
           </div>

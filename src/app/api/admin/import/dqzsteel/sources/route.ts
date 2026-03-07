@@ -44,6 +44,25 @@ function normalizeSpec(spec: string) {
   return spec.replace(/[×xX]/g, "*").replace(/\s+/g, "").trim();
 }
 
+const PRODUCT_TYPE_HINT_ALIASES: Record<string, string> = {
+  angle_steel: "angle_steel",
+  angle_steel_gi: "angle_steel_gi",
+  gi_angle: "angle_steel_gi",
+  u_steel: "u_steel",
+  channel_steel: "u_steel",
+  u_steel_gi: "u_steel_gi",
+  gi_channel: "u_steel_gi",
+  h_steel: "h_steel",
+  h_beam: "h_steel",
+  i_beam: "i_beam",
+  flat_bar: "flat_bar",
+};
+
+function normalizeProductTypeHint(value: string) {
+  const key = toStr(value).toLowerCase();
+  return PRODUCT_TYPE_HINT_ALIASES[key] || null;
+}
+
 function buildSourceKey(factoryId: string | null, factoryName: string) {
   const idPart = toStr(factoryId) || "unknown";
   const namePart = toStr(factoryName) || "unknown";
@@ -240,6 +259,7 @@ export async function POST(req: NextRequest) {
 
     for (const src of sources) {
       const sourceUrl = toStr(src.url);
+      const hintedProductType = normalizeProductTypeHint(toStr(src.productTypeHint));
       if (!sourceUrl) {
         importSummaries.push({
           sourceId: src.id.toString(),
@@ -278,6 +298,10 @@ export async function POST(req: NextRequest) {
           if (!mappedProductType) {
             skipped += 1;
             errors.push(`第${i + 1}行未匹配品类: ${row.dqzProductName}`);
+            continue;
+          }
+          if (hintedProductType && mappedProductType !== hintedProductType) {
+            skipped += 1;
             continue;
           }
           const basePrice = toNum(row.basePrice);

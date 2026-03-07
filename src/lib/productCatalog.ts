@@ -339,7 +339,7 @@ export const PRODUCT_CATALOG: ProductCatalogItem[] = [
     code: "h_steel",
     label: "H 型钢",
     category: "型钢",
-    alias: ["H型钢", "工字钢"],
+    alias: ["H型钢"],
     enableMatrix: false,
     parseStrategy: "STEEL_HASH_RANGE",
   },

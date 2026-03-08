@@ -82,11 +82,17 @@ function cleanText(v: unknown) {
   return String(v ?? "").replace(/\s+/g, " ").trim();
 }
 
-function readCellRichText($: cheerio.CheerioAPI, cell: cheerio.Element | undefined) {
-  if (!cell) return "";
+type RichCellLike = {
+  length: number;
+  attr: (name: string) => string | undefined;
+  text: () => string;
+};
+
+function readCellRichText(cell: RichCellLike | null | undefined) {
+  if (!cell || cell.length === 0) return "";
   const text = [
-    $(cell).attr("title"),
-    $(cell).text(),
+    cell.attr("title"),
+    cell.text(),
   ]
     .map((x) => cleanText(x))
     .filter(Boolean)
@@ -154,11 +160,11 @@ function parseRowsFromHtml(html: string) {
     out.push({
       dqzProductName: product,
       spec,
-      material: extractMaterial(readCellRichText($, tds[9])),
+      material: extractMaterial(readCellRichText($(tds[9]))),
       basePrice,
       priceYesterday: toNum(cleanText($(tds[7]).text()).replace(/[^0-9.\-]/g, "")),
       pack: cleanText($(tds[8]).text()),
-      remark: readCellRichText($, tds[9]),
+      remark: readCellRichText($(tds[9])),
       updatedAt: normalizeUpdatedAt(cleanText($(tds[10]).text())),
     });
   });

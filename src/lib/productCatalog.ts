@@ -288,6 +288,14 @@ export const PRODUCT_CATALOG: ProductCatalogItem[] = [
     parseStrategy: "AB_C",
   },
   {
+    code: "galvanized_rect_pipe",
+    label: "镀锌矩形方管",
+    category: "管材",
+    alias: ["镀锌矩形方管", "镀锌矩形管", "镀锌方矩管", "白矩管", "镀锌扁方管"],
+    enableMatrix: false,
+    parseStrategy: "AB_C",
+  },
+  {
     code: "pipe_black",
     label: "焊管（黑管）",
     category: "管材",
@@ -394,11 +402,17 @@ const LEGACY_PRODUCT_CODE_MAP: Record<string, string> = {
   channel_gi_steel: "u_steel_gi",
   pipe_square: "square_pipe",
   pipe_gi_square: "galvanized_square_pipe",
+  pipe_gi_rect: "galvanized_rect_pipe",
   pipe_weld: "pipe_black",
 
   // 老站/旧数据常见 id
   fangguan: "square_pipe",
   duxinfangguan: "galvanized_square_pipe",
+  juxingguan: "rect_pipe",
+  juxingfangguan: "rect_pipe",
+  duxinjuxingguan: "galvanized_rect_pipe",
+  duxinjuxingfangguan: "galvanized_rect_pipe",
+  duxinfangjuguan: "galvanized_rect_pipe",
   duxinguan: "pipe_gi",
   jiaogang: "angle_steel",
   duxinjiaogang: "angle_steel_gi",

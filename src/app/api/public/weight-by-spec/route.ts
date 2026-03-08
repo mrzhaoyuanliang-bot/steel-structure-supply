@@ -86,6 +86,7 @@ function isPipeProductType(productType: string): boolean {
     pt === "spiral_weld_pipe" ||
     pt === "square_pipe" ||
     pt === "rect_pipe" ||
+    pt === "galvanized_rect_pipe" ||
     pt === "galvanized_square_pipe" ||
     pt.startsWith("pipe_")
   );
@@ -151,7 +152,11 @@ async function findPipeWeightFromMatrix(params: {
   if (thickness == null) return null;
   const sideCandidates = parsePipeSideCandidates(spec);
   if (!sideCandidates.length) return null;
-  const isRect = productType === "rect_pipe" || productTypeRaw === "rect_pipe";
+  const isRect =
+    productType === "rect_pipe" ||
+    productTypeRaw === "rect_pipe" ||
+    productType === "galvanized_rect_pipe" ||
+    productTypeRaw === "galvanized_rect_pipe";
   const pair = parsePipeSidePair(spec);
 
   const candidateTypes = Array.from(new Set([productType, productTypeRaw]));

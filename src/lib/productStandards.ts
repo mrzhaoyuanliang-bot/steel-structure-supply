@@ -10,6 +10,8 @@ export const PRODUCT_TYPE_STANDARD: Record<string, string | null> = {
   pipe_gi: "GB/T 3091-2015",
   square_pipe: "GB/T 6728-2017",
   galvanized_square_pipe: "GB/T 6728-2017",
+  rect_pipe: "GB/T 6728-2017",
+  galvanized_rect_pipe: "GB/T 6728-2017",
 
   // 型钢（⚠️ 先用材料标准占位）
   angle_steel: "GB/T 700-2006",

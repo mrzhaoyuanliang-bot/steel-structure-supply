@@ -9,6 +9,7 @@ const PRODUCT_CATALOG = [
   { code: "galvanized_square_pipe", label: "镀锌方管", category: "管材" },
   { code: "square_pipe", label: "方管", category: "管材" },
   { code: "rect_pipe", label: "矩形方管", category: "管材" },
+  { code: "galvanized_rect_pipe", label: "镀锌矩形方管", category: "管材" },
   { code: "pipe_black", label: "焊管（黑管）", category: "管材" },
   { code: "pipe_gi", label: "镀锌管", category: "管材" },
   { code: "spiral_weld_pipe", label: "螺旋焊管", category: "管材" },

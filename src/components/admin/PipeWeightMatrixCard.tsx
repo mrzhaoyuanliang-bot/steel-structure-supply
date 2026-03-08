@@ -8,7 +8,7 @@ const PIPE_TYPES = {
   square_pipe: "方管",
   gi_square_pipe: "镀锌方管",
   rect_pipe: "矩管 (需注意长宽)",
-  gi_rect_pipe: "镀锌矩管",
+  galvanized_rect_pipe: "镀锌矩管",
   round_pipe: "焊管",
   gi_round_pipe: "镀锌管",
 } as const;

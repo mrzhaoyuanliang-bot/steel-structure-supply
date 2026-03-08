@@ -29,6 +29,18 @@ const toNumber = (value: unknown, fallback = 0) => {
 const toStringSafe = (value: unknown, fallback = "") =>
   typeof value === "string" ? value : value == null ? fallback : String(value);
 
+function extractMaterial(input: unknown): string | null {
+  const text = toStringSafe(input).trim();
+  if (!text) return null;
+  if (/^[A-Za-z][A-Za-z0-9/.-]{1,31}$/.test(text)) {
+    return text.toUpperCase();
+  }
+  const match = text.match(/材质[:：]?\s*([A-Za-z0-9]+(?:\/[A-Za-z0-9]+)?)/i);
+  if (!match) return null;
+  const material = toStringSafe(match[1]).toUpperCase();
+  return material || null;
+}
+
 function extractWeightFromSpecRange(spec: string): number | null {
   const s = String(spec || "")
     .replace(/[－—–~～]/g, "-")
@@ -176,6 +188,12 @@ export async function POST(req: Request) {
           profileType: profileTypeStr,
           factory: factoryStr,
           spec: toStringSafe(rowRecord.spec, ""),
+          material:
+            extractMaterial(rowRecord.material) ||
+            extractMaterial(rowRecord.remark) ||
+            extractMaterial(asRecord(rowRecord.rawJson)?.material) ||
+            extractMaterial(asRecord(rowRecord.rawJson)?.remark) ||
+            null,
           weightPerMeter: toNumber(rowRecord.weightPerMeter),
 
           // ⭐ 存入计算后的最终价格
@@ -188,9 +206,15 @@ export async function POST(req: Request) {
         };
       });
 
-      if (calculatedRows.length > 0) {
+      const dbRows = calculatedRows.map((row) => {
+        const plainRow = { ...row };
+        delete (plainRow as Record<string, unknown>).material;
+        return plainRow;
+      });
+
+      if (dbRows.length > 0) {
         await tx.steelProfilePrice.createMany({
-          data: calculatedRows,
+          data: dbRows,
         });
       }
 
@@ -275,6 +299,10 @@ export async function GET(req: NextRequest) {
         includeTax: true,
         rows: rows.map((r) => ({
           spec: r.spec,
+          material:
+            extractMaterial(asRecord(r.rawJson)?.material) ||
+            extractMaterial(r.remark) ||
+            null,
           weightPerMeter: extractWeightFromSpecRange(r.spec) ?? "",
           priceTax: Number(r.basePrice),
         })),

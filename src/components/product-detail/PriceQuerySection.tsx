@@ -292,6 +292,7 @@ export default function PriceQuerySection(props: {
     if (rowsCount) return `${rowsCount} 条`;
     return "—";
   }, [rowsCount, total]);
+  const hideWeightColumn = parseStrategy === "STEEL_HASH_RANGE";
   const thicknessLabel = parseStrategy === "STEEL_HASH_RANGE" ? "支重" : "厚度";
 
   if (!show) return null;
@@ -407,81 +408,83 @@ export default function PriceQuerySection(props: {
             </div>
 
             {/* 厚度 */}
-            <div className="col-span-12 md:col-span-3 relative">
-              <div className="text-[11px] text-gray-500 mb-1">{thicknessLabel}</div>
-              {!isMobile ? (
-                <>
-                  <input
-                    value={qThk}
-                    onChange={(e) => setQThk(e.target.value)}
-                    placeholder="如：1.2"
-                    className="w-full h-12 bg-white border border-gray-200 rounded-2xl px-4 text-sm outline-none focus:border-blue-300"
-                    onFocus={() => {
-                      cancelClose();
-                      setFocusKey("thk");
-                    }}
-                    onPointerDown={() => {
-                      cancelClose();
-                      setFocusKey("thk");
-                    }}
-                    onBlur={() => scheduleClose()}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") onSearch();
-                    }}
-                  />
-
-                  {focusKey === "thk" && thkOptions.length > 0 && (
-                    <ScrollableDropdown
-                      options={thkOptions}
-                      onSelect={(value) => {
-                        setQThk(value);
-                        setFocusKey(null);
+            {!hideWeightColumn && (
+              <div className="col-span-12 md:col-span-3 relative">
+                <div className="text-[11px] text-gray-500 mb-1">{thicknessLabel}</div>
+                {!isMobile ? (
+                  <>
+                    <input
+                      value={qThk}
+                      onChange={(e) => setQThk(e.target.value)}
+                      placeholder="如：1.2"
+                      className="w-full h-12 bg-white border border-gray-200 rounded-2xl px-4 text-sm outline-none focus:border-blue-300"
+                      onFocus={() => {
+                        cancelClose();
+                        setFocusKey("thk");
                       }}
-                      placeholder={`暂无${thicknessLabel}选项`}
+                      onPointerDown={() => {
+                        cancelClose();
+                        setFocusKey("thk");
+                      }}
+                      onBlur={() => scheduleClose()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") onSearch();
+                      }}
                     />
-                  )}
-                </>
-              ) : (
-                <>
-                  <input
-                    value={thkOptions.length ? qThk : ""}
-                    placeholder={`点击选择${thicknessLabel}`}
-                    className="w-full h-12 bg-white border border-gray-200 rounded-2xl px-4 text-sm outline-none focus:border-blue-300 cursor-pointer"
-                    onClick={() =>
-                      setMobilePickerKey((prev) => (prev === "thk" ? null : "thk"))
-                    }
-                    onFocus={(e) => e.target.blur()}
-                    readOnly
-                  />
-                  {mobilePickerKey === "thk" && (
-                    <div className="absolute left-0 right-0 mt-2 rounded-2xl border border-gray-200 bg-white shadow-lg p-2 z-20">
-                      <WheelPicker
-                        items={thkWheelItems}
-                        value={thkOptions.length ? qThk : "—"}
-                        onChange={(value) => {
-                          if (!thkOptions.length) return;
+
+                    {focusKey === "thk" && thkOptions.length > 0 && (
+                      <ScrollableDropdown
+                        options={thkOptions}
+                        onSelect={(value) => {
                           setQThk(value);
+                          setFocusKey(null);
                         }}
-                        itemHeight={36}
-                        visibleItemCount={5}
+                        placeholder={`暂无${thicknessLabel}选项`}
                       />
-                      <div className="pt-2 flex justify-end">
-                        <button
-                          type="button"
-                          className="text-xs font-semibold text-blue-600 px-3 py-1 rounded-full hover:bg-blue-50"
-                          onClick={() => setMobilePickerKey(null)}
-                        >
-                          完成
-                        </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <input
+                      value={thkOptions.length ? qThk : ""}
+                      placeholder={`点击选择${thicknessLabel}`}
+                      className="w-full h-12 bg-white border border-gray-200 rounded-2xl px-4 text-sm outline-none focus:border-blue-300 cursor-pointer"
+                      onClick={() =>
+                        setMobilePickerKey((prev) => (prev === "thk" ? null : "thk"))
+                      }
+                      onFocus={(e) => e.target.blur()}
+                      readOnly
+                    />
+                    {mobilePickerKey === "thk" && (
+                      <div className="absolute left-0 right-0 mt-2 rounded-2xl border border-gray-200 bg-white shadow-lg p-2 z-20">
+                        <WheelPicker
+                          items={thkWheelItems}
+                          value={thkOptions.length ? qThk : "—"}
+                          onChange={(value) => {
+                            if (!thkOptions.length) return;
+                            setQThk(value);
+                          }}
+                          itemHeight={36}
+                          visibleItemCount={5}
+                        />
+                        <div className="pt-2 flex justify-end">
+                          <button
+                            type="button"
+                            className="text-xs font-semibold text-blue-600 px-3 py-1 rounded-full hover:bg-blue-50"
+                            onClick={() => setMobilePickerKey(null)}
+                          >
+                            完成
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
 
             {/* 材质 */}
-            <div className="col-span-12 md:col-span-2 relative">
+            <div className={`col-span-12 ${hideWeightColumn ? "md:col-span-3" : "md:col-span-2"} relative`}>
               <div className="text-[11px] text-gray-500 mb-1">材质</div>
               {!isMobile ? (
                 <>
@@ -555,7 +558,7 @@ export default function PriceQuerySection(props: {
             </div>
 
             {/* 按钮 */}
-            <div className="col-span-12 md:col-span-2">
+            <div className={`col-span-12 ${hideWeightColumn ? "md:col-span-4" : "md:col-span-2"}`}>
               <div className="md:pt-[18px]">
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -654,9 +657,11 @@ export default function PriceQuerySection(props: {
                           <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
                             {spec}
                           </span>
-                          <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
-                            {thicknessLabel} {thk}
-                          </span>
+                          {!hideWeightColumn && (
+                            <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
+                              {thicknessLabel} {thk}
+                            </span>
+                          )}
                           <span className="inline-flex items-center bg-slate-50 text-gray-700 px-2.5 py-1 rounded-full text-xs font-bold border border-gray-100">
                             {mat}
                           </span>
@@ -701,8 +706,8 @@ export default function PriceQuerySection(props: {
           <div className="hidden md:block rounded-2xl border border-gray-100 overflow-hidden">
             <div className="grid grid-cols-12 bg-gray-50 text-xs text-gray-500 font-semibold px-4 py-3">
               <div className="col-span-2">仓库</div>
-              <div className="col-span-3">规格</div>
-              <div className="col-span-1">{thicknessLabel}</div>
+              <div className={hideWeightColumn ? "col-span-4" : "col-span-3"}>规格</div>
+              {!hideWeightColumn && <div className="col-span-1">{thicknessLabel}</div>}
               <div className="col-span-2">材质</div>
               <div className="col-span-2 text-right">含税价</div>
               <div className="col-span-1 text-right">不含税</div>
@@ -765,16 +770,18 @@ export default function PriceQuerySection(props: {
                       title="点击回填到上方价格卡片"
                     >
                       <div className="col-span-2 font-semibold text-gray-900 truncate">{wh}</div>
-                      <div className="col-span-3">
+                      <div className={hideWeightColumn ? "col-span-4" : "col-span-3"}>
                         <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
                           {spec}
                         </span>
                       </div>
-                      <div className="col-span-1">
-                        <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
-                          {thk}
-                        </span>
-                      </div>
+                      {!hideWeightColumn && (
+                        <div className="col-span-1">
+                          <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
+                            {thk}
+                          </span>
+                        </div>
+                      )}
                       <div className="col-span-2 font-semibold text-gray-700 truncate">{mat}</div>
                       <div className="col-span-2 text-right font-extrabold text-red-600 tabular-nums">
                         {tax != null ? `¥${formatCNY(tax)}` : "—"}

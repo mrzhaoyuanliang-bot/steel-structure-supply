@@ -38,6 +38,26 @@
     return (el.textContent || "").replace(/\s+/g, " ").trim();
   }
 
+  function readCellRichText(cell) {
+    if (!cell) return "";
+    const text = [
+      cell.getAttribute && cell.getAttribute("title"),
+      cell.innerText,
+      cell.textContent,
+    ]
+      .map((x) => String(x || "").replace(/\s+/g, " ").trim())
+      .filter(Boolean)
+      .join(" ");
+    return text.replace(/\s+/g, " ").trim();
+  }
+
+  function extractMaterial(text) {
+    const s = String(text || "").replace(/\s+/g, " ").trim();
+    if (!s) return null;
+    const match = s.match(/材质[:：]?\s*([A-Za-z0-9]+(?:\/[A-Za-z0-9]+)?)/i);
+    return match ? String(match[1] || "").trim().toUpperCase() || null : null;
+  }
+
   function parseNumber(text) {
     if (!text) return null;
     const normalized = String(text).replace(/,/g, "").replace(/[^0-9.\-]/g, "");
@@ -107,13 +127,15 @@
         const basePrice = parseNumber(cleanText(cells[6]));
         if (!Number.isFinite(basePrice) || basePrice <= 0) return;
 
+        const remarkText = readCellRichText(cells[9]);
         output.push({
           dqzProductName: product,
           spec,
+          material: extractMaterial(remarkText),
           basePrice,
           priceYesterday: parseNumber(cleanText(cells[7])),
           pack: cleanText(cells[8]),
-          remark: cleanText(cells[9]),
+          remark: remarkText,
           updatedAt: normalizeUpdatedAt((cells[10] && (cells[10].innerText || cells[10].textContent)) || ""),
         });
       });
@@ -125,6 +147,7 @@
       const key = [
         row.dqzProductName,
         row.spec,
+        row.material || "",
         row.basePrice,
         row.priceYesterday ?? "",
         row.pack || "",

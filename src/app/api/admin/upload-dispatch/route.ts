@@ -55,6 +55,18 @@ const normalizeSpec = (value: string) =>
     .replace(/\s+/g, "")
     .trim();
 
+const extractMaterial = (value: unknown): string | null => {
+  const text = toStringSafe(value).trim();
+  if (!text) return null;
+  if (/^[A-Za-z][A-Za-z0-9/.-]{1,31}$/.test(text)) {
+    return text.toUpperCase();
+  }
+  const match = text.match(/材质[:：]?\s*([A-Za-z0-9]+(?:\/[A-Za-z0-9]+)?)/i);
+  if (!match) return null;
+  const material = toStringSafe(match[1]).toUpperCase();
+  return material || null;
+};
+
 const readCell = (row: LooseRecord | null, names: string[], fallback = "") => {
   if (!row) return fallback;
   for (const name of names) {
@@ -191,6 +203,14 @@ export async function POST(req: Request) {
         const warehouseName = readCell(rowTyped, ["仓库", "仓库名", "库房"]) || null;
         const updatedAt = readCell(rowTyped, ["更新时间", "更新", "time", "update_time"]) || null;
         const productNameFromRow = readCell(rowTyped, ["产品类型", "品类", "product", "产品"]);
+        const material =
+          toStringSafe(
+            readCell(rowTyped, ["材质", "Material", "material", "牌号", "钢种"])
+          )
+            .trim()
+            .toUpperCase() ||
+          extractMaterial(remarkBase) ||
+          null;
         const weightPerMeter = readCell(rowTyped, ["支重", "米重", "Weight", "weight"]);
 
         if (!specRaw) {
@@ -243,7 +263,7 @@ export async function POST(req: Request) {
           remark,
           dqzUpdatedAt: updatedAt,
           warehouseName,
-          rawJson: (rowTyped || {}) as Prisma.InputJsonValue,
+          rawJson: { ...(rowTyped || {}), material } as Prisma.InputJsonValue,
           createdAt: new Date(),
         });
       }

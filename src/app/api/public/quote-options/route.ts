@@ -14,6 +14,7 @@ const NO_STORE_HEADERS = {
 
 type FieldKey = "width" | "thickness" | "material" | "model";
 type SpecThicknessPair = { spec: string; thickness: string };
+type SpecMaterialPair = { spec: string; material: string };
 
 function clip(s: string | null, max = 80) {
   if (!s) return "";
@@ -107,6 +108,28 @@ function buildSpecThicknessPairs(rows: unknown[], specKey: "spec" | "width"): Sp
   return out;
 }
 
+function buildSpecMaterialPairs(rows: unknown[], specKey: "spec" | "width"): SpecMaterialPair[] {
+  const out: SpecMaterialPair[] = [];
+  const seen = new Set<string>();
+
+  for (const r of rows || []) {
+    const rr = r && typeof r === "object" ? (r as Record<string, unknown>) : {};
+    if (!hasPricedValue(rr)) continue;
+
+    const rawSpec = specKey === "width" ? rr.width ?? rr.stripWidth : rr.spec;
+    const spec = canonicalOptionValue(rawSpec);
+    const material = normStr(rr.material);
+    if (!spec || !material) continue;
+
+    const k = `${spec}__${material}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push({ spec, material });
+  }
+
+  return out;
+}
+
 function isStripCategory(category: string, code: string) {
   return (
     category === "带钢" ||
@@ -170,9 +193,10 @@ export async function GET(req: Request) {
       pushField(fields, "thickness", "厚度", sortNumbersSafe(thicks));
       pushField(fields, "material", "材质", sortStringsSafe(mats));
       const specThicknessPairs = buildSpecThicknessPairs(rows as unknown[], "width");
+      const specMaterialPairs = buildSpecMaterialPairs(rows as unknown[], "width");
 
       return NextResponse.json(
-        { ok: true, code, label: item?.label || code, fields, specThicknessPairs },
+        { ok: true, code, label: item?.label || code, fields, specThicknessPairs, specMaterialPairs },
         { headers: NO_STORE_HEADERS }
       );
     }
@@ -190,9 +214,10 @@ export async function GET(req: Request) {
       pushField(fields, "model", "规格", sortStringsSafe(models));
       pushField(fields, "thickness", "厚度", sortNumbersSafe(thicks));
       const specThicknessPairs = buildSpecThicknessPairs(rows as unknown[], "spec");
+      const specMaterialPairs = buildSpecMaterialPairs(rows as unknown[], "spec");
 
       return NextResponse.json(
-        { ok: true, code, label: item?.label || code, fields, specThicknessPairs },
+        { ok: true, code, label: item?.label || code, fields, specThicknessPairs, specMaterialPairs },
         { headers: NO_STORE_HEADERS }
       );
     }
@@ -206,12 +231,18 @@ export async function GET(req: Request) {
         .map((r) => (r && typeof r === "object" ? (r as Record<string, unknown>).thickness : null))
         .map((x) => toNum(x))
         .filter((x): x is number => x != null);
+      const mats = (rows as unknown[])
+        .map((r) => (r && typeof r === "object" ? (r as Record<string, unknown>).material : null))
+        .map((x) => normStr(x))
+        .filter(Boolean);
 
       pushField(fields, "model", "型号", sortStringsSafe(models));
       pushField(fields, "thickness", "厚度", sortNumbersSafe(thicks));
+      pushField(fields, "material", "材质", sortStringsSafe(mats));
       const specThicknessPairs = buildSpecThicknessPairs(rows as unknown[], "spec");
+      const specMaterialPairs = buildSpecMaterialPairs(rows as unknown[], "spec");
       return NextResponse.json(
-        { ok: true, code, label: item?.label || code, fields, specThicknessPairs },
+        { ok: true, code, label: item?.label || code, fields, specThicknessPairs, specMaterialPairs },
         { headers: NO_STORE_HEADERS }
       );
     }

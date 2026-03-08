@@ -42,6 +42,18 @@ function normalizeSpec(spec: string) {
   return spec.replace(/[×xX]/g, "*").replace(/\s+/g, "").trim();
 }
 
+function extractMaterial(input: unknown): string | null {
+  const text = toStr(input);
+  if (!text) return null;
+  if (/^[A-Za-z][A-Za-z0-9/.-]{1,31}$/.test(text)) {
+    return text.toUpperCase();
+  }
+  const match = text.match(/材质[:：]?\s*([A-Za-z0-9]+(?:\/[A-Za-z0-9]+)?)/i);
+  if (!match) return null;
+  const material = toStr(match[1]).toUpperCase();
+  return material || null;
+}
+
 function buildSourceKey(factoryId: string | null, factoryName: string) {
   const idPart = toStr(factoryId) || "unknown";
   const namePart = toStr(factoryName) || "unknown";
@@ -93,6 +105,11 @@ export async function POST(req: NextRequest) {
 
       const dqzProductName = toStr(rowRaw.dqzProductName);
       const spec = normalizeSpec(toStr(rowRaw.spec));
+      const material =
+        extractMaterial(rowRaw.material) ||
+        extractMaterial(rowRaw.remark) ||
+        extractMaterial(asRecord(rowRaw.rawJson).remark) ||
+        null;
       const mappedProductType = resolveDqzsteelProductCodeWithSpec(dqzProductName, spec) || "";
       if (!mappedProductType) {
         skipped += 1;
@@ -143,7 +160,7 @@ export async function POST(req: NextRequest) {
         remark: toStr(rowRaw.remark) || null,
         dqzUpdatedAt: toStr(rowRaw.updatedAt) || null,
         warehouseName,
-        rawJson: rowRaw as Prisma.InputJsonValue,
+        rawJson: { ...rowRaw, material } as Prisma.InputJsonValue,
         createdAt: new Date(),
       });
 

@@ -99,6 +99,18 @@ function parseQ(qRaw: string, strategy: string) {
 
   const parts = q.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
 
+  if (strategy === "STEEL_HASH_RANGE") {
+    if (parts.length === 1) {
+      return { spec: normSpecSep(parts[0]), thickness: "", material: "" };
+    }
+    const [specToken, ...rest] = parts;
+    return {
+      spec: normSpecSep(specToken),
+      thickness: "",
+      material: normStr(rest.join(" ")),
+    };
+  }
+
   const splitSpecAndThickness = (token: string) => {
     const t = normSpecSep(token);
     if (!t.includes("*")) return null;
@@ -369,7 +381,7 @@ export async function GET(req: NextRequest) {
     }
 
     // 兜底：145*2.5 这种拆分
-    if (qSpec && !qThk && qSpec.includes("*")) {
+    if (strategy !== "STEEL_HASH_RANGE" && qSpec && !qThk && qSpec.includes("*")) {
       const segs = qSpec.split("*").filter(Boolean);
       const last = toNum(segs[segs.length - 1], null);
       if (last !== null && isLikelyThickness(last)) {

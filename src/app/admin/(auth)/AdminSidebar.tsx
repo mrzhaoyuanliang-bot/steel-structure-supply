@@ -105,7 +105,7 @@ export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }
   };
 
   return (
-    <aside className="w-full md:w-[260px] h-full md:min-h-screen bg-white border-r border-gray-100 flex flex-col px-4 py-6 overflow-hidden">
+    <aside className="flex h-full w-full flex-col overflow-hidden border-r border-gray-100 bg-white px-4 py-6 md:w-[260px]">
       {/* 顶部品牌区 */}
       <div className="mb-5 shrink-0">
         <div className="flex items-center gap-3">

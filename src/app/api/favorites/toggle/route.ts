@@ -233,12 +233,17 @@ export async function POST(req: Request) {
       thicknessRaw !== null && thicknessRaw !== undefined && String(thicknessRaw).trim() !== "";
 
     // ✅ 禁止缺字段收藏（只在创建时校验，不影响取消）
+    // - 型钢：当前业务以“规格”为核心，材质缺失也允许收藏
+    // - 管类：当前快照大量 material=UNDEFINED，仍允许按“规格+厚度”收藏
+    // - 基础价类：仍要求材质和厚度都完整，避免收藏维度塌缩
     if (!existed) {
       const kind = detectKindFromKey(key);
       if (kind === "steel") {
-        if (!materialOk) {
+        // allow
+      } else if (kind === "pipe") {
+        if (!thicknessOk) {
           return NextResponse.json(
-            { ok: false, msg: "收藏失败：材质缺失，暂不可收藏" },
+            { ok: false, msg: "收藏失败：厚度缺失，暂不可收藏" },
             { status: 400 }
           );
         }

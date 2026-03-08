@@ -278,6 +278,7 @@ export async function getSmartPrice(
   const isPipe = [
     "square_pipe",
     "rect_pipe",
+    "galvanized_rect_pipe",
     "pipe_black",
     "pipe_gi",
     "galvanized_square_pipe",

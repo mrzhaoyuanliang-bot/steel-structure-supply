@@ -78,8 +78,14 @@ export function isPipeType(productCode?: string | null) {
   // 圆管：pipe_black / pipe_gi / spiral_weld_pipe 等
   if (pt.startsWith("pipe_") || pt.includes("pipe")) return true;
 
-  // 方/矩形管：square_pipe / rect_pipe / galvanized_square_pipe
-  if (pt === "square_pipe" || pt === "rect_pipe" || pt === "galvanized_square_pipe") return true;
+  // 方/矩形管：square_pipe / rect_pipe / galvanized_square_pipe / galvanized_rect_pipe
+  if (
+    pt === "square_pipe" ||
+    pt === "rect_pipe" ||
+    pt === "galvanized_square_pipe" ||
+    pt === "galvanized_rect_pipe"
+  )
+    return true;
 
   return false;
 }
@@ -167,7 +173,7 @@ export function calcKgPerMeter(productCode?: string | null, spec?: string | null
   }
 
   // 矩形管：A*B*T（spec: 80*40*2.5）
-  if (pt === "rect_pipe") {
+  if (pt === "rect_pipe" || pt === "galvanized_rect_pipe") {
     if (ns.length < 3) return null;
     const A = ns[0],
       B = ns[1],

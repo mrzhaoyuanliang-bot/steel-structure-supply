@@ -11,6 +11,7 @@ const PRODUCT_CATALOG = [
   { code: "pipe_gi_square", label: "镀锌方管" },
   { code: "spiral_weld_pipe", label: "螺旋焊管" },
   { code: "rect_pipe", label: "矩形管" },
+  { code: "galvanized_rect_pipe", label: "镀锌矩形方管" },
 ];
 
 const getProductName = (code: string) => {

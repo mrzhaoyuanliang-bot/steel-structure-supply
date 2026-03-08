@@ -59,6 +59,10 @@ function detectKindFromKey(key: string): "base" | "pipe" | "steel" | "unknown" {
     const meta = splitUnifiedKey(k);
     const metaRecord = asRecord(meta);
     const pt = String(metaRecord?.productType || "").toLowerCase();
+    const strategy = pt ? getParseStrategy(pt) : null;
+
+    // steel profiles without thickness dimension
+    if (strategy === "STEEL_HASH_RANGE") return "steel";
 
     // pipe
     if (/(pipe|tube)/i.test(pt)) return "pipe";
@@ -73,6 +77,7 @@ function detectKindFromKey(key: string): "base" | "pipe" | "steel" | "unknown" {
   }
 
   // key fallback（尽量宽松）
+  if (/^S\|/i.test(k)) return "steel";
   if (/(pipe|tube)/i.test(k)) return "pipe";
   if (/(angle|channel|u_steel|profile|h_beam|i_beam|beam)/i.test(k)) return "steel";
   if (/(strip|coil|plate|sheet|band)/i.test(k)) return "base";

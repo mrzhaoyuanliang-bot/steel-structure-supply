@@ -7,7 +7,83 @@ import { useState, useEffect, useCallback } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, X, Heart } from "lucide-react";
 import { connectWebSocket } from "@/lib/socket";
+import { fetchFavoriteList, type FavoriteListItem } from "@/lib/api";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
+
+type FavoritePriceSnapshot = Record<
+  string,
+  {
+    taxPrice: number | null;
+    netPrice: number | null;
+    updateTime: string | null;
+  }
+>;
+
+const PWA_FAVORITE_ALERT_INTERVAL_MS = 60 * 1000;
+const PWA_NOTIFY_PROMPT_KEY = "gxt:pwa-notify-prompted:v1";
+
+function isStandalonePwa() {
+  if (typeof window === "undefined") return false;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  return (
+    window.matchMedia?.("(display-mode: standalone)")?.matches === true ||
+    nav.standalone === true ||
+    document.referrer.startsWith("android-app://")
+  );
+}
+
+function toPriceNumber(value: unknown): number | null {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function buildFavoriteSnapshot(items: FavoriteListItem[]) {
+  const out: FavoritePriceSnapshot = {};
+  for (const item of items) {
+    const key = String(item.key || "").trim();
+    if (!key) continue;
+    out[key] = {
+      taxPrice: toPriceNumber(item.taxPrice),
+      netPrice: toPriceNumber(item.netPrice),
+      updateTime: item.updateTime ? String(item.updateTime) : null,
+    };
+  }
+  return out;
+}
+
+function readFavoriteSnapshot(storageKey: string) {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as FavoritePriceSnapshot;
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeFavoriteSnapshot(storageKey: string, snapshot: FavoritePriceSnapshot) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(snapshot));
+  } catch {
+    // ignore
+  }
+}
+
+function hasFavoritePriceChanged(
+  prev: FavoritePriceSnapshot[string] | undefined,
+  item: FavoriteListItem
+) {
+  if (!prev) return false;
+  const taxPrice = toPriceNumber(item.taxPrice);
+  const netPrice = toPriceNumber(item.netPrice);
+  const updateTime = item.updateTime ? String(item.updateTime) : null;
+  return (
+    prev.taxPrice !== taxPrice || prev.netPrice !== netPrice || prev.updateTime !== updateTime
+  );
+}
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -15,6 +91,8 @@ export default function Navbar() {
   const [visible, setVisible] = useState(true);
   const [hasNewPrice, setHasNewPrice] = useState(false);
   const [isLogin, setIsLogin] = useState<boolean | null>(null); // null = 加载中
+  const [authUserId, setAuthUserId] = useState<string>("");
+  const [isStandalone, setIsStandalone] = useState(false);
 
   const pathname = usePathname();
   const router = useRouter();
@@ -51,6 +129,33 @@ export default function Navbar() {
      2. WebSocket 推送：价格更新提醒
   ============================================================ */
   useEffect(() => {
+    setIsStandalone(isStandalonePwa());
+    const media = window.matchMedia?.("(display-mode: standalone)");
+    const syncStandalone = () => setIsStandalone(isStandalonePwa());
+    media?.addEventListener?.("change", syncStandalone);
+    window.addEventListener("appinstalled", syncStandalone);
+    return () => {
+      media?.removeEventListener?.("change", syncStandalone);
+      window.removeEventListener("appinstalled", syncStandalone);
+    };
+  }, []);
+
+  const showNotification = useCallback((name: string, price: number) => {
+    if (typeof Notification === "undefined") return;
+    if (Notification.permission === "granted") {
+      const notification = new Notification("钢信通价格提醒", {
+        body: `${name} 最新报价：${price} 元/吨`,
+        icon: "/icons/icon-192.png",
+      });
+      notification.onclick = () => {
+        window.focus();
+        router.push("/prices");
+        notification.close();
+      };
+    }
+  }, [router]);
+
+  useEffect(() => {
     const ws = connectWebSocket((msg) => {
       const payload = msg && typeof msg === "object" ? (msg as Record<string, unknown>) : null;
       if (payload?.type === "price_update") {
@@ -62,22 +167,18 @@ export default function Navbar() {
       }
     });
 
-    if (typeof Notification !== "undefined" && Notification.permission !== "granted") {
+    if (
+      typeof Notification !== "undefined" &&
+      isStandalone &&
+      Notification.permission === "default" &&
+      !window.localStorage.getItem(PWA_NOTIFY_PROMPT_KEY)
+    ) {
+      window.localStorage.setItem(PWA_NOTIFY_PROMPT_KEY, "1");
       Notification.requestPermission();
     }
 
     return () => ws && ws.close();
-  }, []);
-
-  const showNotification = (name: string, price: number) => {
-    if (typeof Notification === "undefined") return;
-    if (Notification.permission === "granted") {
-      new Notification("钢信通价格提醒", {
-        body: `${name} 最新报价：${price} 元/吨`,
-        icon: "/icons/pwa-192.png",
-      });
-    }
-  };
+  }, [isStandalone, showNotification]);
 
   /* ============================================================
      3. 登录状态检查：调用 /api/auth/me
@@ -101,8 +202,17 @@ export default function Navbar() {
       const data = (await res.json().catch(() => ({}))) as unknown;
       const record =
         typeof data === "object" && data !== null ? (data as Record<string, unknown>) : null;
+      const userRecord =
+        record?.user && typeof record.user === "object"
+          ? (record.user as Record<string, unknown>)
+          : null;
+      const rawUserId = userRecord?.id;
+      const nextUserId =
+        rawUserId === null || rawUserId === undefined ? "" : String(rawUserId).trim();
+      setAuthUserId(nextUserId);
       setIsLogin(!!record?.loggedIn);
     } catch {
+      setAuthUserId("");
       setIsLogin(false);
     }
   }, []);
@@ -151,6 +261,100 @@ export default function Navbar() {
   useEffect(() => {
     checkLogin();
   }, [pathname, checkLogin]);
+
+  useEffect(() => {
+    if (isLogin !== true || !authUserId) return;
+    if (!isStandalone) return;
+    if (typeof window === "undefined" || typeof Notification === "undefined") return;
+    if (Notification.permission !== "granted") return;
+
+    const storageKey = `gxt:pwa-favorite-price-snapshot:v1:${authUserId}`;
+    let alive = true;
+    let running = false;
+
+    const notifyFavoritePriceChange = (item: FavoriteListItem) => {
+      const productName = String(item.productName || "").trim() || "收藏商品";
+      const specification = String(item.specification || "").trim();
+      const taxPrice = toPriceNumber(item.taxPrice);
+      const body = [
+        specification ? `${specification}` : "",
+        taxPrice != null ? `最新含税价：${Math.round(taxPrice)} 元/吨` : "价格已更新",
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+      const notification = new Notification("收藏价格更新", {
+        body: `${productName} ${body}`.trim(),
+        icon: "/icons/icon-192.png",
+        tag: `favorite-price:${item.key}`,
+      });
+
+      notification.onclick = () => {
+        window.focus();
+        router.push("/favorites");
+        notification.close();
+      };
+    };
+
+    const syncFavorites = async () => {
+      if (!alive || running) return;
+      running = true;
+      try {
+        const res = await fetchFavoriteList();
+        if (!alive || !res.ok || res.needLogin) return;
+
+        const items = Array.isArray(res.data) ? res.data : [];
+        const prevSnapshot = readFavoriteSnapshot(storageKey);
+        const nextSnapshot = buildFavoriteSnapshot(items);
+
+        if (prevSnapshot) {
+          const changed = items.filter((item) =>
+            hasFavoritePriceChanged(prevSnapshot[String(item.key || "").trim()], item)
+          );
+
+          changed.slice(0, 3).forEach((item) => notifyFavoritePriceChange(item));
+
+          if (changed.length > 3) {
+            const summary = new Notification("收藏价格更新", {
+              body: `有 ${changed.length} 个收藏商品价格发生变化，点击查看详情`,
+              icon: "/icons/icon-192.png",
+              tag: "favorite-price:summary",
+            });
+            summary.onclick = () => {
+              window.focus();
+              router.push("/favorites");
+              summary.close();
+            };
+          }
+        }
+
+        writeFavoriteSnapshot(storageKey, nextSnapshot);
+      } catch {
+        // ignore poll errors
+      } finally {
+        running = false;
+      }
+    };
+
+    void syncFavorites();
+    const timer = window.setInterval(() => {
+      void syncFavorites();
+    }, PWA_FAVORITE_ALERT_INTERVAL_MS);
+    const onFocus = () => void syncFavorites();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void syncFavorites();
+    };
+
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [authUserId, isLogin, isStandalone, router]);
 
   /* ============================================================
      5. 顶部导航菜单

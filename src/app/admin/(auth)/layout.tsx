@@ -31,7 +31,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   }, [sidebarOpen]);
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900">
+    <div className="h-[100dvh] overflow-hidden bg-gray-50 text-gray-900">
       {/* ===================== 手机顶部栏 ===================== */}
       <header className="md:hidden sticky top-0 z-40 bg-white border-b">
         <div className="h-12 px-3 flex items-center justify-between">
@@ -51,9 +51,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       </header>
 
       {/* ===================== 主体布局 ===================== */}
-      <div className="flex min-h-[calc(100vh-48px)] md:min-h-screen">
+      <div className="flex h-[calc(100dvh-48px)] min-h-0 md:h-[100dvh]">
         {/* ✅ 桌面侧边栏（固定显示） */}
-        <div className="hidden md:block">
+        <div className="hidden h-full shrink-0 overflow-hidden md:block">
           <AdminSidebar />
         </div>
 
@@ -84,7 +84,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         )}
 
         {/* ✅ 主内容区域 */}
-        <main className="flex-1 overflow-y-auto p-3 md:p-8">{children}</main>
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 md:p-8">
+          {children}
+        </main>
       </div>
     </div>
   );

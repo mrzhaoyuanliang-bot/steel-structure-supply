@@ -35,6 +35,18 @@ const toNumber = (value: unknown, fallback = 0) => {
 const toStringSafe = (value: unknown, fallback = "") =>
   typeof value === "string" ? value : value == null ? fallback : String(value);
 
+function extractMaterial(input: unknown): string | null {
+  const text = toStringSafe(input).trim();
+  if (!text) return null;
+  if (/^[A-Za-z][A-Za-z0-9/.-]{1,31}$/.test(text)) {
+    return text.toUpperCase();
+  }
+  const match = text.match(/材质[:：]?\s*([A-Za-z0-9]+(?:\/[A-Za-z0-9]+)?)/i);
+  if (!match) return null;
+  const material = toStringSafe(match[1]).toUpperCase();
+  return material || null;
+}
+
 const extractTailThickness = (specRaw: unknown): number => {
   const s = toStringSafe(specRaw, "").trim().replace(/[×xX]/g, "*");
   if (!s) return 0;
@@ -171,6 +183,12 @@ export async function POST(req: Request) {
           productType: productTypeStr,
           factory: factoryStr,
           specRaw,
+          material:
+            extractMaterial(rowRecord.material) ||
+            extractMaterial(rowRecord.remark) ||
+            extractMaterial(asRecord(rowRecord.rawJson)?.material) ||
+            extractMaterial(asRecord(rowRecord.rawJson)?.remark) ||
+            null,
           side: isNaN(sideVal) ? 0 : sideVal,
           thickness: toNumber(rowRecord.thickness),
           priceTax: finalPriceTax,
@@ -182,8 +200,14 @@ export async function POST(req: Request) {
         };
       });
 
-      if (matrixRows.length > 0) {
-        await tx.pipeMatrix.createMany({ data: matrixRows });
+      const dbRows = matrixRows.map((row) => {
+        const plainRow = { ...row };
+        delete (plainRow as Record<string, unknown>).material;
+        return plainRow;
+      });
+
+      if (dbRows.length > 0) {
+        await tx.pipeMatrix.createMany({ data: dbRows });
       }
 
       // E. 保存快照
@@ -261,12 +285,20 @@ export async function GET(req: NextRequest) {
         rows: rows.map((r) => ({
           spec: r.spec,
           specRaw: r.spec,
+          material:
+            extractMaterial(asRecord(r.rawJson)?.material) ||
+            extractMaterial(r.remark) ||
+            null,
           thickness: extractTailThickness(r.spec),
           priceTax: Number(r.basePrice),
         })),
         rawRows: rows.map((r) => ({
           spec: r.spec,
           specRaw: r.spec,
+          material:
+            extractMaterial(asRecord(r.rawJson)?.material) ||
+            extractMaterial(r.remark) ||
+            null,
           thickness: extractTailThickness(r.spec),
           priceTax: Number(r.basePrice),
           dqzUpdatedAt: r.dqzUpdatedAt,

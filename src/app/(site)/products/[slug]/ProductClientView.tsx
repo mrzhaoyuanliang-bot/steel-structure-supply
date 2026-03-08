@@ -24,12 +24,10 @@ import ProductDetailHeader from "@/components/product-detail/ProductDetailHeader
 // ✅ 你说 PriceQuerySection 已经做好：这里直接接入（仅负责渲染，逻辑仍在本文件里）
 import PriceQuerySection from "@/components/product-detail/PriceQuerySection";
 
-// ✅ 材质规范化：把 Q235B / q235 / " Q 235 " 统一成 Q235，避免查询严格匹配导致无结果
+// ✅ 材质规范化：只清洗大小写/空格，保留 Q235B 这类后缀
 function normalizeMat(input: string) {
   const s = (input || "").trim().toUpperCase();
   if (!s) return "";
-  const m = s.match(/Q\s*([0-9]{3})/);
-  if (m) return `Q${m[1]}`;
   return s.replace(/\s+/g, "");
 }
 
@@ -132,6 +130,7 @@ interface PriceState {
 type QuoteFieldKey = "width" | "thickness" | "material" | "model";
 type QuoteField = { key: QuoteFieldKey; label: string; options: string[] };
 type QuoteSpecThicknessPair = { spec: string; thickness: string };
+type QuoteSpecMaterialPair = { spec: string; material: string };
 
 // API 响应类型定义
 interface ApiBestPriceResponse {
@@ -159,6 +158,7 @@ interface ApiQuoteOptionsResponse {
   ok: boolean;
   fields?: QuoteField[];
   specThicknessPairs?: QuoteSpecThicknessPair[];
+  specMaterialPairs?: QuoteSpecMaterialPair[];
   message?: string;
 }
 
@@ -475,7 +475,13 @@ async function apiCheckFavoriteBatch(keys: string[]): Promise<Record<string, tru
 ============================================================ */
 async function apiQuoteOptions(
   code: string
-): Promise<{ ok: boolean; fields: QuoteField[]; pairs: QuoteSpecThicknessPair[]; error?: string }> {
+): Promise<{
+  ok: boolean;
+  fields: QuoteField[];
+  pairs: QuoteSpecThicknessPair[];
+  materialPairs: QuoteSpecMaterialPair[];
+  error?: string;
+}> {
   try {
     const usp = new URLSearchParams();
     usp.set("code", String(code || "").trim());
@@ -490,18 +496,21 @@ async function apiQuoteOptions(
         ok: false,
         fields: [] as QuoteField[],
         pairs: [] as QuoteSpecThicknessPair[],
+        materialPairs: [] as QuoteSpecMaterialPair[],
         error: json?.message || "获取失败",
       };
     return {
       ok: true,
       fields: (json.fields || []) as QuoteField[],
       pairs: (json.specThicknessPairs || []) as QuoteSpecThicknessPair[],
+      materialPairs: (json.specMaterialPairs || []) as QuoteSpecMaterialPair[],
     };
   } catch (e: unknown) {
     return {
       ok: false,
       fields: [] as QuoteField[],
       pairs: [] as QuoteSpecThicknessPair[],
+      materialPairs: [] as QuoteSpecMaterialPair[],
       error: getErrorMessage(e) || "请求失败",
     };
   }
@@ -566,6 +575,10 @@ function buildQueryFromInputs(opts: {
   const spec = strOrEmpty(opts.spec);
   const thk = strOrEmpty(opts.thickness);
   const mat = strOrEmpty(opts.material);
+
+  if (opts.parseStrategy === "STEEL_HASH_RANGE") {
+    return [normSpecSep(spec), mat].filter(Boolean).join(" ").trim();
+  }
 
   if (opts.parseStrategy === "WT") {
     const s = normSpecSep(spec);
@@ -671,6 +684,10 @@ function buildBoardQueryFromInputs(opts: {
 }) {
   const spec = normSpecSep(strOrEmpty(opts.spec));
   const thk = strOrEmpty(opts.thickness);
+
+  if (opts.parseStrategy === "STEEL_HASH_RANGE") {
+    return { spec, thickness: "" };
+  }
 
   if (opts.parseStrategy === "WT") {
     const combined = buildTargetSpecFromInputs({
@@ -1093,6 +1110,7 @@ export default function ProductClientView({
   // ✅ 下拉提示数据（quote-options）
   const [quoteFields, setQuoteFields] = useState<QuoteField[]>([]);
   const [quotePairs, setQuotePairs] = useState<QuoteSpecThicknessPair[]>([]);
+  const [quoteMaterialPairs, setQuoteMaterialPairs] = useState<QuoteSpecMaterialPair[]>([]);
   const [quoteLoading, setQuoteLoading] = useState(false);
 
   // ✅ 用于判断“该产品类型是否具备价格查询能力”，无数据则隐藏“规格查询”整块
@@ -1142,6 +1160,7 @@ export default function ProductClientView({
     if (!res.ok) {
       setQuoteFields([]);
       setQuotePairs([]);
+      setQuoteMaterialPairs([]);
       setHasQuoteFields(false);
       return [];
     }
@@ -1149,6 +1168,7 @@ export default function ProductClientView({
     const fields = res.fields || [];
     setQuoteFields(fields);
     setQuotePairs(res.pairs || []);
+    setQuoteMaterialPairs(res.materialPairs || []);
     setHasQuoteFields(fields.length > 0);
     return fields;
   }, [currentProductType]);
@@ -1279,6 +1299,9 @@ export default function ProductClientView({
           if (base && t) {
             finalSpec = `${base}*${t}`;
           }
+        } else if (parseStrategy === "STEEL_HASH_RANGE") {
+          setQSpec(strOrEmpty(finalSpec));
+          setQThk("");
         } else {
           setQSpec(strOrEmpty(finalSpec));
           setQThk(finalThk ? String(finalThk) : "");
@@ -1622,6 +1645,8 @@ export default function ProductClientView({
 
     if (lastTypeRef.current && lastTypeRef.current !== t) {
       setQuoteFields([]);
+      setQuotePairs([]);
+      setQuoteMaterialPairs([]);
       setQSpec("");
       setQThk("");
       setQMat("");
@@ -1776,6 +1801,8 @@ export default function ProductClientView({
     const bySpec = new Map<string, Set<string>>();
     const specLabel = new Map<string, string>();
     const thkLabel = new Map<string, string>();
+    const matBySpec = new Map<string, Set<string>>();
+    const matLabel = new Map<string, string>();
 
     for (const p of quotePairs || []) {
       const rawSpec = String(p?.spec || "");
@@ -1791,8 +1818,20 @@ export default function ProductClientView({
       bySpec.get(s)!.add(t);
     }
 
-    return { bySpec, specLabel, thkLabel };
-  }, [parseStrategy, quotePairs]);
+    for (const pair of quoteMaterialPairs || []) {
+      const rawSpec = String(pair?.spec || "");
+      const rawMat = strOrEmpty(pair?.material);
+      const s = normalizeSpecForPairMatch(parseStrategy, rawSpec);
+      const m = normalizeMat(rawMat);
+      if (!s || !m) continue;
+
+      if (!matLabel.has(m)) matLabel.set(m, rawMat || m);
+      if (!matBySpec.has(s)) matBySpec.set(s, new Set<string>());
+      matBySpec.get(s)!.add(m);
+    }
+
+    return { bySpec, specLabel, thkLabel, matBySpec, matLabel };
+  }, [parseStrategy, quoteMaterialPairs, quotePairs]);
 
   const specOptions = useMemo(() => {
     const base = (getField("width")?.options || getField("model")?.options || []).map((o) =>
@@ -1829,8 +1868,28 @@ export default function ProductClientView({
   const matOptions = useMemo(() => {
     const base = (getField("material")?.options || []).map((o) => String(o));
     const uniq = Array.from(new Set(base)).slice(0, 200);
-    return uniq;
-  }, [getField]);
+    const selectedSpec = normalizeSpecForPairMatch(parseStrategy, qSpec);
+    if (!selectedSpec) return uniq;
+
+    const allowed = pairMaps.matBySpec.get(selectedSpec);
+    if (!allowed || allowed.size === 0) return [];
+
+    const filtered = uniq.filter((o) => allowed.has(normalizeMat(o)));
+    if (filtered.length) return filtered;
+
+    return Array.from(allowed).map((key) => pairMaps.matLabel.get(key) || key);
+  }, [getField, pairMaps.matBySpec, pairMaps.matLabel, parseStrategy, qSpec]);
+
+  useEffect(() => {
+    if (!qMat) return;
+    if (matOptions.length === 0) {
+      setQMat("");
+      return;
+    }
+    const currentMat = normalizeMat(qMat);
+    const exists = matOptions.some((option) => normalizeMat(option) === currentMat);
+    if (!exists) setQMat("");
+  }, [matOptions, qMat]);
 
   const filterOptions = useCallback((opts: string[], q: string) => {
     const qq = strOrEmpty(q);
@@ -1977,10 +2036,14 @@ export default function ProductClientView({
             // ✅ 搜索：看板独立取价（最优到厂价），列表单独刷新
             setManualSpecOverride(false);
             const normalizedSpec = strOrEmpty(qSpec);
-            const normalizedThk = strOrEmpty(qThk);
+            const normalizedThk =
+              parseStrategy === "STEEL_HASH_RANGE" ? "" : strOrEmpty(qThk);
             const normalizedMat = hasMaterialOptions ? normalizeMat(qMat) : "";
             if (hasMaterialOptions && normalizedMat !== qMat) {
               setQMat(normalizedMat);
+            }
+            if (parseStrategy === "STEEL_HASH_RANGE" && qThk) {
+              setQThk("");
             }
             const boardQuery = buildBoardQueryFromInputs({
               parseStrategy,

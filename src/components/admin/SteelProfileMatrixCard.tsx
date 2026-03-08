@@ -20,9 +20,15 @@ const PRODUCT_CATALOG = [
 
 const STEEL_PRODUCTS = PRODUCT_CATALOG.filter((p) => p.category === "型钢");
 
+function isHSteelType(value: string) {
+  const normalized = String(value || "").trim().toLowerCase();
+  return normalized === "h_steel" || normalized === "h_beam" || normalized === "h型钢";
+}
+
 type SteelRow = {
   id?: number;
   spec: string;
+  material?: string;
   weightPerMeter: string;
   priceTax: string;
 };
@@ -107,6 +113,7 @@ export default function SteelProfileMatrixCard() {
       targetRows = record.rows.map((r: Record<string, unknown>, idx: number) => ({
         id: (r.id as number | undefined) || Date.now() + idx,
         spec: String(r.spec || ""),
+        material: String(r.material || ""),
         weightPerMeter: String(r.weightPerMeter || ""),
         priceTax: String(r.priceTax || ""),
       }));
@@ -114,6 +121,7 @@ export default function SteelProfileMatrixCard() {
       targetRows = record.items.map((i: Record<string, unknown>) => ({
         id: i.id as number | undefined,
         spec: String(i.spec || ""),
+        material: String(i.material || ""),
         weightPerMeter: String(i.weightPerMeter || ""),
         priceTax: String(i.priceTax || ""),
       }));
@@ -132,7 +140,8 @@ export default function SteelProfileMatrixCard() {
 
   const handleAddRow = () => {
     if (!newSpec) return setMessage("⚠️ 规格不能为空");
-    if (!newWeight || !newPrice) return setMessage("⚠️ 支重和价格不能为空");
+    if (!newPrice) return setMessage("⚠️ 价格不能为空");
+    if (!isHSteelType(profileType) && !newWeight) return setMessage("⚠️ 支重和价格不能为空");
     const newRow: SteelRow = { spec: newSpec, weightPerMeter: newWeight, priceTax: newPrice };
     setRows([newRow, ...rows]);
     setNewSpec("");
@@ -167,9 +176,10 @@ export default function SteelProfileMatrixCard() {
   const handleSave = async () => {
     if (!factory) return setMessage("⚠️ 请填写厂家名称");
     if (rows.length === 0) return setMessage("⚠️ 请至少添加一行数据");
-    const invalidWeightRow = rows.find(
-      (r) => !String(r.weightPerMeter || "").trim() || Number(r.weightPerMeter) <= 0
-    );
+    const invalidWeightRow =
+      isHSteelType(profileType)
+        ? null
+        : rows.find((r) => !String(r.weightPerMeter || "").trim() || Number(r.weightPerMeter) <= 0);
     if (invalidWeightRow) {
       return setMessage(`⚠️ 规格【${invalidWeightRow.spec || "-"}】支重不能为空且必须大于0`);
     }
@@ -191,6 +201,7 @@ export default function SteelProfileMatrixCard() {
         draftBatchId,
         rows: rows.map((r) => ({
           spec: r.spec,
+          material: r.material || null,
           weightPerMeter: Number(r.weightPerMeter),
           priceTax: Number(r.priceTax),
         })),

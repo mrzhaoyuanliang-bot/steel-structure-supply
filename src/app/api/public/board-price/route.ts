@@ -25,6 +25,11 @@ function pickStr(v: unknown): string | null {
   const s = normStr(v);
   return s ? s : null;
 }
+function normalizeMaterial(v: unknown) {
+  const s = normStr(v).toUpperCase().replace(/\s+/g, "");
+  if (!s) return "";
+  return s;
+}
 function normSpecSep(s: unknown) {
   return String(s || "")
     .trim()
@@ -113,7 +118,7 @@ export async function GET(req: NextRequest) {
     const strategy = getParseStrategy(productType);
     const specNorm = spec ? normSpecSep(spec) : "";
     const thickNum = thicknessRaw ? toNum(thicknessRaw) : null;
-    const mm = material ? String(material).trim().toUpperCase() : "";
+    const mm = normalizeMaterial(material);
     const widthNum = specNorm ? extractWidth(specNorm) : NaN;
 
     const specKey =
@@ -132,14 +137,10 @@ export async function GET(req: NextRequest) {
       andFilters.push({
         OR: [{ thickness: thkKey }, { thickness: String(Number(thkKey)) }],
       });
-    if (mm)
-      andFilters.push({
-        OR: [{ material: mm }, { material: null }, { material: "" }],
-      });
-
-    const flatBest = await prisma.productpriceflat.findFirst({
+    const flatCandidates = await prisma.productpriceflat.findMany({
       where: andFilters.length > 1 ? { AND: andFilters } : { productType },
       orderBy: { priceTax: "asc" },
+      take: mm ? 50 : 1,
       select: {
         key: true,
         warehouseName: true,
@@ -154,6 +155,9 @@ export async function GET(req: NextRequest) {
         sourceTable: true,
       },
     });
+    const flatBest = mm
+      ? flatCandidates.find((row) => normalizeMaterial(row.material) === mm) || null
+      : flatCandidates[0] || null;
 
     let rows: LooseRecord[] = flatBest
       ? [
@@ -210,8 +214,8 @@ export async function GET(req: NextRequest) {
           const matOk =
             !mm ||
             (() => {
-              const xm = String(x.material || "").trim().toUpperCase();
-              return !xm || xm === mm;
+              const xm = normalizeMaterial(x.material);
+              return !!xm && xm === mm;
             })();
 
           return specOk && thkOk && matOk;

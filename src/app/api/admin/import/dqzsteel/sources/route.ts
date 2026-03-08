@@ -82,6 +82,18 @@ function cleanText(v: unknown) {
   return String(v ?? "").replace(/\s+/g, " ").trim();
 }
 
+function readCellRichText($: cheerio.CheerioAPI, cell: cheerio.Element | undefined) {
+  if (!cell) return "";
+  const text = [
+    $(cell).attr("title"),
+    $(cell).text(),
+  ]
+    .map((x) => cleanText(x))
+    .filter(Boolean)
+    .join(" ");
+  return cleanText(text);
+}
+
 function normalizeUpdatedAt(text: string) {
   const compact = cleanText(text);
   const date = compact.match(/\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/)?.[0] || "";
@@ -98,6 +110,15 @@ function normalizeUpdatedAt(text: string) {
   return `${datePart} ${segments.join(":")}`;
 }
 
+function extractMaterial(input: unknown): string | null {
+  const text = cleanText(input);
+  if (!text) return null;
+  const match = text.match(/材质[:：]?\s*([A-Za-z0-9]+(?:\/[A-Za-z0-9]+)?)/i);
+  if (!match) return null;
+  const material = toStr(match[1]).toUpperCase();
+  return material || null;
+}
+
 function detectFactoryIdFromUrl(urlText: string) {
   try {
     return new URL(urlText).searchParams.get("FACTORY_ID") || "";
@@ -111,6 +132,7 @@ function parseRowsFromHtml(html: string) {
   const out: Array<{
     dqzProductName: string;
     spec: string;
+    material: string | null;
     basePrice: number;
     priceYesterday: number | null;
     pack: string;
@@ -132,10 +154,11 @@ function parseRowsFromHtml(html: string) {
     out.push({
       dqzProductName: product,
       spec,
+      material: extractMaterial(readCellRichText($, tds[9])),
       basePrice,
       priceYesterday: toNum(cleanText($(tds[7]).text()).replace(/[^0-9.\-]/g, "")),
       pack: cleanText($(tds[8]).text()),
-      remark: cleanText($(tds[9]).text()),
+      remark: readCellRichText($, tds[9]),
       updatedAt: normalizeUpdatedAt(cleanText($(tds[10]).text())),
     });
   });
@@ -146,6 +169,7 @@ function parseRowsFromHtml(html: string) {
     const key = [
       row.dqzProductName,
       row.spec,
+      row.material || "",
       row.basePrice,
       row.priceYesterday ?? "",
       row.pack || "",
@@ -325,7 +349,7 @@ export async function POST(req: NextRequest) {
             remark: toStr(row.remark) || null,
             dqzUpdatedAt: toStr(row.updatedAt) || null,
             warehouseName,
-            rawJson: row as Prisma.InputJsonValue,
+            rawJson: { ...row, material: row.material } as Prisma.InputJsonValue,
             createdAt: new Date(),
           });
         }

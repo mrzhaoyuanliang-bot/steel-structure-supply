@@ -20,11 +20,6 @@ const PRODUCT_CATALOG = [
 
 const STEEL_PRODUCTS = PRODUCT_CATALOG.filter((p) => p.category === "型钢");
 
-function isHSteelType(value: string) {
-  const normalized = String(value || "").trim().toLowerCase();
-  return normalized === "h_steel" || normalized === "h_beam" || normalized === "h型钢";
-}
-
 type SteelRow = {
   id?: number;
   spec: string;
@@ -141,7 +136,6 @@ export default function SteelProfileMatrixCard() {
   const handleAddRow = () => {
     if (!newSpec) return setMessage("⚠️ 规格不能为空");
     if (!newPrice) return setMessage("⚠️ 价格不能为空");
-    if (!isHSteelType(profileType) && !newWeight) return setMessage("⚠️ 支重和价格不能为空");
     const newRow: SteelRow = { spec: newSpec, weightPerMeter: newWeight, priceTax: newPrice };
     setRows([newRow, ...rows]);
     setNewSpec("");
@@ -176,13 +170,6 @@ export default function SteelProfileMatrixCard() {
   const handleSave = async () => {
     if (!factory) return setMessage("⚠️ 请填写厂家名称");
     if (rows.length === 0) return setMessage("⚠️ 请至少添加一行数据");
-    const invalidWeightRow =
-      isHSteelType(profileType)
-        ? null
-        : rows.find((r) => !String(r.weightPerMeter || "").trim() || Number(r.weightPerMeter) <= 0);
-    if (invalidWeightRow) {
-      return setMessage(`⚠️ 规格【${invalidWeightRow.spec || "-"}】支重不能为空且必须大于0`);
-    }
 
     setSaving(true);
     setMessage(null);
@@ -218,6 +205,9 @@ export default function SteelProfileMatrixCard() {
 
       alert("✅ 保存成功！");
       listRef.current?.refreshList?.();
+      if (draftBatchId) {
+        resetForm();
+      }
     } catch (e: unknown) {
       console.error(e);
       setMessage(`❌ 保存失败: ${e instanceof Error ? e.message : String(e)}`);

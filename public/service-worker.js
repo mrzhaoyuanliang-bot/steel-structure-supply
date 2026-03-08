@@ -12,8 +12,8 @@ self.addEventListener("install", (event) => {
         "/",
         "/index.html",
         "/manifest.json",
-        "/icons/pwa-192.png",
-        "/icons/pwa-512.png",
+        "/icons/icon-192.png",
+        "/icons/icon-512.png",
       ]);
     })
   );
@@ -82,8 +82,8 @@ self.addEventListener("push", (event) => {
   const title = "钢信通价格提醒";
   const options = {
     body: `${data.product_name} 最新报价：${data.new_price} 元/吨`,
-    icon: "/icons/pwa-192.png",
-    badge: "/icons/pwa-192.png",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
     vibrate: [200, 100, 200],
     data: {
       url: "/favorites", // 点击通知后跳转收藏页

@@ -526,7 +526,7 @@ export default function FavoritesEstimatePage() {
                 key={row.key || `${row.item.productId}-${row.index}`}
                 className="rounded-3xl border border-gray-200 bg-white p-4 shadow-sm"
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-gray-100 px-2 text-xs font-bold text-gray-700">
@@ -549,6 +549,17 @@ export default function FavoritesEstimatePage() {
                       {row.warehouseName || "未标注仓库"}
                     </div>
                   </div>
+
+                  <div className="w-[42%] shrink-0 rounded-2xl border border-gray-200 px-3 py-3">
+                    <div className="text-[11px] font-semibold text-gray-500">采购吨数</div>
+                    <input
+                      value={row.tons}
+                      onChange={(e) => setDraftTons(row.key, e.target.value)}
+                      placeholder="输入吨数"
+                      inputMode="decimal"
+                      className="mt-2 h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 outline-none focus:border-gray-900"
+                    />
+                  </div>
                 </div>
 
                 <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
@@ -568,30 +579,20 @@ export default function FavoritesEstimatePage() {
 
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <div className="rounded-2xl border border-gray-200 px-3 py-3">
-                    <div className="text-[11px] font-semibold text-gray-500">采购吨数</div>
-                    <input
-                      value={row.tons}
-                      onChange={(e) => setDraftTons(row.key, e.target.value)}
-                      placeholder="输入吨数"
-                      inputMode="decimal"
-                      className="mt-2 h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 outline-none focus:border-gray-900"
-                    />
-                  </div>
-                  <div className="rounded-2xl border border-gray-200 px-3 py-3">
                     <div className="text-[11px] font-semibold text-gray-500">不含税价</div>
                     <div className="mt-1 text-sm font-bold text-gray-900">
                       {row.netPrice != null ? `${formatMoney(row.netPrice)} 元/吨` : "-"}
                     </div>
                   </div>
-                </div>
-
-                <div className="mt-3 grid grid-cols-3 gap-2">
                   <div className="rounded-2xl bg-red-50 px-3 py-3">
                     <div className="text-[11px] font-semibold text-red-500">含税价</div>
                     <div className="mt-1 text-sm font-extrabold text-red-600">
                       {row.taxPrice != null ? `${formatMoney(row.taxPrice)} 元/吨` : "-"}
                     </div>
                   </div>
+                </div>
+
+                <div className="mt-3 grid grid-cols-3 gap-2">
                   <div className="rounded-2xl bg-gray-50 px-3 py-3">
                     <div className="text-[11px] font-semibold text-gray-500">总重</div>
                     <div className="mt-1 text-sm font-extrabold text-gray-900">

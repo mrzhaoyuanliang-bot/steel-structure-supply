@@ -393,14 +393,20 @@ export default function FavoritesPage() {
                     </button>
                   </div>
 
-                  <div className="mt-3 flex items-center gap-2">
-                    <div className="min-w-0 flex-1 rounded-2xl bg-gray-50 px-3 py-3">
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    <div className="min-w-0 rounded-2xl bg-gray-50 px-3 py-3">
                       <div className="text-[11px] font-semibold text-gray-500">规格</div>
                       <div className="mt-1 font-semibold text-gray-900 break-all">
                         {row.spec || "-"}
                       </div>
                     </div>
-                    <div className="w-[34%] rounded-2xl bg-gray-50 px-3 py-3">
+                    <div className="rounded-2xl bg-gray-50 px-3 py-3">
+                      <div className="text-[11px] font-semibold text-gray-500">厚度</div>
+                      <div className="mt-1 font-semibold text-gray-900">
+                        {row.thickness || "-"}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-gray-50 px-3 py-3">
                       <div className="text-[11px] font-semibold text-gray-500">材质</div>
                       <div className="mt-1 font-semibold text-gray-900 break-all">
                         {row.material || "-"}

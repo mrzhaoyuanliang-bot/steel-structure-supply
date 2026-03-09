@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { Loader2, Search, ArrowUpDown, ChevronLeft, ChevronRight, Lock } from "lucide-react";
+import { getProductCategory } from "@/lib/productCatalog";
 
 type SortKey = "price" | "updated";
 
@@ -193,6 +194,9 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
   const [publishedOptions, setPublishedOptions] = useState<Array<{ code: string; label: string }>>(
     []
   );
+  const [availableOptions, setAvailableOptions] = useState<Array<{ code: string; label: string }>>(
+    []
+  );
 
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<RowRecord[]>([]);
@@ -215,6 +219,10 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
    * false = 未登录
    */
   const [isLogin, setIsLogin] = useState<boolean | null>(null);
+
+  const catalogOrderMap = useMemo(() => {
+    return new Map(BASE_PRODUCTS.map((item, index) => [item.code, index]));
+  }, [BASE_PRODUCTS]);
 
   // ✅ 构造"回跳到当前页"的 next
   const buildNextUrl = useCallback(() => {
@@ -302,6 +310,90 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
     };
   }, [BASE_PRODUCTS]);
 
+  useEffect(() => {
+    let alive = true;
+
+    async function loadAvailableOptions() {
+      const candidates =
+        publishedOptions.length > 0
+          ? publishedOptions
+          : BASE_PRODUCTS.map((item) => ({ code: item.code, label: item.label }));
+
+      if (!candidates.length) {
+        if (alive) setAvailableOptions([]);
+        return;
+      }
+
+      try {
+        const checks = await Promise.all(
+          candidates.map(async (item) => {
+            try {
+              const usp = new URLSearchParams();
+              usp.set("code", item.code);
+              usp.set("page", "1");
+              usp.set("pageSize", "1");
+
+              const res = await fetch(`/api/public/matrix?${usp.toString()}`, {
+                cache: "no-store",
+                credentials: "include",
+              });
+              const data = (await res.json().catch(() => null)) as { ok?: boolean; total?: number } | null;
+              if (!res.ok || !data?.ok) return null;
+              return Number(data.total || 0) > 0 ? item : null;
+            } catch {
+              return null;
+            }
+          })
+        );
+
+        if (!alive) return;
+
+        const next = checks.filter((item): item is { code: string; label: string } => !!item);
+        setAvailableOptions(next);
+      } catch {
+        if (!alive) return;
+        setAvailableOptions([]);
+      }
+    }
+
+    loadAvailableOptions();
+    return () => {
+      alive = false;
+    };
+  }, [publishedOptions, BASE_PRODUCTS]);
+
+  const tabOptions = useMemo(() => {
+    const raw =
+      availableOptions.length > 0
+      ? availableOptions
+      : BASE_PRODUCTS.map((item) => ({ code: item.code, label: item.label }));
+
+    const categoryRank = (code: string) => {
+      if (BASE_PRODUCTS.some((item) => item.code === code)) return 0;
+      const category = getProductCategory(code);
+      if (category === "管材") return 1;
+      if (category === "型钢") return 2;
+      return 9;
+    };
+
+    return [...raw].sort((a, b) => {
+      const rankDiff = categoryRank(a.code) - categoryRank(b.code);
+      if (rankDiff !== 0) return rankDiff;
+
+      const orderA = catalogOrderMap.get(a.code) ?? Number.MAX_SAFE_INTEGER;
+      const orderB = catalogOrderMap.get(b.code) ?? Number.MAX_SAFE_INTEGER;
+      if (orderA !== orderB) return orderA - orderB;
+
+      return a.label.localeCompare(b.label, "zh-CN");
+    });
+  }, [availableOptions, BASE_PRODUCTS, catalogOrderMap]);
+
+  useEffect(() => {
+    if (!tabOptions.length) return;
+    if (tabOptions.some((item) => item.code === selectedCode)) return;
+    setSelectedCode(tabOptions[0].code);
+  }, [tabOptions, selectedCode]);
+
   const hasSelectedInPublished = useMemo(() => {
     return publishedOptions.some((opt) => opt.code === selectedCode);
   }, [publishedOptions, selectedCode]);
@@ -362,8 +454,13 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
   }, [selectedCode, searchTerm, page, isLogin]);
 
   const selectedLabel = useMemo(() => {
-    return BASE_PRODUCTS.find((p) => p.code === selectedCode)?.label || "行情矩阵";
-  }, [selectedCode, BASE_PRODUCTS]);
+    return (
+      tabOptions.find((p) => p.code === selectedCode)?.label ||
+      publishedOptions.find((p) => p.code === selectedCode)?.label ||
+      BASE_PRODUCTS.find((p) => p.code === selectedCode)?.label ||
+      "行情矩阵"
+    );
+  }, [selectedCode, tabOptions, publishedOptions, BASE_PRODUCTS]);
 
   const pageCount = useMemo(() => {
     return total > 0 ? Math.ceil(total / pageSize) : 1;
@@ -439,8 +536,8 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
         <section className="mt-6">
           <div className={`${UI.Card} p-2`}>
             <div className="flex items-center gap-2 py-1 px-1">
-              <div className="flex gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1">
-                {BASE_PRODUCTS.map((prod) => (
+                <div className="flex gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1">
+                {tabOptions.map((prod) => (
                   <button
                     key={prod.code}
                     onClick={() => setSelectedCode(prod.code)}

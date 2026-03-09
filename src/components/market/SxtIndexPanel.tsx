@@ -20,9 +20,9 @@ function PctPill({ pct }: { pct: number }) {
 
   const cls =
     pct > 0
-      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+      ? "bg-rose-50 text-rose-700 border-rose-200"
       : pct < 0
-        ? "bg-rose-50 text-rose-700 border-rose-200"
+        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
         : "bg-gray-50 text-gray-700 border-gray-200";
 
   return (
@@ -122,8 +122,8 @@ export default function SxtIndexPanel({ data }: { data: SxtIndexData }) {
                 key={s.name}
                 className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[12px] font-bold ${
                   s.pct >= 0
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    : "border-rose-200 bg-rose-50 text-rose-700"
+                    ? "border-rose-200 bg-rose-50 text-rose-700"
+                    : "border-emerald-200 bg-emerald-50 text-emerald-700"
                 }`}
               >
                 <span className="font-extrabold">{s.name}</span>

@@ -23,9 +23,9 @@ function DeltaBadge({ v }: { v: number }) {
 
   const cls =
     v > 0
-      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+      ? "bg-rose-50 text-rose-700 border-rose-200"
       : v < 0
-        ? "bg-rose-50 text-rose-700 border-rose-200"
+        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
         : "bg-gray-50 text-gray-700 border-gray-200";
 
   return (
@@ -47,9 +47,9 @@ function Chip({ warehouse, delta, basePrice, marketPrice, changePercent, trend }
     <span
       className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[12px] whitespace-nowrap ${
         trend === "up"
-          ? "border-green-200 bg-green-50 text-green-700"
+          ? "border-rose-200 bg-rose-50 text-rose-700"
           : trend === "down"
-            ? "border-red-200 bg-red-50 text-red-700"
+            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
             : "border-gray-200 bg-white text-gray-700"
       }`}
       title={tooltipText}

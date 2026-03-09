@@ -322,7 +322,7 @@ export default function FavoritesPage() {
       <div className="border-b border-gray-200 bg-white">
         <div className="gxt-container px-4 py-6 md:px-8">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div>
+            <div className="text-center md:text-left">
               <h1 className="text-3xl font-extrabold text-gray-900">我的收藏</h1>
               <p className="mt-2 text-sm text-gray-500">
                 用列表查看当前收藏的仓库、规格和最新报价。

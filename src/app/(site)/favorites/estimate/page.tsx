@@ -477,27 +477,27 @@ export default function FavoritesEstimatePage() {
                 直接按吨数填写采购量，实时计算总重、含税总价和不含税总价。
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="grid grid-cols-3 gap-2 md:flex md:flex-wrap md:items-center md:gap-3">
               <button
                 onClick={() => router.push("/favorites")}
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-gray-900 ring-1 ring-gray-200 hover:bg-gray-50"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 ring-1 ring-gray-200 hover:bg-gray-50 md:px-4"
               >
                 <ArrowLeft size={16} />
-                返回收藏页
+                <span className="truncate">返回收藏页</span>
               </button>
               <button
                 onClick={copyQuoteToClipboard}
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-gray-900 ring-1 ring-gray-200 hover:bg-gray-50"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 ring-1 ring-gray-200 hover:bg-gray-50 md:px-4"
               >
                 <Copy size={16} />
-                {copied ? "已复制" : "复制测算单"}
+                <span className="truncate">{copied ? "已复制" : "复制测算单"}</span>
               </button>
               <button
                 onClick={exportToPDF}
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 md:px-4"
               >
                 <Download size={16} />
-                导出测算单
+                <span className="truncate">导出测算单</span>
               </button>
             </div>
           </div>
@@ -549,13 +549,6 @@ export default function FavoritesEstimatePage() {
                       {row.warehouseName || "未标注仓库"}
                     </div>
                   </div>
-
-                  <div className="rounded-2xl bg-red-50 px-3 py-2 text-right">
-                    <div className="text-[11px] font-semibold text-red-500">含税价</div>
-                    <div className="mt-1 text-base font-extrabold text-red-600">
-                      {row.taxPrice != null ? `${formatMoney(row.taxPrice)} 元/吨` : "-"}
-                    </div>
-                  </div>
                 </div>
 
                 <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
@@ -575,12 +568,6 @@ export default function FavoritesEstimatePage() {
 
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <div className="rounded-2xl border border-gray-200 px-3 py-3">
-                    <div className="text-[11px] font-semibold text-gray-500">不含税价</div>
-                    <div className="mt-1 text-sm font-bold text-gray-900">
-                      {row.netPrice != null ? `${formatMoney(row.netPrice)} 元/吨` : "-"}
-                    </div>
-                  </div>
-                  <div className="rounded-2xl border border-gray-200 px-3 py-3">
                     <div className="text-[11px] font-semibold text-gray-500">采购吨数</div>
                     <input
                       value={row.tons}
@@ -590,25 +577,37 @@ export default function FavoritesEstimatePage() {
                       className="mt-2 h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 outline-none focus:border-gray-900"
                     />
                   </div>
+                  <div className="rounded-2xl border border-gray-200 px-3 py-3">
+                    <div className="text-[11px] font-semibold text-gray-500">不含税价</div>
+                    <div className="mt-1 text-sm font-bold text-gray-900">
+                      {row.netPrice != null ? `${formatMoney(row.netPrice)} 元/吨` : "-"}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="mt-3 grid grid-cols-3 gap-2">
+                  <div className="rounded-2xl bg-red-50 px-3 py-3">
+                    <div className="text-[11px] font-semibold text-red-500">含税价</div>
+                    <div className="mt-1 text-sm font-extrabold text-red-600">
+                      {row.taxPrice != null ? `${formatMoney(row.taxPrice)} 元/吨` : "-"}
+                    </div>
+                  </div>
                   <div className="rounded-2xl bg-gray-50 px-3 py-3">
                     <div className="text-[11px] font-semibold text-gray-500">总重</div>
                     <div className="mt-1 text-sm font-extrabold text-gray-900">
                       {row.totalWeightTons != null ? `${formatWeight(row.totalWeightTons)} 吨` : "-"}
                     </div>
                   </div>
-                  <div className="rounded-2xl bg-red-50 px-3 py-3">
-                    <div className="text-[11px] font-semibold text-red-500">含税总价</div>
-                    <div className="mt-1 text-sm font-extrabold text-red-600">
-                      {row.totalTaxAmount != null ? `${formatMoney(row.totalTaxAmount)} 元` : "-"}
-                    </div>
-                  </div>
                   <div className="rounded-2xl bg-gray-50 px-3 py-3">
                     <div className="text-[11px] font-semibold text-gray-500">不含税总价</div>
                     <div className="mt-1 text-sm font-extrabold text-gray-900">
                       {row.totalNetAmount != null ? `${formatMoney(row.totalNetAmount)} 元` : "-"}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-red-50 px-3 py-3">
+                    <div className="text-[11px] font-semibold text-red-500">含税总价</div>
+                    <div className="mt-1 text-sm font-extrabold text-red-600">
+                      {row.totalTaxAmount != null ? `${formatMoney(row.totalTaxAmount)} 元` : "-"}
                     </div>
                   </div>
                 </div>

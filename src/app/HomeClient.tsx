@@ -33,7 +33,7 @@ import useProductClick from "@/hooks/useProductClick";
 
 import TypingTagline from "@/components/TypingTagline";
 import SectionTitle from "@/components/SectionTitle";
-import { BASE_PRICE_PRODUCTS, PRODUCT_CATALOG } from "@/lib/productCatalog";
+import { BASE_PRICE_PRODUCTS, PRODUCT_CATALOG, getProductCategory } from "@/lib/productCatalog";
 
 // ✅ 新右侧栏：价格涨跌 + 指数（通用组件）
 import RightSidebarMarketPanel from "@/components/market/RightSidebarMarketPanel";
@@ -498,6 +498,10 @@ export default function HomeClient({
 
   const { isLoggedIn, authReady } = useIsLoggedIn();
 
+  const catalogOrderMap = useMemo(() => {
+    return new Map(BASE_PRICE_PRODUCTS.map((item, index) => [item.code, index]));
+  }, []);
+
   useViewTimeTracker(0);
   const { trackProductClick } = useProductClick();
 
@@ -572,7 +576,53 @@ export default function HomeClient({
         }
 
         if (!alive) return;
-        setPublishedProductTags(Array.from(dedup.values()));
+
+        const candidates = Array.from(dedup.values());
+        const checks = await Promise.all(
+          candidates.map(async (item) => {
+            try {
+              const usp = new URLSearchParams();
+              usp.set("code", item.type);
+              usp.set("page", "1");
+              usp.set("pageSize", "1");
+
+              const res = await fetch(`/api/public/matrix?${usp.toString()}`, {
+                cache: "no-store",
+                credentials: "include",
+              });
+              const data = (await res.json().catch(() => null)) as { ok?: boolean; total?: number } | null;
+              if (!res.ok || !data?.ok) return null;
+              return Number(data.total || 0) > 0 ? item : null;
+            } catch {
+              return null;
+            }
+          })
+        );
+
+        if (!alive) return;
+
+        const categoryRank = (code: string) => {
+          if (BASE_PRICE_PRODUCTS.some((item) => item.code === code)) return 0;
+          const category = getProductCategory(code);
+          if (category === "管材") return 1;
+          if (category === "型钢") return 2;
+          return 9;
+        };
+
+        const next = checks
+          .filter((item): item is { label: string; type: string } => !!item)
+          .sort((a, b) => {
+            const rankDiff = categoryRank(a.type) - categoryRank(b.type);
+            if (rankDiff !== 0) return rankDiff;
+
+            const orderA = catalogOrderMap.get(a.type) ?? Number.MAX_SAFE_INTEGER;
+            const orderB = catalogOrderMap.get(b.type) ?? Number.MAX_SAFE_INTEGER;
+            if (orderA !== orderB) return orderA - orderB;
+
+            return a.label.localeCompare(b.label, "zh-CN");
+          });
+
+        setPublishedProductTags(next);
       } catch {
         if (!alive) return;
         setPublishedProductTags([]);
@@ -583,7 +633,7 @@ export default function HomeClient({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [catalogOrderMap]);
 
   useEffect(() => {
     let alive = true;

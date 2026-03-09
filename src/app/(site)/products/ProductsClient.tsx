@@ -146,26 +146,23 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
   return (
     <div className="container mx-auto px-4 pt-6 pb-12">
       {/* 顶部标题：增加视觉层次与动态效果 */}
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
-        <div>
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="text-center sm:text-left">
           <motion.h1
             initial={{ opacity: 0, x: -10 }}
             animate={{ opacity: 1, x: 0 }}
-            className="text-2xl md:text-3xl font-black text-gray-900 tracking-tight flex items-center gap-2"
+            className="text-2xl font-black tracking-tight text-gray-900 md:text-3xl"
           >
-            产品中心{" "}
-            <span className="text-blue-600 text-sm font-bold bg-blue-50 px-2 py-0.5 rounded">
-              LIVE
-            </span>
+            产品中心
           </motion.h1>
-          <p className="text-gray-500 text-sm mt-1.5 flex items-center gap-1.5">
+          <p className="mt-1.5 flex items-center justify-center gap-1.5 text-sm text-gray-500 sm:justify-start">
             <MousePointer2 size={13} className="text-gray-400" />
             实时现货库存 · 规格镜像识别已开启 · 价格每日更新
           </p>
         </div>
         <Link
           href="/prices"
-          className="group flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-200"
+          className="group mx-auto flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-blue-200 transition-all hover:bg-blue-700 sm:mx-0"
         >
           <TrendingUp size={16} className="group-hover:scale-110 transition-transform" />
           进入智能调价系统

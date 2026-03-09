@@ -3,7 +3,16 @@
 
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { Loader2, Search, ArrowUpDown, ChevronLeft, ChevronRight, Lock } from "lucide-react";
+import {
+  Loader2,
+  Search,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Lock,
+  Menu,
+  X,
+} from "lucide-react";
 import { getProductCategory } from "@/lib/productCatalog";
 
 type SortKey = "price" | "updated";
@@ -206,6 +215,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
   const [asc, setAsc] = useState(true);
 
   const [searchTerm, setSearchTerm] = useState("");
+  const [mobileTabMenuOpen, setMobileTabMenuOpen] = useState(false);
 
   const [page, setPage] = useState(1);
   const pageSize = 80;
@@ -388,15 +398,44 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
     });
   }, [availableOptions, BASE_PRODUCTS, catalogOrderMap]);
 
+  const groupedTabOptions = useMemo(() => {
+    const baseCodes = new Set(BASE_PRODUCTS.map((item) => item.code));
+    const groups = {
+      base: [] as Array<{ code: string; label: string }>,
+      pipe: [] as Array<{ code: string; label: string }>,
+      steel: [] as Array<{ code: string; label: string }>,
+      other: [] as Array<{ code: string; label: string }>,
+    };
+
+    for (const item of tabOptions) {
+      if (baseCodes.has(item.code)) {
+        groups.base.push(item);
+        continue;
+      }
+      const category = getProductCategory(item.code);
+      if (category === "管材") {
+        groups.pipe.push(item);
+        continue;
+      }
+      if (category === "型钢") {
+        groups.steel.push(item);
+        continue;
+      }
+      groups.other.push(item);
+    }
+
+    return groups;
+  }, [tabOptions, BASE_PRODUCTS]);
+
   useEffect(() => {
     if (!tabOptions.length) return;
     if (tabOptions.some((item) => item.code === selectedCode)) return;
     setSelectedCode(tabOptions[0].code);
   }, [tabOptions, selectedCode]);
 
-  const hasSelectedInPublished = useMemo(() => {
-    return publishedOptions.some((opt) => opt.code === selectedCode);
-  }, [publishedOptions, selectedCode]);
+  useEffect(() => {
+    setMobileTabMenuOpen(false);
+  }, [selectedCode]);
 
   // ✅ 条件变化回到第一页
   useEffect(() => {
@@ -536,36 +575,136 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
         <section className="mt-6">
           <div className={`${UI.Card} p-2`}>
             <div className="flex items-center gap-2 py-1 px-1">
-                <div className="flex gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1">
-                {tabOptions.map((prod) => (
-                  <button
-                    key={prod.code}
-                    onClick={() => setSelectedCode(prod.code)}
-                    className={`shrink-0 px-3 py-1.5 ${UI.PillText} ${
-                      selectedCode === prod.code ? UI.Pill : UI.PillIdle
-                    }`}
-                    title={prod.label}
-                  >
-                    {prod.label}
-                  </button>
-                ))}
+              <div className="hidden md:flex gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1">
+                {[
+                  groupedTabOptions.base,
+                  groupedTabOptions.pipe,
+                  groupedTabOptions.steel,
+                  groupedTabOptions.other,
+                ]
+                  .filter((group) => group.length > 0)
+                  .map((group, groupIndex, allGroups) => (
+                    <div key={`group-${groupIndex}`} className="flex items-center gap-2">
+                      {group.map((prod) => (
+                        <button
+                          key={prod.code}
+                          onClick={() => setSelectedCode(prod.code)}
+                          className={`shrink-0 px-3 py-1.5 ${UI.PillText} ${
+                            selectedCode === prod.code ? UI.Pill : UI.PillIdle
+                          }`}
+                          title={prod.label}
+                        >
+                          {prod.label}
+                        </button>
+                      ))}
+                      {groupIndex < allGroups.length - 1 && (
+                        <span className="mx-1 h-5 w-px shrink-0 rounded-full bg-gray-500" />
+                      )}
+                    </div>
+                  ))}
+              </div>
+
+              <div className="md:hidden relative flex-1">
+                <button
+                  type="button"
+                  onClick={() => setMobileTabMenuOpen((open) => !open)}
+                  className="flex h-10 w-full items-center justify-between rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-800 shadow-sm transition hover:bg-gray-50"
+                  aria-expanded={mobileTabMenuOpen}
+                  aria-label="打开产品分类菜单"
+                >
+                  <span className="truncate">{selectedLabel}</span>
+                  {mobileTabMenuOpen ? <X size={18} /> : <Menu size={18} />}
+                </button>
+
+                {mobileTabMenuOpen && (
+                  <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-20 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl">
+                    <div className="max-h-[60vh] overflow-y-auto p-2">
+                      {[
+                        groupedTabOptions.base,
+                        groupedTabOptions.pipe,
+                        groupedTabOptions.steel,
+                        groupedTabOptions.other,
+                      ]
+                        .filter((group) => group.length > 0)
+                        .map((group, groupIndex) => (
+                          <div
+                            key={`mobile-group-${groupIndex}`}
+                            className={groupIndex > 0 ? "mt-2 border-t border-gray-100 pt-2" : ""}
+                          >
+                            {group.map((prod) => (
+                              <button
+                                key={prod.code}
+                                type="button"
+                                onClick={() => setSelectedCode(prod.code)}
+                                className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
+                                  selectedCode === prod.code
+                                    ? "bg-gray-900 text-white"
+                                    : "text-gray-800 hover:bg-gray-50"
+                                }`}
+                              >
+                                <span className="truncate">{prod.label}</span>
+                              </button>
+                            ))}
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <select
-                className="h-9 min-w-[168px] max-w-[220px] rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-500"
+                className="h-9 min-w-[140px] max-w-[220px] rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 md:min-w-[168px]"
                 value={selectedCode}
                 onChange={(e) => setSelectedCode(e.target.value)}
                 title="已发布产品快捷选择"
               >
-                {publishedOptions.length === 0 && <option value={selectedCode}>已发布产品</option>}
-                {!hasSelectedInPublished && (
+                {tabOptions.length === 0 && <option value={selectedCode}>已发布产品</option>}
+                {!tabOptions.some((opt) => opt.code === selectedCode) && (
                   <option value={selectedCode}>{selectedLabel || "当前产品"}</option>
                 )}
-                {publishedOptions.map((opt) => (
-                  <option key={opt.code} value={opt.code}>
-                    {opt.label}
-                  </option>
-                ))}
+
+                {groupedTabOptions.base.length > 0 && (
+                  <optgroup label="基础价格类">
+                    {groupedTabOptions.base.map((opt) => (
+                      <option key={opt.code} value={opt.code}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+
+                {groupedTabOptions.pipe.length > 0 && (
+                  <>
+                    <option disabled>──────── 管类 ────────</option>
+                    {groupedTabOptions.pipe.map((opt) => (
+                      <option key={opt.code} value={opt.code}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </>
+                )}
+
+                {groupedTabOptions.steel.length > 0 && (
+                  <>
+                    <option disabled>──────── 型钢类 ────────</option>
+                    {groupedTabOptions.steel.map((opt) => (
+                      <option key={opt.code} value={opt.code}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </>
+                )}
+
+                {groupedTabOptions.other.length > 0 && (
+                  <>
+                    <option disabled>──────── 其他 ────────</option>
+                    {groupedTabOptions.other.map((opt) => (
+                      <option key={opt.code} value={opt.code}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
             </div>
           </div>

@@ -60,6 +60,51 @@ function buildSourceKey(factoryId: string | null, factoryName: string) {
   return `DQZ:${idPart}:${namePart}`.slice(0, 120);
 }
 
+function normalizeUrl(value: string | null | undefined) {
+  const raw = toStr(value);
+  if (!raw) return "";
+  try {
+    const url = new URL(raw);
+    url.hash = "";
+    return url.toString();
+  } catch {
+    return raw;
+  }
+}
+
+type SourceConfigLite = {
+  url: string;
+  factoryId: string | null;
+  factoryName: string | null;
+  warehouseName: string | null;
+};
+
+function pickWarehouseFromSourceConfig(
+  configs: SourceConfigLite[],
+  params: { sourceUrl: string; factoryId: string | null; factoryName: string }
+) {
+  const normalizedUrl = normalizeUrl(params.sourceUrl);
+  const normalizedFactoryId = toStr(params.factoryId);
+  const normalizedFactoryName = toStr(params.factoryName);
+
+  const matched =
+    configs.find((item) => normalizedUrl && normalizeUrl(item.url) === normalizedUrl) ||
+    configs.find(
+      (item) =>
+        normalizedFactoryId &&
+        toStr(item.factoryId) &&
+        toStr(item.factoryId) === normalizedFactoryId
+    ) ||
+    configs.find(
+      (item) =>
+        normalizedFactoryName &&
+        toStr(item.factoryName) &&
+        toStr(item.factoryName) === normalizedFactoryName
+    );
+
+  return matched?.warehouseName ? toStr(matched.warehouseName) || null : null;
+}
+
 export async function OPTIONS() {
   return new Response(null, {
     status: 204,
@@ -94,6 +139,18 @@ export async function POST(req: NextRequest) {
 
     const batchFactoryName = toStr(bodyRecord.factoryName) || null;
     const batchFactoryId = toStr(bodyRecord.factoryId) || null;
+    const sourceUrl =
+      toStr(bodyRecord.sourceUrl) || toStr(bodyRecord.pageUrl) || toStr(bodyRecord.url) || "";
+    const sourceConfigs = await prisma.dqzImportSource.findMany({
+      where: { enabled: true },
+      select: {
+        url: true,
+        factoryId: true,
+        factoryName: true,
+        warehouseName: true,
+      },
+      orderBy: [{ sortOrder: "asc" }, { id: "desc" }],
+    });
 
     let created = 0;
     let skipped = 0;
@@ -143,7 +200,14 @@ export async function POST(req: NextRequest) {
       }
 
       const sourceKey = buildSourceKey(factoryId, factoryName);
-      const warehouseName = toStr(rowRaw.warehouseName) || null;
+      const warehouseName =
+        toStr(rowRaw.warehouseName) ||
+        pickWarehouseFromSourceConfig(sourceConfigs, {
+          sourceUrl,
+          factoryId,
+          factoryName,
+        }) ||
+        null;
 
       preparedRows.push({
         factoryId,

@@ -32,10 +32,10 @@ export default async function ProjectsIndexPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:py-10">
-      <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">
+      <h1 className="text-center text-2xl font-semibold tracking-tight text-slate-900 sm:text-left sm:text-3xl">
         项目与加工定制
       </h1>
-      <p className="mt-3 text-slate-700 leading-relaxed">
+      <p className="mt-3 text-center leading-relaxed text-slate-700 sm:text-left">
         专业提供定制化加工解决方案，包括纵剪开平、带钢酸洗、光伏车棚等项目服务。点击查看各项目的详细流程、交付标准和质量保障。
       </p>
 

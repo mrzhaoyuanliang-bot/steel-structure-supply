@@ -16,8 +16,8 @@ export default async function NewsPage() {
 
   return (
     <main className="max-w-5xl mx-auto px-4 py-12">
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">行业新闻</h1>
+      <div className="mb-8 flex items-center justify-center sm:justify-between">
+        <h1 className="text-center text-3xl font-bold text-gray-900 sm:text-left">行业新闻</h1>
       </div>
 
       {/* 2. 无新闻时的处理 */}

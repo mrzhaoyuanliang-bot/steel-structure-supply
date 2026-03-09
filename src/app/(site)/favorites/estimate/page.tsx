@@ -578,16 +578,16 @@ export default function FavoritesEstimatePage() {
                 </div>
 
                 <div className="mt-3 grid grid-cols-2 gap-2">
-                  <div className="rounded-2xl border border-gray-200 px-3 py-3">
-                    <div className="text-[11px] font-semibold text-gray-500">不含税价</div>
-                    <div className="mt-1 text-sm font-bold text-gray-900">
-                      {row.netPrice != null ? `${formatMoney(row.netPrice)} 元/吨` : "-"}
-                    </div>
-                  </div>
                   <div className="rounded-2xl bg-red-50 px-3 py-3">
                     <div className="text-[11px] font-semibold text-red-500">含税价</div>
                     <div className="mt-1 text-sm font-extrabold text-red-600">
                       {row.taxPrice != null ? `${formatMoney(row.taxPrice)} 元/吨` : "-"}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-gray-200 px-3 py-3">
+                    <div className="text-[11px] font-semibold text-gray-500">不含税价</div>
+                    <div className="mt-1 text-sm font-bold text-gray-900">
+                      {row.netPrice != null ? `${formatMoney(row.netPrice)} 元/吨` : "-"}
                     </div>
                   </div>
                 </div>

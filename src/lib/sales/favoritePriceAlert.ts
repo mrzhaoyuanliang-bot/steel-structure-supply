@@ -250,60 +250,77 @@ export async function runFavoritePriceAlert() {
   let sent = 0;
   const sentPhones: string[] = [];
   const receipts: SmsReceipt[] = [];
-  const sentPhoneSet = new Set<string>();
+  const phoneByUserId = new Map(users.map((u) => [String(u.id), u.phone || null]));
+  const favoritesByUser = new Map<string, typeof favorites>();
   for (const fav of favorites) {
-    const key = String(fav.key || "").trim();
-    if (!key) continue;
-    const best = flatBest.get(key);
-    if (!best) continue;
     const userId = String(fav.userId);
-    const phone = users.find((u) => String(u.id) === userId)?.phone || null;
+    const list = favoritesByUser.get(userId) || [];
+    list.push(fav);
+    favoritesByUser.set(userId, list);
+  }
+
+  for (const [userId, userFavorites] of favoritesByUser.entries()) {
+    const phone = phoneByUserId.get(userId);
     if (!phone) continue;
 
-    const alertKey = `${userId}:${key}`;
-    const prev = alertMap.get(alertKey);
-    const changed =
-      !prev ||
-      isPriceChanged(prev.lastTax, best.priceTax) ||
-      isPriceChanged(prev.lastNet, best.priceNet);
+    const changedFavorites = userFavorites
+      .map((fav) => {
+        const key = String(fav.key || "").trim();
+        if (!key) return null;
+        const best = flatBest.get(key);
+        if (!best) return null;
 
-    if (!changed) continue;
-    if (sentPhoneSet.has(phone)) continue;
+        const prev = alertMap.get(`${userId}:${key}`);
+        const changed =
+          !prev ||
+          isPriceChanged(prev.lastTax, best.priceTax) ||
+          isPriceChanged(prev.lastNet, best.priceNet);
 
-    const productName = fav.product?.name || "钢材";
+        if (!changed) return null;
+        return { fav, key, best };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
 
+    if (!changedFavorites.length) continue;
+
+    const firstChanged = changedFavorites[0];
+    const productName = firstChanged.fav.product?.name || "钢材";
     const smsParams = buildSmsParams({
       productName,
-      spec: best.spec,
-      thickness: best.thickness,
-      material: best.material,
-      priceTax: best.priceTax,
-      priceNet: best.priceNet,
-      unit: best.unit || "吨",
-      warehouseName: best.warehouseName,
+      spec: firstChanged.best.spec,
+      thickness: firstChanged.best.thickness,
+      material: firstChanged.best.material,
+      priceTax: firstChanged.best.priceTax,
+      priceNet: firstChanged.best.priceNet,
+      unit: firstChanged.best.unit || "吨",
+      warehouseName: firstChanged.best.warehouseName,
     });
 
     const receipt = await sendAliyunSMS(phone, smsParams);
     sent += 1;
     sentPhones.push(phone);
     receipts.push(receipt);
-    sentPhoneSet.add(phone);
 
-    await prisma.favorite_price_alert.upsert({
-      where: { userId_key: { userId, key } },
-      update: {
-        lastTax: best.priceTax,
-        lastNet: best.priceNet,
-        lastSentAt: new Date(),
-      },
-      create: {
-        userId,
-        key,
-        lastTax: best.priceTax,
-        lastNet: best.priceNet,
-        lastSentAt: new Date(),
-      },
-    });
+    const sentAt = new Date();
+    await Promise.all(
+      changedFavorites.map(({ key, best }) =>
+        prisma.favorite_price_alert.upsert({
+          where: { userId_key: { userId, key } },
+          update: {
+            lastTax: best.priceTax,
+            lastNet: best.priceNet,
+            lastSentAt: sentAt,
+          },
+          create: {
+            userId,
+            key,
+            lastTax: best.priceTax,
+            lastNet: best.priceNet,
+            lastSentAt: sentAt,
+          },
+        })
+      )
+    );
   }
 
   return { ok: true, total: favorites.length, sent, phones: sentPhones, receipts };

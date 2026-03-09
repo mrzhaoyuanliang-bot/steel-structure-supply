@@ -32,14 +32,10 @@ type QuoteByKey = {
   material?: string | null;
   priceTax?: number | null;
   priceNet?: number | null;
-  weightPerPiece?: number | null;
-  weightPerMeter?: number | null;
-  pieceLengthM?: number | null;
   updatedAt?: string | null;
 };
 
 type RowDraft = {
-  pieces: string;
   tons: string;
 };
 
@@ -54,16 +50,13 @@ type EstimateRow = {
   material: string;
   taxPrice: number | null;
   netPrice: number | null;
-  pieces: string;
   tons: string;
-  canInputPieces: boolean;
-  piecesHint: string;
   totalWeightTons: number | null;
   totalTaxAmount: number | null;
   totalNetAmount: number | null;
 };
 
-const DRAFT_STORAGE_KEY = "gxt:favorites:estimate-draft:v1";
+const DRAFT_STORAGE_KEY = "gxt:favorites:estimate-draft:v2";
 
 function formatMoney(v?: number | null) {
   if (v === null || v === undefined) return "";
@@ -140,7 +133,7 @@ function NeedLoginGate() {
           </div>
           <h1 className="mt-4 text-3xl font-extrabold text-gray-900">基于收藏直接做采购测算</h1>
           <p className="mt-3 text-sm text-gray-600">
-            登录后可按支数或吨数快速计算总重、含税总价和不含税总价。
+            登录后可按吨数快速计算总重、含税总价和不含税总价。
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button
@@ -237,41 +230,17 @@ export default function FavoritesEstimatePage() {
       const key = String(item.key || "").trim();
       const q = key ? quoteByKey[key] : null;
       const parsedKey = parseFavoriteKey(key);
-      const draft = draftByKey[key] || { pieces: "", tons: "" };
+      const draft = draftByKey[key] || { tons: "" };
 
       const materialRaw = q?.material || parsedKey?.material || "";
       const material = materialRaw === "UNDEFINED" ? "" : materialRaw;
       const taxPrice = toRoundedPrice(q?.priceTax ?? item.taxPrice ?? null);
       const netPrice = toRoundedPrice(q?.priceNet ?? item.netPrice ?? null);
-      const weightPerPiece = Number(q?.weightPerPiece);
-      const hasWeightPerPiece = Number.isFinite(weightPerPiece) && weightPerPiece > 0;
-
-      const piecesDisabledByTon = !!draft.tons.trim();
-      const tonsDisabledByPieces = !!draft.pieces.trim() && hasWeightPerPiece;
-
-      let totalWeightTons: number | null = null;
-      const tonsNum = toPositiveNumber(draft.tons);
-      const piecesNum = toPositiveNumber(draft.pieces);
-
-      if (tonsNum != null) {
-        totalWeightTons = tonsNum;
-      } else if (piecesNum != null && hasWeightPerPiece) {
-        totalWeightTons = (piecesNum * weightPerPiece) / 1000;
-      }
-
+      const totalWeightTons = toPositiveNumber(draft.tons);
       const totalTaxAmount =
         totalWeightTons != null && taxPrice != null ? totalWeightTons * taxPrice : null;
       const totalNetAmount =
         totalWeightTons != null && netPrice != null ? totalWeightTons * netPrice : null;
-
-      let piecesHint = "";
-      if (!hasWeightPerPiece) {
-        piecesHint = "该规格暂无单支重量，请填写吨数";
-      } else if (piecesDisabledByTon) {
-        piecesHint = "已按吨数计算，如需按支请先清空吨数";
-      } else if (piecesNum != null) {
-        piecesHint = totalWeightTons != null ? `已按支数折算 ${formatWeight(totalWeightTons)} 吨` : "";
-      }
 
       return {
         index: index + 1,
@@ -292,19 +261,15 @@ export default function FavoritesEstimatePage() {
         material,
         taxPrice,
         netPrice,
-        pieces: draft.pieces,
         tons: draft.tons,
-        canInputPieces: hasWeightPerPiece && !piecesDisabledByTon,
-        piecesHint,
         totalWeightTons,
         totalTaxAmount,
-        totalNetAmount: tonsDisabledByPieces || tonsNum != null ? totalNetAmount : totalNetAmount,
+        totalNetAmount,
       };
     });
   }, [favorites, quoteByKey, draftByKey]);
 
   const summary = useMemo(() => {
-    let totalPieces = 0;
     let totalWeightTons = 0;
     let totalTaxAmount = 0;
     let totalNetAmount = 0;
@@ -313,8 +278,6 @@ export default function FavoritesEstimatePage() {
     let hasNetAmount = false;
 
     for (const row of rows) {
-      const piecesNum = toPositiveNumber(row.pieces);
-      if (piecesNum != null) totalPieces += piecesNum;
       if (row.totalWeightTons != null) {
         totalWeightTons += row.totalWeightTons;
         hasWeight = true;
@@ -330,25 +293,21 @@ export default function FavoritesEstimatePage() {
     }
 
     return {
-      totalPieces,
       totalWeightTons: hasWeight ? totalWeightTons : null,
       totalTaxAmount: hasTaxAmount ? totalTaxAmount : null,
       totalNetAmount: hasNetAmount ? totalNetAmount : null,
     };
   }, [rows]);
 
-  const setDraftField = (key: string, field: keyof RowDraft, value: string) => {
+  const setDraftTons = (key: string, value: string) => {
     const safe = value.replace(/[^\d.]/g, "");
-    setDraftByKey((prev) => {
-      const current = prev[key] || { pieces: "", tons: "" };
-      const next: RowDraft = { ...current, [field]: safe };
-      if (field === "pieces" && safe) next.tons = "";
-      if (field === "tons" && safe) next.pieces = "";
-      return { ...prev, [key]: next };
-    });
+    setDraftByKey((prev) => ({
+      ...prev,
+      [key]: { tons: safe },
+    }));
   };
 
-  const html = useMemo(() => {
+  const buildExportHtml = () => {
     const date = new Date().toLocaleDateString("zh-CN");
     const time = new Date().toLocaleTimeString("zh-CN");
     const bodyRows = rows
@@ -363,7 +322,6 @@ export default function FavoritesEstimatePage() {
           <td>${escapeHtml(row.material || "-")}</td>
           <td class="price-tax">${row.taxPrice != null ? `${formatMoney(row.taxPrice)} 元/吨` : "-"}</td>
           <td>${row.netPrice != null ? `${formatMoney(row.netPrice)} 元/吨` : "-"}</td>
-          <td>${escapeHtml(row.pieces || "")}</td>
           <td>${escapeHtml(row.tons || "")}</td>
           <td class="price-tax">${row.totalTaxAmount != null ? `${formatMoney(row.totalTaxAmount)} 元` : "-"}</td>
           <td>${row.totalNetAmount != null ? `${formatMoney(row.totalNetAmount)} 元` : "-"}</td>
@@ -402,7 +360,6 @@ export default function FavoritesEstimatePage() {
         <th>材质</th>
         <th>含税价</th>
         <th>不含税价</th>
-        <th>支</th>
         <th>吨</th>
         <th>含税总价</th>
         <th>不含税总价</th>
@@ -412,14 +369,15 @@ export default function FavoritesEstimatePage() {
     <tbody>${bodyRows}</tbody>
   </table>
   <div class="summary">
-    汇总：总支数 ${summary.totalPieces || 0}，总吨数 ${summary.totalWeightTons != null ? `${formatWeight(summary.totalWeightTons)} 吨` : "-"}，含税总价 ${summary.totalTaxAmount != null ? `${formatMoney(summary.totalTaxAmount)} 元` : "-"}，不含税总价 ${summary.totalNetAmount != null ? `${formatMoney(summary.totalNetAmount)} 元` : "-"}
+    汇总：总吨数 ${summary.totalWeightTons != null ? `${formatWeight(summary.totalWeightTons)} 吨` : "-"}，含税总价 ${summary.totalTaxAmount != null ? `${formatMoney(summary.totalTaxAmount)} 元` : "-"}，不含税总价 ${summary.totalNetAmount != null ? `${formatMoney(summary.totalNetAmount)} 元` : "-"}
   </div>
 </body>
 </html>`;
-  }, [rows, summary]);
+  };
 
   const exportToPDF = () => {
     if (!rows.length) return;
+    const html = buildExportHtml();
 
     const iframe = document.createElement("iframe");
     iframe.style.position = "fixed";
@@ -449,6 +407,7 @@ export default function FavoritesEstimatePage() {
   const copyQuoteToClipboard = async () => {
     if (!rows.length) return;
     try {
+      const html = buildExportHtml();
       await navigator.clipboard.writeText(html);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
@@ -515,7 +474,7 @@ export default function FavoritesEstimatePage() {
               </div>
               <h1 className="mt-3 text-3xl font-extrabold text-gray-900">收藏采购测算单</h1>
               <p className="mt-2 text-sm text-gray-500">
-                支和吨二选一，优先按吨计算；没有单支重量的规格只允许填写吨数。
+                直接按吨数填写采购量，实时计算总重、含税总价和不含税总价。
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -561,130 +520,199 @@ export default function FavoritesEstimatePage() {
         </AnimatePresence>
 
         <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1480px] text-sm">
+          <div className="space-y-3 p-3 md:hidden">
+            {rows.map((row) => (
+              <div
+                key={row.key || `${row.item.productId}-${row.index}`}
+                className="rounded-3xl border border-gray-200 bg-white p-4 shadow-sm"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-gray-100 px-2 text-xs font-bold text-gray-700">
+                        {row.index}
+                      </span>
+                      <button
+                        onClick={() =>
+                          router.push(
+                            row.item.slug
+                              ? `/products/${row.item.slug}`
+                              : `/products/p-${row.item.productId}`
+                          )
+                        }
+                        className="truncate text-left text-base font-extrabold text-gray-900"
+                      >
+                        {row.productName}
+                      </button>
+                    </div>
+                    <div className="mt-2 text-sm font-medium text-gray-500">
+                      {row.warehouseName || "未标注仓库"}
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-red-50 px-3 py-2 text-right">
+                    <div className="text-[11px] font-semibold text-red-500">含税价</div>
+                    <div className="mt-1 text-base font-extrabold text-red-600">
+                      {row.taxPrice != null ? `${formatMoney(row.taxPrice)} 元/吨` : "-"}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+                  <div className="rounded-2xl border border-gray-200 px-3 py-3">
+                    <div className="text-[11px] font-semibold text-gray-500">规格</div>
+                    <div className="mt-1 font-semibold text-gray-900 break-all">{row.spec || "-"}</div>
+                  </div>
+                  <div className="rounded-2xl border border-gray-200 px-3 py-3">
+                    <div className="text-[11px] font-semibold text-gray-500">厚度</div>
+                    <div className="mt-1 font-semibold text-gray-900">{row.thickness || "-"}</div>
+                  </div>
+                  <div className="rounded-2xl border border-gray-200 px-3 py-3">
+                    <div className="text-[11px] font-semibold text-gray-500">材质</div>
+                    <div className="mt-1 font-semibold text-gray-900 break-all">{row.material || "-"}</div>
+                  </div>
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div className="rounded-2xl border border-gray-200 px-3 py-3">
+                    <div className="text-[11px] font-semibold text-gray-500">不含税价</div>
+                    <div className="mt-1 text-sm font-bold text-gray-900">
+                      {row.netPrice != null ? `${formatMoney(row.netPrice)} 元/吨` : "-"}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-gray-200 px-3 py-3">
+                    <div className="text-[11px] font-semibold text-gray-500">采购吨数</div>
+                    <input
+                      value={row.tons}
+                      onChange={(e) => setDraftTons(row.key, e.target.value)}
+                      placeholder="输入吨数"
+                      inputMode="decimal"
+                      className="mt-2 h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 outline-none focus:border-gray-900"
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  <div className="rounded-2xl bg-gray-50 px-3 py-3">
+                    <div className="text-[11px] font-semibold text-gray-500">总重</div>
+                    <div className="mt-1 text-sm font-extrabold text-gray-900">
+                      {row.totalWeightTons != null ? `${formatWeight(row.totalWeightTons)} 吨` : "-"}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-red-50 px-3 py-3">
+                    <div className="text-[11px] font-semibold text-red-500">含税总价</div>
+                    <div className="mt-1 text-sm font-extrabold text-red-600">
+                      {row.totalTaxAmount != null ? `${formatMoney(row.totalTaxAmount)} 元` : "-"}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-gray-50 px-3 py-3">
+                    <div className="text-[11px] font-semibold text-gray-500">不含税总价</div>
+                    <div className="mt-1 text-sm font-extrabold text-gray-900">
+                      {row.totalNetAmount != null ? `${formatMoney(row.totalNetAmount)} 元` : "-"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block">
+            <table className="w-full table-fixed text-sm">
               <thead className="border-b border-gray-200 bg-gray-100">
                 <tr>
-                  <th className="px-4 py-4 text-left font-bold text-gray-900">序号</th>
-                  <th className="px-4 py-4 text-left font-bold text-gray-900">仓库</th>
-                  <th className="px-4 py-4 text-left font-bold text-gray-900">产品名称</th>
-                  <th className="px-4 py-4 text-left font-bold text-gray-900">规格</th>
-                  <th className="px-4 py-4 text-left font-bold text-gray-900">厚度</th>
-                  <th className="px-4 py-4 text-left font-bold text-gray-900">材质</th>
-                  <th className="px-4 py-4 text-right font-bold text-gray-900">含税价</th>
-                  <th className="px-4 py-4 text-right font-bold text-gray-900">不含税价</th>
-                  <th className="px-4 py-4 text-left font-bold text-gray-900">支</th>
-                  <th className="px-4 py-4 text-left font-bold text-gray-900">吨</th>
-                  <th className="px-4 py-4 text-right font-bold text-gray-900">含税总价</th>
-                  <th className="px-4 py-4 text-right font-bold text-gray-900">不含税总价</th>
-                  <th className="px-4 py-4 text-right font-bold text-gray-900">总重</th>
+                  <th className="w-[5%] px-3 py-4 text-left font-bold text-gray-900">序号</th>
+                  <th className="w-[15%] px-3 py-4 text-left font-bold text-gray-900">仓库</th>
+                  <th className="w-[12%] px-3 py-4 text-left font-bold text-gray-900">产品名称</th>
+                  <th className="w-[13%] px-3 py-4 text-left font-bold text-gray-900">规格</th>
+                  <th className="w-[7%] px-3 py-4 text-left font-bold text-gray-900">厚度</th>
+                  <th className="w-[8%] px-3 py-4 text-left font-bold text-gray-900">材质</th>
+                  <th className="w-[11%] px-3 py-4 text-right font-bold text-gray-900">含税价</th>
+                  <th className="w-[11%] px-3 py-4 text-right font-bold text-gray-900">不含税价</th>
+                  <th className="w-[8%] px-3 py-4 text-left font-bold text-gray-900">吨</th>
+                  <th className="w-[12%] px-3 py-4 text-right font-bold text-gray-900">含税总价</th>
+                  <th className="w-[12%] px-3 py-4 text-right font-bold text-gray-900">不含税总价</th>
+                  <th className="w-[8%] px-3 py-4 text-right font-bold text-gray-900">总重</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {rows.map((row) => {
-                  const tonsDisabled = !!row.pieces.trim() && row.canInputPieces;
-                  return (
-                    <tr key={row.key || `${row.item.productId}-${row.index}`} className="hover:bg-gray-50">
-                      <td className="px-4 py-4 text-gray-600">{row.index}</td>
-                      <td className="px-4 py-4 whitespace-nowrap text-gray-900">{row.warehouseName}</td>
-                      <td className="px-4 py-4 min-w-[180px]">
-                        <button
-                          onClick={() =>
-                            router.push(
-                              row.item.slug
-                                ? `/products/${row.item.slug}`
-                                : `/products/p-${row.item.productId}`
-                            )
-                          }
-                          className="text-left font-semibold text-gray-900 hover:text-blue-700"
-                        >
-                          {row.productName}
-                        </button>
-                      </td>
-                      <td className="px-4 py-4 whitespace-nowrap text-gray-900">{row.spec}</td>
-                      <td className="px-4 py-4 whitespace-nowrap text-gray-900">{row.thickness}</td>
-                      <td className="px-4 py-4 whitespace-nowrap text-gray-900">{row.material}</td>
-                      <td className="px-4 py-4 whitespace-nowrap text-right font-bold text-red-600">
-                        {row.taxPrice != null ? `${formatMoney(row.taxPrice)} 元/吨` : ""}
-                      </td>
-                      <td className="px-4 py-4 whitespace-nowrap text-right font-semibold text-gray-900">
-                        {row.netPrice != null ? `${formatMoney(row.netPrice)} 元/吨` : ""}
-                      </td>
-                      <td className="px-4 py-4 align-top">
-                        <input
-                          value={row.pieces}
-                          onChange={(e) => setDraftField(row.key, "pieces", e.target.value)}
-                          disabled={!row.canInputPieces}
-                          title={row.piecesHint}
-                          placeholder="支数"
-                          inputMode="decimal"
-                          className={`h-10 w-24 rounded-xl border px-3 text-sm outline-none ${
-                            row.canInputPieces
-                              ? "border-gray-200 text-gray-900 focus:border-gray-900"
-                              : "cursor-not-allowed border-gray-200 bg-gray-100 text-gray-400"
-                          }`}
-                        />
-                        <div className="mt-1 min-h-[20px] text-[11px] leading-5 text-gray-500">
-                          {row.piecesHint}
-                        </div>
-                      </td>
-                      <td className="px-4 py-4 align-top">
-                        <input
-                          value={row.tons}
-                          onChange={(e) => setDraftField(row.key, "tons", e.target.value)}
-                          disabled={tonsDisabled}
-                          title={
-                            tonsDisabled ? "已按支数计算，如需按吨请先清空支数" : "直接填写采购吨数"
-                          }
-                          placeholder="吨数"
-                          inputMode="decimal"
-                          className={`h-10 w-24 rounded-xl border px-3 text-sm outline-none ${
-                            tonsDisabled
-                              ? "cursor-not-allowed border-gray-200 bg-gray-100 text-gray-400"
-                              : "border-gray-200 text-gray-900 focus:border-gray-900"
-                          }`}
-                        />
-                        <div className="mt-1 min-h-[20px] text-[11px] leading-5 text-gray-500">
-                          {tonsDisabled ? "已按支数计算，如需按吨请先清空支数" : ""}
-                        </div>
-                      </td>
-                      <td className="px-4 py-4 whitespace-nowrap text-right font-bold text-red-600">
-                        {row.totalTaxAmount != null ? `${formatMoney(row.totalTaxAmount)} 元` : ""}
-                      </td>
-                      <td className="px-4 py-4 whitespace-nowrap text-right font-semibold text-gray-900">
-                        {row.totalNetAmount != null ? `${formatMoney(row.totalNetAmount)} 元` : ""}
-                      </td>
-                      <td className="px-4 py-4 whitespace-nowrap text-right font-semibold text-gray-900">
-                        {row.totalWeightTons != null ? `${formatWeight(row.totalWeightTons)} 吨` : ""}
-                      </td>
-                    </tr>
-                  );
-                })}
+                {rows.map((row) => (
+                  <tr key={row.key || `${row.item.productId}-${row.index}`} className="hover:bg-gray-50">
+                    <td className="px-3 py-4 text-gray-600">{row.index}</td>
+                    <td className="px-3 py-4 text-gray-900 break-all">{row.warehouseName}</td>
+                    <td className="px-3 py-4">
+                      <button
+                        onClick={() =>
+                          router.push(
+                            row.item.slug
+                              ? `/products/${row.item.slug}`
+                              : `/products/p-${row.item.productId}`
+                          )
+                        }
+                        className="text-left font-semibold text-gray-900 hover:text-blue-700"
+                      >
+                        {row.productName}
+                      </button>
+                    </td>
+                    <td className="px-3 py-4 text-gray-900 break-all">{row.spec}</td>
+                    <td className="px-3 py-4 text-gray-900">{row.thickness}</td>
+                    <td className="px-3 py-4 text-gray-900 break-all">{row.material}</td>
+                    <td className="px-3 py-4 whitespace-nowrap text-right font-bold text-red-600">
+                      {row.taxPrice != null ? `${formatMoney(row.taxPrice)} 元/吨` : ""}
+                    </td>
+                    <td className="px-3 py-4 whitespace-nowrap text-right font-semibold text-gray-900">
+                      {row.netPrice != null ? `${formatMoney(row.netPrice)} 元/吨` : ""}
+                    </td>
+                    <td className="px-3 py-4">
+                      <input
+                        value={row.tons}
+                        onChange={(e) => setDraftTons(row.key, e.target.value)}
+                        placeholder="吨数"
+                        inputMode="decimal"
+                        className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 outline-none focus:border-gray-900"
+                      />
+                    </td>
+                    <td className="px-3 py-4 whitespace-nowrap text-right font-bold text-red-600">
+                      {row.totalTaxAmount != null ? `${formatMoney(row.totalTaxAmount)} 元` : ""}
+                    </td>
+                    <td className="px-3 py-4 whitespace-nowrap text-right font-semibold text-gray-900">
+                      {row.totalNetAmount != null ? `${formatMoney(row.totalNetAmount)} 元` : ""}
+                    </td>
+                    <td className="px-3 py-4 whitespace-nowrap text-right font-semibold text-gray-900">
+                      {row.totalWeightTons != null ? `${formatWeight(row.totalWeightTons)} 吨` : ""}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
-              <tfoot className="border-t-2 border-gray-300 bg-gray-50">
-                <tr>
-                  <td colSpan={8} className="px-4 py-4 text-right text-sm font-bold text-gray-900">
-                    汇总
-                  </td>
-                  <td className="px-4 py-4 text-gray-900 font-bold">
-                    {summary.totalPieces ? `${summary.totalPieces} 支` : ""}
-                  </td>
-                  <td className="px-4 py-4" />
-                  <td className="px-4 py-4 whitespace-nowrap text-right font-bold text-red-600">
-                    {summary.totalTaxAmount != null ? `${formatMoney(summary.totalTaxAmount)} 元` : ""}
-                  </td>
-                  <td className="px-4 py-4 whitespace-nowrap text-right font-bold text-gray-900">
-                    {summary.totalNetAmount != null ? `${formatMoney(summary.totalNetAmount)} 元` : ""}
-                  </td>
-                  <td className="px-4 py-4 whitespace-nowrap text-right font-bold text-gray-900">
-                    {summary.totalWeightTons != null ? `${formatWeight(summary.totalWeightTons)} 吨` : ""}
-                  </td>
-                </tr>
-              </tfoot>
             </table>
           </div>
+
+          <div className="grid grid-cols-1 gap-3 border-t-2 border-gray-300 bg-gray-50 px-4 py-4 md:grid-cols-3 md:px-6">
+            <div className="rounded-2xl bg-white px-4 py-3 shadow-sm">
+              <div className="text-xs font-semibold text-gray-500">总吨数</div>
+              <div className="mt-1 text-lg font-extrabold text-gray-900">
+                {summary.totalWeightTons != null ? `${formatWeight(summary.totalWeightTons)} 吨` : ""}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white px-4 py-3 shadow-sm">
+              <div className="text-xs font-semibold text-gray-500">含税总价</div>
+              <div className="mt-1 text-lg font-extrabold text-red-600">
+                {summary.totalTaxAmount != null
+                  ? `含税：${formatMoney(summary.totalTaxAmount)}`
+                  : ""}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white px-4 py-3 shadow-sm">
+              <div className="text-xs font-semibold text-gray-500">不含税总价</div>
+              <div className="mt-1 text-lg font-extrabold text-gray-900">
+                {summary.totalNetAmount != null
+                  ? `不含税：${formatMoney(summary.totalNetAmount)}`
+                  : ""}
+              </div>
+            </div>
+          </div>
+
           <div className="border-t border-gray-200 bg-white px-4 py-3 text-xs text-gray-500 md:px-6">
-            规则：支和吨二选一。填吨时按吨数直接计算；填支时会按单支重量自动折算成吨后再计算总价。
+            规则：直接填写吨数，系统按吨数实时计算总重、含税总价和不含税总价。
           </div>
         </div>
       </div>

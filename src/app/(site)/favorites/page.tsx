@@ -361,7 +361,82 @@ export default function FavoritesPage() {
         </AnimatePresence>
 
         <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-          <div className="overflow-x-auto">
+          <div className="divide-y divide-gray-100 md:hidden">
+            {rows.map((row) => (
+              <div key={row.key || `${row.item.productId}-${row.index}`} className="p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-gray-100 px-2 text-xs font-bold text-gray-700">
+                        {row.index}
+                      </span>
+                      <button
+                        onClick={() =>
+                          router.push(
+                            row.item.slug
+                              ? `/products/${row.item.slug}`
+                              : `/products/p-${row.item.productId}`
+                          )
+                        }
+                        className="truncate text-left text-base font-extrabold text-gray-900"
+                      >
+                        {row.productName}
+                      </button>
+                    </div>
+
+                    <div className="mt-3 rounded-2xl bg-gray-50 px-3 py-3">
+                      <div className="text-xs font-semibold text-gray-500">仓库</div>
+                      <div className="mt-1 text-sm font-semibold text-gray-900">
+                        {row.warehouseName || "未标注"}
+                      </div>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                      <div className="rounded-2xl border border-gray-200 px-3 py-3">
+                        <div className="text-xs font-semibold text-gray-500">规格</div>
+                        <div className="mt-1 font-semibold text-gray-900 break-all">
+                          {row.spec || "-"}
+                        </div>
+                      </div>
+                      <div className="rounded-2xl border border-gray-200 px-3 py-3">
+                        <div className="text-xs font-semibold text-gray-500">厚度</div>
+                        <div className="mt-1 font-semibold text-gray-900">{row.thickness || "-"}</div>
+                      </div>
+                      <div className="rounded-2xl border border-gray-200 px-3 py-3">
+                        <div className="text-xs font-semibold text-gray-500">材质</div>
+                        <div className="mt-1 font-semibold text-gray-900 break-all">
+                          {row.material || "-"}
+                        </div>
+                      </div>
+                      <div className="rounded-2xl border border-gray-200 px-3 py-3">
+                        <div className="text-xs font-semibold text-gray-500">不含税价</div>
+                        <div className="mt-1 font-semibold text-gray-900">
+                          {row.netPrice != null ? `${formatMoney(row.netPrice)} 元/吨` : "-"}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 rounded-2xl bg-red-50 px-3 py-3">
+                      <div className="text-xs font-semibold text-red-500">含税价</div>
+                      <div className="mt-1 text-lg font-extrabold text-red-600">
+                        {row.taxPrice != null ? `${formatMoney(row.taxPrice)} 元/吨` : "-"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => removeFavorite(row.item.productId, row.item.key)}
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-red-500 hover:bg-red-50 hover:text-red-600"
+                    title="取消收藏"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[1080px] text-sm">
               <thead className="border-b border-gray-200 bg-gray-100">
                 <tr>

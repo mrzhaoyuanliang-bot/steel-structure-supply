@@ -335,6 +335,42 @@ export async function GET(req: NextRequest) {
         }),
       ]);
 
+      const factories = Array.from(new Set(allSnapshots.map((item) => item.factory).filter(Boolean)));
+      const profileTypes = Array.from(
+        new Set(allSnapshots.map((item) => item.profileType).filter(Boolean))
+      );
+      const [suppliers, rules] = await Promise.all([
+        factories.length
+          ? prisma.supplier.findMany({
+              where: { name: { in: factories } },
+              select: {
+                id: true,
+                name: true,
+                warehouseName: true,
+              },
+            })
+          : Promise.resolve([]),
+        profileTypes.length
+          ? prisma.supplierRule.findMany({
+              where: {
+                productType: { in: profileTypes },
+                supplier: { name: { in: factories } },
+              },
+              select: {
+                supplierId: true,
+                productType: true,
+                discountRateOverride: true,
+                profitWithTaxOverride: true,
+              },
+            })
+          : Promise.resolve([]),
+      ]);
+
+      const supplierMap = new Map(suppliers.map((item) => [item.name, item]));
+      const ruleMap = new Map(
+        rules.map((item) => [`${item.supplierId}__${item.productType}`, item] as const)
+      );
+
       const latestSnapshotMap = new Map<
         string,
         {
@@ -391,16 +427,22 @@ export async function GET(req: NextRequest) {
           rowCount: d.rowCount,
         }));
 
-      const savedList = snapshots.map((s) => ({
-        id: `saved:${s.id}`,
-        mode: "saved",
-        batchId: null,
-        rowCount: null,
-        productType: s.profileType,
-        factory: s.factory,
-        warehouseName: s.warehouseName,
-        updatedAt: s.createdAt,
-      }));
+      const savedList = snapshots.map((s) => {
+        const supplier = supplierMap.get(s.factory);
+        const rule = supplier ? ruleMap.get(`${supplier.id}__${s.profileType}`) : null;
+        return {
+          id: `saved:${s.id}`,
+          mode: "saved",
+          batchId: null,
+          rowCount: null,
+          productType: s.profileType,
+          factory: s.factory,
+          warehouseName: s.warehouseName || supplier?.warehouseName || null,
+          discountRate: rule?.discountRateOverride ?? null,
+          profitWithTax: rule?.profitWithTaxOverride ?? null,
+          updatedAt: s.createdAt,
+        };
+      });
 
       return NextResponse.json({ ok: true, list: [...draftList, ...savedList] });
     }

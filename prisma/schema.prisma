@@ -506,6 +506,7 @@ model PipeMatrix {
   // 基础信息
   productType    String    @map("product_type") @db.VarChar(50)
   specRaw        String?   @map("spec_raw") @db.VarChar(50)
+  material       String?   @db.VarChar(32)
   
   // 规格
   side           Decimal   @db.Decimal(10, 4)

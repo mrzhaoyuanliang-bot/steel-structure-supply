@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 type PipeMatrixPayloadRow = {
   specRaw?: string;
   spec?: string;
+  material?: string;
   side?: number | string;
   thickness?: number | string;
   priceTax?: number | string;
@@ -202,7 +203,6 @@ export async function POST(req: Request) {
 
       const dbRows = matrixRows.map((row) => {
         const plainRow = { ...row };
-        delete (plainRow as Record<string, unknown>).material;
         return plainRow;
       });
 

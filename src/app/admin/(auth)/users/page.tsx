@@ -63,12 +63,14 @@ export default function AdminUsersPage() {
   }
 
   return (
-    <main className="p-8">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">管理员（账号 / 权限 / 日志）</h1>
+    <main className="p-4 md:p-8">
+      <div className="mb-6 flex items-start justify-between gap-3">
+        <h1 className="max-w-[220px] text-3xl leading-tight font-bold md:max-w-none md:text-2xl">
+          管理员（账号 / 权限 / 日志）
+        </h1>
         <button
           onClick={() => setShowForm(true)}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2"
+          className="shrink-0 rounded-2xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 md:px-4 md:py-2 md:rounded-lg flex items-center gap-2"
         >
           <PlusCircle size={18} /> 添加管理员
         </button>
@@ -82,8 +84,8 @@ export default function AdminUsersPage() {
 
       {/* ✅ 添加弹窗 */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-lg p-6 w-[400px]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-3">
+          <div className="max-h-[90vh] w-full max-w-[400px] overflow-y-auto rounded-2xl bg-white p-4 shadow-lg md:rounded-xl md:p-6">
             <h2 className="text-lg font-semibold mb-4">添加管理员</h2>
             <div className="space-y-3">
               <input
@@ -129,8 +131,50 @@ export default function AdminUsersPage() {
       )}
 
       {/* ✅ 管理员表格 */}
-      <div className="bg-white border rounded-xl p-4 shadow-sm">
-        <table className="min-w-full text-sm text-center">
+      <div className="rounded-2xl border bg-white p-3 shadow-sm md:rounded-xl md:p-4">
+        <div className="md:hidden space-y-3">
+          {users.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
+              暂无管理员数据，请添加。
+            </div>
+          ) : (
+            users.map((u) => (
+              <div key={u.id} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-semibold text-gray-400">#{u.id}</div>
+                    <div className="mt-1 text-base font-bold text-gray-900">{u.username}</div>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
+                    {u.role}
+                  </span>
+                </div>
+
+                <div className="mt-3 space-y-2 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-gray-400">上次登录</span>
+                    <span className="font-medium text-gray-700 text-right">
+                      {u.last_login || "—"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-gray-400">创建时间</span>
+                    <span className="font-medium text-gray-700">{u.created_at.slice(0, 10)}</span>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => handleDelete(u.id)}
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-600"
+                >
+                  <Trash2 size={16} /> 删除
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+
+        <table className="hidden min-w-full text-sm text-center md:table">
           <thead className="bg-gray-100 text-gray-700 font-semibold">
             <tr>
               <th className="py-2 px-4">ID</th>

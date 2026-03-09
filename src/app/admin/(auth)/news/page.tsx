@@ -40,13 +40,40 @@ export default function NewsPage() {
       .catch(() => setNews([]));
   }, []);
 
+  const openEdit = (item: NewsItem) => {
+    setForm({
+      id: item.id,
+      title: item.title,
+      category: item.category || "",
+      content: item.content || "",
+      keywords: item.keywords || "",
+      description: item.description || "",
+    });
+    setShowForm(true);
+  };
+
+  const resetForm = () => {
+    setForm({
+      title: "",
+      category: "",
+      content: "",
+      keywords: "",
+      description: "",
+    });
+  };
+
   return (
-    <main className="p-8">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">新闻管理（列表、发布、SEO 字段）</h1>
+    <main className="p-4 md:p-8">
+      <div className="mb-6 flex items-start justify-between gap-3">
+        <h1 className="max-w-[220px] text-3xl leading-tight font-bold md:max-w-none md:text-2xl">
+          新闻管理（列表、发布、SEO 字段）
+        </h1>
         <button
-          onClick={() => setShowForm(true)}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2"
+          onClick={() => {
+            resetForm();
+            setShowForm(true);
+          }}
+          className="shrink-0 rounded-2xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 md:px-4 md:py-2 md:rounded-lg flex items-center gap-2"
         >
           <PlusCircle size={18} /> 发布新闻
         </button>
@@ -54,8 +81,8 @@ export default function NewsPage() {
 
       {/* ✅ 添加新闻表单弹窗 */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-lg p-6 w-[500px]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-3">
+          <div className="max-h-[90vh] w-full max-w-[500px] overflow-y-auto rounded-2xl bg-white p-4 shadow-lg md:rounded-xl md:p-6">
             <h2 className="text-lg font-semibold mb-4">发布新新闻</h2>
             <div className="space-y-3">
               <input
@@ -92,7 +119,10 @@ export default function NewsPage() {
 
             <div className="flex justify-end gap-2 mt-4">
               <button
-                onClick={() => setShowForm(false)}
+                onClick={() => {
+                  setShowForm(false);
+                  resetForm();
+                }}
                 className="px-4 py-2 bg-gray-200 rounded-lg"
               >
                 取消
@@ -111,13 +141,7 @@ export default function NewsPage() {
                   if (res.ok) {
                     alert("✅ 新闻已保存！");
                     setShowForm(false);
-                    setForm({
-                      title: "",
-                      category: "",
-                      content: "",
-                      keywords: "",
-                      description: "",
-                    });
+                    resetForm();
                     // 重新加载新闻列表
                     const list = await fetch("/api/admin/news").then((r) => r.json());
                     setNews(list);
@@ -136,8 +160,72 @@ export default function NewsPage() {
       )}
 
       {/* ✅ 新闻表格 */}
-      <div className="bg-white border rounded-xl p-4 shadow-sm">
-        <table className="min-w-full text-sm text-center">
+      <div className="rounded-2xl border bg-white p-3 shadow-sm md:rounded-xl md:p-4">
+        <div className="md:hidden space-y-3">
+          {news.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
+              暂无新闻，请发布。
+            </div>
+          ) : (
+            news.map((n) => (
+              <div key={n.id} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-gray-400">#{n.id}</div>
+                    <div className="mt-1 text-base font-bold leading-6 text-gray-900 break-words">
+                      {n.title}
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-700">
+                    已发布
+                  </span>
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <div className="text-xs text-gray-400">分类</div>
+                    <div className="mt-1 font-medium text-gray-700">{n.category || "未分类"}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-gray-400">发布日期</div>
+                    <div className="mt-1 font-medium text-gray-700">
+                      {n.createdAt ? new Date(n.createdAt).toLocaleDateString() : "-"}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex gap-2">
+                  <button
+                    className="flex-1 rounded-xl bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-600"
+                    onClick={() => openEdit(n)}
+                  >
+                    编辑
+                  </button>
+                  <button
+                    className="flex-1 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-600"
+                    onClick={async () => {
+                      if (confirm(`确定要删除「${n.title}」吗？`)) {
+                        const res = await fetch(`/api/admin/news/${n.id}`, {
+                          method: "DELETE",
+                        });
+                        if (res.ok) {
+                          alert("✅ 已删除！");
+                          setNews(news.filter((x) => x.id !== n.id));
+                        } else {
+                          alert("❌ 删除失败");
+                        }
+                      }
+                    }}
+                  >
+                    删除
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <table className="hidden min-w-full text-sm text-center md:table">
           <thead className="bg-gray-100 text-gray-700 font-semibold">
             <tr>
               <th className="py-2 px-4">ID</th>
@@ -171,17 +259,7 @@ export default function NewsPage() {
                     {/* 📝 编辑按钮 */}
                     <button
                       className="text-blue-600 hover:underline"
-                      onClick={() => {
-                        setForm({
-                          title: n.title,
-                          category: n.category || "",
-                          content: n.content || "",
-                          keywords: n.keywords || "",
-                          description: n.description || "",
-                        });
-                        setShowForm(true);
-                        setForm({ ...form, id: n.id });
-                      }}
+                      onClick={() => openEdit(n)}
                     >
                       编辑
                     </button>

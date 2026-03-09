@@ -439,7 +439,22 @@
       );
 
       if (Array.isArray(data.errors) && data.errors.length) {
-        console.warn("dqzsteel import errors:", data.errors);
+        const errorSummary = data.errors
+          .map((item) => {
+            if (!item || typeof item !== "object") return String(item || "").trim();
+            const reason = String(item.reason || "").trim();
+            const spec = String(item.spec || "").trim();
+            const index =
+              typeof item.index === "number" && Number.isFinite(item.index) ? `#${item.index + 1}` : "";
+            return [index, spec, reason].filter(Boolean).join(" ");
+          })
+          .filter(Boolean)
+          .slice(0, 8);
+
+        console.info("dqzsteel import skipped rows:", {
+          count: data.errors.length,
+          items: errorSummary,
+        });
       }
     } catch (error) {
       showToast(`导入异常: ${error?.message || error}`, true);

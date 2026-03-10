@@ -9,10 +9,8 @@ import { resolveDqzsteelProductCodeWithSpec } from "@/lib/importers/dqzsteelProd
 export const runtime = "nodejs";
 
 const PIPE_PRODUCT_TYPES = new Set([
-  "galvanized_square_pipe",
-  "square_pipe",
-  "rect_pipe",
-  "galvanized_rect_pipe",
+  "galvanized_square_rect_pipe",
+  "square_rect_pipe",
   "pipe_black",
   "pipe_gi",
   "spiral_weld_pipe",
@@ -34,11 +32,6 @@ type LooseRecord = Record<string, unknown>;
 
 const asRecord = (value: unknown): LooseRecord | null =>
   value && typeof value === "object" ? (value as LooseRecord) : null;
-
-const toNumber = (value: unknown, fallback = 0) => {
-  const num = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(num) ? num : fallback;
-};
 
 const toStringSafe = (value: unknown, fallback = "") =>
   typeof value === "string" ? value : value == null ? fallback : String(value);
@@ -76,38 +69,6 @@ const readCell = (row: LooseRecord | null, names: string[], fallback = "") => {
   }
   return fallback;
 };
-
-/**
- * 辅助：解析管类规格获取边长 (用于 PipeMatrix 的 side 字段排序)
- * 例如: "50*50" -> 50, "4分" -> 21.3
- */
-function parseSideFromStr(spec: string): number {
-  if (!spec) return 0;
-  const s = String(spec).trim();
-
-  // 处理圆管寸/分
-  const roundMap: Record<string, number> = {
-    "4分": 21.3,
-    "6分": 26.9,
-    "1寸": 33.7,
-    "1.2寸": 42.4,
-    "1寸2": 42.4,
-    "1.5寸": 48.3,
-    "1寸半": 48.3,
-    "2寸": 60.3,
-    "2.5寸": 76.1,
-    "3寸": 88.9,
-    "4寸": 114.3,
-    "5寸": 140,
-    "6寸": 165,
-    "8寸": 219,
-  };
-  if (roundMap[s]) return roundMap[s];
-
-  // 处理方管 50*50 或 50x50
-  const num = parseFloat(s.split(/[*x×]/i)[0]);
-  return isNaN(num) ? 0 : num;
-}
 
 export async function POST(req: Request) {
   try {

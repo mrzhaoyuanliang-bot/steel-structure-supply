@@ -264,34 +264,26 @@ export const PRODUCT_CATALOG: ProductCatalogItem[] = [
   // 5）管材 & 型钢类（无矩阵，但发布产品需要显示）
   // ======================================================
   {
-    code: "galvanized_square_pipe",
-    label: "镀锌方管",
+    code: "galvanized_square_rect_pipe",
+    label: "镀锌方矩管",
     category: "管材",
-    alias: ["镀锌方管", "白方管"],
+    alias: [
+      "镀锌方矩管",
+      "镀锌方管",
+      "镀锌矩形管",
+      "镀锌矩形方管",
+      "白方管",
+      "白矩管",
+      "镀锌扁方管",
+    ],
     enableMatrix: false,
     parseStrategy: "AB_C",
   },
   {
-    code: "square_pipe",
-    label: "方管",
+    code: "square_rect_pipe",
+    label: "方矩管",
     category: "管材",
-    alias: ["方管", "方通"],
-    enableMatrix: false,
-    parseStrategy: "AB_C",
-  },
-  {
-    code: "rect_pipe",
-    label: "矩形方管",
-    category: "管材",
-    alias: ["矩形管", "矩形方管", "扁方管"],
-    enableMatrix: false,
-    parseStrategy: "AB_C",
-  },
-  {
-    code: "galvanized_rect_pipe",
-    label: "镀锌矩形方管",
-    category: "管材",
-    alias: ["镀锌矩形方管", "镀锌矩形管", "镀锌方矩管", "白矩管", "镀锌扁方管"],
+    alias: ["方矩管", "方管", "方通", "矩形管", "矩形方管", "扁方管", "矩管"],
     enableMatrix: false,
     parseStrategy: "AB_C",
   },
@@ -384,6 +376,32 @@ export const BASE_PRICE_PRODUCTS = PRODUCT_CATALOG.filter((p) =>
  * ====================================================== */
 export const MATRIX_RULE_PRODUCTS = BASE_PRICE_PRODUCTS;
 
+const PRODUCT_SELECT_GROUP_ORDER = ["基础价格类", "管类", "型钢类", "其他"] as const;
+type ProductSelectGroup = (typeof PRODUCT_SELECT_GROUP_ORDER)[number];
+
+function getProductSelectGroupLabel(item: ProductCatalogItem): ProductSelectGroup {
+  if (SIX_MAIN_PRODUCTS.includes(item.code)) return "基础价格类";
+  if (item.category === "管材") return "管类";
+  if (item.category === "型钢") return "型钢类";
+  return "其他";
+}
+
+export function getProductSelectGroups(items: ProductCatalogItem[] = PRODUCT_CATALOG) {
+  const grouped = new Map<ProductSelectGroup, ProductCatalogItem[]>();
+
+  PRODUCT_SELECT_GROUP_ORDER.forEach((group) => grouped.set(group, []));
+
+  for (const item of items) {
+    const group = getProductSelectGroupLabel(item);
+    grouped.get(group)!.push(item);
+  }
+
+  return PRODUCT_SELECT_GROUP_ORDER.map((group) => ({
+    group,
+    list: grouped.get(group) || [],
+  })).filter((entry) => entry.list.length > 0);
+}
+
 /* ======================================================
  * ✅ 工具函数/索引
  * ====================================================== */
@@ -400,19 +418,23 @@ const LEGACY_PRODUCT_CODE_MAP: Record<string, string> = {
   angle_gi_steel: "angle_steel_gi",
   channel_steel: "u_steel",
   channel_gi_steel: "u_steel_gi",
-  pipe_square: "square_pipe",
-  pipe_gi_square: "galvanized_square_pipe",
-  pipe_gi_rect: "galvanized_rect_pipe",
+  pipe_square: "square_rect_pipe",
+  pipe_gi_square: "galvanized_square_rect_pipe",
+  pipe_gi_rect: "galvanized_square_rect_pipe",
   pipe_weld: "pipe_black",
 
   // 老站/旧数据常见 id
-  fangguan: "square_pipe",
-  duxinfangguan: "galvanized_square_pipe",
-  juxingguan: "rect_pipe",
-  juxingfangguan: "rect_pipe",
-  duxinjuxingguan: "galvanized_rect_pipe",
-  duxinjuxingfangguan: "galvanized_rect_pipe",
-  duxinfangjuguan: "galvanized_rect_pipe",
+  square_pipe: "square_rect_pipe",
+  rect_pipe: "square_rect_pipe",
+  galvanized_square_pipe: "galvanized_square_rect_pipe",
+  galvanized_rect_pipe: "galvanized_square_rect_pipe",
+  fangguan: "square_rect_pipe",
+  duxinfangguan: "galvanized_square_rect_pipe",
+  juxingguan: "square_rect_pipe",
+  juxingfangguan: "square_rect_pipe",
+  duxinjuxingguan: "galvanized_square_rect_pipe",
+  duxinjuxingfangguan: "galvanized_square_rect_pipe",
+  duxinfangjuguan: "galvanized_square_rect_pipe",
   duxinguan: "pipe_gi",
   jiaogang: "angle_steel",
   duxinjiaogang: "angle_steel_gi",

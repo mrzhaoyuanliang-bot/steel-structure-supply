@@ -78,14 +78,8 @@ export function isPipeType(productCode?: string | null) {
   // 圆管：pipe_black / pipe_gi / spiral_weld_pipe 等
   if (pt.startsWith("pipe_") || pt.includes("pipe")) return true;
 
-  // 方/矩形管：square_pipe / rect_pipe / galvanized_square_pipe / galvanized_rect_pipe
-  if (
-    pt === "square_pipe" ||
-    pt === "rect_pipe" ||
-    pt === "galvanized_square_pipe" ||
-    pt === "galvanized_rect_pipe"
-  )
-    return true;
+  // 方矩管：square_rect_pipe / galvanized_square_rect_pipe
+  if (pt === "square_rect_pipe" || pt === "galvanized_square_rect_pipe") return true;
 
   return false;
 }
@@ -162,23 +156,20 @@ export function calcKgPerMeter(productCode?: string | null, spec?: string | null
     return sw * parsed.thk * K;
   }
 
-  // 方管：A*A*T（spec: 50*50*2.5）
-  if (pt === "square_pipe" || pt === "galvanized_square_pipe") {
-    if (ns.length < 3) return null;
-    const A = ns[0];
-    const t = ns[2];
-    if (!(A > 0 && t > 0 && A > t)) return null;
-    const area = 4 * t * (A - t);
-    return area * K;
-  }
-
-  // 矩形管：A*B*T（spec: 80*40*2.5）
-  if (pt === "rect_pipe" || pt === "galvanized_rect_pipe") {
+  // 方矩管：A*A*T 用方管公式；A*B*T 用矩管公式
+  if (pt === "square_rect_pipe" || pt === "galvanized_square_rect_pipe") {
     if (ns.length < 3) return null;
     const A = ns[0],
       B = ns[1],
       t = ns[2];
-    if (!(A > 0 && B > 0 && t > 0 && A > 2 * t && B > 2 * t)) return null;
+    if (!(A > 0 && B > 0 && t > 0)) return null;
+    const isSquare = Math.abs(A - B) <= 1e-6;
+    if (isSquare) {
+      if (!(A > t)) return null;
+      const area = 4 * t * (A - t);
+      return area * K;
+    }
+    if (!(A > 2 * t && B > 2 * t)) return null;
     const area = 2 * t * (A + B - 2 * t);
     return area * K;
   }

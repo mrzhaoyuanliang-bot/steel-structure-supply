@@ -26,7 +26,7 @@ export function getBaseProducts(): ProductSummary[] {
   const DISPLAY_CODES = [
     "strip_hot", // 热轧带钢
     "strip_galvanized", // 镀锌带钢
-    "galvanized_square_pipe", // 镀锌方管
+    "galvanized_square_rect_pipe", // 镀锌方矩管
     "pipe_gi", // 镀锌圆管
     "angle_steel", // 角钢
     "c_steel", // C型钢

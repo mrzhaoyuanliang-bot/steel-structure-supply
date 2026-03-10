@@ -6,10 +6,8 @@ import MapPicker from "@/components/common/MapPicker";
 import PipeMatrixList from "./PipeMatrixList";
 
 const PRODUCT_CATALOG = [
-  { code: "galvanized_square_pipe", label: "镀锌方管", category: "管材" },
-  { code: "square_pipe", label: "方管", category: "管材" },
-  { code: "rect_pipe", label: "矩形方管", category: "管材" },
-  { code: "galvanized_rect_pipe", label: "镀锌矩形方管", category: "管材" },
+  { code: "galvanized_square_rect_pipe", label: "镀锌方矩管", category: "管材" },
+  { code: "square_rect_pipe", label: "方矩管", category: "管材" },
   { code: "pipe_black", label: "焊管（黑管）", category: "管材" },
   { code: "pipe_gi", label: "镀锌管", category: "管材" },
   { code: "spiral_weld_pipe", label: "螺旋焊管", category: "管材" },
@@ -64,7 +62,10 @@ function normalizePipeSpecForWeight(productType: string, spec: string): string {
   const head = s.split(/[×xX*]/)[0].trim();
 
   // 圆管口径优先保留“4分/6分/1寸”等文本头，避免被尾部厚度污染
-  if (!productType.includes("square") && !productType.includes("rect")) {
+  const isSquareRectType =
+    productType === "square_rect_pipe" || productType === "galvanized_square_rect_pipe";
+
+  if (!isSquareRectType) {
     return head || s;
   }
 
@@ -74,7 +75,8 @@ function normalizePipeSpecForWeight(productType: string, spec: string): string {
     .map((x) => x.trim())
     .filter(Boolean);
 
-  if (productType.includes("rect")) {
+  const isRectSpec = parts.length >= 2 && parts[0] !== parts[1];
+  if (isRectSpec) {
     if (parts.length >= 2) return `${parts[0]}*${parts[1]}`;
     return parts[0] || s;
   }
@@ -105,7 +107,9 @@ const calculateTheoreticalWeight = (productType: string, spec: string, thickness
     "8寸": 219,
   };
   let parts: number[] = [];
-  const isRoundType = !productType.includes("square") && !productType.includes("rect");
+  const isSquareRectType =
+    productType === "square_rect_pipe" || productType === "galvanized_square_rect_pipe";
+  const isRoundType = !isSquareRectType;
   if (isRoundType && roundPipeMap[head]) {
     parts = [roundPipeMap[head]];
   } else {
@@ -117,13 +121,13 @@ const calculateTheoreticalWeight = (productType: string, spec: string, thickness
   }
   if (parts.length === 0) return "";
   const isRectSpec = parts.length === 2 && parts[0] !== parts[1];
-  if (productType.includes("rect") || isRectSpec) {
+  if (isRectSpec) {
     const w1 = parts[0];
     const w2 = parts[1] || w1;
     const w = 2 * (w1 + w2 - 2 * t) * t * 0.00785;
     return w > 0 ? w.toFixed(3) : "";
   }
-  if (productType.includes("square")) {
+  if (isSquareRectType) {
     const side = parts[0];
     if (side <= t) return "";
     const w = 4 * (side - t) * t * 0.00785;

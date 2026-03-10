@@ -36,8 +36,12 @@ interface SpecItem {
 
 const PIPE_TYPES = [
   "pipe_gi",
+  "strip_galvanized_round_pipe",
+  "zam_round_pipe",
   "square_rect_pipe",
   "galvanized_square_rect_pipe",
+  "strip_galvanized_square_rect_pipe",
+  "zam_square_rect_pipe",
   "pipe_black",
   "pipe_welded",
   "spiral_weld_pipe",

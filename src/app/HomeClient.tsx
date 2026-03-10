@@ -33,7 +33,12 @@ import useProductClick from "@/hooks/useProductClick";
 
 import TypingTagline from "@/components/TypingTagline";
 import SectionTitle from "@/components/SectionTitle";
-import { BASE_PRICE_PRODUCTS, PRODUCT_CATALOG, getProductCategory } from "@/lib/productCatalog";
+import {
+  BASE_PRICE_PRODUCTS,
+  PRODUCT_CATALOG,
+  getProductBrowseCategories,
+  getProductCategory,
+} from "@/lib/productCatalog";
 
 // ✅ 新右侧栏：价格涨跌 + 指数（通用组件）
 import RightSidebarMarketPanel from "@/components/market/RightSidebarMarketPanel";
@@ -57,6 +62,7 @@ const resolveUrl = (u?: string | null) => {
 type BannerRow = { image_url: string; title?: string; link_url?: string };
 type NewsItem = { id: number | null; title: string; date: string | null; desc: string };
 type BasePriceProduct = { code?: string; label?: string };
+type HeroCategoryPill = { key: string; label: string };
 type SiteSettings = {
   company_name?: string | null;
   site_name?: string | null;
@@ -909,9 +915,11 @@ export default function HomeClient({
   const finalPriceGroups = rightState.priceGroups?.length ? rightState.priceGroups : [];
   const finalIndexData = rightState.indexData;
 
-  // ✅ Hero pills：最多 6 个
-  const heroPills = useMemo<BasePriceProduct[]>(
-    () => (Array.isArray(BASE_PRICE_PRODUCTS) ? BASE_PRICE_PRODUCTS : []).slice(0, 6),
+  const heroPills = useMemo<HeroCategoryPill[]>(
+    () =>
+      getProductBrowseCategories()
+        .filter((entry) => entry.group !== "全部")
+        .map((entry) => ({ key: entry.group, label: entry.group })),
     []
   );
 
@@ -1007,15 +1015,13 @@ export default function HomeClient({
                 <div className="flex md:hidden -mx-2 px-2 gap-2 overflow-x-auto no-scrollbar">
                   {heroPills.map((p) => (
                     <button
-                      key={String(p.code || p.label || "pill")}
+                      key={p.key}
                       onClick={() =>
-                        router.push(
-                          `/products?type=${encodeURIComponent(String(p.code || ""))}`
-                        )
+                        router.push(`/products?category=${encodeURIComponent(p.key)}`)
                       }
                       className={`shrink-0 px-3 py-1.5 ${UI.Pill} ${UI.PillText}`}
                     >
-                      {String(p.label || "")}
+                      {p.label}
                     </button>
                   ))}
                 </div>
@@ -1023,15 +1029,13 @@ export default function HomeClient({
                 <div className="hidden md:flex flex-wrap gap-2">
                   {heroPills.map((p) => (
                     <button
-                      key={String(p.code || p.label || "pill")}
+                      key={p.key}
                       onClick={() =>
-                        router.push(
-                          `/products?type=${encodeURIComponent(String(p.code || ""))}`
-                        )
+                        router.push(`/products?category=${encodeURIComponent(p.key)}`)
                       }
                       className={`shrink-0 px-3 py-1.5 ${UI.Pill} ${UI.PillText}`}
                     >
-                      {String(p.label || "")}
+                      {p.label}
                     </button>
                   ))}
                 </div>

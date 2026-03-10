@@ -278,8 +278,12 @@ export async function getSmartPrice(
   const isPipe = [
     "square_rect_pipe",
     "galvanized_square_rect_pipe",
+    "strip_galvanized_square_rect_pipe",
+    "zam_square_rect_pipe",
     "pipe_black",
     "pipe_gi",
+    "strip_galvanized_round_pipe",
+    "zam_round_pipe",
     "spiral_weld_pipe",
   ].includes(productType);
 

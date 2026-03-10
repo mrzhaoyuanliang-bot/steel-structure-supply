@@ -8,8 +8,12 @@ export const PRODUCT_TYPE_STANDARD: Record<string, string | null> = {
 
   // 管材
   pipe_gi: "GB/T 3091-2015",
+  strip_galvanized_round_pipe: "GB/T 3091-2015",
+  zam_round_pipe: "GB/T 3091-2015",
   square_rect_pipe: "GB/T 6728-2017",
   galvanized_square_rect_pipe: "GB/T 6728-2017",
+  strip_galvanized_square_rect_pipe: "GB/T 6728-2017",
+  zam_square_rect_pipe: "GB/T 6728-2017",
 
   // 型钢（⚠️ 先用材料标准占位）
   angle_steel: "GB/T 700-2006",

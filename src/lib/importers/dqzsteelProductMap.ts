@@ -2,9 +2,13 @@ import { PRODUCT_CATALOG_MAP, resolveProductCode } from "@/lib/productCatalog";
 
 const IMPORT_SUPPORTED_CODES = new Set([
   "galvanized_square_rect_pipe",
+  "strip_galvanized_square_rect_pipe",
   "square_rect_pipe",
+  "zam_square_rect_pipe",
   "pipe_black",
   "pipe_gi",
+  "strip_galvanized_round_pipe",
+  "zam_round_pipe",
   "spiral_weld_pipe",
   "angle_steel",
   "angle_steel_gi",
@@ -18,14 +22,18 @@ const IMPORT_SUPPORTED_CODES = new Set([
 // 明确覆盖：先走手工映射，再走 catalog 智能匹配
 export const dqzsteelProductMap: Record<string, string> = {
   镀锌钢管: "pipe_gi",
+  镀锌带圆管: "strip_galvanized_round_pipe",
   镀锌方管: "galvanized_square_rect_pipe",
   镀锌矩形管: "galvanized_square_rect_pipe",
   镀锌矩形方管: "galvanized_square_rect_pipe",
   镀锌方矩管: "galvanized_square_rect_pipe",
+  镀锌带方矩管: "strip_galvanized_square_rect_pipe",
   方管: "square_rect_pipe",
   方矩管: "square_rect_pipe",
   矩形管: "square_rect_pipe",
   矩形方管: "square_rect_pipe",
+  锌铝镁圆管: "zam_round_pipe",
+  锌铝镁方矩管: "zam_square_rect_pipe",
   焊接钢管: "pipe_black",
   角钢: "angle_steel",
   镀锌角钢: "angle_steel_gi",

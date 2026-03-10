@@ -19,6 +19,7 @@ const PRODUCT_CATALOG = [
 ];
 
 const STEEL_PRODUCTS = PRODUCT_CATALOG.filter((p) => p.category === "型钢");
+const COMMON_STEEL_MATERIALS = ["Q195", "Q215B", "Q235B", "Q355B", "SS400", "DX51D"];
 
 type SteelRow = {
   id?: number;
@@ -27,6 +28,27 @@ type SteelRow = {
   weightPerMeter: string;
   priceTax: string;
 };
+
+function normalizeMaterial(value: string) {
+  return value.trim().toUpperCase();
+}
+
+function inferWeightPerMeter(spec: string): string {
+  const s = String(spec || "")
+    .replace(/[－—–~～]/g, "-")
+    .replace(/\s+/g, "");
+  if (!s) return "";
+
+  const matches = Array.from(s.matchAll(/(\d+(?:\.\d+)?)\-(\d+(?:\.\d+)?)/g));
+  if (!matches.length) return "";
+
+  const last = matches[matches.length - 1];
+  const a = Number(last[1]);
+  const b = Number(last[2]);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return "";
+
+  return String(Number((((a + b) / 2).toFixed(3))));
+}
 
 export default function SteelProfileMatrixCard() {
   const [profileType, setProfileType] = useState<string>(STEEL_PRODUCTS[0].code);
@@ -44,6 +66,7 @@ export default function SteelProfileMatrixCard() {
 
   const [rows, setRows] = useState<SteelRow[]>([]);
   const [newSpec, setNewSpec] = useState("");
+  const [newMaterial, setNewMaterial] = useState("");
   const [newWeight, setNewWeight] = useState("");
   const [newPrice, setNewPrice] = useState("");
   const [delta, setDelta] = useState("");
@@ -69,6 +92,7 @@ export default function SteelProfileMatrixCard() {
     setLatitude("");
     setLongitude("");
     setRows([]);
+    setNewMaterial("");
     setDelta("");
     setIncludeTax(true);
     setIsEditMode(false);
@@ -136,9 +160,16 @@ export default function SteelProfileMatrixCard() {
   const handleAddRow = () => {
     if (!newSpec) return setMessage("⚠️ 规格不能为空");
     if (!newPrice) return setMessage("⚠️ 价格不能为空");
-    const newRow: SteelRow = { spec: newSpec, weightPerMeter: newWeight, priceTax: newPrice };
+    const inferredWeight = newWeight || inferWeightPerMeter(newSpec);
+    const newRow: SteelRow = {
+      spec: newSpec,
+      material: normalizeMaterial(newMaterial),
+      weightPerMeter: inferredWeight,
+      priceTax: newPrice,
+    };
     setRows([newRow, ...rows]);
     setNewSpec("");
+    setNewMaterial("");
     setNewWeight("");
     setNewPrice("");
     setMessage(null);
@@ -188,8 +219,8 @@ export default function SteelProfileMatrixCard() {
         draftBatchId,
         rows: rows.map((r) => ({
           spec: r.spec,
-          material: r.material || null,
-          weightPerMeter: Number(r.weightPerMeter),
+          material: normalizeMaterial(r.material || "") || null,
+          weightPerMeter: r.weightPerMeter === "" ? null : Number(r.weightPerMeter),
           priceTax: Number(r.priceTax),
         })),
       };
@@ -393,11 +424,22 @@ export default function SteelProfileMatrixCard() {
               className="w-24 h-8 border rounded px-2 text-xs"
               placeholder="规格 (如 2.5#*4.5-5)"
               value={newSpec}
-              onChange={(e) => setNewSpec(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setNewSpec(val);
+                if (!newWeight) setNewWeight(inferWeightPerMeter(val));
+              }}
+            />
+            <input
+              list="steel-material-options"
+              className="w-20 h-8 border rounded px-2 text-xs"
+              placeholder="材质"
+              value={newMaterial}
+              onChange={(e) => setNewMaterial(e.target.value)}
             />
             <input
               className="w-20 h-8 border rounded px-2 text-xs"
-              placeholder="支重 kg/m"
+              placeholder="支重可空"
               type="number"
               value={newWeight}
               onChange={(e) => setNewWeight(e.target.value)}
@@ -423,16 +465,17 @@ export default function SteelProfileMatrixCard() {
           <table className="min-w-full text-xs">
             <thead className="bg-gray-100 text-gray-700 sticky top-0 z-10">
               <tr>
-                <th className="px-4 py-2 text-left border-b w-1/3">规格 (可填范围)</th>
-                <th className="px-4 py-2 text-left border-b w-1/3">参考支重 (kg/m)</th>
-                <th className="px-4 py-2 text-left border-b w-1/3">含税价 (元/吨)</th>
+                <th className="px-4 py-2 text-left border-b w-[32%]">规格 (可填范围)</th>
+                <th className="px-4 py-2 text-left border-b w-[18%]">材质</th>
+                <th className="px-4 py-2 text-left border-b w-[20%]">参考支重 (kg/m)</th>
+                <th className="px-4 py-2 text-left border-b w-[20%]">含税价 (元/吨)</th>
                 <th className="px-4 py-2 text-center border-b w-16">操作</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-8 text-center text-gray-400">
+                  <td colSpan={5} className="py-8 text-center text-gray-400">
                     暂无数据，请在上方添加
                   </td>
                 </tr>
@@ -443,7 +486,29 @@ export default function SteelProfileMatrixCard() {
                       <input
                         className="w-full bg-transparent border-b border-transparent focus:border-blue-300 outline-none py-1 px-2"
                         value={row.spec}
-                        onChange={(e) => handleRowChange(idx, "spec", e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setRows((prev) => {
+                            const next = [...prev];
+                            const current = next[idx] || row;
+                            next[idx] = {
+                              ...current,
+                              spec: val,
+                              weightPerMeter: current.weightPerMeter || inferWeightPerMeter(val),
+                            };
+                            return next;
+                          });
+                        }}
+                      />
+                    </td>
+                    <td className="px-2 py-1">
+                      <input
+                        list="steel-material-options"
+                        className="w-full bg-transparent border-b border-transparent focus:border-blue-300 outline-none py-1 px-2"
+                        value={row.material || ""}
+                        onChange={(e) =>
+                          handleRowChange(idx, "material", normalizeMaterial(e.target.value))
+                        }
                       />
                     </td>
                     <td className="px-2 py-1">
@@ -509,6 +574,11 @@ export default function SteelProfileMatrixCard() {
 
         <SteelMatrixList ref={listRef} onLoad={handleLoadConfig} />
       </div>
+      <datalist id="steel-material-options">
+        {COMMON_STEEL_MATERIALS.map((material) => (
+          <option key={material} value={material} />
+        ))}
+      </datalist>
     </>
   );
 }

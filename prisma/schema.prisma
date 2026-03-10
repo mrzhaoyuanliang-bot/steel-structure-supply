@@ -580,7 +580,8 @@ model SteelProfilePrice {
   id             Int      @id @default(autoincrement())
   profileType    String   @db.VarChar(50)
   spec           String   @db.VarChar(50)
-  weightPerMeter Float
+  material       String?  @db.VarChar(32)
+  weightPerMeter Float?
   priceTax       Float
   priceNet       Float?
   

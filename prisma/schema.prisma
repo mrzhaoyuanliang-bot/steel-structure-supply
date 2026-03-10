@@ -516,6 +516,7 @@ model PipeMatrix {
   // 价格
   priceTax       Decimal   @map("price_tax") @db.Decimal(10, 2)
   priceNet       Decimal?  @map("price_net") @db.Decimal(10, 2)
+  pack           String?   @db.VarChar(120)
   
   // ⭐ 新增：库存字段 (允许为空，支持文本如"有货"或数字"100")
   inventory      String?   @db.VarChar(50)
@@ -582,6 +583,7 @@ model SteelProfilePrice {
   spec           String   @db.VarChar(50)
   material       String?  @db.VarChar(32)
   weightPerMeter Float?
+  pack           String?  @db.VarChar(120)
   priceTax       Float
   priceNet       Float?
   

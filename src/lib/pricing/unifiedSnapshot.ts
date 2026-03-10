@@ -59,6 +59,7 @@ export type UnifiedQuoteRow = {
 
   // ✅ 其它常用字段（快照里有就透传）
   inventory: string | null;
+  pack: string | null;
   remark: string | null;
 
   // ✅ 经纬度（优先 row，其次表头）
@@ -448,6 +449,16 @@ function pickInventory(row: unknown): string | null {
   ];
   for (const v of candidates) {
     const s = toStr(v);
+    if (s) return s;
+  }
+  return null;
+}
+
+function pickPack(row: unknown): string | null {
+  const r = asRecord(row);
+  const candidates = [r["pack"], r["package"], r["bundle"], r["packText"]];
+  for (const c of candidates) {
+    const s = toStr(c);
     if (s) return s;
   }
   return null;
@@ -846,6 +857,7 @@ export function normalizeBaseMatrixRows(
     const pieceLengthM = pickPieceLengthM(r);
 
     const inventory = pickInventory(r);
+    const pack = pickPack(r);
     const remark = pickRemark(r);
 
     const weight = pickWeightCompat(r);
@@ -876,6 +888,7 @@ export function normalizeBaseMatrixRows(
       pieceLengthM,
 
       inventory,
+      pack,
       remark,
 
       latitude: lat,
@@ -963,6 +976,7 @@ export function normalizePipeSnapshotRows(
     const pieceLengthM = pickPieceLengthM(r);
 
     const inventory = pickInventory(r);
+    const pack = pickPack(r);
     const remark = pickRemark(r);
 
     const weight = pickWeightCompat(r);
@@ -991,6 +1005,7 @@ export function normalizePipeSnapshotRows(
       pieceLengthM,
 
       inventory,
+      pack,
       remark,
 
       latitude: lat,
@@ -1078,6 +1093,7 @@ export function normalizeSteelSnapshotRows(
     const pieceLengthM = pickPieceLengthM(r);
 
     const inventory = pickInventory(r);
+    const pack = pickPack(r);
     const remark = pickRemark(r);
 
     const weight = pickWeightCompat(r, { steelParsed: steelParsedWeight });
@@ -1107,6 +1123,7 @@ export function normalizeSteelSnapshotRows(
       pieceLengthM,
 
       inventory,
+      pack,
       remark,
 
       latitude: lat,

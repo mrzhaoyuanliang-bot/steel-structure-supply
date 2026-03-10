@@ -29,6 +29,7 @@ type MatrixRow = LooseRecord & {
   priceNet?: number | null;
   weightPerMeter?: number | null;
   weight?: number | null;
+  pack?: string | null;
   latitude?: number | null;
   longitude?: number | null;
 };
@@ -248,6 +249,7 @@ function shapeRow(code: string, r: unknown, productId: number | null, productSlu
 
     thickness: thickness || null,
     material: material || null,
+    pack: normStr(rr.pack || rr.package || rr.bundle) || null,
 
     priceTax: toNum(rr.priceTax || rr.taxPrice || rr.tax_price || rr.price_tax),
     priceNet: toNum(rr.priceNet || rr.netPrice || rr.net_price || rr.price_net),

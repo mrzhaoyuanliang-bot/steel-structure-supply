@@ -62,6 +62,12 @@ function extractWeightFromSpecRange(spec: string): number | null {
   return null;
 }
 
+function toNullableNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const num = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
 /**
  * 🛠️ 辅助函数：钢铁行业取整规则
  * 个位 < 3 舍去 (变成0)
@@ -194,7 +200,9 @@ export async function POST(req: Request) {
             extractMaterial(asRecord(rowRecord.rawJson)?.material) ||
             extractMaterial(asRecord(rowRecord.rawJson)?.remark) ||
             null,
-          weightPerMeter: toNumber(rowRecord.weightPerMeter),
+          weightPerMeter:
+            toNullableNumber(rowRecord.weightPerMeter) ??
+            extractWeightFromSpecRange(toStringSafe(rowRecord.spec, "")),
 
           // ⭐ 存入计算后的最终价格
           priceTax: finalPriceTax,
@@ -208,7 +216,6 @@ export async function POST(req: Request) {
 
       const dbRows = calculatedRows.map((row) => {
         const plainRow = { ...row };
-        delete (plainRow as Record<string, unknown>).material;
         return plainRow;
       });
 

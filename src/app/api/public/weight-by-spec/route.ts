@@ -83,9 +83,13 @@ function isPipeProductType(productType: string): boolean {
   return (
     pt === "pipe_gi" ||
     pt === "pipe_black" ||
+    pt === "strip_galvanized_round_pipe" ||
+    pt === "zam_round_pipe" ||
     pt === "spiral_weld_pipe" ||
     pt === "square_rect_pipe" ||
     pt === "galvanized_square_rect_pipe" ||
+    pt === "strip_galvanized_square_rect_pipe" ||
+    pt === "zam_square_rect_pipe" ||
     pt.startsWith("pipe_")
   );
 }

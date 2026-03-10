@@ -10,9 +10,13 @@ export const runtime = "nodejs";
 
 const PIPE_PRODUCT_TYPES = new Set([
   "galvanized_square_rect_pipe",
+  "strip_galvanized_square_rect_pipe",
   "square_rect_pipe",
+  "zam_square_rect_pipe",
   "pipe_black",
   "pipe_gi",
+  "strip_galvanized_round_pipe",
+  "zam_round_pipe",
   "spiral_weld_pipe",
 ]);
 

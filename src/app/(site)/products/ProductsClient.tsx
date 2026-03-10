@@ -7,10 +7,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import ProductCard from "@/components/ProductCard";
 import useSearchBehavior from "@/hooks/useSearchBehavior";
 import { Search, TrendingUp, FilterX, MousePointer2 } from "lucide-react";
+import {
+  getProductBrowseCategories,
+  getProductBrowseCategory,
+  type ProductBrowseCategory,
+} from "@/lib/productCatalog";
 // ✅ 引入规格翻转工具，确保搜 2.5*335 能出 335*2.5
 import { getSpecVariants } from "@/utils/spec-helper";
-
-type CategoryGroup = "全部" | "带钢" | "管材" | "型钢" | "其他";
 
 type ProductItem = {
   id: number | string;
@@ -49,44 +52,37 @@ function matchProductTypeFilter(product: ProductItem, typeFilter: string): boole
   return keywords.some((keyword) => targets.some((t) => t.includes(keyword)));
 }
 
-/** * 🛠️ 分类映射工具：保持原有逻辑并增强容错性
- */
-function getCategoryGroup(raw?: string | null): CategoryGroup {
-  const v = String(raw || "")
-    .trim()
-    .toLowerCase();
-  if (!v) return "其他";
-  if (v.includes("带钢") || v.includes("strip")) return "带钢";
-  if (v.includes("管") || v.includes("pipe")) return "管材";
-  if (
-    v.includes("型钢") ||
-    v.includes("角") ||
-    v.includes("槽") ||
-    v.includes("工字") ||
-    v.includes("h_beam") ||
-    v.includes("u_steel")
-  )
-    return "型钢";
-  return "其他";
-}
-
 export default function ProductsClient({ initialProducts }: { initialProducts: ProductItem[] }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const typeFilter = String(searchParams.get("type") || "")
     .trim()
     .toLowerCase();
+  const categoryFilterRaw = String(searchParams.get("category") || "").trim();
+  const browseCategories = useMemo(
+    () => getProductBrowseCategories().map((entry) => entry.group),
+    []
+  );
+  const initialCategory = (
+    browseCategories.includes(categoryFilterRaw as ProductBrowseCategory)
+      ? categoryFilterRaw
+      : "全部"
+  ) as ProductBrowseCategory;
 
   const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<CategoryGroup>("全部");
+  const [selectedCategory, setSelectedCategory] = useState<ProductBrowseCategory>(initialCategory);
 
   const handleCategoryChange = useCallback(
-    (cat: CategoryGroup) => {
+    (cat: ProductBrowseCategory) => {
       setSelectedCategory(cat);
-      // 从首页带着 ?type= 进来时，手动切分类应解除 URL 类型锁定
-      if (typeFilter) router.replace("/products");
+      const next = new URLSearchParams(searchParams.toString());
+      if (cat === "全部") next.delete("category");
+      else next.set("category", cat);
+      if (typeFilter) next.delete("type");
+      const query = next.toString();
+      router.replace(query ? `/products?${query}` : "/products");
     },
-    [router, typeFilter]
+    [router, searchParams, typeFilter]
   );
 
   // 引入原有埋点追踪钩子
@@ -108,7 +104,10 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
       }
 
       // 1. 分类匹配
-      const group = getCategoryGroup(p.category);
+      const group = getProductBrowseCategory({
+        code: String(p.productType || ""),
+        category: String(p.category || ""),
+      });
       const matchCategory = selectedCategory === "全部" || group === selectedCategory;
       const matchType = matchProductTypeFilter(p, typeFilter);
 
@@ -138,10 +137,8 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
   const handleReset = useCallback(() => {
     setSearch("");
     setSelectedCategory("全部");
-    if (typeFilter) {
-      router.replace("/products");
-    }
-  }, [router, typeFilter]);
+    if (typeFilter || categoryFilterRaw) router.replace("/products");
+  }, [router, typeFilter, categoryFilterRaw]);
 
   return (
     <div className="container mx-auto px-4 pt-6 pb-12">
@@ -174,10 +171,10 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
         <div className="flex flex-col md:flex-row md:items-center gap-2">
           {/* 分类切换：增加微动效 */}
           <div className="flex flex-wrap gap-1 p-1 bg-gray-50 rounded-2xl">
-            {["全部", "带钢", "管材", "型钢", "其他"].map((cat) => (
+            {browseCategories.map((cat) => (
               <button
                 key={cat}
-                onClick={() => handleCategoryChange(cat as CategoryGroup)}
+                onClick={() => handleCategoryChange(cat)}
                 className={`px-5 py-2 rounded-xl text-sm font-bold transition-all ${
                   selectedCategory === cat
                     ? "bg-white text-gray-900 shadow-sm scale-[1.02]"

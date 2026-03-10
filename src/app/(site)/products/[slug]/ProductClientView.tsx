@@ -872,7 +872,12 @@ function compareRowsForDisplay(
   b: UnifiedPriceRow,
   productType?: string | null
 ) {
-  if (productType === "square_rect_pipe" || productType === "galvanized_square_rect_pipe") {
+  if (
+    productType === "square_rect_pipe" ||
+    productType === "galvanized_square_rect_pipe" ||
+    productType === "strip_galvanized_square_rect_pipe" ||
+    productType === "zam_square_rect_pipe"
+  ) {
     return compareSquareRectRowsForDisplay(a, b);
   }
 

@@ -41,8 +41,12 @@ const RULE_MODULES: Record<string, unknown> = {
   // 管材
   pipe_black: pipeRules,
   pipe_gi: pipeRules,
+  strip_galvanized_round_pipe: pipeRules,
+  zam_round_pipe: pipeRules,
   square_rect_pipe: pipeRules,
   galvanized_square_rect_pipe: pipeRules,
+  strip_galvanized_square_rect_pipe: pipeRules,
+  zam_square_rect_pipe: pipeRules,
 
   // 型钢
   angle_steel: steelRules,

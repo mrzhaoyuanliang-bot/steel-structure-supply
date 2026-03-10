@@ -78,8 +78,15 @@ export function isPipeType(productCode?: string | null) {
   // 圆管：pipe_black / pipe_gi / spiral_weld_pipe 等
   if (pt.startsWith("pipe_") || pt.includes("pipe")) return true;
 
-  // 方矩管：square_rect_pipe / galvanized_square_rect_pipe
-  if (pt === "square_rect_pipe" || pt === "galvanized_square_rect_pipe") return true;
+  // 方矩管：square_rect_pipe / galvanized_square_rect_pipe / 新增镀锌带 / 锌铝镁
+  if (
+    pt === "square_rect_pipe" ||
+    pt === "galvanized_square_rect_pipe" ||
+    pt === "strip_galvanized_square_rect_pipe" ||
+    pt === "zam_square_rect_pipe"
+  ) {
+    return true;
+  }
 
   return false;
 }
@@ -157,7 +164,12 @@ export function calcKgPerMeter(productCode?: string | null, spec?: string | null
   }
 
   // 方矩管：A*A*T 用方管公式；A*B*T 用矩管公式
-  if (pt === "square_rect_pipe" || pt === "galvanized_square_rect_pipe") {
+  if (
+    pt === "square_rect_pipe" ||
+    pt === "galvanized_square_rect_pipe" ||
+    pt === "strip_galvanized_square_rect_pipe" ||
+    pt === "zam_square_rect_pipe"
+  ) {
     if (ns.length < 3) return null;
     const A = ns[0],
       B = ns[1],
@@ -178,6 +190,8 @@ export function calcKgPerMeter(productCode?: string | null, spec?: string | null
   if (
     pt === "pipe_black" ||
     pt === "pipe_gi" ||
+    pt === "strip_galvanized_round_pipe" ||
+    pt === "zam_round_pipe" ||
     pt === "spiral_weld_pipe" ||
     pt.startsWith("pipe_")
   ) {

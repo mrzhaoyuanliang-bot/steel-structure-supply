@@ -60,6 +60,8 @@ export type ProductCatalogItem = {
   isProject?: boolean;
 };
 
+export type ProductBrowseCategory = "全部" | "带钢" | "管材" | "型钢" | "其他";
+
 // ======================================================
 // ✅ C/Z 型钢公共映射（避免 c_steel / z_steel 重复&不同步）
 // ======================================================
@@ -280,10 +282,26 @@ export const PRODUCT_CATALOG: ProductCatalogItem[] = [
     parseStrategy: "AB_C",
   },
   {
+    code: "strip_galvanized_square_rect_pipe",
+    label: "镀锌带方矩管",
+    category: "管材",
+    alias: ["镀锌带方矩管", "镀锌带方管", "镀锌带矩形管", "镀锌带矩管"],
+    enableMatrix: false,
+    parseStrategy: "AB_C",
+  },
+  {
     code: "square_rect_pipe",
     label: "方矩管",
     category: "管材",
     alias: ["方矩管", "方管", "方通", "矩形管", "矩形方管", "扁方管", "矩管"],
+    enableMatrix: false,
+    parseStrategy: "AB_C",
+  },
+  {
+    code: "zam_square_rect_pipe",
+    label: "锌铝镁方矩管",
+    category: "管材",
+    alias: ["锌铝镁方矩管", "锌铝镁方管", "锌铝镁矩形管", "锌铝镁矩管"],
     enableMatrix: false,
     parseStrategy: "AB_C",
   },
@@ -300,6 +318,22 @@ export const PRODUCT_CATALOG: ProductCatalogItem[] = [
     label: "镀锌管",
     category: "管材",
     alias: ["镀锌管", "白管"],
+    enableMatrix: false,
+    parseStrategy: "MAX_MIN",
+  },
+  {
+    code: "strip_galvanized_round_pipe",
+    label: "镀锌带圆管",
+    category: "管材",
+    alias: ["镀锌带圆管", "镀锌带管", "镀锌带钢圆管"],
+    enableMatrix: false,
+    parseStrategy: "MAX_MIN",
+  },
+  {
+    code: "zam_round_pipe",
+    label: "锌铝镁圆管",
+    category: "管材",
+    alias: ["锌铝镁圆管", "锌铝镁钢管", "锌铝镁焊管"],
     enableMatrix: false,
     parseStrategy: "MAX_MIN",
   },
@@ -378,6 +412,7 @@ export const MATRIX_RULE_PRODUCTS = BASE_PRICE_PRODUCTS;
 
 const PRODUCT_SELECT_GROUP_ORDER = ["基础价格类", "管类", "型钢类", "其他"] as const;
 type ProductSelectGroup = (typeof PRODUCT_SELECT_GROUP_ORDER)[number];
+const PRODUCT_BROWSE_CATEGORY_ORDER = ["全部", "带钢", "管材", "型钢", "其他"] as const;
 
 function getProductSelectGroupLabel(item: ProductCatalogItem): ProductSelectGroup {
   if (SIX_MAIN_PRODUCTS.includes(item.code)) return "基础价格类";
@@ -400,6 +435,42 @@ export function getProductSelectGroups(items: ProductCatalogItem[] = PRODUCT_CAT
     group,
     list: grouped.get(group) || [],
   })).filter((entry) => entry.list.length > 0);
+}
+
+export function getProductBrowseCategory(item: Pick<ProductCatalogItem, "category" | "code">): Exclude<
+  ProductBrowseCategory,
+  "全部"
+> {
+  const category = String(item.category || "").trim();
+  const code = String(item.code || "").trim().toLowerCase();
+
+  if (category === "带钢" || category === "板卷" || code.includes("strip") || code.includes("coil")) {
+    return "带钢";
+  }
+  if (category === "管材" || code.includes("pipe")) {
+    return "管材";
+  }
+  if (category === "型钢" || code.endsWith("_steel") || code === "h_steel" || code === "i_beam") {
+    return "型钢";
+  }
+  return "其他";
+}
+
+export function getProductBrowseCategories(items: ProductCatalogItem[] = PRODUCT_CATALOG) {
+  const grouped = new Map<ProductBrowseCategory, ProductCatalogItem[]>();
+
+  PRODUCT_BROWSE_CATEGORY_ORDER.forEach((group) => grouped.set(group, []));
+  grouped.set("全部", items);
+
+  for (const item of items) {
+    const group = getProductBrowseCategory(item);
+    grouped.get(group)!.push(item);
+  }
+
+  return PRODUCT_BROWSE_CATEGORY_ORDER.map((group) => ({
+    group,
+    list: grouped.get(group) || [],
+  })).filter((entry) => entry.group === "全部" || entry.list.length > 0);
 }
 
 /* ======================================================
@@ -436,6 +507,10 @@ const LEGACY_PRODUCT_CODE_MAP: Record<string, string> = {
   duxinjuxingfangguan: "galvanized_square_rect_pipe",
   duxinfangjuguan: "galvanized_square_rect_pipe",
   duxinguan: "pipe_gi",
+  duxindaiguan: "strip_galvanized_round_pipe",
+  duxindaifangguan: "strip_galvanized_square_rect_pipe",
+  xinlumeiyuanguan: "zam_round_pipe",
+  xinlumeifangguan: "zam_square_rect_pipe",
   jiaogang: "angle_steel",
   duxinjiaogang: "angle_steel_gi",
   caogang: "u_steel",

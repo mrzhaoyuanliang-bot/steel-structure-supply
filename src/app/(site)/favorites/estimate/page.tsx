@@ -299,6 +299,11 @@ export default function FavoritesEstimatePage() {
     };
   }, [rows]);
 
+  const hasAnyEnteredTons = useMemo(
+    () => rows.some((row) => row.totalWeightTons != null),
+    [rows]
+  );
+
   const setDraftTons = (key: string, value: string) => {
     const safe = value.replace(/[^\d.]/g, "");
     setDraftByKey((prev) => ({
@@ -621,17 +626,67 @@ export default function FavoritesEstimatePage() {
               <thead className="border-b border-gray-200 bg-gray-100">
                 <tr>
                   <th className="w-[5%] px-3 py-4 text-left font-bold text-gray-900">序号</th>
-                  <th className="w-[15%] px-3 py-4 text-left font-bold text-gray-900">仓库</th>
-                  <th className="w-[12%] px-3 py-4 text-left font-bold text-gray-900">产品名称</th>
-                  <th className="w-[13%] px-3 py-4 text-left font-bold text-gray-900">规格</th>
-                  <th className="w-[7%] px-3 py-4 text-left font-bold text-gray-900">厚度</th>
-                  <th className="w-[8%] px-3 py-4 text-left font-bold text-gray-900">材质</th>
-                  <th className="w-[11%] px-3 py-4 text-right font-bold text-gray-900">含税价</th>
-                  <th className="w-[11%] px-3 py-4 text-right font-bold text-gray-900">不含税价</th>
-                  <th className="w-[8%] px-3 py-4 text-left font-bold text-gray-900">吨</th>
-                  <th className="w-[12%] px-3 py-4 text-right font-bold text-gray-900">含税总价</th>
-                  <th className="w-[12%] px-3 py-4 text-right font-bold text-gray-900">不含税总价</th>
-                  <th className="w-[8%] px-3 py-4 text-right font-bold text-gray-900">总重</th>
+                  <th
+                    className={`px-3 py-4 text-left font-bold text-gray-900 ${
+                      hasAnyEnteredTons ? "w-[15%]" : "w-[18%]"
+                    }`}
+                  >
+                    仓库
+                  </th>
+                  <th
+                    className={`px-3 py-4 text-left font-bold text-gray-900 ${
+                      hasAnyEnteredTons ? "w-[12%]" : "w-[14%]"
+                    }`}
+                  >
+                    产品名称
+                  </th>
+                  <th
+                    className={`px-3 py-4 text-left font-bold text-gray-900 ${
+                      hasAnyEnteredTons ? "w-[13%]" : "w-[16%]"
+                    }`}
+                  >
+                    规格
+                  </th>
+                  <th className="w-[8%] px-3 py-4 text-left font-bold text-gray-900">厚度</th>
+                  <th
+                    className={`px-3 py-4 text-left font-bold text-gray-900 ${
+                      hasAnyEnteredTons ? "w-[8%]" : "w-[10%]"
+                    }`}
+                  >
+                    材质
+                  </th>
+                  <th
+                    className={`px-3 py-4 text-right font-bold text-gray-900 ${
+                      hasAnyEnteredTons ? "w-[11%]" : "w-[12%]"
+                    }`}
+                  >
+                    含税价
+                  </th>
+                  <th
+                    className={`px-3 py-4 text-right font-bold text-gray-900 ${
+                      hasAnyEnteredTons ? "w-[11%]" : "w-[12%]"
+                    }`}
+                  >
+                    不含税价
+                  </th>
+                  <th
+                    className={`px-3 py-4 text-left font-bold text-gray-900 ${
+                      hasAnyEnteredTons ? "w-[8%]" : "w-[11%]"
+                    }`}
+                  >
+                    吨
+                  </th>
+                  {hasAnyEnteredTons ? (
+                    <>
+                      <th className="w-[12%] px-3 py-4 text-right font-bold text-gray-900">
+                        含税总价
+                      </th>
+                      <th className="w-[12%] px-3 py-4 text-right font-bold text-gray-900">
+                        不含税总价
+                      </th>
+                      <th className="w-[8%] px-3 py-4 text-right font-bold text-gray-900">总重</th>
+                    </>
+                  ) : null}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -671,45 +726,51 @@ export default function FavoritesEstimatePage() {
                         className="h-10 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-900 outline-none focus:border-gray-900"
                       />
                     </td>
-                    <td className="px-3 py-4 whitespace-nowrap text-right font-bold text-red-600">
-                      {row.totalTaxAmount != null ? `${formatMoney(row.totalTaxAmount)} 元` : ""}
-                    </td>
-                    <td className="px-3 py-4 whitespace-nowrap text-right font-semibold text-gray-900">
-                      {row.totalNetAmount != null ? `${formatMoney(row.totalNetAmount)} 元` : ""}
-                    </td>
-                    <td className="px-3 py-4 whitespace-nowrap text-right font-semibold text-gray-900">
-                      {row.totalWeightTons != null ? `${formatWeight(row.totalWeightTons)} 吨` : ""}
-                    </td>
+                    {hasAnyEnteredTons ? (
+                      <>
+                        <td className="px-3 py-4 whitespace-nowrap text-right font-bold text-red-600">
+                          {row.totalTaxAmount != null ? `${formatMoney(row.totalTaxAmount)} 元` : ""}
+                        </td>
+                        <td className="px-3 py-4 whitespace-nowrap text-right font-semibold text-gray-900">
+                          {row.totalNetAmount != null ? `${formatMoney(row.totalNetAmount)} 元` : ""}
+                        </td>
+                        <td className="px-3 py-4 whitespace-nowrap text-right font-semibold text-gray-900">
+                          {row.totalWeightTons != null ? `${formatWeight(row.totalWeightTons)} 吨` : ""}
+                        </td>
+                      </>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 border-t-2 border-gray-300 bg-gray-50 px-4 py-4 md:grid-cols-3 md:px-6">
-            <div className="rounded-2xl bg-white px-4 py-3 shadow-sm">
-              <div className="text-xs font-semibold text-gray-500">总吨数</div>
-              <div className="mt-1 text-lg font-extrabold text-gray-900">
-                {summary.totalWeightTons != null ? `${formatWeight(summary.totalWeightTons)} 吨` : ""}
+          {hasAnyEnteredTons ? (
+            <div className="grid grid-cols-1 gap-3 border-t-2 border-gray-300 bg-gray-50 px-4 py-4 md:grid-cols-3 md:px-6">
+              <div className="rounded-2xl bg-white px-4 py-3 shadow-sm">
+                <div className="text-xs font-semibold text-gray-500">总吨数</div>
+                <div className="mt-1 text-lg font-extrabold text-gray-900">
+                  {summary.totalWeightTons != null ? `${formatWeight(summary.totalWeightTons)} 吨` : ""}
+                </div>
+              </div>
+              <div className="rounded-2xl bg-white px-4 py-3 shadow-sm">
+                <div className="text-xs font-semibold text-gray-500">含税总价</div>
+                <div className="mt-1 text-lg font-extrabold text-red-600">
+                  {summary.totalTaxAmount != null
+                    ? `含税：${formatMoney(summary.totalTaxAmount)}`
+                    : ""}
+                </div>
+              </div>
+              <div className="rounded-2xl bg-white px-4 py-3 shadow-sm">
+                <div className="text-xs font-semibold text-gray-500">不含税总价</div>
+                <div className="mt-1 text-lg font-extrabold text-gray-900">
+                  {summary.totalNetAmount != null
+                    ? `不含税：${formatMoney(summary.totalNetAmount)}`
+                    : ""}
+                </div>
               </div>
             </div>
-            <div className="rounded-2xl bg-white px-4 py-3 shadow-sm">
-              <div className="text-xs font-semibold text-gray-500">含税总价</div>
-              <div className="mt-1 text-lg font-extrabold text-red-600">
-                {summary.totalTaxAmount != null
-                  ? `含税：${formatMoney(summary.totalTaxAmount)}`
-                  : ""}
-              </div>
-            </div>
-            <div className="rounded-2xl bg-white px-4 py-3 shadow-sm">
-              <div className="text-xs font-semibold text-gray-500">不含税总价</div>
-              <div className="mt-1 text-lg font-extrabold text-gray-900">
-                {summary.totalNetAmount != null
-                  ? `不含税：${formatMoney(summary.totalNetAmount)}`
-                  : ""}
-              </div>
-            </div>
-          </div>
+          ) : null}
 
           <div className="border-t border-gray-200 bg-white px-4 py-3 text-xs text-gray-500 md:px-6">
             规则：直接填写吨数，系统按吨数实时计算总重、含税总价和不含税总价。

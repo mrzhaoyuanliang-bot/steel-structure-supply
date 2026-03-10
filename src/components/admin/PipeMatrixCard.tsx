@@ -7,9 +7,13 @@ import PipeMatrixList from "./PipeMatrixList";
 
 const PRODUCT_CATALOG = [
   { code: "galvanized_square_rect_pipe", label: "镀锌方矩管", category: "管材" },
+  { code: "strip_galvanized_square_rect_pipe", label: "镀锌带方矩管", category: "管材" },
   { code: "square_rect_pipe", label: "方矩管", category: "管材" },
+  { code: "zam_square_rect_pipe", label: "锌铝镁方矩管", category: "管材" },
   { code: "pipe_black", label: "焊管（黑管）", category: "管材" },
   { code: "pipe_gi", label: "镀锌管", category: "管材" },
+  { code: "strip_galvanized_round_pipe", label: "镀锌带圆管", category: "管材" },
+  { code: "zam_round_pipe", label: "锌铝镁圆管", category: "管材" },
   { code: "spiral_weld_pipe", label: "螺旋焊管", category: "管材" },
 ];
 
@@ -63,7 +67,10 @@ function normalizePipeSpecForWeight(productType: string, spec: string): string {
 
   // 圆管口径优先保留“4分/6分/1寸”等文本头，避免被尾部厚度污染
   const isSquareRectType =
-    productType === "square_rect_pipe" || productType === "galvanized_square_rect_pipe";
+    productType === "square_rect_pipe" ||
+    productType === "galvanized_square_rect_pipe" ||
+    productType === "strip_galvanized_square_rect_pipe" ||
+    productType === "zam_square_rect_pipe";
 
   if (!isSquareRectType) {
     return head || s;
@@ -108,7 +115,10 @@ const calculateTheoreticalWeight = (productType: string, spec: string, thickness
   };
   let parts: number[] = [];
   const isSquareRectType =
-    productType === "square_rect_pipe" || productType === "galvanized_square_rect_pipe";
+    productType === "square_rect_pipe" ||
+    productType === "galvanized_square_rect_pipe" ||
+    productType === "strip_galvanized_square_rect_pipe" ||
+    productType === "zam_square_rect_pipe";
   const isRoundType = !isSquareRectType;
   if (isRoundType && roundPipeMap[head]) {
     parts = [roundPipeMap[head]];

@@ -13,6 +13,7 @@ export type UnifiedPriceRow = {
   weightPerMeter?: number | null;
   weight?: number | null;
   material?: string | null;
+  pack?: string | null;
   priceTax?: number | null;
   priceNet?: number | null;
   updatedAt?: string | null;
@@ -638,6 +639,7 @@ export default function PriceQuerySection(props: {
                       ? String(rr.thickness)
                       : "—";
                 const mat = strOrEmpty(rr.material) || "—";
+                const pack = strOrEmpty(rr.pack) || "—";
                 const fav = !!rr.is_favorite;
 
                 // ✅ key 修复：同一 spec/thk/mat 在不同仓库会重复，所以必须拼仓库/索引
@@ -664,6 +666,9 @@ export default function PriceQuerySection(props: {
                           )}
                           <span className="inline-flex items-center bg-slate-50 text-gray-700 px-2.5 py-1 rounded-full text-xs font-bold border border-gray-100">
                             {mat}
+                          </span>
+                          <span className="inline-flex items-center bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full text-xs font-bold border border-sky-100">
+                            支/件 {pack}
                           </span>
                         </div>
                       </div>
@@ -708,7 +713,8 @@ export default function PriceQuerySection(props: {
               <div className="col-span-2">仓库</div>
               <div className={hideWeightColumn ? "col-span-4" : "col-span-3"}>规格</div>
               {!hideWeightColumn && <div className="col-span-1">{thicknessLabel}</div>}
-              <div className="col-span-2">材质</div>
+              <div className="col-span-1">材质</div>
+              <div className="col-span-1">支/件</div>
               <div className="col-span-2 text-right">含税价</div>
               <div className="col-span-1 text-right">不含税</div>
               <div className="col-span-1 text-right">收藏</div>
@@ -756,6 +762,7 @@ export default function PriceQuerySection(props: {
                         ? String(rr.thickness)
                         : "—";
                   const mat = strOrEmpty(rr.material) || "—";
+                  const pack = strOrEmpty(rr.pack) || "—";
                   const fav = !!rr.is_favorite;
 
                   // ✅ 修复报错：React key 不能重复（同一 spec/thk/mat 在不同仓库会重复）
@@ -782,7 +789,8 @@ export default function PriceQuerySection(props: {
                           </span>
                         </div>
                       )}
-                      <div className="col-span-2 font-semibold text-gray-700 truncate">{mat}</div>
+                      <div className="col-span-1 font-semibold text-gray-700 truncate">{mat}</div>
+                      <div className="col-span-1 font-semibold text-sky-700 truncate">{pack}</div>
                       <div className="col-span-2 text-right font-extrabold text-red-600 tabular-nums">
                         {tax != null ? `¥${formatCNY(tax)}` : "—"}
                       </div>

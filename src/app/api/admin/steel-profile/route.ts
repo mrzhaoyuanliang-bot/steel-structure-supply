@@ -29,6 +29,11 @@ const toNumber = (value: unknown, fallback = 0) => {
 const toStringSafe = (value: unknown, fallback = "") =>
   typeof value === "string" ? value : value == null ? fallback : String(value);
 
+const normalizePack = (value: unknown): string | null => {
+  const text = toStringSafe(value).trim();
+  return text || null;
+};
+
 function extractMaterial(input: unknown): string | null {
   const text = toStringSafe(input).trim();
   if (!text) return null;
@@ -200,6 +205,7 @@ export async function POST(req: Request) {
             extractMaterial(asRecord(rowRecord.rawJson)?.material) ||
             extractMaterial(asRecord(rowRecord.rawJson)?.remark) ||
             null,
+          pack: normalizePack(rowRecord.pack) || normalizePack(asRecord(rowRecord.rawJson)?.pack),
           weightPerMeter:
             toNullableNumber(rowRecord.weightPerMeter) ??
             extractWeightFromSpecRange(toStringSafe(rowRecord.spec, "")),
@@ -310,6 +316,7 @@ export async function GET(req: NextRequest) {
             extractMaterial(asRecord(r.rawJson)?.material) ||
             extractMaterial(r.remark) ||
             null,
+          pack: r.pack,
           weightPerMeter: extractWeightFromSpecRange(r.spec) ?? "",
           priceTax: Number(r.basePrice),
         })),

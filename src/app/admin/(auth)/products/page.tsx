@@ -565,7 +565,7 @@ export default function AdminProductsPage() {
             className="border rounded-md p-2 w-full text-sm"
           >
             <option value="">请选择产品名称</option>
-            {productSelectGroups.flatMap((group, groupIndex) => [
+            {productSelectGroups.flatMap((group) => [
               <option key={`group-${group.group}`} value="" disabled>
                 {`──── ${group.group} ────`}
               </option>,
@@ -574,13 +574,6 @@ export default function AdminProductsPage() {
                   {item.label}
                 </option>
               )),
-              ...(groupIndex < productSelectGroups.length - 1
-                ? [
-                    <option key={`divider-${group.group}`} value="" disabled>
-                      ──────────────────
-                    </option>,
-                  ]
-                : []),
             ])}
           </select>
 

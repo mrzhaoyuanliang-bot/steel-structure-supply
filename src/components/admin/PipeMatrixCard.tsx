@@ -158,6 +158,7 @@ export default function PipeMatrixCard() {
   const [thicknessList, setThicknessList] = useState<string[]>(["2.5"]);
   const [matrix, setMatrix] = useState<Record<string, string>>({});
   const [materialMatrix, setMaterialMatrix] = useState<Record<string, string>>({});
+  const [packMatrix, setPackMatrix] = useState<Record<string, string>>({});
   const [weightMatrix, setWeightMatrix] = useState<Record<string, string>>({});
 
   const [newSpec, setNewSpec] = useState("");
@@ -170,6 +171,7 @@ export default function PipeMatrixCard() {
   const [showMap, setShowMap] = useState(false);
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [showMaterialModal, setShowMaterialModal] = useState(false);
+  const [showPackModal, setShowPackModal] = useState(false);
   const [savingWeightOnly, setSavingWeightOnly] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [draftBatchId, setDraftBatchId] = useState<string | null>(null);
@@ -179,6 +181,7 @@ export default function PipeMatrixCard() {
   const weightKeyOf = (side: number, thickness: string, side2?: number | null) =>
     `${side}__${side2 == null ? "-" : side2}__${Number(thickness)}`;
   const normalizeMaterial = (value: string) => value.trim().toUpperCase();
+  const normalizePack = (value: string) => value.trim();
   const weightSpecList = useMemo(
     () =>
       Array.from(
@@ -276,6 +279,7 @@ export default function PipeMatrixCard() {
     setSpecList([]);
     setMatrix({});
     setMaterialMatrix({});
+    setPackMatrix({});
     setWeightMatrix({});
     setFactory("");
     setIsEditMode(false);
@@ -290,6 +294,7 @@ export default function PipeMatrixCard() {
     setSpecList([]);
     setMatrix({});
     setMaterialMatrix({});
+    setPackMatrix({});
     setDelta("");
     setBulkMaterial("");
     setIncludeTax(true);
@@ -326,6 +331,7 @@ export default function PipeMatrixCard() {
           productType,
           specRaw: spec,
           material: normalizeMaterial(materialMatrix[keyOf(spec, th)] || "") || null,
+          pack: normalizePack(packMatrix[keyOf(spec, th)] || "") || null,
           side: sideVal,
           thickness: Number(th),
           priceTax: Number(val),
@@ -403,6 +409,7 @@ export default function PipeMatrixCard() {
     if (Array.isArray(rowsToLoad) && rowsToLoad.length > 0) {
       const newMatrix: Record<string, string> = {};
       const newMaterialMatrix: Record<string, string> = {};
+      const newPackMatrix: Record<string, string> = {};
       const specSet = new Set<string>();
       const thickSet = new Set<string>();
 
@@ -413,6 +420,8 @@ export default function PipeMatrixCard() {
         newMatrix[key] = String(row.priceTax);
         const material = normalizeMaterial(String(row.material || ""));
         if (material) newMaterialMatrix[key] = material;
+        const pack = normalizePack(String(row.pack || ""));
+        if (pack) newPackMatrix[key] = pack;
         specSet.add(specStr);
         thickSet.add(thickStr);
       });
@@ -426,6 +435,7 @@ export default function PipeMatrixCard() {
       setThicknessList(sortedThicks);
       setMatrix(newMatrix);
       setMaterialMatrix(newMaterialMatrix);
+      setPackMatrix(newPackMatrix);
 
       setIsEditMode(true);
       setMessage(`✅ 已加载【${String(record.factory || "")}】的配置`);
@@ -433,6 +443,7 @@ export default function PipeMatrixCard() {
       setSpecList([]);
       setMatrix({});
       setMaterialMatrix({});
+      setPackMatrix({});
       setMessage(`⚠️ 记录加载成功，但无明细`);
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -669,6 +680,91 @@ export default function PipeMatrixCard() {
     );
   };
 
+  const PackModal = () => {
+    if (!showPackModal) return null;
+
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+        <div className="flex max-h-[85vh] w-[90%] max-w-5xl flex-col space-y-4 rounded-xl bg-white p-6 shadow-2xl">
+          <div className="flex justify-between border-b pb-4">
+            <div>
+              <h3 className="text-lg font-bold text-gray-800">支/件矩阵</h3>
+              <p className="mt-1 text-xs text-gray-500">
+                每个规格 + 厚度可绑定一个支/件值，例如 196支/件、25支/件。
+              </p>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-auto rounded border bg-gray-50">
+            <table className="min-w-full text-sm">
+              <thead className="sticky top-0 z-10 bg-gray-100">
+                <tr>
+                  <th className="border-b border-r bg-gray-100 px-4 py-2 text-left">规格 \ 厚度</th>
+                  {thicknessList.map((th) => (
+                    <th key={th} className="border-b border-r bg-gray-100 px-2 py-2 text-center">
+                      {th}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="bg-white">
+                {specList.map((spec) => (
+                  <tr key={spec} className="hover:bg-blue-50">
+                    <td className="sticky left-0 border-b border-r bg-gray-50 px-4 py-2 font-medium">
+                      {spec}
+                    </td>
+                    {thicknessList.map((th) => {
+                      const key = keyOf(spec, th);
+                      const hasPrice = !!matrix[key];
+                      return (
+                        <td key={th} className="border-b border-r p-0">
+                          <input
+                            className={`h-10 w-full px-2 text-center outline-none ${
+                              hasPrice
+                                ? "bg-transparent focus:bg-white"
+                                : "cursor-not-allowed bg-gray-100 text-gray-300"
+                            }`}
+                            placeholder={hasPrice ? "196支/件" : "-"}
+                            disabled={!hasPrice}
+                            value={packMatrix[key] || ""}
+                            onChange={(e) =>
+                              setPackMatrix((prev) => ({
+                                ...prev,
+                                [key]: normalizePack(e.target.value),
+                              }))
+                            }
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              onClick={() => setShowPackModal(false)}
+              className="rounded px-4 py-2 text-gray-600 hover:bg-gray-100"
+            >
+              取消
+            </button>
+            <button
+              onClick={() => {
+                setMessage("✅ 支/件矩阵已更新，保存配置后生效");
+                setShowPackModal(false);
+              }}
+              className="rounded bg-gray-800 px-6 py-2 text-white hover:bg-gray-700"
+            >
+              完成调整
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const inputClass =
     "h-8 w-full rounded-md border border-gray-300 px-2 py-1 text-xs shadow-sm focus:border-blue-500 outline-none transition-all";
 
@@ -685,6 +781,7 @@ export default function PipeMatrixCard() {
       />
       {WeightModal()}
       {MaterialModal()}
+      {PackModal()}
       <datalist id="pipe-material-options">
         {COMMON_PIPE_MATERIALS.map((material) => (
           <option key={material} value={material} />
@@ -896,6 +993,12 @@ export default function PipeMatrixCard() {
               className="flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs text-indigo-700 hover:bg-indigo-100"
             >
               材质矩阵
+            </button>
+            <button
+              onClick={() => setShowPackModal(true)}
+              className="flex items-center gap-1 rounded border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs text-sky-700 hover:bg-sky-100"
+            >
+              支/件矩阵
             </button>
             <button
               onClick={() => setShowWeightModal(true)}

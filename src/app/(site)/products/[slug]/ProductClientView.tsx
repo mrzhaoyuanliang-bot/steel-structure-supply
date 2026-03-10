@@ -83,6 +83,7 @@ type UnifiedPriceRow = {
   thickness?: string | number | null;
   width?: string | number | null;
   material?: string | null;
+  pack?: string | null;
 
   priceTax?: number | null;
   priceNet?: number | null;
@@ -818,7 +819,63 @@ function specSortScore(specRaw: string) {
   return Number.POSITIVE_INFINITY;
 }
 
-function compareRowsForDisplay(a: UnifiedPriceRow, b: UnifiedPriceRow) {
+function parseSquareRectSpec(specRaw: string) {
+  const spec = normSpecSep(specRaw);
+  if (!spec) return null;
+  const nums = (spec.match(/[0-9]+(?:\.[0-9]+)?/g) || []).map(Number).filter(Number.isFinite);
+  if (nums.length < 2) return null;
+  const sideA = nums[0];
+  const sideB = nums[1];
+  const thickness = nums.length >= 3 ? nums[2] : null;
+  const maxSide = Math.max(sideA, sideB);
+  const minSide = Math.min(sideA, sideB);
+  const isSquare = Math.abs(sideA - sideB) <= 1e-6;
+  return { isSquare, maxSide, minSide, thickness };
+}
+
+function compareSquareRectRowsForDisplay(a: UnifiedPriceRow, b: UnifiedPriceRow) {
+  const pa = parseSquareRectSpec(strOrEmpty(a.spec));
+  const pb = parseSquareRectSpec(strOrEmpty(b.spec));
+
+  if (pa && pb && pa.isSquare !== pb.isSquare) {
+    return pa.isSquare ? -1 : 1;
+  }
+
+  if (pa && pb && pa.maxSide !== pb.maxSide) return pb.maxSide - pa.maxSide;
+  if (pa && pb && pa.minSide !== pb.minSide) return pb.minSide - pa.minSide;
+
+  const ta = pa?.thickness ?? finiteNum(a.thickness);
+  const tb = pb?.thickness ?? finiteNum(b.thickness);
+  if (ta != null && tb != null && ta !== tb) return tb - ta;
+  if (ta != null && tb == null) return -1;
+  if (ta == null && tb != null) return 1;
+
+  const sa = strOrEmpty(a.spec);
+  const sb = strOrEmpty(b.spec);
+  if (sa !== sb) return sb.localeCompare(sa, "zh-CN", { numeric: true, sensitivity: "base" });
+
+  const ma = strOrEmpty(a.material);
+  const mb = strOrEmpty(b.material);
+  if (ma !== mb) return ma.localeCompare(mb, "zh-CN", { numeric: true, sensitivity: "base" });
+
+  const paTax = typeof a.priceTax === "number" ? a.priceTax : Number.POSITIVE_INFINITY;
+  const pbTax = typeof b.priceTax === "number" ? b.priceTax : Number.POSITIVE_INFINITY;
+  if (paTax !== pbTax) return paTax - pbTax;
+
+  const wa = strOrEmpty(a.warehouseName);
+  const wb = strOrEmpty(b.warehouseName);
+  return wa.localeCompare(wb, "zh-CN", { numeric: true, sensitivity: "base" });
+}
+
+function compareRowsForDisplay(
+  a: UnifiedPriceRow,
+  b: UnifiedPriceRow,
+  productType?: string | null
+) {
+  if (productType === "square_rect_pipe" || productType === "galvanized_square_rect_pipe") {
+    return compareSquareRectRowsForDisplay(a, b);
+  }
+
   const sa = strOrEmpty(a.spec);
   const sb = strOrEmpty(b.spec);
   const sNumA = specSortScore(sa);
@@ -1567,9 +1624,9 @@ export default function ProductClientView({
   // ✅ 列表展示：固定按“最优到厂价”（含税价从低到高）
   const displayRows = useMemo(() => {
     const copy = [...rows];
-    copy.sort(compareRowsForDisplay);
+    copy.sort((a, b) => compareRowsForDisplay(a, b, currentProductType));
     return copy;
-  }, [rows]);
+  }, [currentProductType, rows]);
 
   // ✅ 是否显示“规格查询”整块
   const showPriceQuery = useMemo(() => {

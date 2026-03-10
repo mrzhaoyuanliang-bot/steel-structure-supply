@@ -10,7 +10,7 @@ import MobileProductCard from "./_components/MobileProductCard";
 import RowProductList from "./_components/RowProductList";
 
 import { ParsedSpec, parseSpec } from "@/lib/specParser";
-import { PRODUCT_CATALOG } from "@/lib/productCatalog";
+import { PRODUCT_CATALOG, getProductSelectGroups } from "@/lib/productCatalog";
 import { getProductImageUrl } from "@/utils/image-utils";
 
 // --- 类型定义 ---
@@ -94,6 +94,7 @@ function splitSpecToAdv(specStr: string): SpecAdvState {
 
 export default function AdminProductsPage() {
   const router = useRouter();
+  const productSelectGroups = getProductSelectGroups();
 
   // ⭐ 引用文件输入框，替代 document.getElementById
   const mainImageInputRef = useRef<HTMLInputElement>(null);
@@ -564,11 +565,23 @@ export default function AdminProductsPage() {
             className="border rounded-md p-2 w-full text-sm"
           >
             <option value="">请选择产品名称</option>
-            {PRODUCT_CATALOG.map((item) => (
-              <option key={item.code} value={item.label}>
-                {item.label}
-              </option>
-            ))}
+            {productSelectGroups.flatMap((group, groupIndex) => [
+              <option key={`group-${group.group}`} value="" disabled>
+                {`──── ${group.group} ────`}
+              </option>,
+              ...group.list.map((item) => (
+                <option key={item.code} value={item.label}>
+                  {item.label}
+                </option>
+              )),
+              ...(groupIndex < productSelectGroups.length - 1
+                ? [
+                    <option key={`divider-${group.group}`} value="" disabled>
+                      ──────────────────
+                    </option>,
+                  ]
+                : []),
+            ])}
           </select>
 
           <input

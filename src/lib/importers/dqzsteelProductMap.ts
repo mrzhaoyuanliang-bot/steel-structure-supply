@@ -1,10 +1,8 @@
 import { PRODUCT_CATALOG_MAP, resolveProductCode } from "@/lib/productCatalog";
 
 const IMPORT_SUPPORTED_CODES = new Set([
-  "galvanized_square_pipe",
-  "square_pipe",
-  "rect_pipe",
-  "galvanized_rect_pipe",
+  "galvanized_square_rect_pipe",
+  "square_rect_pipe",
   "pipe_black",
   "pipe_gi",
   "spiral_weld_pipe",
@@ -20,9 +18,14 @@ const IMPORT_SUPPORTED_CODES = new Set([
 // 明确覆盖：先走手工映射，再走 catalog 智能匹配
 export const dqzsteelProductMap: Record<string, string> = {
   镀锌钢管: "pipe_gi",
-  镀锌矩形管: "galvanized_rect_pipe",
-  镀锌矩形方管: "galvanized_rect_pipe",
-  镀锌方矩管: "galvanized_rect_pipe",
+  镀锌方管: "galvanized_square_rect_pipe",
+  镀锌矩形管: "galvanized_square_rect_pipe",
+  镀锌矩形方管: "galvanized_square_rect_pipe",
+  镀锌方矩管: "galvanized_square_rect_pipe",
+  方管: "square_rect_pipe",
+  方矩管: "square_rect_pipe",
+  矩形管: "square_rect_pipe",
+  矩形方管: "square_rect_pipe",
   焊接钢管: "pipe_black",
   角钢: "angle_steel",
   镀锌角钢: "angle_steel_gi",
@@ -93,16 +96,17 @@ export function resolveDqzsteelProductCodeWithSpec(
   const name = (dqzProductName || "").trim();
   const normalized = normalizeName(name);
 
-  // “方矩管”按规格自动拆分：A*B*T => A==B 方管，否则矩管
-  if (name.includes("方矩管") || normalized.includes("方矩管")) {
+  if (
+    name.includes("方矩管") ||
+    normalized.includes("方矩管") ||
+    name.includes("方管") ||
+    name.includes("矩形") ||
+    normalized.includes("方管") ||
+    normalized.includes("矩形")
+  ) {
     const sides = parseSpecSides(spec);
     if (!sides) return resolveDqzsteelProductCode(dqzProductName);
-    const [a, b] = sides;
-    const isSquare = Math.abs(a - b) < 1e-6;
-    if (isSquare) {
-      return name.includes("镀锌") ? "galvanized_square_pipe" : "square_pipe";
-    }
-    return name.includes("镀锌") ? "galvanized_rect_pipe" : "rect_pipe";
+    return name.includes("镀锌") ? "galvanized_square_rect_pipe" : "square_rect_pipe";
   }
 
   return resolveDqzsteelProductCode(dqzProductName);

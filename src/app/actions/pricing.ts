@@ -276,12 +276,10 @@ export async function getSmartPrice(
   // 2) 管材
   // ------------------------------
   const isPipe = [
-    "square_pipe",
-    "rect_pipe",
-    "galvanized_rect_pipe",
+    "square_rect_pipe",
+    "galvanized_square_rect_pipe",
     "pipe_black",
     "pipe_gi",
-    "galvanized_square_pipe",
     "spiral_weld_pipe",
   ].includes(productType);
 

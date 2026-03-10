@@ -5,10 +5,8 @@ import { RefreshCw, X, Plus, Loader2 } from "lucide-react";
 
 // ⭐ 建议：引入全局统一的产品配置，避免硬编码
 const PIPE_TYPES = {
-  square_pipe: "方管",
-  gi_square_pipe: "镀锌方管",
-  rect_pipe: "矩管 (需注意长宽)",
-  galvanized_rect_pipe: "镀锌矩管",
+  square_rect_pipe: "方矩管",
+  galvanized_square_rect_pipe: "镀锌方矩管",
   round_pipe: "焊管",
   gi_round_pipe: "镀锌管",
 } as const;
@@ -25,7 +23,7 @@ type WeightRow = {
 };
 
 export default function PipeWeightMatrixCard() {
-  const [productType, setProductType] = useState<PipeTypeKey>("square_pipe");
+  const [productType, setProductType] = useState<PipeTypeKey>("square_rect_pipe");
   const [rows, setRows] = useState<WeightRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);

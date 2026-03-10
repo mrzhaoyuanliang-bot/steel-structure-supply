@@ -6,12 +6,10 @@ import { Edit, Trash2, RefreshCw, Plus, X, Calculator } from "lucide-react";
 // === 1. 常量定义 (建议后续提取到单独文件) ===
 const PRODUCT_CATALOG = [
   { code: "pipe_gi", label: "镀锌管" },
-  { code: "square_pipe", label: "方管" },
+  { code: "square_rect_pipe", label: "方矩管" },
   { code: "pipe_welded", label: "焊管" },
-  { code: "pipe_gi_square", label: "镀锌方管" },
+  { code: "galvanized_square_rect_pipe", label: "镀锌方矩管" },
   { code: "spiral_weld_pipe", label: "螺旋焊管" },
-  { code: "rect_pipe", label: "矩形管" },
-  { code: "galvanized_rect_pipe", label: "镀锌矩形方管" },
 ];
 
 const getProductName = (code: string) => {

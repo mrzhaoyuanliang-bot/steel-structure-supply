@@ -14,10 +14,8 @@ type PipeMatrixPayloadRow = {
 export const runtime = "nodejs";
 
 const PIPE_PRODUCT_TYPES = [
-  "galvanized_square_pipe",
-  "square_pipe",
-  "rect_pipe",
-  "galvanized_rect_pipe",
+  "galvanized_square_rect_pipe",
+  "square_rect_pipe",
   "pipe_black",
   "pipe_gi",
   "spiral_weld_pipe",

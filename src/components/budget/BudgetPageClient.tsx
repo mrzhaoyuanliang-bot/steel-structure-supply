@@ -1,7 +1,7 @@
 // src/components/budget/BudgetPageClient.tsx
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import BudgetHelp from "@/components/budget/BudgetHelp";
 import BudgetSummary from "@/components/budget/BudgetSummary";
 import BudgetTable from "@/components/budget/BudgetTable";
@@ -10,9 +10,9 @@ import { calculateBudgetLine, summarizeBudgetLines } from "@/lib/budget/calculat
 import { BUDGET_PRODUCT_RULE_MAP, BUDGET_PRODUCT_RULES } from "@/lib/budget/productRules";
 import type { BudgetRowDraft } from "@/lib/budget/types";
 
-function createBudgetRow(partial?: Partial<BudgetRowDraft>): BudgetRowDraft {
+function createBudgetRow(id: string, partial?: Partial<BudgetRowDraft>): BudgetRowDraft {
   return {
-    id: `budget-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    id,
     productKey: "",
     model: "",
     material: "",
@@ -45,7 +45,14 @@ function isSameValue(left: unknown, right: unknown) {
 }
 
 export default function BudgetPageClient() {
-  const [rows, setRows] = useState<BudgetRowDraft[]>([createBudgetRow()]);
+  const rowSeqRef = useRef(2);
+  const nextRowId = useCallback(() => {
+    const id = `budget-${rowSeqRef.current}`;
+    rowSeqRef.current += 1;
+    return id;
+  }, []);
+
+  const [rows, setRows] = useState<BudgetRowDraft[]>([createBudgetRow("budget-1")]);
 
   const handlePatch = useCallback((id: string, patch: Partial<BudgetRowDraft>) => {
     setRows((current) =>
@@ -93,8 +100,8 @@ export default function BudgetPageClient() {
   );
 
   const handleAdd = useCallback(() => {
-    setRows((current) => [...current, createBudgetRow()]);
-  }, []);
+    setRows((current) => [...current, createBudgetRow(nextRowId())]);
+  }, [nextRowId]);
 
   const handleDelete = useCallback((id: string) => {
     setRows((current) => (current.length <= 1 ? current : current.filter((row) => row.id !== id)));
@@ -104,14 +111,14 @@ export default function BudgetPageClient() {
     setRows((current) => {
       const target = current.find((row) => row.id === id);
       if (!target) return current;
-      const copy = createBudgetRow({
+      const copy = createBudgetRow(nextRowId(), {
         ...target,
         unitPriceMode: target.unitPrice ? "manual" : "auto",
         unitPriceHint: target.unitPrice ? "复制自上一行，可继续调整" : "复制后可继续自动匹配报价",
       });
       return [...current, copy];
     });
-  }, []);
+  }, [nextRowId]);
 
   const results = useMemo(() => {
     return Object.fromEntries(
@@ -124,14 +131,14 @@ export default function BudgetPageClient() {
   return (
     <div className="space-y-6">
       <section className="rounded-[32px] border border-emerald-100 bg-gradient-to-br from-white via-emerald-50 to-amber-50 px-5 py-7 shadow-sm sm:px-8 sm:py-9">
-        <div className="max-w-4xl">
+        <div className="max-w-6xl">
           <div className="inline-flex items-center rounded-full border border-emerald-200 bg-white/80 px-3 py-1 text-xs font-bold tracking-[0.2em] text-emerald-700">
             BUDGET TOOL
           </div>
-          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-gray-900 sm:text-5xl">
+          <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-gray-900 sm:text-[42px] lg:text-[44px]">
             采购与工程材料预算页
           </h1>
-          <p className="mt-4 text-sm leading-7 text-gray-600 sm:text-base">
+          <p className="mt-4 max-w-[100rem] text-[13px] leading-8 text-gray-600 sm:text-[14px] lg:whitespace-nowrap">
             面向下游贸易商、加工企业、工程采购人员。这里不是单纯看公式，而是把规格、理论重量、销售价快照和总金额放进同一张预算表里，做成能反复使用的工具页。
           </p>
         </div>

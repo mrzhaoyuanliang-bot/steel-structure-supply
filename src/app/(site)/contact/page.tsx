@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import { Phone, MapPin, MessageCircle, ChevronRight, Upload, Sparkles } from "lucide-react";
-import Modal from "@/components/product-detail/Modal";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
+import PhoneSelectModal from "@/components/site/PhoneSelectModal";
+import WechatQrModal from "@/components/site/WechatQrModal";
 
 /* =============================
    📍 联系我们 主页面（链接逻辑与详情页一致）
 ============================= */
 export default function ContactPage() {
-  const [isMobile, setIsMobile] = useState(false);
   const { settings } = useSiteSettings();
 
   // ✅ 与详情页一致：微信二维码弹窗 / 电话弹窗
@@ -23,11 +23,6 @@ export default function ContactPage() {
     message: "",
   });
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    setIsMobile(/Mobi|Android|iPhone/i.test(navigator.userAgent));
-  }, []);
-
   const companyName =
     settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
   const companyNameEn =
@@ -35,9 +30,11 @@ export default function ContactPage() {
     settings?.site_name_en ||
     "Tianjin Steel Xintong Trading Co., Ltd.";
   const logoSrc = settings?.logo_url || "/images/logo.webp";
-  const wechatQrSrc = settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp";
-  const phoneRaw = settings?.phone || "15620702717";
-  const phoneTel = phoneRaw.replace(/\s+/g, "");
+  const wechatQrUrls =
+    settings?.wechat_qrcode_urls?.length
+      ? settings.wechat_qrcode_urls
+      : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
+  const phoneList = settings?.phone_list?.length ? settings.phone_list : ["15620702717"];
 
   const onFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -92,11 +89,7 @@ export default function ContactPage() {
           title="电话咨询"
           desc="紧急查价可直接电话联系"
           actionText="立即拨打"
-          onClick={() => {
-            // ✅ 详情页同款：移动端直拨；桌面端弹窗
-            if (isMobile) window.location.href = `tel:${phoneTel}`;
-            else setShowPhone(true);
-          }}
+          onClick={() => setShowPhone(true)}
         />
 
         <ContactItem
@@ -171,35 +164,14 @@ export default function ContactPage() {
       </section>
 
       {/* ======= ✅ 电话弹窗（与详情页一致） ======= */}
-      <Modal isOpen={showPhone} onClose={() => setShowPhone(false)}>
-        <div className="bg-amber-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 border-4 border-amber-100">
-          <Phone size={32} className="text-amber-500" />
-        </div>
-        <p className="text-gray-900 text-2xl font-bold font-mono tracking-tight">
-          {phoneRaw}
-        </p>
-        <p className="text-gray-500 text-xs mt-2 font-medium">{companyName}</p>
-        <a
-          href={`tel:${phoneTel}`}
-          className="mt-6 block w-full bg-amber-500 text-white py-3 rounded-xl font-bold hover:bg-amber-600 transition shadow-lg shadow-amber-200"
-        >
-          立即呼叫
-        </a>
-      </Modal>
+      <PhoneSelectModal
+        isOpen={showPhone}
+        onClose={() => setShowPhone(false)}
+        phones={phoneList}
+        companyName={companyName}
+      />
 
-      {/* ======= ✅ 微信弹窗（与详情页一致） ======= */}
-      <Modal isOpen={showQR} onClose={() => setShowQR(false)}>
-        <div className="p-2 border border-gray-100 rounded-xl inline-block bg-white shadow-sm">
-          <Image
-            src={wechatQrSrc}
-            alt="微信二维码"
-            width={200}
-            height={200}
-            className="rounded-lg"
-          />
-        </div>
-        <p className="text-gray-800 font-bold mt-4 text-lg">扫码添加业务经理</p>
-      </Modal>
+      <WechatQrModal isOpen={showQR} onClose={() => setShowQR(false)} urls={wechatQrUrls} />
 
       <footer className="mt-16 text-center text-xs text-gray-400">
         © {new Date().getFullYear()} {companyName} · AI 智能销售系统

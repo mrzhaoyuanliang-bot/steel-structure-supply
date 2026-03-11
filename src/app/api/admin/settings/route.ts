@@ -2,12 +2,54 @@
 
 import { NextResponse } from "next/server";
 import { PrismaClient } from "@prisma/client";
-// import fs from "fs"; // <-- 已删除
-// import path from "path"; // <-- 已删除
 
 import { uploadFileToOSS } from "@/utils/storage"; // ✅ 导入本地上传工具
 
 const prisma = new PrismaClient();
+
+function safeJsonParse<T>(raw: string): T | null {
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+function parseTextList(input: unknown): string[] {
+  if (Array.isArray(input)) {
+    return input
+      .map((item) => String(item || "").trim())
+      .filter(Boolean);
+  }
+
+  const raw = String(input || "").trim();
+  if (!raw) return [];
+
+  if (raw.startsWith("[")) {
+    const parsed = safeJsonParse<unknown[]>(raw);
+    if (parsed) return parseTextList(parsed);
+  }
+
+  return raw
+    .split(/[\n,，、;；]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function parseUrlList(input: unknown): string[] {
+  return parseTextList(input);
+}
+
+function normalizePhonesForSave(input: unknown) {
+  const list = parseTextList(input);
+  if (list.length <= 1) return list[0] || "";
+  return JSON.stringify(list);
+}
+
+function normalizeQrUrlsForSave(urls: string[]) {
+  if (urls.length <= 1) return urls[0] || null;
+  return JSON.stringify(urls);
+}
 
 // --------------------------------------------------
 // ✅ 替换旧的 saveFile：文件上传到本地存储的新逻辑
@@ -50,9 +92,11 @@ export async function GET() {
         banner_subtitle: settings?.bannerSubtitle || "",
         slogan: settings?.slogan || "",
         contact_phone: settings?.phone || "",
+        contact_phone_list: parseTextList(settings?.phone),
         contact_wechat: settings?.email || "",
         about_us: settings?.seo_desc || "",
         banner_url: latestBanner?.image_url || null,
+        wechat_qrcode_urls: parseUrlList(settings?.wechat_qrcode_url),
       },
     });
   } catch (error: unknown) {
@@ -73,10 +117,14 @@ export async function POST(req: Request) {
     // 上传文件 (改用本地上传函数)
     const logo_url = await saveFileToLocal(form.get("logo") as File, "logo");
     const banner_url = await saveFileToLocal(form.get("banner") as File, "banner");
-    const wechat_qrcode_url = await saveFileToLocal(
-      form.get("wechat_qr") as File,
-      "wechat-qrcode"
-    );
+    const uploadedWechatQrUrls = (
+      await Promise.all(
+        form
+          .getAll("wechat_qr")
+          .filter((item): item is File => item instanceof File)
+          .map((file) => saveFileToLocal(file, "wechat-qrcode"))
+      )
+    ).filter((item): item is string => Boolean(item));
 
     const logoRemove = String(form.get("logo_remove") || "") === "1";
     const bannerRemove = String(form.get("banner_remove") || "") === "1";
@@ -88,7 +136,7 @@ export async function POST(req: Request) {
     const slogan = String(form.get("slogan") || "");
     const bannerTitle = String(form.get("banner_title") || "");
     const bannerSubtitle = String(form.get("banner_subtitle") || "");
-    const phone = String(form.get("contact_phone") || form.get("phone") || "");
+    const phone = normalizePhonesForSave(form.get("contact_phone") || form.get("phone") || "");
     const wechatId = String(
       form.get("contact_wechat") || form.get("wechat_id") || form.get("email") || ""
     );
@@ -96,6 +144,17 @@ export async function POST(req: Request) {
 
     // ✅ 更新或创建 SiteSettings
     const existing = await prisma.sitesettings.findFirst();
+    const existingWechatQrUrls = parseUrlList(existing?.wechat_qrcode_url);
+    const retainedWechatQrUrls = parseUrlList(form.getAll("existing_wechat_qr"));
+    const nextWechatQrUrls = wechatRemove
+      ? uploadedWechatQrUrls
+      : [...retainedWechatQrUrls, ...uploadedWechatQrUrls].filter(
+          (item, index, list) => item && list.indexOf(item) === index
+        );
+    const fallbackWechatQrUrls =
+      nextWechatQrUrls.length > 0 ? nextWechatQrUrls : wechatRemove ? [] : existingWechatQrUrls;
+    const wechat_qrcode_url = normalizeQrUrlsForSave(fallbackWechatQrUrls);
+
     if (existing) {
       await prisma.sitesettings.update({
         where: { id: existing.id },
@@ -108,8 +167,7 @@ export async function POST(req: Request) {
           email: wechatId,
           seo_desc: about_us,
           logo_url: logo_url || (logoRemove ? null : existing.logo_url),
-          wechat_qrcode_url:
-            wechat_qrcode_url || (wechatRemove ? null : existing.wechat_qrcode_url),
+          wechat_qrcode_url,
         },
       });
     } else {
@@ -123,7 +181,7 @@ export async function POST(req: Request) {
           email: wechatId,
           seo_desc: about_us,
           logo_url: logoRemove ? null : logo_url,
-          wechat_qrcode_url: wechatRemove ? null : wechat_qrcode_url,
+          wechat_qrcode_url,
         },
       });
     }

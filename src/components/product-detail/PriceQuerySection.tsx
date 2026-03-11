@@ -668,7 +668,7 @@ export default function PriceQuerySection(props: {
                             {mat}
                           </span>
                           <span className="inline-flex items-center bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full text-xs font-bold border border-sky-100">
-                            支/件 {pack}
+                            {pack}
                           </span>
                         </div>
                       </div>

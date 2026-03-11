@@ -3,23 +3,38 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
-export default function AdminSettingsPage() {
-  const [form, setForm] = useState({
-    company_name: "",
-    banner_title: "",
-    banner_subtitle: "",
-    slogan: "",
-    contact_phone: "",
-    contact_wechat: "",
-    about_us: "",
-  });
+type FormState = {
+  company_name: string;
+  banner_title: string;
+  banner_subtitle: string;
+  slogan: string;
+  contact_phone: string;
+  contact_wechat: string;
+  about_us: string;
+};
 
+type WechatPreviewItem = {
+  url: string;
+  file: File | null;
+};
+
+const EMPTY_FORM: FormState = {
+  company_name: "",
+  banner_title: "",
+  banner_subtitle: "",
+  slogan: "",
+  contact_phone: "",
+  contact_wechat: "",
+  about_us: "",
+};
+
+export default function AdminSettingsPage() {
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [logo, setLogo] = useState<File | null>(null);
   const [banner, setBanner] = useState<File | null>(null);
-  const [wechatQr, setWechatQr] = useState<File | null>(null);
+  const [wechatQrs, setWechatQrs] = useState<WechatPreviewItem[]>([]);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
-  const [wechatQrPreview, setWechatQrPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [logoRemoved, setLogoRemoved] = useState(false);
@@ -30,25 +45,33 @@ export default function AdminSettingsPage() {
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const wechatInputRef = useRef<HTMLInputElement>(null);
 
-  // ✅ 页面加载时自动从数据库读取
   useEffect(() => {
     async function fetchSettings() {
       try {
         const res = await fetch("/api/admin/settings");
         const result = await res.json();
         if (result.ok && result.data) {
+          const phoneList = Array.isArray(result.data.contact_phone_list)
+            ? result.data.contact_phone_list
+            : [];
+          const qrList = Array.isArray(result.data.wechat_qrcode_urls)
+            ? result.data.wechat_qrcode_urls
+            : result.data.wechat_qrcode_url
+              ? [result.data.wechat_qrcode_url]
+              : [];
+
           setForm({
             company_name: result.data.company_name || result.data.site_name || "",
             banner_title: result.data.banner_title || result.data.bannerTitle || "",
             banner_subtitle: result.data.banner_subtitle || result.data.bannerSubtitle || "",
             slogan: result.data.slogan || "",
-            contact_phone: result.data.contact_phone || result.data.phone || "",
+            contact_phone: phoneList.length > 0 ? phoneList.join("\n") : result.data.phone || "",
             contact_wechat: result.data.contact_wechat || result.data.email || "",
             about_us: result.data.about_us || result.data.seo_desc || "",
           });
           setLogoPreview(result.data.logo_url || null);
           setBannerPreview(result.data.banner_url || null);
-          setWechatQrPreview(result.data.wechat_qrcode_url || null);
+          setWechatQrs(qrList.map((url: string) => ({ url, file: null })));
           setLogoRemoved(false);
           setBannerRemoved(false);
           setWechatRemoved(false);
@@ -57,38 +80,54 @@ export default function AdminSettingsPage() {
         console.error("❌ 加载网站设置失败:", err);
       }
     }
-    fetchSettings();
+    void fetchSettings();
   }, []);
 
-  // 表单变化
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  // 图片变化 + 预览
   const handleImageChange = (
     e: React.ChangeEvent<HTMLInputElement>,
     type: "logo" | "banner" | "wechat_qr"
   ) => {
-    const file = e.target.files?.[0] || null;
-    if (!file) return;
-    const url = URL.createObjectURL(file);
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
     if (type === "logo") {
+      const file = files[0];
       setLogo(file);
-      setLogoPreview(url);
+      setLogoPreview(URL.createObjectURL(file));
       setLogoRemoved(false);
-    } else if (type === "banner") {
-      setBanner(file);
-      setBannerPreview(url);
-      setBannerRemoved(false);
-    } else {
-      setWechatQr(file);
-      setWechatQrPreview(url);
-      setWechatRemoved(false);
+      return;
     }
+
+    if (type === "banner") {
+      const file = files[0];
+      setBanner(file);
+      setBannerPreview(URL.createObjectURL(file));
+      setBannerRemoved(false);
+      return;
+    }
+
+    const nextItems = files.map((file) => ({
+      file,
+      url: URL.createObjectURL(file),
+    }));
+
+    setWechatQrs((prev) => [...prev, ...nextItems]);
+    setWechatRemoved(false);
+    e.target.value = "";
   };
 
-  // 保存设置
+  const handleRemoveWechat = (index: number) => {
+    setWechatQrs((prev) => {
+      const next = prev.filter((_, itemIndex) => itemIndex !== index);
+      setWechatRemoved(next.length === 0);
+      return next;
+    });
+  };
+
   const handleSubmit = async () => {
     setSaving(true);
     setMessage(null);
@@ -98,7 +137,13 @@ export default function AdminSettingsPage() {
       Object.entries(form).forEach(([k, v]) => fd.append(k, v));
       if (logo) fd.append("logo", logo);
       if (banner) fd.append("banner", banner);
-      if (wechatQr) fd.append("wechat_qr", wechatQr);
+      wechatQrs.forEach((item) => {
+        if (item.file) {
+          fd.append("wechat_qr", item.file);
+        } else {
+          fd.append("existing_wechat_qr", item.url);
+        }
+      });
       if (logoRemoved) fd.append("logo_remove", "1");
       if (bannerRemoved) fd.append("banner_remove", "1");
       if (wechatRemoved) fd.append("wechat_qr_remove", "1");
@@ -126,9 +171,7 @@ export default function AdminSettingsPage() {
     <main className="min-h-screen bg-gray-50 px-8 py-10">
       <h1 className="text-2xl font-bold text-gray-800 mb-8">网站设置</h1>
 
-      {/* 内容区 */}
       <div className="grid md:grid-cols-2 gap-8">
-        {/* 左侧：公司信息 */}
         <div className="bg-white rounded-2xl shadow-sm border p-6 space-y-5">
           <h2 className="text-lg font-semibold text-gray-700 border-b pb-2">公司信息</h2>
 
@@ -154,12 +197,12 @@ export default function AdminSettingsPage() {
               onChange={handleChange}
               className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-400 focus:border-green-400 outline-none"
             />
-            <input
+            <textarea
               name="contact_phone"
-              placeholder="联系电话"
+              placeholder={"联系电话（支持多个，一行一个）\n13302173952\n15620702717"}
               value={form.contact_phone}
               onChange={handleChange}
-              className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-400 focus:border-green-400 outline-none"
+              className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm h-28 resize-none focus:ring-2 focus:ring-green-400 focus:border-green-400 outline-none"
             />
             <input
               name="contact_wechat"
@@ -217,9 +260,7 @@ export default function AdminSettingsPage() {
           )}
         </div>
 
-        {/* 右侧：图片上传区 */}
         <div className="space-y-6">
-          {/* Logo */}
           <div className="bg-white rounded-2xl shadow-sm border p-6 text-center">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-gray-700">上传 Logo</h2>
@@ -266,7 +307,6 @@ export default function AdminSettingsPage() {
             </label>
           </div>
 
-          {/* Banner */}
           <div className="bg-white rounded-2xl shadow-sm border p-6 text-center">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-gray-700">上传 Banner</h2>
@@ -313,8 +353,7 @@ export default function AdminSettingsPage() {
             </label>
           </div>
 
-          {/* 微信二维码 */}
-          <div className="bg-white rounded-2xl shadow-sm border p-6 text-center">
+          <div className="bg-white rounded-2xl shadow-sm border p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-gray-700">上传微信二维码</h2>
               <div className="flex items-center gap-2">
@@ -323,18 +362,17 @@ export default function AdminSettingsPage() {
                   onClick={() => wechatInputRef.current?.click()}
                   className="px-3 py-1 text-xs font-semibold rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50"
                 >
-                  编辑
+                  追加上传
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setWechatQr(null);
-                    setWechatQrPreview(null);
+                    setWechatQrs([]);
                     setWechatRemoved(true);
                   }}
                   className="px-3 py-1 text-xs font-semibold rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
                 >
-                  删除
+                  清空全部
                 </button>
               </div>
             </div>
@@ -342,22 +380,45 @@ export default function AdminSettingsPage() {
               <input
                 type="file"
                 accept=".png,.jpg,.jpeg,.webp"
+                multiple
                 className="hidden"
                 ref={wechatInputRef}
                 onChange={(e) => handleImageChange(e, "wechat_qr")}
               />
-              {wechatQrPreview ? (
-                <Image
-                  src={wechatQrPreview}
-                  alt="微信二维码预览"
-                  width={112}
-                  height={112}
-                  className="w-28 h-28 object-contain mx-auto rounded-xl border"
-                />
+              {wechatQrs.length > 0 ? (
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                  {wechatQrs.map((item, index) => (
+                    <div
+                      key={`${item.url}-${index}`}
+                      className="relative rounded-xl border border-gray-200 p-2"
+                    >
+                      <Image
+                        src={item.url}
+                        alt={`微信二维码 ${index + 1}`}
+                        width={144}
+                        height={144}
+                        className="mx-auto h-28 w-28 rounded-lg object-contain"
+                      />
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handleRemoveWechat(index);
+                        }}
+                        className="mt-2 w-full rounded-lg border border-red-200 px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
+                      >
+                        删除这张
+                      </button>
+                    </div>
+                  ))}
+                </div>
               ) : (
-                <p className="text-gray-500 text-sm">点击选择或拖拽上传（.png / .jpg / .webp）</p>
+                <p className="text-gray-500 text-sm">
+                  点击选择或拖拽上传多张二维码（.png / .jpg / .webp）
+                </p>
               )}
             </label>
+            <p className="mt-3 text-xs text-gray-500">前台弹窗支持左右滑动切换二维码。</p>
           </div>
         </div>
       </div>

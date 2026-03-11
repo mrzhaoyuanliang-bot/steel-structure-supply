@@ -28,6 +28,7 @@ interface MatrixRow {
   spec?: string | null;
   thickness?: number | string | null;
   material?: string | null;
+  pack?: string | null;
 
   priceTax?: number | null;
   priceNet?: number | null;
@@ -47,11 +48,22 @@ function readString(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-function pickThickness(row: unknown) {
-  const record = toRecord(row);
-  return record?.thickness !== null && record?.thickness !== undefined
-    ? String(record.thickness)
-    : "";
+function readDisplayValue(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  const text = String(value).trim();
+  if (!text) return "";
+
+  const normalized = text.toLowerCase();
+  if (
+    normalized === "-" ||
+    normalized === "—" ||
+    normalized === "null" ||
+    normalized === "undefined"
+  ) {
+    return "";
+  }
+
+  return text;
 }
 
 function fmtPricePlain(v: unknown) {
@@ -510,6 +522,20 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
     return asc ? arr : arr.reverse();
   }, [rows, asc]);
 
+  const columnVisibility = useMemo(() => {
+    const hasThickness = rows.some((row) => !!readDisplayValue((toRecord(row) || {}).thickness));
+    const hasMaterial = rows.some((row) => !!readDisplayValue((toRecord(row) || {}).material));
+    const hasPack = rows.some((row) => !!readDisplayValue((toRecord(row) || {}).pack));
+
+    return { hasThickness, hasMaterial, hasPack };
+  }, [rows]);
+
+  const desktopColSpan =
+    5 +
+    (columnVisibility.hasThickness ? 1 : 0) +
+    (columnVisibility.hasMaterial ? 1 : 0) +
+    (columnVisibility.hasPack ? 1 : 0);
+
   const goDetail = (row: unknown) => {
     const record = toRecord(row) || {};
     const slug = record.productSlug ? String(record.productSlug) : "";
@@ -768,13 +794,14 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                   {visibleRows.length > 0 ? (
                     visibleRows.map((row, i) => {
                       const record = toRecord(row) || {};
-                      const thickness = pickThickness(row);
+                      const thickness = readDisplayValue(record.thickness);
                       const spec = String(record.spec ?? "");
                       const fav = !!record.is_favorite;
                       const tax = (record.priceTax as number | null | undefined) ?? null;
                       const net = (record.priceNet as number | null | undefined) ?? null;
                       const wh = String(record.warehouseName || "-");
-                      const mat = String(record.material || "-");
+                      const mat = readDisplayValue(record.material);
+                      const pack = readDisplayValue(record.pack);
 
                       return (
                         <div
@@ -791,12 +818,21 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                                 <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
                                   {spec || "-"}
                                 </span>
-                                <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
-                                  厚 {thickness || "-"}
-                                </span>
-                                <span className="inline-flex items-center bg-slate-50 text-gray-700 px-2.5 py-1 rounded-full text-xs font-bold border border-gray-100">
-                                  {mat}
-                                </span>
+                                {columnVisibility.hasThickness && (
+                                  <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
+                                    厚 {thickness || "-"}
+                                  </span>
+                                )}
+                                {columnVisibility.hasMaterial && (
+                                  <span className="inline-flex items-center bg-slate-50 text-gray-700 px-2.5 py-1 rounded-full text-xs font-bold border border-gray-100">
+                                    {mat || "-"}
+                                  </span>
+                                )}
+                                {columnVisibility.hasPack && (
+                                  <span className="inline-flex items-center bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full text-xs font-bold border border-sky-100">
+                                    {pack || "-"}
+                                  </span>
+                                )}
                               </div>
                             </div>
 
@@ -870,8 +906,15 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                       <tr className={`border-b border-gray-100 ${UI.Meta}`}>
                         <th className="px-6 py-4">仓库</th>
                         <th className="px-6 py-4 text-center">规格</th>
-                        <th className="px-6 py-4 text-center">厚度</th>
-                        <th className="px-6 py-4 text-center">材质</th>
+                        {columnVisibility.hasThickness && (
+                          <th className="px-6 py-4 text-center">厚度</th>
+                        )}
+                        {columnVisibility.hasMaterial && (
+                          <th className="px-6 py-4 text-center">材质</th>
+                        )}
+                        {columnVisibility.hasPack && (
+                          <th className="px-6 py-4 text-center">支/件</th>
+                        )}
                         <th className="px-6 py-4 text-right">含税价</th>
                         <th className="px-6 py-4 text-right">不含税价</th>
                         <th className="px-6 py-4 text-center">收藏</th>
@@ -882,10 +925,11 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                       {visibleRows.length > 0 ? (
                         visibleRows.map((row, i) => {
                           const record = toRecord(row) || {};
-                          const thickness = pickThickness(row);
+                          const thickness = readDisplayValue(record.thickness);
                           const spec = String(record.spec ?? "");
                           const warehouseName = readString(record.warehouseName) || "-";
-                          const material = readString(record.material) || "-";
+                          const material = readDisplayValue(record.material);
+                          const pack = readDisplayValue(record.pack);
                           const fav = !!record.is_favorite;
 
                           return (
@@ -906,17 +950,29 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                                 </span>
                               </td>
 
-                              <td className="px-6 py-5 text-center">
-                                <span className="inline-flex items-center px-3 py-1.5 rounded-2xl bg-gray-50 border border-gray-200 text-sm font-semibold text-gray-800">
-                                  {thickness || "-"}
-                                </span>
-                              </td>
+                              {columnVisibility.hasThickness && (
+                                <td className="px-6 py-5 text-center">
+                                  <span className="inline-flex items-center px-3 py-1.5 rounded-2xl bg-gray-50 border border-gray-200 text-sm font-semibold text-gray-800">
+                                    {thickness || "-"}
+                                  </span>
+                                </td>
+                              )}
 
-                              <td className="px-6 py-5 text-center">
-                                <span className="text-sm text-gray-600 font-semibold">
-                                  {material}
-                                </span>
-                              </td>
+                              {columnVisibility.hasMaterial && (
+                                <td className="px-6 py-5 text-center">
+                                  <span className="text-sm text-gray-600 font-semibold">
+                                    {material || "-"}
+                                  </span>
+                                </td>
+                              )}
+
+                              {columnVisibility.hasPack && (
+                                <td className="px-6 py-5 text-center">
+                                  <span className="text-sm text-sky-700 font-semibold">
+                                    {pack || "-"}
+                                  </span>
+                                </td>
+                              )}
 
                               <td className="px-6 py-5 text-right">
                                 <span className="text-base font-extrabold text-red-600">
@@ -974,7 +1030,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                       ) : (
                         <tr>
                           <td
-                            colSpan={7}
+                            colSpan={desktopColSpan}
                             className="py-20 text-center text-gray-300 font-extrabold text-lg"
                           >
                             暂无该品种的实时报价记录
@@ -985,7 +1041,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                       {/* ✅ 桌面端分页（主按钮黄） */}
                       {total > 0 && (
                         <tr>
-                          <td colSpan={7} className="px-6 py-6">
+                          <td colSpan={desktopColSpan} className="px-6 py-6">
                             <div className="flex items-center justify-center gap-3">
                               <button
                                 disabled={page <= 1}

@@ -114,7 +114,16 @@ export function resolveDqzsteelProductCodeWithSpec(
   ) {
     const sides = parseSpecSides(spec);
     if (!sides) return resolveDqzsteelProductCode(dqzProductName);
-    return name.includes("镀锌") ? "galvanized_square_rect_pipe" : "square_rect_pipe";
+    if (name.includes("锌铝镁") || normalized.includes("锌铝镁")) {
+      return "zam_square_rect_pipe";
+    }
+    if (name.includes("镀锌带") || normalized.includes("镀锌带")) {
+      return "strip_galvanized_square_rect_pipe";
+    }
+    if (name.includes("镀锌") || normalized.includes("镀锌")) {
+      return "galvanized_square_rect_pipe";
+    }
+    return "square_rect_pipe";
   }
 
   return resolveDqzsteelProductCode(dqzProductName);

@@ -290,7 +290,11 @@ function NewsSectionLazy() {
                 return {
                   id: typeof item.id === "number" ? item.id : null,
                   title: String(item.title || "未命名新闻"),
-                  date: item.createdAt ? String(item.createdAt) : item.date ? String(item.date) : null,
+                  date: item.createdAt
+                    ? String(item.createdAt)
+                    : item.date
+                      ? String(item.date)
+                      : null,
                   desc: String(item.description || item.content || ""),
                 };
               });
@@ -364,9 +368,8 @@ function NewsSectionLazy() {
 ✅ 已去掉“全部”
 ============================================================ */
 type SnapshotTab = { key: string; label: string };
-const SNAPSHOT_TABS: SnapshotTab[] = (Array.isArray(BASE_PRICE_PRODUCTS)
-  ? BASE_PRICE_PRODUCTS
-  : []
+const SNAPSHOT_TABS: SnapshotTab[] = (
+  Array.isArray(BASE_PRICE_PRODUCTS) ? BASE_PRICE_PRODUCTS : []
 ).map((p) => {
   const item = p as BasePriceProduct;
   return {
@@ -487,9 +490,9 @@ export default function HomeClient({
   const router = useRouter();
   const [resolvedPriceRows, setResolvedPriceRows] = useState<HomePriceRow[]>(priceRows);
   const [resolvedProjects, setResolvedProjects] = useState<ProjectItem[]>(projects);
-  const [publishedProductTags, setPublishedProductTags] = useState<Array<{ label: string; type: string }>>(
-    []
-  );
+  const [publishedProductTags, setPublishedProductTags] = useState<
+    Array<{ label: string; type: string }>
+  >([]);
   const [homeDataLoading, setHomeDataLoading] = useState(
     (priceRows?.length || 0) === 0 && (projects?.length || 0) === 0
   );
@@ -529,7 +532,9 @@ export default function HomeClient({
       .then((res) => res.json())
       .then((raw: unknown) => {
         const data =
-          raw && typeof raw === "object" ? (raw as HomeBootstrapResponse) : ({} as HomeBootstrapResponse);
+          raw && typeof raw === "object"
+            ? (raw as HomeBootstrapResponse)
+            : ({} as HomeBootstrapResponse);
         if (!alive || !data?.ok) return;
 
         setResolvedPriceRows(Array.isArray(data.priceRows) ? data.priceRows : []);
@@ -596,7 +601,10 @@ export default function HomeClient({
                 cache: "no-store",
                 credentials: "include",
               });
-              const data = (await res.json().catch(() => null)) as { ok?: boolean; total?: number } | null;
+              const data = (await res.json().catch(() => null)) as {
+                ok?: boolean;
+                total?: number;
+              } | null;
               if (!res.ok || !data?.ok) return null;
               return Number(data.total || 0) > 0 ? item : null;
             } catch {
@@ -663,16 +671,14 @@ export default function HomeClient({
         const priceGroups: PriceDeltaGroup[] = rawMoves
           .map((rawGroup) => {
             const g =
-              rawGroup && typeof rawGroup === "object"
-                ? (rawGroup as Record<string, unknown>)
-                : {};
+              rawGroup && typeof rawGroup === "object" ? (rawGroup as Record<string, unknown>) : {};
             const productName = String(g.productName || g.productType || "").trim();
 
             const rawItems = Array.isArray(g.warehouses)
               ? g.warehouses
               : Array.isArray(g.items)
-              ? g.items
-              : [];
+                ? g.items
+                : [];
 
             const items = rawItems
               .map((rawItem) => {
@@ -696,7 +702,8 @@ export default function HomeClient({
 
                 const delta = safeNum(deltaRaw, 0);
 
-                const changePercentRaw = it.changePercent ?? it.pct ?? (prev ? (delta / prev) * 100 : 0);
+                const changePercentRaw =
+                  it.changePercent ?? it.pct ?? (prev ? (delta / prev) * 100 : 0);
 
                 const changePercent = safeNum(changePercentRaw, 0);
 
@@ -705,10 +712,10 @@ export default function HomeClient({
                   trendRaw === "up" || trendRaw === "down" || trendRaw === "flat"
                     ? trendRaw
                     : delta > 0
-                    ? "up"
-                    : delta < 0
-                    ? "down"
-                    : "flat";
+                      ? "up"
+                      : delta < 0
+                        ? "down"
+                        : "flat";
 
                 return {
                   warehouse,
@@ -740,8 +747,7 @@ export default function HomeClient({
               changePct: safeNum(idxRaw.today, 0),
               series7d: [],
               subIndexes: (Array.isArray(idxRaw.components) ? idxRaw.components : []).map((c) => {
-                const comp =
-                  c && typeof c === "object" ? (c as Record<string, unknown>) : {};
+                const comp = c && typeof c === "object" ? (c as Record<string, unknown>) : {};
                 return {
                   name: String(comp.productName || ""),
                   pct: safeNum(comp.pct, 0),
@@ -798,8 +804,7 @@ export default function HomeClient({
     settings?.company_name ||
     settings?.site_name ||
     "天津市钢信通商贸有限公司";
-  const bannerSubtitle: string =
-    settings?.banner_subtitle || settings?.bannerSubtitle || "";
+  const bannerSubtitle: string = settings?.banner_subtitle || settings?.bannerSubtitle || "";
 
   // ✅ H1 规则：统一 5 层级；长标题轻微收敛
   const h1Class = useMemo(() => {
@@ -846,7 +851,9 @@ export default function HomeClient({
 
   // ✅ 左侧快照：默认按「宽→厚→价」排序，支持升/降
   const snapshotRowsForRender = useMemo(() => {
-    const base = (filteredSnapshotRows.length ? filteredSnapshotRows : resolvedPriceRows || []).slice(0);
+    const base = (
+      filteredSnapshotRows.length ? filteredSnapshotRows : resolvedPriceRows || []
+    ).slice(0);
 
     const dir = snapshotDir === "desc" ? -1 : 1;
 
@@ -982,7 +989,9 @@ export default function HomeClient({
 
               {bannerSubtitle ? (
                 <div className="mt-3 max-w-[46rem]">
-                  <p className="sm:hidden text-[16px] text-white/85 font-medium">{bannerSubtitle}</p>
+                  <p className="sm:hidden text-[16px] text-white/85 font-medium">
+                    {bannerSubtitle}
+                  </p>
                   <div className="hidden sm:block">
                     <TypingTagline
                       phrases={[bannerSubtitle]}
@@ -1012,13 +1021,11 @@ export default function HomeClient({
               </div>
 
               <div className="mt-6 w-full">
-                <div className="flex md:hidden -mx-2 px-2 gap-2 overflow-x-auto no-scrollbar">
+                <div className="flex md:hidden justify-center flex-wrap gap-2">
                   {heroPills.map((p) => (
                     <button
                       key={p.key}
-                      onClick={() =>
-                        router.push(`/products?category=${encodeURIComponent(p.key)}`)
-                      }
+                      onClick={() => router.push(`/products?category=${encodeURIComponent(p.key)}`)}
                       className={`shrink-0 px-3 py-1.5 ${UI.Pill} ${UI.PillText}`}
                     >
                       {p.label}
@@ -1030,9 +1037,7 @@ export default function HomeClient({
                   {heroPills.map((p) => (
                     <button
                       key={p.key}
-                      onClick={() =>
-                        router.push(`/products?category=${encodeURIComponent(p.key)}`)
-                      }
+                      onClick={() => router.push(`/products?category=${encodeURIComponent(p.key)}`)}
                       className={`shrink-0 px-3 py-1.5 ${UI.Pill} ${UI.PillText}`}
                     >
                       {p.label}
@@ -1112,9 +1117,7 @@ export default function HomeClient({
                     ))}
                   </div>
 
-                  <div className="mt-3 text-xs text-gray-500">
-                    先收藏，后续一键回看。
-                  </div>
+                  <div className="mt-3 text-xs text-gray-500">先收藏，后续一键回看。</div>
                 </div>
 
                 {/* 2) 价格更新后查看收藏 */}
@@ -1143,9 +1146,7 @@ export default function HomeClient({
                     </div>
                   </div>
 
-                  <div className="mt-3 text-xs text-gray-500">
-                    收藏夹可实时查看价格变化与更新。
-                  </div>
+                  <div className="mt-3 text-xs text-gray-500">收藏夹可实时查看价格变化与更新。</div>
                 </div>
 
                 {/* 3) 下单前确认库存 */}
@@ -1172,9 +1173,7 @@ export default function HomeClient({
                     ))}
                   </ul>
 
-                  <div className="mt-3 text-xs text-gray-500">
-                    规格数量确认后，报价更快更准确。
-                  </div>
+                  <div className="mt-3 text-xs text-gray-500">规格数量确认后，报价更快更准确。</div>
                 </div>
 
                 {/* 4) 签订合同与发货 */}
@@ -1201,9 +1200,7 @@ export default function HomeClient({
                     </div>
                   </div>
 
-                  <div className="mt-3 text-xs text-gray-500">
-                    合同确认后快速推进发货交付。
-                  </div>
+                  <div className="mt-3 text-xs text-gray-500">合同确认后快速推进发货交付。</div>
                 </div>
               </div>
 
@@ -1504,15 +1501,24 @@ export default function HomeClient({
               </div>
 
               {/* ✅ 底部：固定 10 条 + “查看更多” */}
-              <div className="px-4 sm:px-5 py-3 border-t bg-white shrink-0 flex items-center justify-between">
+              <div className="px-4 sm:px-5 py-3 border-t bg-white shrink-0 flex items-center justify-between gap-3">
                 <div className={`${UI.Meta}`}>仅展示前 {SNAPSHOT_LIMIT} 条</div>
-                <button
-                  onClick={() => router.push(moreHref)}
-                  className="inline-flex items-center gap-1 text-sm font-extrabold text-gray-900 hover:underline"
-                  title="查看更多报价"
-                >
-                  查看更多 <ChevronRight size={16} />
-                </button>
+                <div className="flex items-center gap-4">
+                  <Link
+                    href="/market"
+                    className="inline-flex items-center gap-1 text-sm font-bold text-gray-600 hover:text-gray-900 hover:underline"
+                    title="查看完整行情"
+                  >
+                    查看完整行情 <ChevronRight size={16} />
+                  </Link>
+                  <button
+                    onClick={() => router.push(moreHref)}
+                    className="inline-flex items-center gap-1 text-sm font-extrabold text-gray-900 hover:underline"
+                    title="查看更多报价"
+                  >
+                    查看更多 <ChevronRight size={16} />
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1520,10 +1526,15 @@ export default function HomeClient({
             <div className={`${UI.Card} overflow-hidden flex flex-col lg:h-[680px]`}>
               <div className="px-4 sm:px-5 py-4 bg-gray-50 border-b border-gray-200 shrink-0">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
+                  <Link
+                    href="/market"
+                    className="flex items-center gap-2 transition hover:opacity-80"
+                    title="查看完整行情"
+                  >
                     <div className="h-5 w-1 rounded-full bg-yellow-400" />
                     <div className="text-sm font-extrabold text-gray-900">市场数据</div>
-                  </div>
+                    <ChevronRight size={16} className="text-gray-400" />
+                  </Link>
                   <div className={`whitespace-nowrap ${UI.Meta}`}>{finalPriceUpdatedAt}</div>
                 </div>
                 <div className={`mt-1 ${UI.Meta}`}>仓库涨跌快照 · 钢信通指数</div>
@@ -1564,69 +1575,70 @@ export default function HomeClient({
                   />
                 ))
               : (resolvedProjects || []).slice(0, 4).map((project) => {
-              if (!project) return null;
-              return (
-                <div
-                  key={project.id || project.code}
-                  className="group rounded-3xl border border-slate-200 bg-white shadow-sm hover:shadow-md transition overflow-hidden"
-                >
-                  <div className="relative aspect-[16/9] bg-slate-50 overflow-hidden">
-                    {project.mainImageUrl ? (
-                      <>
-                        <Image
-                          src={project.mainImageUrl}
-                          alt={project.name || "项目图片"}
-                          fill
-                          className="object-cover group-hover:scale-105 transition-transform duration-300"
-                          loading="lazy"
-                          sizes="(max-width: 1024px) 100vw, 50vw"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-tr from-black/25 via-transparent to-transparent" />
-                      </>
-                    ) : (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="w-20 h-20 bg-white/90 rounded-2xl flex items-center justify-center shadow-lg backdrop-blur-sm">
-                          <Wrench className="w-10 h-10 text-blue-600" />
+                  if (!project) return null;
+                  return (
+                    <div
+                      key={project.id || project.code}
+                      className="group rounded-3xl border border-slate-200 bg-white shadow-sm hover:shadow-md transition overflow-hidden"
+                    >
+                      <div className="relative aspect-[16/9] bg-slate-50 overflow-hidden">
+                        {project.mainImageUrl ? (
+                          <>
+                            <Image
+                              src={project.mainImageUrl}
+                              alt={project.name || "项目图片"}
+                              fill
+                              className="object-cover group-hover:scale-105 transition-transform duration-300"
+                              loading="lazy"
+                              sizes="(max-width: 1024px) 100vw, 50vw"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-tr from-black/25 via-transparent to-transparent" />
+                          </>
+                        ) : (
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <div className="w-20 h-20 bg-white/90 rounded-2xl flex items-center justify-center shadow-lg backdrop-blur-sm">
+                              <Wrench className="w-10 h-10 text-blue-600" />
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="absolute top-4 left-4">
+                          <span className="bg-blue-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-md">
+                            加工定制
+                          </span>
                         </div>
                       </div>
-                    )}
 
-                    <div className="absolute top-4 left-4">
-                      <span className="bg-blue-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-md">
-                        加工定制
-                      </span>
-                    </div>
-                  </div>
+                      <div className="p-5 sm:p-6">
+                        <h3 className="text-lg font-semibold text-slate-900 group-hover:text-slate-700 transition mb-3">
+                          {project.name || "加工项目"}
+                        </h3>
 
-                  <div className="p-5 sm:p-6">
-                    <h3 className="text-lg font-semibold text-slate-900 group-hover:text-slate-700 transition mb-3">
-                      {project.name || "加工项目"}
-                    </h3>
+                        <p className="text-sm text-slate-600 line-clamp-2 mb-4">
+                          {project.summary || "专业定制加工服务"}
+                        </p>
 
-                    <p className="text-sm text-slate-600 line-clamp-2 mb-4">
-                      {project.summary || "专业定制加工服务"}
-                    </p>
+                        <div className="flex items-center justify-between">
+                          <Link
+                            href={
+                              project.href ||
+                              `/projects/${encodeURIComponent(String(project.code || ""))}`
+                            }
+                            className="text-sm text-slate-700 hover:text-blue-600 transition-colors font-medium inline-flex items-center gap-1"
+                          >
+                            了解详情
+                            <ChevronRight className="w-4 h-4" />
+                          </Link>
 
-                    <div className="flex items-center justify-between">
-                      <Link
-                        href={
-                          project.href || `/projects/${encodeURIComponent(String(project.code || ""))}`
-                        }
-                        className="text-sm text-slate-700 hover:text-blue-600 transition-colors font-medium inline-flex items-center gap-1"
-                      >
-                        了解详情
-                        <ChevronRight className="w-4 h-4" />
-                      </Link>
-
-                      <div className="flex items-center gap-1 text-xs text-slate-400">
-                        <CheckCircle2 className="w-3 h-3" />
-                        <span>可定制</span>
+                          <div className="flex items-center gap-1 text-xs text-slate-400">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>可定制</span>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
-              );
-            })}
+                  );
+                })}
           </div>
         </div>
       </section>

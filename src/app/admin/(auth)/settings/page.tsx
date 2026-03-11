@@ -226,7 +226,7 @@ export default function AdminSettingsPage() {
             className={`w-full mt-4 py-2.5 rounded-lg text-white font-semibold transition ${
               saving
                 ? "bg-gray-400 cursor-not-allowed"
-                : "bg-green-600 hover:bg-green-700 active:scale-[0.98]"
+                : "bg-green-600 hover:bg-green-700"
             }`}
           >
             {saving ? "保存中..." : "💾 保存设置"}
@@ -242,22 +242,25 @@ export default function AdminSettingsPage() {
                 about_us: "",
               }))
             }
-            className="w-full mt-2 py-2.5 rounded-lg text-gray-700 font-semibold border border-gray-200 hover:bg-gray-50 active:scale-[0.98]"
+            className="w-full mt-2 py-2.5 rounded-lg text-gray-700 font-semibold border border-gray-200 hover:bg-gray-50 transition"
           >
             🧹 清空文案（回退默认）
           </button>
 
-          {message && (
+          <div className="mt-3 min-h-[48px]">
             <div
               className={`mt-3 text-sm p-2 text-center rounded-lg ${
-                message.startsWith("✅")
-                  ? "bg-green-50 text-green-700 border border-green-200"
-                  : "bg-red-50 text-red-700 border border-red-200"
-              }`}
+                message
+                  ? message.startsWith("✅")
+                    ? "bg-green-50 text-green-700 border border-green-200 opacity-100"
+                    : "bg-red-50 text-red-700 border border-red-200 opacity-100"
+                  : "border border-transparent opacity-0"
+              } transition-opacity`}
+              aria-live="polite"
             >
-              {message}
+              {message || "状态占位"}
             </div>
-          )}
+          </div>
         </div>
 
         <div className="space-y-6">

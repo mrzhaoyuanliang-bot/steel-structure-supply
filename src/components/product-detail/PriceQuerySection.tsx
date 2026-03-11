@@ -124,6 +124,23 @@ function strOrEmpty(v: unknown) {
   return String(v ?? "").trim();
 }
 
+function readDisplayValue(v: unknown) {
+  const text = String(v ?? "").trim();
+  if (!text) return "";
+
+  const normalized = text.toLowerCase();
+  if (
+    normalized === "-" ||
+    normalized === "—" ||
+    normalized === "null" ||
+    normalized === "undefined"
+  ) {
+    return "";
+  }
+
+  return text;
+}
+
 export default function PriceQuerySection(props: {
   /** 显示控制（父组件已算好 showPriceQuery） */
   show: boolean;
@@ -295,6 +312,31 @@ export default function PriceQuerySection(props: {
   }, [rowsCount, total]);
   const hideWeightColumn = parseStrategy === "STEEL_HASH_RANGE";
   const thicknessLabel = parseStrategy === "STEEL_HASH_RANGE" ? "支重" : "厚度";
+  const columnVisibility = useMemo(() => {
+    const hasThickness =
+      !hideWeightColumn &&
+      displayRows.some((row) => {
+        if (row.thickness !== null && row.thickness !== undefined) {
+          return !!readDisplayValue(row.thickness);
+        }
+        return false;
+      });
+    const hasMaterial = displayRows.some((row) => !!readDisplayValue(row.material));
+    const hasPack = displayRows.some((row) => !!readDisplayValue(row.pack));
+
+    return { hasThickness, hasMaterial, hasPack };
+  }, [displayRows, hideWeightColumn]);
+
+  const desktopGridTemplate = [
+    "minmax(0,2fr)",
+    hideWeightColumn ? "minmax(0,4fr)" : "minmax(0,3fr)",
+    ...(columnVisibility.hasThickness ? ["minmax(88px,1fr)"] : []),
+    ...(columnVisibility.hasMaterial ? ["minmax(88px,1fr)"] : []),
+    ...(columnVisibility.hasPack ? ["minmax(88px,1fr)"] : []),
+    "minmax(120px,2fr)",
+    "minmax(88px,1fr)",
+    "minmax(88px,1fr)",
+  ].join(" ");
 
   if (!show) return null;
 
@@ -638,8 +680,8 @@ export default function PriceQuerySection(props: {
                     : rr.thickness != null
                       ? String(rr.thickness)
                       : "—";
-                const mat = strOrEmpty(rr.material) || "—";
-                const pack = strOrEmpty(rr.pack) || "—";
+                const mat = readDisplayValue(rr.material) || "—";
+                const pack = readDisplayValue(rr.pack) || "—";
                 const fav = !!rr.is_favorite;
 
                 // ✅ key 修复：同一 spec/thk/mat 在不同仓库会重复，所以必须拼仓库/索引
@@ -659,17 +701,21 @@ export default function PriceQuerySection(props: {
                           <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
                             {spec}
                           </span>
-                          {!hideWeightColumn && (
+                          {columnVisibility.hasThickness && (
                             <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
                               {thicknessLabel} {thk}
                             </span>
                           )}
-                          <span className="inline-flex items-center bg-slate-50 text-gray-700 px-2.5 py-1 rounded-full text-xs font-bold border border-gray-100">
-                            {mat}
-                          </span>
-                          <span className="inline-flex items-center bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full text-xs font-bold border border-sky-100">
-                            {pack}
-                          </span>
+                          {columnVisibility.hasMaterial && (
+                            <span className="inline-flex items-center bg-slate-50 text-gray-700 px-2.5 py-1 rounded-full text-xs font-bold border border-gray-100">
+                              {mat}
+                            </span>
+                          )}
+                          {columnVisibility.hasPack && (
+                            <span className="inline-flex items-center bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full text-xs font-bold border border-sky-100">
+                              {pack}
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -709,15 +755,18 @@ export default function PriceQuerySection(props: {
 
           {/* 电脑端表格 */}
           <div className="hidden md:block rounded-2xl border border-gray-100 overflow-hidden">
-            <div className="grid grid-cols-12 bg-gray-50 text-xs text-gray-500 font-semibold px-4 py-3">
-              <div className="col-span-2">仓库</div>
-              <div className={hideWeightColumn ? "col-span-4" : "col-span-3"}>规格</div>
-              {!hideWeightColumn && <div className="col-span-1">{thicknessLabel}</div>}
-              <div className="col-span-1">材质</div>
-              <div className="col-span-1">支/件</div>
-              <div className="col-span-2 text-right">含税价</div>
-              <div className="col-span-1 text-right">不含税</div>
-              <div className="col-span-1 text-right">收藏</div>
+            <div
+              className="grid bg-gray-50 text-xs text-gray-500 font-semibold px-4 py-3 gap-x-4"
+              style={{ gridTemplateColumns: desktopGridTemplate }}
+            >
+              <div>仓库</div>
+              <div>规格</div>
+              {columnVisibility.hasThickness && <div>{thicknessLabel}</div>}
+              {columnVisibility.hasMaterial && <div>材质</div>}
+              {columnVisibility.hasPack && <div>支/件</div>}
+              <div className="text-right">含税价</div>
+              <div className="text-right">不含税</div>
+              <div className="text-right">收藏</div>
             </div>
 
             <div className="divide-y divide-gray-100">
@@ -761,8 +810,8 @@ export default function PriceQuerySection(props: {
                       : rr.thickness != null
                         ? String(rr.thickness)
                         : "—";
-                  const mat = strOrEmpty(rr.material) || "—";
-                  const pack = strOrEmpty(rr.pack) || "—";
+                  const mat = readDisplayValue(rr.material) || "—";
+                  const pack = readDisplayValue(rr.pack) || "—";
                   const fav = !!rr.is_favorite;
 
                   // ✅ 修复报错：React key 不能重复（同一 spec/thk/mat 在不同仓库会重复）
@@ -772,32 +821,37 @@ export default function PriceQuerySection(props: {
                   return (
                     <div
                       key={reactKey}
-                      className="grid grid-cols-12 px-4 py-3 text-sm hover:bg-blue-50/40 transition cursor-pointer"
+                      className="grid px-4 py-3 text-sm hover:bg-blue-50/40 transition cursor-pointer gap-x-4"
+                      style={{ gridTemplateColumns: desktopGridTemplate }}
                       onClick={() => onRowClick(rr)}
                       title="点击回填到上方价格卡片"
                     >
-                      <div className="col-span-2 font-semibold text-gray-900 truncate">{wh}</div>
-                      <div className={hideWeightColumn ? "col-span-4" : "col-span-3"}>
+                      <div className="font-semibold text-gray-900 truncate">{wh}</div>
+                      <div>
                         <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
                           {spec}
                         </span>
                       </div>
-                      {!hideWeightColumn && (
-                        <div className="col-span-1">
+                      {columnVisibility.hasThickness && (
+                        <div>
                           <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
                             {thk}
                           </span>
                         </div>
                       )}
-                      <div className="col-span-1 font-semibold text-gray-700 truncate">{mat}</div>
-                      <div className="col-span-1 font-semibold text-sky-700 truncate">{pack}</div>
-                      <div className="col-span-2 text-right font-extrabold text-red-600 tabular-nums">
+                      {columnVisibility.hasMaterial && (
+                        <div className="font-semibold text-gray-700 truncate">{mat}</div>
+                      )}
+                      {columnVisibility.hasPack && (
+                        <div className="font-semibold text-sky-700 truncate">{pack}</div>
+                      )}
+                      <div className="text-right font-extrabold text-red-600 tabular-nums">
                         {tax != null ? `¥${formatCNY(tax)}` : "—"}
                       </div>
-                      <div className="col-span-1 text-right text-xs text-gray-600 tabular-nums">
+                      <div className="text-right text-xs text-gray-600 tabular-nums">
                         {canSeeNet ? (net != null ? formatCNY(net) : "—") : "登录"}
                       </div>
-                      <div className="col-span-1 text-right">
+                      <div className="text-right">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();

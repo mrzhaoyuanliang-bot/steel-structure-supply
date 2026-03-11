@@ -103,6 +103,7 @@ interface WheelPickerProps {
   items: string[];
   value: string;
   onChange: (value: string) => void;
+  onItemClick?: (value: string) => void;
   itemHeight?: number;
   visibleItemCount?: number;
 }
@@ -111,6 +112,7 @@ export default function WheelPicker({
   items,
   value,
   onChange,
+  onItemClick,
   itemHeight = 44,
   visibleItemCount = 7,
 }: WheelPickerProps) {
@@ -288,6 +290,7 @@ export default function WheelPicker({
                   audioManager.playTick();
                 }
               }
+              onItemClick?.(item);
             }}
           >
             {item}

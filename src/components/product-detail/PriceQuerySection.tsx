@@ -432,6 +432,11 @@ export default function PriceQuerySection(props: {
                           if (!specOptions.length) return;
                           setQSpec(value);
                         }}
+                        onItemClick={(value) => {
+                          if (!specOptions.length) return;
+                          setQSpec(value);
+                          setMobilePickerKey(null);
+                        }}
                         itemHeight={36}
                         visibleItemCount={5}
                       />
@@ -506,6 +511,11 @@ export default function PriceQuerySection(props: {
                           onChange={(value) => {
                             if (!thkOptions.length) return;
                             setQThk(value);
+                          }}
+                          onItemClick={(value) => {
+                            if (!thkOptions.length) return;
+                            setQThk(value);
+                            setMobilePickerKey(null);
                           }}
                           itemHeight={36}
                           visibleItemCount={5}

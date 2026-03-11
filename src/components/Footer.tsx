@@ -1,7 +1,7 @@
 // src/components/Footer.tsx
 "use client";
 
-import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { formatPhoneDisplay, useSiteSettings } from "@/hooks/useSiteSettings";
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -10,10 +10,10 @@ export default function Footer() {
 
   const companyName =
     settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
-  const phoneRaw = settings?.phone || "15620702717";
+  const phones = settings?.phone_list?.length ? settings.phone_list : ["15620702717"];
   const wechatId = settings?.email || "TJ-GXT";
   const email = "info@gangxintong.com";
-  const phoneDisplay = phoneRaw.replace(/\s+/g, " ").replace(/(\d{3})(\d{4})(\d{4})/, "$1 $2 $3");
+  const phoneDisplay = phones.map(formatPhoneDisplay).join(", ");
 
   return (
     <footer className="bg-gray-900 text-gray-300 pt-10 pb-6">

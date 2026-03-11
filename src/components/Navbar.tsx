@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect, useCallback } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, X, Heart } from "lucide-react";
+import { X, Heart } from "lucide-react";
 import { connectWebSocket } from "@/lib/socket";
 import { fetchFavoriteList, type FavoriteListItem } from "@/lib/api";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
@@ -21,6 +21,7 @@ type FavoritePriceSnapshot = Record<
 
 const PWA_FAVORITE_ALERT_INTERVAL_MS = 60 * 1000;
 const PWA_NOTIFY_PROMPT_KEY = "gxt:pwa-notify-prompted:v1";
+const FAVORITE_UNREAD_PRICE_KEY = "gxt:favorite-price-unread:v1";
 
 function isStandalonePwa() {
   if (typeof window === "undefined") return false;
@@ -85,11 +86,35 @@ function hasFavoritePriceChanged(
   );
 }
 
+function buildFavoriteUnreadKey(userId: string) {
+  return `${FAVORITE_UNREAD_PRICE_KEY}:${userId}`;
+}
+
+function readFavoriteUnread(userId: string) {
+  if (typeof window === "undefined" || !userId) return false;
+  try {
+    return window.localStorage.getItem(buildFavoriteUnreadKey(userId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeFavoriteUnread(userId: string, unread: boolean) {
+  if (typeof window === "undefined" || !userId) return;
+  try {
+    const key = buildFavoriteUnreadKey(userId);
+    if (unread) window.localStorage.setItem(key, "1");
+    else window.localStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
+}
+
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [visible, setVisible] = useState(true);
-  const [hasNewPrice, setHasNewPrice] = useState(false);
+  const [hasUnreadFavoritePrice, setHasUnreadFavoritePrice] = useState(false);
   const [isLogin, setIsLogin] = useState<boolean | null>(null); // null = 加载中
   const [authUserId, setAuthUserId] = useState<string>("");
   const [isStandalone, setIsStandalone] = useState(false);
@@ -162,7 +187,6 @@ export default function Navbar() {
         const data = payload?.data as
           | { product_name?: string; new_price?: number }
           | undefined;
-        setHasNewPrice(true);
         showNotification(String(data?.product_name || ""), Number(data?.new_price || 0));
       }
     });
@@ -263,10 +287,28 @@ export default function Navbar() {
   }, [pathname, checkLogin]);
 
   useEffect(() => {
+    if (isLogin !== true || !authUserId) {
+      setHasUnreadFavoritePrice(false);
+      return;
+    }
+    setHasUnreadFavoritePrice(readFavoriteUnread(authUserId));
+  }, [authUserId, isLogin]);
+
+  const markFavoriteUpdatesRead = useCallback(() => {
+    if (!authUserId) return;
+    writeFavoriteUnread(authUserId, false);
+    setHasUnreadFavoritePrice(false);
+  }, [authUserId]);
+
+  useEffect(() => {
+    if (!pathname) return;
+    if (pathname === "/favorites" || pathname.startsWith("/favorites/")) {
+      markFavoriteUpdatesRead();
+    }
+  }, [markFavoriteUpdatesRead, pathname]);
+
+  useEffect(() => {
     if (isLogin !== true || !authUserId) return;
-    if (!isStandalone) return;
-    if (typeof window === "undefined" || typeof Notification === "undefined") return;
-    if (Notification.permission !== "granted") return;
 
     const storageKey = `gxt:pwa-favorite-price-snapshot:v1:${authUserId}`;
     let alive = true;
@@ -312,19 +354,26 @@ export default function Navbar() {
             hasFavoritePriceChanged(prevSnapshot[String(item.key || "").trim()], item)
           );
 
-          changed.slice(0, 3).forEach((item) => notifyFavoritePriceChange(item));
+          if (changed.length > 0) {
+            setHasUnreadFavoritePrice(true);
+            writeFavoriteUnread(authUserId, true);
+          }
 
-          if (changed.length > 3) {
-            const summary = new Notification("收藏价格更新", {
-              body: `有 ${changed.length} 个收藏商品价格发生变化，点击查看详情`,
-              icon: "/icons/icon-192.png",
-              tag: "favorite-price:summary",
-            });
-            summary.onclick = () => {
-              window.focus();
-              router.push("/favorites");
-              summary.close();
-            };
+          if (isStandalone && typeof Notification !== "undefined" && Notification.permission === "granted") {
+            changed.slice(0, 3).forEach((item) => notifyFavoritePriceChange(item));
+
+            if (changed.length > 3) {
+              const summary = new Notification("收藏价格更新", {
+                body: `有 ${changed.length} 个收藏商品价格发生变化，点击查看详情`,
+                icon: "/icons/icon-192.png",
+                tag: "favorite-price:summary",
+              });
+              summary.onclick = () => {
+                window.focus();
+                router.push("/favorites");
+                summary.close();
+              };
+            }
           }
         }
 
@@ -406,6 +455,7 @@ export default function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
+                  onClick={markFavoriteUpdatesRead}
                   className={`relative flex items-center transition ${
                     isActive(link.href)
                       ? "text-yellow-500 font-semibold"
@@ -416,11 +466,13 @@ export default function Navbar() {
                   <Heart
                     size={18}
                     className={`ml-1 transition ${
+                      hasUnreadFavoritePrice ? "favorite-heart-breath text-red-500" : ""
+                    } ${
                       isActive("/favorites") ? "text-red-500" : "text-gray-600 hover:text-red-500"
                     }`}
                   />
-                  {hasNewPrice && (
-                    <span className="absolute -top-1 -right-2 w-2.5 h-2.5 bg-red-500 rounded-full animate-pulse" />
+                  {hasUnreadFavoritePrice && (
+                    <span className="absolute -top-1 -right-2 h-2.5 w-2.5 rounded-full bg-red-500 favorite-heart-dot" />
                   )}
                 </Link>
               );
@@ -483,10 +535,23 @@ export default function Navbar() {
 
         {/* 手机端 Menu按钮 */}
         <button
-          className="md:hidden p-2 rounded text-gray-700 hover:text-yellow-500"
+          className="md:hidden rounded p-2 text-gray-700 hover:text-yellow-500"
           onClick={() => setMenuOpen(!menuOpen)}
+          aria-label={menuOpen ? "关闭菜单" : "打开菜单"}
         >
-          {menuOpen ? <X size={24} /> : <Menu size={24} />}
+          {menuOpen ? (
+            <X size={24} />
+          ) : (
+            <span className="flex h-6 w-6 flex-col items-center justify-center gap-1">
+              <span
+                className={`block h-0.5 w-5 rounded-full bg-current transition-all ${
+                  hasUnreadFavoritePrice ? "favorite-menu-line-breath" : ""
+                }`}
+              />
+              <span className="block h-0.5 w-5 rounded-full bg-current transition-all" />
+              <span className="block h-0.5 w-5 rounded-full bg-current transition-all" />
+            </span>
+          )}
         </button>
       </div>
 
@@ -494,20 +559,48 @@ export default function Navbar() {
       {menuOpen && (
         <div className="md:hidden bg-white border-t border-gray-100 shadow-md">
           <div className="flex flex-col space-y-4 py-4 px-6">
-            {links.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={() => setMenuOpen(false)}
-                className={`transition ${
-                  isActive(link.href)
-                    ? "text-yellow-500 font-semibold"
-                    : "text-gray-700 hover:text-yellow-500"
-                }`}
-              >
-                {link.label}
-              </Link>
-            ))}
+            {links.map((link) => {
+              if (link.href === "/favorites") {
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => {
+                      markFavoriteUpdatesRead();
+                      setMenuOpen(false);
+                    }}
+                    className={`flex items-center justify-between transition ${
+                      hasUnreadFavoritePrice ? "favorite-mobile-link-breath" : ""
+                    } ${
+                      isActive(link.href)
+                        ? "text-yellow-500 font-semibold"
+                        : "text-gray-700 hover:text-yellow-500"
+                    }`}
+                  >
+                    <span>{link.label}</span>
+                    <Heart
+                      size={18}
+                      className={hasUnreadFavoritePrice ? "favorite-heart-breath text-red-500" : ""}
+                    />
+                  </Link>
+                );
+              }
+
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setMenuOpen(false)}
+                  className={`transition ${
+                    isActive(link.href)
+                      ? "text-yellow-500 font-semibold"
+                      : "text-gray-700 hover:text-yellow-500"
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
 
             {isLogin ? (
               <div className="grid grid-cols-2 gap-3 pt-2">

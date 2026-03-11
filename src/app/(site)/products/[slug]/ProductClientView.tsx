@@ -2,9 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Phone } from "lucide-react";
 
 import useWechatBehavior from "@/hooks/useWechatBehavior";
 import useCallBehavior from "@/hooks/useCallBehavior";
@@ -13,13 +11,14 @@ import { useSiteSettings } from "@/hooks/useSiteSettings";
 
 import { getParseStrategy, resolveProductCode } from "@/lib/productCatalog";
 
-import Modal from "@/components/product-detail/Modal";
 import DefaultDescription from "@/components/product-detail/DefaultDescription";
 import ProductHeroGallery from "@/components/product-detail/ProductHeroGallery";
 
 import ProductBreadcrumb from "@/components/product-detail/ProductBreadcrumb";
 import ProductRightPanel from "@/components/product-detail/ProductRightPanel";
 import ProductDetailHeader from "@/components/product-detail/ProductDetailHeader";
+import PhoneSelectModal from "@/components/site/PhoneSelectModal";
+import WechatQrModal from "@/components/site/WechatQrModal";
 
 // ✅ 你说 PriceQuerySection 已经做好：这里直接接入（仅负责渲染，逻辑仍在本文件里）
 import PriceQuerySection from "@/components/product-detail/PriceQuerySection";
@@ -192,6 +191,80 @@ function normSpecSep(s: string | number | null | undefined) {
 }
 function strOrEmpty(v: unknown) {
   return String(v ?? "").trim();
+}
+
+function compareNumberList(a: number[], b: number[]) {
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const av = a[i];
+    const bv = b[i];
+    if (av == null && bv == null) return 0;
+    if (av == null) return -1;
+    if (bv == null) return 1;
+    if (av !== bv) return av - bv;
+  }
+  return 0;
+}
+
+function getSpecNumberParts(specRaw: string) {
+  return (normSpecSep(specRaw).match(/[0-9]+(?:\.[0-9]+)?/g) || [])
+    .map((part) => Number(part))
+    .filter((part) => Number.isFinite(part));
+}
+
+function isSquareRectPipeType(productType: string) {
+  return [
+    "square_rect_pipe",
+    "galvanized_square_rect_pipe",
+    "strip_galvanized_square_rect_pipe",
+    "zam_square_rect_pipe",
+  ].includes(String(productType || ""));
+}
+
+function isAngleSteelType(productType: string) {
+  return ["angle_steel", "angle_steel_gi"].includes(String(productType || ""));
+}
+
+function compareSpecOption(productType: string, aRaw: string, bRaw: string) {
+  const a = String(aRaw || "").trim();
+  const b = String(bRaw || "").trim();
+  const aNums = getSpecNumberParts(a);
+  const bNums = getSpecNumberParts(b);
+
+  if (isSquareRectPipeType(productType)) {
+    const [a1 = Number.POSITIVE_INFINITY, a2 = Number.POSITIVE_INFINITY, ...aRest] = aNums;
+    const [b1 = Number.POSITIVE_INFINITY, b2 = Number.POSITIVE_INFINITY, ...bRest] = bNums;
+    const aGroup = a1 === a2 ? 0 : 1;
+    const bGroup = b1 === b2 ? 0 : 1;
+    if (aGroup !== bGroup) return aGroup - bGroup;
+
+    const diff = compareNumberList(
+      [Math.min(a1, a2), Math.max(a1, a2), ...aRest],
+      [Math.min(b1, b2), Math.max(b1, b2), ...bRest]
+    );
+    if (diff !== 0) return diff;
+  } else if (isAngleSteelType(productType)) {
+    const [a1 = Number.POSITIVE_INFINITY, a2 = Number.POSITIVE_INFINITY, ...aRest] = aNums;
+    const [b1 = Number.POSITIVE_INFINITY, b2 = Number.POSITIVE_INFINITY, ...bRest] = bNums;
+    const aGroup = a1 === a2 ? 0 : 1;
+    const bGroup = b1 === b2 ? 0 : 1;
+    if (aGroup !== bGroup) return aGroup - bGroup;
+
+    const diff = compareNumberList(
+      [Math.min(a1, a2), Math.max(a1, a2), ...aRest],
+      [Math.min(b1, b2), Math.max(b1, b2), ...bRest]
+    );
+    if (diff !== 0) return diff;
+  } else if (aNums.length || bNums.length) {
+    const diff = compareNumberList(aNums, bNums);
+    if (diff !== 0) return diff;
+  }
+
+  return a.localeCompare(b, "zh-CN", { numeric: true, sensitivity: "base" });
+}
+
+function sortSpecOptions(productType: string, options: string[]) {
+  return [...options].sort((a, b) => compareSpecOption(productType, a, b));
 }
 
 /* ============================================================
@@ -976,9 +1049,11 @@ export default function ProductClientView({
 
   const companyName =
     settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
-  const wechatQrSrc = settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp";
-  const phoneRaw = settings?.phone || "15620702717";
-  const phoneTel = phoneRaw.replace(/\s+/g, "");
+  const wechatQrUrls =
+    settings?.wechat_qrcode_urls?.length
+      ? settings.wechat_qrcode_urls
+      : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
+  const phoneList = settings?.phone_list?.length ? settings.phone_list : ["15620702717"];
 
   const currentProductType = resolveProductType(product);
   const parseStrategy = ((getParseStrategy(currentProductType) as ParseStrategy) ||
@@ -1383,7 +1458,13 @@ export default function ProductClientView({
         if (s && segs.length < 4) {
           finalSpec = `${s}*${String(finalThk)}`;
         }
-      } else if ((parseStrategy === "MAX_MIN" || parseStrategy === "AB_C") && finalThk) {
+      } else if (parseStrategy === "AB_C" && finalThk) {
+        const s = strOrEmpty(finalSpec);
+        const segs = normSpecSep(s).split("*").filter(Boolean);
+        if (s && segs.length < 3) {
+          finalSpec = `${s}*${String(finalThk)}`;
+        }
+      } else if (parseStrategy === "MAX_MIN" && finalThk) {
         const s = strOrEmpty(finalSpec);
         if (s && !s.includes("*")) {
           finalSpec = `${s}*${String(finalThk)}`;
@@ -1899,10 +1980,13 @@ export default function ProductClientView({
     const base = (getField("width")?.options || getField("model")?.options || []).map((o) =>
       String(o)
     );
-    const uniq = Array.from(new Set(base)).slice(0, 200);
+    const uniq = sortSpecOptions(currentProductType, Array.from(new Set(base))).slice(0, 200);
     if (uniq.length) return uniq;
-    return Array.from(pairMaps.specLabel.values()).slice(0, 200);
-  }, [getField, pairMaps.specLabel]);
+    return sortSpecOptions(currentProductType, Array.from(pairMaps.specLabel.values())).slice(
+      0,
+      200
+    );
+  }, [currentProductType, getField, pairMaps.specLabel]);
 
   const thkOptionsRaw = useMemo(() => {
     const base = (getField("thickness")?.options || []).map((o) => String(o));
@@ -2053,7 +2137,7 @@ export default function ProductClientView({
               userLng={userPos?.lng ?? null}
               onCallClick={() => {
                 trackCall(product.id, product.name);
-                void (isMobile ? (window.location.href = `tel:${phoneTel}`) : setShowPhone(true));
+                setShowPhone(true);
               }}
               onWechatClick={() => {
                 setShowQR(true);
@@ -2252,34 +2336,14 @@ export default function ProductClientView({
           </div>
         </div>
 
-        <Modal isOpen={showPhone} onClose={() => setShowPhone(false)}>
-          <div className="bg-amber-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 border-4 border-amber-100">
-            <Phone size={32} className="text-amber-500" />
-          </div>
-          <p className="text-gray-900 text-2xl font-bold font-mono tracking-tight">
-            {phoneRaw}
-          </p>
-          <p className="text-gray-500 text-xs mt-2 font-medium">{companyName}</p>
-          <a
-            href={`tel:${phoneTel}`}
-            className="mt-6 block w-full bg-amber-500 text-white py-3 rounded-xl font-bold hover:bg-amber-600 transition shadow-lg shadow-amber-200"
-          >
-            立即呼叫
-          </a>
-        </Modal>
+        <PhoneSelectModal
+          isOpen={showPhone}
+          onClose={() => setShowPhone(false)}
+          phones={phoneList}
+          companyName={companyName}
+        />
 
-        <Modal isOpen={showQR} onClose={() => setShowQR(false)}>
-          <div className="p-2 border border-gray-100 rounded-xl inline-block bg-white shadow-sm">
-            <Image
-              src={wechatQrSrc}
-              alt="微信二维码"
-              width={200}
-              height={200}
-              className="rounded-lg"
-            />
-          </div>
-          <p className="text-gray-800 font-bold mt-4 text-lg">扫码添加业务经理</p>
-        </Modal>
+        <WechatQrModal isOpen={showQR} onClose={() => setShowQR(false)} urls={wechatQrUrls} />
       </div>
     </div>
   );

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { TrendingDown, TrendingUp, CheckCircle2, Share2 } from "lucide-react";
 import WarehouseMapButton from "@/components/common/WarehouseMapButton";
 import Link from "next/link";
-import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { formatPhoneDisplay, useSiteSettings } from "@/hooks/useSiteSettings";
 
 import { getWeightDisplayForCard, isPipeType, isProfileType } from "@/lib/weightCalc";
 
@@ -125,10 +125,8 @@ export default function ProductRightPanel(props: {
   } = props;
 
   const { settings } = useSiteSettings();
-  const phoneRaw = settings?.phone || "15620702717";
-  const phoneDisplay = phoneRaw
-    .replace(/\s+/g, " ")
-    .replace(/(\d{3})(\d{4})(\d{4})/, "$1 $2 $3");
+  const phoneList = settings?.phone_list?.length ? settings.phone_list : ["15620702717"];
+  const phoneDisplay = phoneList.map(formatPhoneDisplay).join(", ");
 
   const stdCodeRaw = String(standardCode || "").trim();
   const stdSlug = String(standardSlug || "").trim();

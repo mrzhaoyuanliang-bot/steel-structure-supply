@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import rehypeRaw from "rehype-raw";
-import Modal from "@/components/product-detail/Modal";
 import "highlight.js/styles/github.css";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import { MessageCircle } from "lucide-react";
+import PhoneSelectModal from "@/components/site/PhoneSelectModal";
+import WechatQrModal from "@/components/site/WechatQrModal";
 
 interface ProjectDetailClientProps {
   project: {
@@ -24,22 +25,18 @@ interface ProjectDetailClientProps {
 }
 
 export default function ProjectDetailClient({ project }: ProjectDetailClientProps) {
-  const [isMobile, setIsMobile] = useState(false);
   const [showQR, setShowQR] = useState(false);
   const [showPhone, setShowPhone] = useState(false);
   const [galleryLimit, setGalleryLimit] = useState(6); // 首屏显示6张图片
   const { settings } = useSiteSettings();
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    setIsMobile(/Mobi|Android|iPhone/i.test(navigator.userAgent));
-  }, []);
-
   const companyName =
     settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
-  const wechatQrSrc = settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp";
-  const phoneRaw = settings?.phone || "15620702717";
-  const phoneTel = phoneRaw.replace(/\s+/g, "");
+  const wechatQrUrls =
+    settings?.wechat_qrcode_urls?.length
+      ? settings.wechat_qrcode_urls
+      : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
+  const phoneList = settings?.phone_list?.length ? settings.phone_list : ["15620702717"];
 
   // 处理图库数据
   const galleryImages: string[] = Array.isArray(project.galleryJson) ? project.galleryJson : [];
@@ -215,8 +212,7 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
           </button>
           <button
             onClick={() => {
-              if (isMobile) window.location.href = `tel:${phoneTel}`;
-              else setShowPhone(true);
+              setShowPhone(true);
             }}
             className="inline-flex items-center justify-center px-6 py-3 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors duration-200 shadow-sm hover:shadow-md"
           >
@@ -229,37 +225,14 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
       </div>
 
       {/* 电话弹窗（与联系页面一致） */}
-      <Modal isOpen={showPhone} onClose={() => setShowPhone(false)}>
-        <div className="bg-amber-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 border-4 border-amber-100">
-          <svg className="w-8 h-8 text-amber-500" fill="currentColor" viewBox="0 0 20 20">
-            <path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z" />
-          </svg>
-        </div>
-        <p className="text-gray-900 text-2xl font-bold font-mono tracking-tight">
-          {phoneRaw}
-        </p>
-        <p className="text-gray-500 text-xs mt-2 font-medium">{companyName}</p>
-        <a
-          href={`tel:${phoneTel}`}
-          className="mt-6 block w-full bg-amber-500 text-white py-3 rounded-xl font-bold hover:bg-amber-600 transition shadow-lg shadow-amber-200"
-        >
-          立即呼叫
-        </a>
-      </Modal>
+      <PhoneSelectModal
+        isOpen={showPhone}
+        onClose={() => setShowPhone(false)}
+        phones={phoneList}
+        companyName={companyName}
+      />
 
-      {/* 微信弹窗（与联系页面一致） */}
-      <Modal isOpen={showQR} onClose={() => setShowQR(false)}>
-        <div className="p-2 border border-gray-100 rounded-xl inline-block bg-white shadow-sm">
-          <Image
-            src={wechatQrSrc}
-            alt="微信二维码"
-            width={200}
-            height={200}
-            className="rounded-lg"
-          />
-        </div>
-        <p className="text-gray-800 font-bold mt-4 text-lg">扫码添加业务经理</p>
-      </Modal>
+      <WechatQrModal isOpen={showQR} onClose={() => setShowQR(false)} urls={wechatQrUrls} />
     </main>
   );
 }

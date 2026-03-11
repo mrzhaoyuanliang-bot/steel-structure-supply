@@ -46,23 +46,37 @@ class PickerAudioManager {
 
     try {
       const ctx = this.audioContext;
-      const osc = ctx.createOscillator();
+      const oscMain = ctx.createOscillator();
+      const oscSub = ctx.createOscillator();
       const gain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
 
-      osc.connect(gain);
+      oscMain.connect(filter);
+      oscSub.connect(filter);
+      filter.connect(gain);
       gain.connect(ctx.destination);
 
-      // 设置音频参数：极短的方波脉冲
-      osc.type = "square";
-      osc.frequency.value = 800; // 800Hz
+      // 更柔和的短促拨片感，避免原来方波过尖
+      oscMain.type = "triangle";
+      oscSub.type = "sine";
+      oscMain.frequency.setValueAtTime(620, ctx.currentTime);
+      oscMain.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 0.045);
+      oscSub.frequency.setValueAtTime(310, ctx.currentTime);
+      oscSub.frequency.exponentialRampToValueAtTime(220, ctx.currentTime + 0.05);
 
-      // 音量包络：快速上升，快速衰减
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(1400, ctx.currentTime);
+      filter.Q.value = 0.7;
+
+      // 音量包络：轻起音，快速自然收尾
       gain.gain.setValueAtTime(0, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.15, ctx.currentTime + 0.005); // 5ms 上升到 0.15
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06); // 60ms 衰减到几乎无声
+      gain.gain.linearRampToValueAtTime(0.045, ctx.currentTime + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.07);
 
-      osc.start(ctx.currentTime);
-      osc.stop(ctx.currentTime + 0.06); // 60ms 后停止
+      oscMain.start(ctx.currentTime);
+      oscSub.start(ctx.currentTime);
+      oscMain.stop(ctx.currentTime + 0.07);
+      oscSub.stop(ctx.currentTime + 0.07);
 
       // 震动反馈（Android）
       if (navigator.vibrate) {

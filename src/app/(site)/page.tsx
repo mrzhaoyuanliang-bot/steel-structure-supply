@@ -117,6 +117,20 @@ function getSiteBaseUrl() {
   }
 }
 
+function pickPrimaryPhone(input: unknown) {
+  const raw = String(input || "").trim();
+  if (!raw) return undefined;
+  if (!raw.startsWith("[")) return raw;
+  try {
+    const parsed = JSON.parse(raw) as unknown[];
+    if (!Array.isArray(parsed)) return undefined;
+    const first = String(parsed[0] || "").trim();
+    return first || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getCachedSettings();
   const banners = await getCachedBanners(1);
@@ -173,7 +187,7 @@ export default async function Page() {
         "@type": "Organization",
         name: companyName,
         url: baseUrl,
-        telephone: settings?.phone || undefined,
+        telephone: pickPrimaryPhone(settings?.phone),
         email: settings?.email || undefined,
         address: settings?.address || undefined,
         logo: settings?.logo_url ? settings.logo_url : undefined,

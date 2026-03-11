@@ -675,7 +675,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
                 {groupedTabOptions.pipe.length > 0 && (
                   <>
-                    <option disabled>──────── 管类 ────────</option>
+                    <option disabled>── 管类 ──</option>
                     {groupedTabOptions.pipe.map((opt) => (
                       <option key={opt.code} value={opt.code}>
                         {opt.label}
@@ -686,7 +686,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
                 {groupedTabOptions.steel.length > 0 && (
                   <>
-                    <option disabled>──────── 型钢类 ────────</option>
+                    <option disabled>── 型钢类 ──</option>
                     {groupedTabOptions.steel.map((opt) => (
                       <option key={opt.code} value={opt.code}>
                         {opt.label}
@@ -697,7 +697,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
                 {groupedTabOptions.other.length > 0 && (
                   <>
-                    <option disabled>──────── 其他 ────────</option>
+                    <option disabled>── 其他 ──</option>
                     {groupedTabOptions.other.map((opt) => (
                       <option key={opt.code} value={opt.code}>
                         {opt.label}

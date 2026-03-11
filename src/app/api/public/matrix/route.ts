@@ -119,6 +119,9 @@ function parseQ(qRaw: string, strategy: string) {
     const segs = t.split("*").filter(Boolean);
     if (segs.length < 2) return null;
 
+    // 方矩管必须是 A*B*T 三段，不能把 30*30 误拆成 “规格30 + 厚度30”
+    if (strategy === "AB_C" && segs.length < 3) return null;
+
     const last = toNum(segs[segs.length - 1], null);
     if (last === null || !isLikelyThickness(last)) return null;
 

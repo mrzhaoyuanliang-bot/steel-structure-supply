@@ -1942,6 +1942,7 @@ export default function ProductClientView({
 
   const pairMaps = useMemo(() => {
     const bySpec = new Map<string, Set<string>>();
+    const byThk = new Map<string, Set<string>>();
     const specLabel = new Map<string, string>();
     const thkLabel = new Map<string, string>();
     const matBySpec = new Map<string, Set<string>>();
@@ -1959,6 +1960,9 @@ export default function ProductClientView({
 
       if (!bySpec.has(s)) bySpec.set(s, new Set<string>());
       bySpec.get(s)!.add(t);
+
+      if (!byThk.has(t)) byThk.set(t, new Set<string>());
+      byThk.get(t)!.add(s);
     }
 
     for (const pair of quoteMaterialPairs || []) {
@@ -1973,7 +1977,7 @@ export default function ProductClientView({
       matBySpec.get(s)!.add(m);
     }
 
-    return { bySpec, specLabel, thkLabel, matBySpec, matLabel };
+    return { bySpec, byThk, specLabel, thkLabel, matBySpec, matLabel };
   }, [parseStrategy, quoteMaterialPairs, quotePairs]);
 
   const specOptions = useMemo(() => {
@@ -2008,8 +2012,19 @@ export default function ProductClientView({
   }, [pairMaps.bySpec, pairMaps.thkLabel, parseStrategy, qSpec, thkOptionsRaw]);
 
   const specOptionsFiltered = useMemo(() => {
-    return specOptions;
-  }, [specOptions]);
+    const selectedThk = normalizeThicknessForPairMatch(qThk);
+    if (!selectedThk) return specOptions;
+
+    const allowed = pairMaps.byThk.get(selectedThk);
+    if (!allowed || allowed.size === 0) return [];
+
+    const filtered = specOptions.filter((o) =>
+      allowed.has(normalizeSpecForPairMatch(parseStrategy, o))
+    );
+    if (filtered.length) return filtered;
+
+    return Array.from(allowed).map((key) => pairMaps.specLabel.get(key) || key);
+  }, [pairMaps.byThk, pairMaps.specLabel, parseStrategy, qThk, specOptions]);
 
   const matOptions = useMemo(() => {
     const base = (getField("material")?.options || []).map((o) => String(o));

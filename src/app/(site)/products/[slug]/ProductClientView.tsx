@@ -453,6 +453,9 @@ async function apiPublicMatrixList(payload: {
   error?: string;
   canSeeNet?: boolean;
 }> {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 10000);
+
   try {
     const usp = new URLSearchParams();
     usp.set("code", String(payload.productType || "").trim());
@@ -464,6 +467,7 @@ async function apiPublicMatrixList(payload: {
       method: "GET",
       credentials: "include",
       cache: "no-store",
+      signal: controller.signal,
     });
 
     const json = (await res.json().catch(() => null)) as ApiMatrixListResponse | null;
@@ -483,13 +487,16 @@ async function apiPublicMatrixList(payload: {
       canSeeNet: !!json.canSeeNet,
     };
   } catch (e: unknown) {
+    const isAbortError = e instanceof DOMException && e.name === "AbortError";
     return {
       ok: false,
       rows: [] as UnifiedPriceRow[],
       total: 0,
-      error: getErrorMessage(e) || "请求失败",
+      error: isAbortError ? "查询超时，请重试" : getErrorMessage(e) || "请求失败",
       canSeeNet: false,
     };
+  } finally {
+    window.clearTimeout(timeoutId);
   }
 }
 

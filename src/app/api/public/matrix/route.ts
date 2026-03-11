@@ -21,6 +21,14 @@ function toNum(v: unknown, fallback: number | null = null) {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
 }
+
+function readOptionalNum(v: string | null): number | null {
+  if (v == null) return null;
+  const text = v.trim();
+  if (!text) return null;
+  const n = Number(text);
+  return Number.isFinite(n) ? n : null;
+}
 type LooseRecord = Record<string, unknown>;
 
 type MatrixRow = LooseRecord & {
@@ -360,8 +368,8 @@ export async function GET(req: NextRequest) {
     const pageSize = Math.min(100, Math.max(1, Number(sp.get("pageSize") || 12)));
 
     // ✅ 客户定位（来自前端 geolocation）
-    const ulat = toNum(sp.get("ulat"), null);
-    const ulng = toNum(sp.get("ulng"), null);
+    const ulat = readOptionalNum(sp.get("ulat"));
+    const ulng = readOptionalNum(sp.get("ulng"));
     const userPos = ulat !== null && ulng !== null ? ({ lat: ulat, lng: ulng } as const) : null;
 
     if (!code) {

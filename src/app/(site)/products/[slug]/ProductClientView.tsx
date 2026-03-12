@@ -921,18 +921,18 @@ function compareSquareRectRowsForDisplay(a: UnifiedPriceRow, b: UnifiedPriceRow)
     return pa.isSquare ? -1 : 1;
   }
 
-  if (pa && pb && pa.maxSide !== pb.maxSide) return pb.maxSide - pa.maxSide;
-  if (pa && pb && pa.minSide !== pb.minSide) return pb.minSide - pa.minSide;
+  if (pa && pb && pa.maxSide !== pb.maxSide) return pa.maxSide - pb.maxSide;
+  if (pa && pb && pa.minSide !== pb.minSide) return pa.minSide - pb.minSide;
 
   const ta = pa?.thickness ?? finiteNum(a.thickness);
   const tb = pb?.thickness ?? finiteNum(b.thickness);
-  if (ta != null && tb != null && ta !== tb) return tb - ta;
+  if (ta != null && tb != null && ta !== tb) return ta - tb;
   if (ta != null && tb == null) return -1;
   if (ta == null && tb != null) return 1;
 
   const sa = strOrEmpty(a.spec);
   const sb = strOrEmpty(b.spec);
-  if (sa !== sb) return sb.localeCompare(sa, "zh-CN", { numeric: true, sensitivity: "base" });
+  if (sa !== sb) return sa.localeCompare(sb, "zh-CN", { numeric: true, sensitivity: "base" });
 
   const ma = strOrEmpty(a.material);
   const mb = strOrEmpty(b.material);

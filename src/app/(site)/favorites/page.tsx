@@ -478,8 +478,8 @@ export default function FavoritesPage() {
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 flex-col gap-3 md:min-w-[320px]">
-                        <div className="flex items-start justify-between gap-3">
+                      <div className="flex shrink-0 flex-col gap-2 md:min-w-[360px]">
+                        <div className="flex items-start justify-between gap-3 md:items-end">
                           <div className="text-right">
                             <div className="text-[11px] text-gray-500">含税</div>
                             <div className="text-lg font-extrabold tabular-nums text-red-600">
@@ -492,7 +492,35 @@ export default function FavoritesPage() {
                             )}
                           </div>
 
-                          <div className="w-[110px] shrink-0">
+                          <div className="flex shrink-0 items-end gap-2">
+                            <div className="w-[110px]">
+                              <div className="text-[11px] text-gray-500">吨数</div>
+                              <input
+                                value={tons}
+                                onChange={(e) =>
+                                  setTonsByKey((prev) => ({
+                                    ...prev,
+                                    [row.key]: e.target.value,
+                                  }))
+                                }
+                                inputMode="decimal"
+                                placeholder="输入吨数"
+                                className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-blue-500"
+                              />
+                            </div>
+                            <button
+                              onClick={() => removeFavorite(row.item.productId, row.item.key)}
+                              className="inline-flex h-10 items-center justify-center rounded-full border border-red-200 bg-red-50 px-4 text-xs font-extrabold text-red-600 transition hover:bg-red-100"
+                              title="删除收藏"
+                            >
+                              <Trash2 className="mr-1 h-4 w-4" />
+                              删除
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex items-end justify-between gap-2">
+                          <div className="min-w-0 flex-1">
                             <div className="text-[11px] text-gray-500">吨数</div>
                             <input
                               value={tons}
@@ -507,19 +535,17 @@ export default function FavoritesPage() {
                               className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-blue-500"
                             />
                           </div>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="text-[11px] text-gray-400">输入吨数后自动汇总金额</div>
                           <button
                             onClick={() => removeFavorite(row.item.productId, row.item.key)}
-                            className="inline-flex h-10 items-center justify-center rounded-full border border-red-200 bg-red-50 px-4 text-xs font-extrabold text-red-600 transition hover:bg-red-100"
+                            className="inline-flex h-10 shrink-0 items-center justify-center rounded-full border border-red-200 bg-red-50 px-4 text-xs font-extrabold text-red-600 transition hover:bg-red-100"
                             title="删除收藏"
                           >
                             <Trash2 className="mr-1 h-4 w-4" />
                             删除
                           </button>
                         </div>
+
+                        <div className="text-[11px] text-gray-400 md:text-right">输入吨数后自动汇总金额</div>
                       </div>
                     </div>
 

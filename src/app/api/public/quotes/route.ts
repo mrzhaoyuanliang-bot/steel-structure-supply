@@ -38,6 +38,7 @@ type QuoteRow = LooseRecord & {
   spec?: string | null;
   thickness?: number | string | null;
   material?: string | null;
+  pack?: string | null;
   weight?: number | null;
   weightPerMeter?: number | null;
   weightPerPiece?: number | null;
@@ -198,6 +199,7 @@ function buildQuoteFromFlat(
     thickness: Number.isFinite(thicknessNum) ? thicknessNum : null,
     width: null,
     material: row.material != null ? String(row.material) : null,
+    pack: row.pack != null ? String(row.pack) : null,
 
     priceTax: Number.isFinite(priceTax) ? priceTax : null,
     priceNet: priceNet != null && Number.isFinite(priceNet) ? priceNet : null,
@@ -347,6 +349,7 @@ export async function POST(req: Request) {
         spec: true,
         thickness: true,
         material: true,
+        pack: true,
         priceTax: true,
         priceNet: true,
         updatedAt: true,
@@ -419,6 +422,7 @@ export async function POST(req: Request) {
               spec: true,
               thickness: true,
               material: true,
+              pack: true,
               priceTax: true,
               priceNet: true,
               updatedAt: true,
@@ -694,6 +698,7 @@ export async function GET(req: Request) {
         spec: r.spec || null,
         thickness: r.thickness || null,
         material: r.material || null,
+        pack: r.pack || null,
 
         priceTax: r.priceTax,
         priceNet: r.priceNet || null,

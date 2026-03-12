@@ -398,6 +398,7 @@ export type BestQuoteLite = {
   thickness: number | null;
   width: number | null;
   material: string | null;
+  pack?: string | null;
 
   priceTax: number | null;
   priceNet: number | null;
@@ -515,6 +516,7 @@ export async function getBestQuoteMapByKeys(
       thickness: rr.thickness != null ? Number(rr.thickness) : null,
       width: pickNum(rr, ["width"]) ?? null,
       material: rr.material,
+      pack: pickStr(rr, ["pack", "package", "bundle", "packText"]) ?? null,
 
       priceTax,
       priceNet,

@@ -48,6 +48,7 @@ type FlatRow = {
   spec?: string | null;
   thickness?: string | number | null;
   material?: string | null;
+  pack?: string | null;
   warehouseName?: string | null;
   priceTax?: number | string | null;
   priceNet?: number | string | null;
@@ -110,6 +111,7 @@ export const GET = withErrorHandler(async () => {
           spec: true,
           thickness: true,
           material: true,
+          pack: true,
           warehouseName: true,
           priceTax: true,
           priceNet: true,
@@ -164,6 +166,7 @@ export const GET = withErrorHandler(async () => {
             spec: true,
             thickness: true,
             material: true,
+            pack: true,
             warehouseName: true,
             priceTax: true,
             priceNet: true,
@@ -220,6 +223,7 @@ export const GET = withErrorHandler(async () => {
       specification: toStrOrNull(hitRecord.spec) || toStrOrNull(f.specification),
       thickness: toStrOrNull(hitRecord.thickness) || toStrOrNull(f.thickness),
       material: toStrOrNull(hitRecord.material),
+      pack: toStrOrNull(hitRecord.pack),
 
       productName: f.product?.name || null,
       slug: f.product?.slug || null,

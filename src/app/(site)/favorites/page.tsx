@@ -436,7 +436,7 @@ export default function FavoritesPage() {
                     key={row.key || `${row.item.productId}-${row.index}`}
                     className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm transition"
                   >
-                    <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                    <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <button
                           onClick={() =>
@@ -478,94 +478,61 @@ export default function FavoritesPage() {
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 flex-col gap-2 md:min-w-[360px]">
-                        <div className="flex items-start justify-between gap-3 md:items-end">
-                          <div className="text-right">
-                            <div className="text-[11px] text-gray-500">含税</div>
-                            <div className="text-lg font-extrabold tabular-nums text-red-600">
-                              {row.taxPrice != null ? `¥${formatMoney(row.taxPrice)}` : ""}
-                            </div>
-                            {row.netPrice != null && (
-                              <div className="mt-1 text-[11px] tabular-nums text-gray-600">
-                                不含税：{formatMoney(row.netPrice)}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="flex shrink-0 items-end gap-2">
-                            <div className="w-[110px]">
-                              <div className="text-[11px] text-gray-500">吨数</div>
-                              <input
-                                value={tons}
-                                onChange={(e) =>
-                                  setTonsByKey((prev) => ({
-                                    ...prev,
-                                    [row.key]: e.target.value,
-                                  }))
-                                }
-                                inputMode="decimal"
-                                placeholder="输入吨数"
-                                className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-blue-500"
-                              />
-                            </div>
-                            <button
-                              onClick={() => removeFavorite(row.item.productId, row.item.key)}
-                              className="inline-flex h-10 items-center justify-center rounded-full border border-red-200 bg-red-50 px-4 text-xs font-extrabold text-red-600 transition hover:bg-red-100"
-                              title="删除收藏"
-                            >
-                              <Trash2 className="mr-1 h-4 w-4" />
-                              删除
-                            </button>
-                          </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-[11px] text-gray-500">含税</div>
+                        <div className="text-lg font-extrabold tabular-nums text-red-600">
+                          {row.taxPrice != null ? `¥${formatMoney(row.taxPrice)}` : ""}
                         </div>
-
-                        <div className="flex items-end justify-between gap-2">
-                          <div className="min-w-0 flex-1">
-                            <div className="text-[11px] text-gray-500">吨数</div>
-                            <input
-                              value={tons}
-                              onChange={(e) =>
-                                setTonsByKey((prev) => ({
-                                  ...prev,
-                                  [row.key]: e.target.value,
-                                }))
-                              }
-                              inputMode="decimal"
-                              placeholder="输入吨数"
-                              className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-blue-500"
-                            />
+                        {row.netPrice != null && (
+                          <div className="mt-1 text-[11px] tabular-nums text-gray-600">
+                            不含税：{formatMoney(row.netPrice)}
                           </div>
-                          <button
-                            onClick={() => removeFavorite(row.item.productId, row.item.key)}
-                            className="inline-flex h-10 shrink-0 items-center justify-center rounded-full border border-red-200 bg-red-50 px-4 text-xs font-extrabold text-red-600 transition hover:bg-red-100"
-                            title="删除收藏"
-                          >
-                            <Trash2 className="mr-1 h-4 w-4" />
-                            删除
-                          </button>
-                        </div>
-
-                        <div className="text-[11px] text-gray-400 md:text-right">输入吨数后自动汇总金额</div>
+                        )}
                       </div>
+                    </div>
+
+                    <div className="mt-3 flex items-end justify-between gap-2 md:ml-auto md:max-w-[360px]">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] text-gray-500">吨数</div>
+                        <input
+                          value={tons}
+                          onChange={(e) =>
+                            setTonsByKey((prev) => ({
+                              ...prev,
+                              [row.key]: e.target.value,
+                            }))
+                          }
+                          inputMode="decimal"
+                          placeholder="输入吨数"
+                          className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-blue-500"
+                        />
+                      </div>
+                      <button
+                        onClick={() => removeFavorite(row.item.productId, row.item.key)}
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100"
+                        title="删除收藏"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <div className="mt-2 text-[11px] text-gray-400 md:ml-auto md:max-w-[360px] md:text-right">
+                      输入吨数后自动汇总金额
                     </div>
 
                     {tonValue > 0 && (
                       <div className="mt-4 border-t border-dashed border-gray-200 pt-4">
-                        <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="ml-auto max-w-[320px] space-y-1 text-sm">
                           {rowTaxTotal != null && (
-                            <div className="rounded-2xl bg-red-50 px-3 py-3">
-                              <div className="text-[11px] font-semibold text-red-500">总含税</div>
-                              <div className="mt-1 text-base font-extrabold text-red-600">
-                                {formatMoney(rowTaxTotal)} 元
-                              </div>
+                            <div className="flex items-center justify-between gap-3">
+                              <span className="text-gray-500">总含税</span>
+                              <span className="font-bold text-red-600">{formatMoney(rowTaxTotal)} 元</span>
                             </div>
                           )}
                           {rowNetTotal != null && (
-                            <div className="rounded-2xl bg-gray-50 px-3 py-3">
-                              <div className="text-[11px] font-semibold text-gray-500">总不含税</div>
-                              <div className="mt-1 text-base font-extrabold text-gray-900">
-                                {formatMoney(rowNetTotal)} 元
-                              </div>
+                            <div className="flex items-center justify-between gap-3">
+                              <span className="text-gray-500">总不含税</span>
+                              <span className="font-bold text-gray-900">{formatMoney(rowNetTotal)} 元</span>
                             </div>
                           )}
                         </div>
@@ -578,24 +545,18 @@ export default function FavoritesPage() {
 
             {hasSummary && (
               <div className="mt-5 border-t border-gray-200 pt-5">
-                <div className="grid gap-3 md:grid-cols-3">
-                  <div className="rounded-2xl bg-gray-50 px-4 py-4">
-                    <div className="text-xs font-semibold text-gray-500">汇总重量</div>
-                    <div className="mt-1 text-lg font-extrabold text-gray-900">
-                      {formatWeight(totals.weight)} 吨
-                    </div>
+                <div className="ml-auto max-w-[360px] space-y-2 text-sm sm:text-base">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-gray-500">汇总重量</span>
+                    <span className="font-bold text-gray-900">{formatWeight(totals.weight)} 吨</span>
                   </div>
-                  <div className="rounded-2xl bg-red-50 px-4 py-4">
-                    <div className="text-xs font-semibold text-red-500">含税汇总</div>
-                    <div className="mt-1 text-lg font-extrabold text-red-600">
-                      {formatMoney(totals.tax)} 元
-                    </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-gray-500">含税汇总</span>
+                    <span className="font-bold text-red-600">{formatMoney(totals.tax)} 元</span>
                   </div>
-                  <div className="rounded-2xl bg-gray-50 px-4 py-4">
-                    <div className="text-xs font-semibold text-gray-500">不含税汇总</div>
-                    <div className="mt-1 text-lg font-extrabold text-gray-900">
-                      {formatMoney(totals.net)} 元
-                    </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-gray-500">不含税汇总</span>
+                    <span className="font-bold text-gray-900">{formatMoney(totals.net)} 元</span>
                   </div>
                 </div>
               </div>

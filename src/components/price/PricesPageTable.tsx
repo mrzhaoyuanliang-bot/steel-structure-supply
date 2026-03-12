@@ -678,8 +678,16 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                 )}
               </div>
 
+              <div className="md:hidden flex w-[148px] shrink-0 items-center gap-2 rounded-2xl border border-gray-200 bg-white px-3 py-2 shadow-sm">
+                <span className="mobile-menu-hint-arrow shrink-0 text-base font-bold">←</span>
+                <span className="mobile-menu-hint-line h-px flex-1" />
+                <span className="shrink-0 text-[13px] font-semibold tracking-[0.02em] text-transparent bg-gradient-to-r from-orange-500 via-amber-500 to-sky-500 bg-clip-text">
+                  选择品种
+                </span>
+              </div>
+
               <select
-                className="h-9 min-w-[140px] max-w-[220px] rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 md:min-w-[168px]"
+                className="hidden h-9 shrink-0 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 md:block md:min-w-[168px] md:max-w-[220px]"
                 value={selectedCode}
                 onChange={(e) => setSelectedCode(e.target.value)}
                 title="已发布产品快捷选择"
@@ -690,18 +698,19 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                 )}
 
                 {groupedTabOptions.base.length > 0 && (
-                  <optgroup label="基础价格类">
+                  <>
+                    <option disabled>基础价格类</option>
                     {groupedTabOptions.base.map((opt) => (
                       <option key={opt.code} value={opt.code}>
                         {opt.label}
                       </option>
                     ))}
-                  </optgroup>
+                  </>
                 )}
 
                 {groupedTabOptions.pipe.length > 0 && (
                   <>
-                    <option disabled>── 管类 ──</option>
+                    <option disabled>管类</option>
                     {groupedTabOptions.pipe.map((opt) => (
                       <option key={opt.code} value={opt.code}>
                         {opt.label}
@@ -712,7 +721,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
                 {groupedTabOptions.steel.length > 0 && (
                   <>
-                    <option disabled>── 型钢类 ──</option>
+                    <option disabled>型钢类</option>
                     {groupedTabOptions.steel.map((opt) => (
                       <option key={opt.code} value={opt.code}>
                         {opt.label}
@@ -723,7 +732,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
                 {groupedTabOptions.other.length > 0 && (
                   <>
-                    <option disabled>── 其他 ──</option>
+                    <option disabled>其他</option>
                     {groupedTabOptions.other.map((opt) => (
                       <option key={opt.code} value={opt.code}>
                         {opt.label}

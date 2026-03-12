@@ -36,6 +36,7 @@ type QuoteByKey = {
   pack?: string | null;
   priceTax?: number | null;
   priceNet?: number | null;
+  weight?: number | null;
   weightPerMeter?: number | null;
   weightPerPiece?: number | null;
 };
@@ -58,6 +59,7 @@ type DisplayRow = {
   pack: string;
   taxPrice: number | null;
   netPrice: number | null;
+  weight: number | null;
   weightPerMeter: number | null;
   weightPerPiece: number | null;
 };
@@ -123,6 +125,33 @@ function parseFavoriteKey(k?: string | null) {
   } catch {
     return null;
   }
+}
+
+function resolveWeightMode(row: {
+  productType?: string | null;
+  productName?: string | null;
+  weight?: number | null;
+  weightPerMeter: number | null;
+  weightPerPiece: number | null;
+}) {
+  if (row.weightPerMeter != null) return { meter: row.weightPerMeter, piece: row.weightPerPiece };
+  if (row.weightPerPiece != null) return { meter: row.weightPerMeter, piece: row.weightPerPiece };
+
+  const text = `${row.productType || ""} ${row.productName || ""}`.toLowerCase();
+  const fallbackWeight = row.weight != null && Number.isFinite(Number(row.weight)) ? Number(row.weight) : null;
+  if (fallbackWeight == null) return { meter: null, piece: null };
+
+  const isMeterBased =
+    text.includes("strip") ||
+    text.includes("coil") ||
+    text.includes("带钢") ||
+    text.includes("卷") ||
+    text.includes("彩涂") ||
+    text.includes("热轧带钢") ||
+    text.includes("镀锌带钢");
+
+  if (isMeterBased) return { meter: fallbackWeight, piece: null };
+  return { meter: null, piece: fallbackWeight };
 }
 
 function NeedLoginGate() {
@@ -336,6 +365,8 @@ export default function FavoritesPage() {
         pack: normalizeDisplayText(q?.pack ?? item.pack ?? ""),
         taxPrice: toRoundedPrice(q?.priceTax ?? item.taxPrice ?? null),
         netPrice: toRoundedPrice(q?.priceNet ?? item.netPrice ?? null),
+        weight:
+          q?.weight != null && Number.isFinite(Number(q.weight)) ? Number(q.weight) : null,
         weightPerMeter:
           q?.weightPerMeter != null && Number.isFinite(Number(q.weightPerMeter))
             ? Number(q.weightPerMeter)
@@ -351,6 +382,13 @@ export default function FavoritesPage() {
   const totals = useMemo(() => {
     return rows.reduce(
       (acc, row) => {
+        const resolvedWeight = resolveWeightMode({
+          productType: row.item.productType,
+          productName: row.productName,
+          weight: row.weight,
+          weightPerMeter: row.weightPerMeter,
+          weightPerPiece: row.weightPerPiece,
+        });
         const draft = draftByKey[row.key] || { tons: "", meters: "", pieces: "" };
         const tonInput = parseTonValue(draft.tons);
         const meterInput = parsePositiveNumber(draft.meters);
@@ -359,10 +397,10 @@ export default function FavoritesPage() {
         const weightTons =
           tonInput > 0
             ? tonInput
-            : meterInput > 0 && row.weightPerMeter
-              ? (meterInput * row.weightPerMeter) / 1000
-              : pieceInput > 0 && row.weightPerPiece
-                ? (pieceInput * row.weightPerPiece) / 1000
+            : meterInput > 0 && resolvedWeight.meter
+              ? (meterInput * resolvedWeight.meter) / 1000
+              : pieceInput > 0 && resolvedWeight.piece
+                ? (pieceInput * resolvedWeight.piece) / 1000
                 : 0;
 
         if (weightTons <= 0) return acc;
@@ -463,6 +501,13 @@ export default function FavoritesPage() {
           <div className="p-3 md:p-5">
             <div className="space-y-3">
               {rows.map((row) => {
+                const resolvedWeight = resolveWeightMode({
+                  productType: row.item.productType,
+                  productName: row.productName,
+                  weight: row.weight,
+                  weightPerMeter: row.weightPerMeter,
+                  weightPerPiece: row.weightPerPiece,
+                });
                 const draft = draftByKey[row.key] || { tons: "", meters: "", pieces: "" };
                 const tonValue = parseTonValue(draft.tons);
                 const meterValue = parsePositiveNumber(draft.meters);
@@ -470,15 +515,15 @@ export default function FavoritesPage() {
                 const hasMeterInput = meterValue > 0;
                 const hasPieceInput = pieceValue > 0;
                 const hasTonInput = tonValue > 0;
-                const showMeterInput = !hasPieceInput && row.weightPerMeter != null;
-                const showPieceInput = !hasMeterInput && row.weightPerPiece != null && row.weightPerMeter == null;
+                const showMeterInput = !hasPieceInput && resolvedWeight.meter != null;
+                const showPieceInput = !hasMeterInput && resolvedWeight.piece != null;
                 const computedWeightTons =
                   hasTonInput
                     ? tonValue
-                    : hasMeterInput && row.weightPerMeter
-                      ? (meterValue * row.weightPerMeter) / 1000
-                      : hasPieceInput && row.weightPerPiece
-                        ? (pieceValue * row.weightPerPiece) / 1000
+                    : hasMeterInput && resolvedWeight.meter
+                      ? (meterValue * resolvedWeight.meter) / 1000
+                      : hasPieceInput && resolvedWeight.piece
+                        ? (pieceValue * resolvedWeight.piece) / 1000
                         : 0;
                 const rowTaxTotal =
                   row.taxPrice != null && computedWeightTons > 0 ? row.taxPrice * computedWeightTons : null;

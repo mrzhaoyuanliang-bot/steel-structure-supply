@@ -522,19 +522,27 @@ export default function FavoritesPage() {
 
                     {tonValue > 0 && (
                       <div className="mt-4 border-t border-dashed border-gray-200 pt-4">
-                        <div className="ml-auto max-w-[320px] space-y-1 text-sm">
-                          {rowTaxTotal != null && (
-                            <div className="flex items-center justify-between gap-3">
-                              <span className="text-gray-500">总含税</span>
-                              <span className="font-bold text-red-600">{formatMoney(rowTaxTotal)} 元</span>
-                            </div>
-                          )}
-                          {rowNetTotal != null && (
-                            <div className="flex items-center justify-between gap-3">
-                              <span className="text-gray-500">总不含税</span>
-                              <span className="font-bold text-gray-900">{formatMoney(rowNetTotal)} 元</span>
-                            </div>
-                          )}
+                        <div className="ml-auto max-w-[420px]">
+                          <div className="flex items-center justify-between gap-6 text-sm">
+                            {rowTaxTotal != null ? (
+                              <div className="flex min-w-0 items-center gap-2">
+                                <span className="whitespace-nowrap text-gray-500">总含税</span>
+                                <span className="whitespace-nowrap font-bold text-red-600">
+                                  {formatMoney(rowTaxTotal)} 元
+                                </span>
+                              </div>
+                            ) : (
+                              <div />
+                            )}
+                            {rowNetTotal != null ? (
+                              <div className="flex min-w-0 items-center gap-2">
+                                <span className="whitespace-nowrap text-gray-500">总不含税</span>
+                                <span className="whitespace-nowrap font-bold text-gray-900">
+                                  {formatMoney(rowNetTotal)} 元
+                                </span>
+                              </div>
+                            ) : null}
+                          </div>
                         </div>
                       </div>
                     )}
@@ -545,18 +553,24 @@ export default function FavoritesPage() {
 
             {hasSummary && (
               <div className="mt-5 border-t border-gray-200 pt-5">
-                <div className="ml-auto max-w-[360px] space-y-2 text-sm sm:text-base">
+                <div className="ml-auto max-w-[520px] space-y-2 text-sm sm:text-base">
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-gray-500">汇总重量</span>
                     <span className="font-bold text-gray-900">{formatWeight(totals.weight)} 吨</span>
                   </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-gray-500">含税汇总</span>
-                    <span className="font-bold text-red-600">{formatMoney(totals.tax)} 元</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-gray-500">不含税汇总</span>
-                    <span className="font-bold text-gray-900">{formatMoney(totals.net)} 元</span>
+                  <div className="flex items-center justify-between gap-6">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="whitespace-nowrap text-gray-500">含税汇总</span>
+                      <span className="whitespace-nowrap font-bold text-red-600">
+                        {formatMoney(totals.tax)} 元
+                      </span>
+                    </div>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="whitespace-nowrap text-gray-500">不含税汇总</span>
+                      <span className="whitespace-nowrap font-bold text-gray-900">
+                        {formatMoney(totals.net)} 元
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>

@@ -154,6 +154,47 @@ function resolveWeightMode(row: {
   return { meter: null, piece: fallbackWeight };
 }
 
+function resolveSecondaryInputType(row: {
+  productType?: string | null;
+  productName?: string | null;
+}) {
+  const text = `${row.productType || ""} ${row.productName || ""}`.toLowerCase();
+
+  const isMeterBased =
+    text.includes("strip") ||
+    text.includes("coil") ||
+    text.includes("带钢") ||
+    text.includes("卷") ||
+    text.includes("彩涂") ||
+    text.includes("热轧带钢") ||
+    text.includes("镀锌带钢") ||
+    text.includes("c_steel") ||
+    text.includes("z_steel") ||
+    text.includes("c型钢") ||
+    text.includes("z型钢");
+
+  if (isMeterBased) return "meter" as const;
+
+  const isPieceBased =
+    text.includes("pipe") ||
+    text.includes("square") ||
+    text.includes("rect") ||
+    text.includes("round") ||
+    text.includes("angle") ||
+    text.includes("channel") ||
+    text.includes("h_beam") ||
+    text.includes("ipe") ||
+    text.includes("管") ||
+    text.includes("角钢") ||
+    text.includes("槽钢") ||
+    text.includes("h型钢") ||
+    text.includes("工字钢");
+
+  if (isPieceBased) return "piece" as const;
+
+  return null;
+}
+
 function NeedLoginGate() {
   const router = useRouter();
 
@@ -508,6 +549,10 @@ export default function FavoritesPage() {
                   weightPerMeter: row.weightPerMeter,
                   weightPerPiece: row.weightPerPiece,
                 });
+                const secondaryInputType = resolveSecondaryInputType({
+                  productType: row.item.productType,
+                  productName: row.productName,
+                });
                 const draft = draftByKey[row.key] || { tons: "", meters: "", pieces: "" };
                 const tonValue = parseTonValue(draft.tons);
                 const meterValue = parsePositiveNumber(draft.meters);
@@ -515,8 +560,10 @@ export default function FavoritesPage() {
                 const hasMeterInput = meterValue > 0;
                 const hasPieceInput = pieceValue > 0;
                 const hasTonInput = tonValue > 0;
-                const showMeterInput = !hasPieceInput && resolvedWeight.meter != null;
-                const showPieceInput = !hasMeterInput && resolvedWeight.piece != null;
+                const showMeterInput =
+                  secondaryInputType === "meter" && !hasPieceInput && resolvedWeight.meter != null;
+                const showPieceInput =
+                  secondaryInputType === "piece" && !hasMeterInput && resolvedWeight.piece != null;
                 const computedWeightTons =
                   hasTonInput
                     ? tonValue

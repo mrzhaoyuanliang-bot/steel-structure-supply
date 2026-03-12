@@ -46,7 +46,10 @@ function parsePipeThicknessFromSpec(spec: string | null): string | null {
   const s = normSpec(spec);
   if (!s) return null;
   if (!s.includes("*")) return null;
-  const last = s.split("*").pop() || "";
+  const parts = s.split("*").filter(Boolean);
+  // 规格只有两段时，多数是口径/边长，如 80*80、60*100，不能把最后一段当厚度
+  if (parts.length < 3) return null;
+  const last = parts[parts.length - 1] || "";
   return pickFirstNumber(last);
 }
 
@@ -274,7 +277,7 @@ export async function POST(req: Request) {
     } else if (strategy === "MODEL_THICKNESS") {
       thickness = metaThickness || parseBaseThicknessFromSpec(specification);
     } else if (kind === "pipe") {
-      thickness = parsePipeThicknessFromSpec(specification) || metaThickness;
+      thickness = metaThickness || parsePipeThicknessFromSpec(specification);
     } else if (kind === "base") {
       thickness = parseBaseThicknessFromSpec(specification) || metaThickness;
     } else {

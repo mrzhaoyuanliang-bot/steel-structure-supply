@@ -36,6 +36,14 @@ type QuoteByKey = {
   pack?: string | null;
   priceTax?: number | null;
   priceNet?: number | null;
+  weightPerMeter?: number | null;
+  weightPerPiece?: number | null;
+};
+
+type RowInputDraft = {
+  tons: string;
+  meters: string;
+  pieces: string;
 };
 
 type DisplayRow = {
@@ -50,6 +58,8 @@ type DisplayRow = {
   pack: string;
   taxPrice: number | null;
   netPrice: number | null;
+  weightPerMeter: number | null;
+  weightPerPiece: number | null;
 };
 
 function formatMoney(v?: number | null) {
@@ -75,6 +85,12 @@ function normalizeDisplayText(v?: string | number | null) {
 }
 
 function parseTonValue(v?: string) {
+  const n = Number(String(v ?? "").trim());
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return n;
+}
+
+function parsePositiveNumber(v?: string) {
   const n = Number(String(v ?? "").trim());
   if (!Number.isFinite(n) || n <= 0) return 0;
   return n;
@@ -198,7 +214,7 @@ export default function FavoritesPage() {
   const router = useRouter();
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
   const [quoteByKey, setQuoteByKey] = useState<Record<string, QuoteByKey>>({});
-  const [tonsByKey, setTonsByKey] = useState<Record<string, string>>({});
+  const [draftByKey, setDraftByKey] = useState<Record<string, RowInputDraft>>({});
   const [loading, setLoading] = useState(true);
   const [needLogin, setNeedLogin] = useState(false);
   const [priceUpdated, setPriceUpdated] = useState(false);
@@ -276,7 +292,7 @@ export default function FavoritesPage() {
       const result = await res.json().catch(() => ({}));
       if (result?.ok) {
         setFavorites((prev) => prev.filter((f) => String(f.key || "").trim() !== k));
-        setTonsByKey((prev) => {
+        setDraftByKey((prev) => {
           const next = { ...prev };
           delete next[k];
           return next;
@@ -320,6 +336,14 @@ export default function FavoritesPage() {
         pack: normalizeDisplayText(q?.pack ?? item.pack ?? ""),
         taxPrice: toRoundedPrice(q?.priceTax ?? item.taxPrice ?? null),
         netPrice: toRoundedPrice(q?.priceNet ?? item.netPrice ?? null),
+        weightPerMeter:
+          q?.weightPerMeter != null && Number.isFinite(Number(q.weightPerMeter))
+            ? Number(q.weightPerMeter)
+            : null,
+        weightPerPiece:
+          q?.weightPerPiece != null && Number.isFinite(Number(q.weightPerPiece))
+            ? Number(q.weightPerPiece)
+            : null,
       };
     });
   }, [favorites, quoteByKey]);
@@ -327,16 +351,29 @@ export default function FavoritesPage() {
   const totals = useMemo(() => {
     return rows.reduce(
       (acc, row) => {
-        const tons = parseTonValue(tonsByKey[row.key]);
-        if (tons <= 0) return acc;
-        acc.weight += tons;
-        if (row.taxPrice != null) acc.tax += row.taxPrice * tons;
-        if (row.netPrice != null) acc.net += row.netPrice * tons;
+        const draft = draftByKey[row.key] || { tons: "", meters: "", pieces: "" };
+        const tonInput = parseTonValue(draft.tons);
+        const meterInput = parsePositiveNumber(draft.meters);
+        const pieceInput = parsePositiveNumber(draft.pieces);
+
+        const weightTons =
+          tonInput > 0
+            ? tonInput
+            : meterInput > 0 && row.weightPerMeter
+              ? (meterInput * row.weightPerMeter) / 1000
+              : pieceInput > 0 && row.weightPerPiece
+                ? (pieceInput * row.weightPerPiece) / 1000
+                : 0;
+
+        if (weightTons <= 0) return acc;
+        acc.weight += weightTons;
+        if (row.taxPrice != null) acc.tax += row.taxPrice * weightTons;
+        if (row.netPrice != null) acc.net += row.netPrice * weightTons;
         return acc;
       },
       { weight: 0, tax: 0, net: 0 }
     );
-  }, [rows, tonsByKey]);
+  }, [rows, draftByKey]);
 
   const hasSummary = totals.weight > 0;
 
@@ -426,10 +463,27 @@ export default function FavoritesPage() {
           <div className="p-3 md:p-5">
             <div className="space-y-3">
               {rows.map((row) => {
-                const tons = tonsByKey[row.key] ?? "";
-                const tonValue = parseTonValue(tons);
-                const rowTaxTotal = row.taxPrice != null && tonValue > 0 ? row.taxPrice * tonValue : null;
-                const rowNetTotal = row.netPrice != null && tonValue > 0 ? row.netPrice * tonValue : null;
+                const draft = draftByKey[row.key] || { tons: "", meters: "", pieces: "" };
+                const tonValue = parseTonValue(draft.tons);
+                const meterValue = parsePositiveNumber(draft.meters);
+                const pieceValue = parsePositiveNumber(draft.pieces);
+                const hasMeterInput = meterValue > 0;
+                const hasPieceInput = pieceValue > 0;
+                const hasTonInput = tonValue > 0;
+                const showMeterInput = !hasPieceInput && row.weightPerMeter != null;
+                const showPieceInput = !hasMeterInput && row.weightPerPiece != null && row.weightPerMeter == null;
+                const computedWeightTons =
+                  hasTonInput
+                    ? tonValue
+                    : hasMeterInput && row.weightPerMeter
+                      ? (meterValue * row.weightPerMeter) / 1000
+                      : hasPieceInput && row.weightPerPiece
+                        ? (pieceValue * row.weightPerPiece) / 1000
+                        : 0;
+                const rowTaxTotal =
+                  row.taxPrice != null && computedWeightTons > 0 ? row.taxPrice * computedWeightTons : null;
+                const rowNetTotal =
+                  row.netPrice != null && computedWeightTons > 0 ? row.netPrice * computedWeightTons : null;
 
                 return (
                   <div
@@ -492,14 +546,18 @@ export default function FavoritesPage() {
                     </div>
 
                     <div className="mt-3 flex items-end justify-between gap-2 md:ml-auto md:max-w-[360px]">
-                      <div className="min-w-0 flex-1">
+                      <div className={`min-w-0 ${showMeterInput || showPieceInput ? "w-[120px]" : "flex-1"}`}>
                         <div className="text-[11px] text-gray-500">吨数</div>
                         <input
-                          value={tons}
+                          value={draft.tons}
                           onChange={(e) =>
-                            setTonsByKey((prev) => ({
+                            setDraftByKey((prev) => ({
                               ...prev,
-                              [row.key]: e.target.value,
+                              [row.key]: {
+                                tons: e.target.value,
+                                meters: "",
+                                pieces: "",
+                              },
                             }))
                           }
                           inputMode="decimal"
@@ -507,6 +565,48 @@ export default function FavoritesPage() {
                           className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-blue-500"
                         />
                       </div>
+                      {showMeterInput && (
+                        <div className="w-[120px] shrink-0">
+                          <div className="text-[11px] text-gray-500">米数</div>
+                          <input
+                            value={draft.meters}
+                            onChange={(e) =>
+                              setDraftByKey((prev) => ({
+                                ...prev,
+                                [row.key]: {
+                                  tons: "",
+                                  meters: e.target.value,
+                                  pieces: "",
+                                },
+                              }))
+                            }
+                            inputMode="decimal"
+                            placeholder="输入米数"
+                            className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-blue-500"
+                          />
+                        </div>
+                      )}
+                      {showPieceInput && (
+                        <div className="w-[120px] shrink-0">
+                          <div className="text-[11px] text-gray-500">支数</div>
+                          <input
+                            value={draft.pieces}
+                            onChange={(e) =>
+                              setDraftByKey((prev) => ({
+                                ...prev,
+                                [row.key]: {
+                                  tons: "",
+                                  meters: "",
+                                  pieces: e.target.value,
+                                },
+                              }))
+                            }
+                            inputMode="decimal"
+                            placeholder="输入支数"
+                            className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-blue-500"
+                          />
+                        </div>
+                      )}
                       <button
                         onClick={() => removeFavorite(row.item.productId, row.item.key)}
                         className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100"
@@ -517,12 +617,18 @@ export default function FavoritesPage() {
                     </div>
 
                     <div className="mt-2 text-[11px] text-gray-400 md:ml-auto md:max-w-[360px] md:text-right">
-                      输入吨数后自动汇总金额
+                      输入吨数或米数/支数后自动换算吨重并汇总金额
                     </div>
 
-                    {tonValue > 0 && (
+                    {computedWeightTons > 0 && (
                       <div className="mt-4 border-t border-dashed border-gray-200 pt-4">
                         <div className="ml-auto max-w-[420px]">
+                          <div className="mb-1 flex items-center justify-end gap-2 text-sm">
+                            <span className="text-gray-500">汇总吨重</span>
+                            <span className="font-bold text-gray-900">
+                              {formatWeight(computedWeightTons)} 吨
+                            </span>
+                          </div>
                           <div className="flex items-center justify-between gap-6 text-sm">
                             {rowTaxTotal != null ? (
                               <div className="flex min-w-0 items-center gap-2">

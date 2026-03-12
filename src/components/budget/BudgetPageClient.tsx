@@ -136,7 +136,7 @@ export default function BudgetPageClient() {
             BUDGET TOOL
           </div>
           <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-gray-900 sm:text-[42px] lg:text-[44px]">
-            采购与工程材料预算页
+            采购成本预算
           </h1>
           <p className="mt-4 max-w-[100rem] text-[13px] leading-8 text-gray-600 sm:text-[14px] lg:whitespace-nowrap">
             面向下游贸易商、加工企业、工程采购人员。这里不是单纯看公式，而是把规格、理论重量、销售价快照和总金额放进同一张预算表里，做成能反复使用的工具页。

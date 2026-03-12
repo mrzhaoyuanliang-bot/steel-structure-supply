@@ -1,19 +1,16 @@
 "use client";
 
-import { useMemo, useState, useCallback } from "react";
+import { useMemo, useState, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import ProductCard from "@/components/ProductCard";
-import useSearchBehavior from "@/hooks/useSearchBehavior";
-import { Search, TrendingUp, FilterX, MousePointer2 } from "lucide-react";
+import { TrendingUp, FilterX, MousePointer2 } from "lucide-react";
 import {
   getProductBrowseCategories,
   getProductBrowseCategory,
   type ProductBrowseCategory,
 } from "@/lib/productCatalog";
-// ✅ 引入规格翻转工具，确保搜 2.5*335 能出 335*2.5
-import { getSpecVariants } from "@/utils/spec-helper";
 
 type ProductItem = {
   id: number | string;
@@ -52,6 +49,16 @@ function matchProductTypeFilter(product: ProductItem, typeFilter: string): boole
   return keywords.some((keyword) => targets.some((t) => t.includes(keyword)));
 }
 
+type SecondaryFilterOption = {
+  key: string;
+  label: string;
+};
+
+function getInitialTypeFilter(typeFilter: string, category: ProductBrowseCategory) {
+  if (category !== "全部") return typeFilter;
+  return "";
+}
+
 export default function ProductsClient({ initialProducts }: { initialProducts: ProductItem[] }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -69,34 +76,79 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
       : "全部"
   ) as ProductBrowseCategory;
 
-  const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<ProductBrowseCategory>(initialCategory);
+  const [selectedType, setSelectedType] = useState<string>(
+    getInitialTypeFilter(typeFilter, initialCategory)
+  );
+
+  useEffect(() => {
+    setSelectedCategory(initialCategory);
+  }, [initialCategory]);
+
+  useEffect(() => {
+    setSelectedType(getInitialTypeFilter(typeFilter, initialCategory));
+  }, [initialCategory, typeFilter]);
+
+  const secondaryOptions = useMemo(() => {
+    if (selectedCategory === "全部") return [];
+
+    const seen = new Set<string>();
+    const options: SecondaryFilterOption[] = [];
+
+    for (const product of initialProducts) {
+      if (!product) continue;
+
+      const group = getProductBrowseCategory({
+        code: String(product.productType || ""),
+        category: String(product.category || ""),
+      });
+      if (group !== selectedCategory) continue;
+
+      const code = String(product.productType || "").trim();
+      const name = String(product.name || "").trim();
+      const key = (code || name).toLowerCase();
+      const label = name || code;
+
+      if (!key || !label || seen.has(key)) continue;
+      seen.add(key);
+      options.push({ key, label });
+    }
+
+    return options;
+  }, [initialProducts, selectedCategory]);
 
   const handleCategoryChange = useCallback(
     (cat: ProductBrowseCategory) => {
       setSelectedCategory(cat);
+      setSelectedType("");
       const next = new URLSearchParams(searchParams.toString());
       if (cat === "全部") next.delete("category");
       else next.set("category", cat);
-      if (typeFilter) next.delete("type");
+      next.delete("type");
       const query = next.toString();
       router.replace(query ? `/products?${query}` : "/products");
     },
-    [router, searchParams, typeFilter]
+    [router, searchParams]
   );
 
-  // 引入原有埋点追踪钩子
-  const { trackSearchInput, trackSearchSubmit } = useSearchBehavior();
+  const handleTypeChange = useCallback(
+    (nextType: string) => {
+      setSelectedType(nextType);
+      const next = new URLSearchParams(searchParams.toString());
+      if (selectedCategory === "全部") next.delete("category");
+      else next.set("category", selectedCategory);
+      if (nextType) next.set("type", nextType);
+      else next.delete("type");
+      const query = next.toString();
+      router.replace(query ? `/products?${query}` : "/products");
+    },
+    [router, searchParams, selectedCategory]
+  );
 
   /**
-   * 🔍 核心逻辑：智能搜索 + 多重过滤
-   * 支持：规格双向匹配、多关键词匹配、分类过滤
+   * 🔍 核心逻辑：分类 + 二级品名过滤
    */
   const filteredProducts = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    const searchTerms = query.split(/\s+/); // 支持空格分隔多词搜索
-    const searchVariants = getSpecVariants(query); // 规格翻转变体
-
     return initialProducts.filter((p) => {
       // 防止 null.id 错误：先过滤掉无效数据
       if (!p || p == null) {
@@ -109,34 +161,15 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
         category: String(p.category || ""),
       });
       const matchCategory = selectedCategory === "全部" || group === selectedCategory;
-      const matchType = matchProductTypeFilter(p, typeFilter);
-
-      // 2. 搜索内容匹配逻辑
-      const productName = (p.name || "").toLowerCase();
-      const productSpec = (p.spec || "").toLowerCase();
-      const productType = String(p.category || "").toLowerCase();
-
-      const matchSearch =
-        !query ||
-        // 逻辑 A：产品名或规格包含完整搜索词
-        productName.includes(query) ||
-        productSpec.includes(query) ||
-        // 逻辑 B：规格翻转匹配 (搜 2.5*335 命中 335*2.5)
-        searchVariants.some((v) => productSpec.includes(v.toLowerCase())) ||
-        // 逻辑 C：多词共同命中 (搜 "带钢 335")
-        searchTerms.every(
-          (term) =>
-            productName.includes(term) || productSpec.includes(term) || productType.includes(term)
-        );
-
-      return matchCategory && matchType && matchSearch;
+      const matchType = matchProductTypeFilter(p, selectedType);
+      return matchCategory && matchType;
     });
-  }, [initialProducts, search, selectedCategory, typeFilter]);
+  }, [initialProducts, selectedCategory, selectedType]);
 
   // 重置操作
   const handleReset = useCallback(() => {
-    setSearch("");
     setSelectedCategory("全部");
+    setSelectedType("");
     if (typeFilter || categoryFilterRaw) router.replace("/products");
   }, [router, typeFilter, categoryFilterRaw]);
 
@@ -168,9 +201,8 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
 
       {/* 工具栏：整合搜索与过滤 */}
       <div className="bg-white border border-gray-100 rounded-3xl shadow-sm p-2 mb-10 ring-4 ring-gray-50/50">
-        <div className="flex flex-col md:flex-row md:items-center gap-2">
-          {/* 分类切换：增加微动效 */}
-          <div className="flex flex-wrap gap-1 p-1 bg-gray-50 rounded-2xl">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+          <div className="flex flex-wrap gap-1 rounded-2xl bg-gray-50 p-1 md:min-w-fit">
             {browseCategories.map((cat) => (
               <button
                 key={cat}
@@ -186,21 +218,27 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
             ))}
           </div>
 
-          {/* 搜索框：增强交互提示 */}
-          <div className="relative flex-1 group">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
-            <input
-              type="text"
-              placeholder="搜规格(如335*2.5)、品名或产地..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                trackSearchInput(e.target.value); // 保留原有追踪功能
-              }}
-              onKeyDown={(e) => e.key === "Enter" && trackSearchSubmit(search, selectedCategory)}
-              className="w-full pl-11 pr-4 py-3 bg-gray-50 border-none rounded-2xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all outline-none"
-            />
-          </div>
+          {selectedCategory !== "全部" && secondaryOptions.length > 0 ? (
+            <div className="flex flex-1 flex-wrap items-center justify-center gap-1 rounded-2xl border border-dashed border-gray-200 bg-white px-2 py-1.5 md:justify-start">
+              <span className="px-2 text-[11px] font-medium tracking-wide text-gray-400">
+                二级目录
+              </span>
+              <div className="h-4 w-px bg-gray-200" />
+              {secondaryOptions.map((option) => (
+                <button
+                  key={option.key}
+                  onClick={() => handleTypeChange(option.key)}
+                  className={`px-3 py-1.5 rounded-lg text-center text-xs font-medium transition-all ${
+                    selectedType === option.key
+                      ? "bg-gray-100 text-gray-900"
+                      : "text-gray-500 hover:bg-gray-50 hover:text-gray-800"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          ) : <div className="hidden flex-1 md:block" />}
         </div>
       </div>
 
@@ -216,7 +254,7 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
               <FilterX className="text-gray-300" size={24} />
             </div>
             <h3 className="text-gray-900 font-bold mb-1">未找到匹配产品</h3>
-            <p className="text-gray-400 text-xs mb-6">尝试更换搜索词，或尝试翻转规格顺序</p>
+            <p className="text-gray-400 text-xs mb-6">尝试切换一级目录或二级目录</p>
             <button
               onClick={handleReset}
               className="px-6 py-2 bg-white border border-gray-200 rounded-full text-xs font-bold text-gray-600 hover:bg-gray-100 transition-colors"

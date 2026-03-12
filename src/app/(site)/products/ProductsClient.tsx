@@ -220,10 +220,10 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
 
           {selectedCategory !== "全部" && secondaryOptions.length > 0 ? (
             <div className="flex flex-1 flex-wrap items-center justify-center gap-1 rounded-2xl border border-dashed border-gray-200 bg-white px-2 py-1.5 md:justify-start">
-              <span className="px-2 text-[11px] font-medium tracking-wide text-gray-400">
+              <span className="hidden px-2 text-[11px] font-medium tracking-wide text-gray-400 md:inline">
                 二级目录
               </span>
-              <div className="h-4 w-px bg-gray-200" />
+              <div className="hidden h-4 w-px bg-gray-200 md:block" />
               {secondaryOptions.map((option) => (
                 <button
                   key={option.key}

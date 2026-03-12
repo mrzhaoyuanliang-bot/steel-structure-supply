@@ -48,7 +48,6 @@ type FlatRow = {
   spec?: string | null;
   thickness?: string | number | null;
   material?: string | null;
-  pack?: string | null;
   warehouseName?: string | null;
   priceTax?: number | string | null;
   priceNet?: number | string | null;
@@ -111,7 +110,6 @@ export const GET = withErrorHandler(async () => {
           spec: true,
           thickness: true,
           material: true,
-          pack: true,
           warehouseName: true,
           priceTax: true,
           priceNet: true,
@@ -166,7 +164,6 @@ export const GET = withErrorHandler(async () => {
             spec: true,
             thickness: true,
             material: true,
-            pack: true,
             warehouseName: true,
             priceTax: true,
             priceNet: true,
@@ -192,8 +189,8 @@ export const GET = withErrorHandler(async () => {
     if (compareFlatRow(r, prev) < 0) baseMap.set(baseKey, r);
   }
 
-  // ✅ 扁平表优先，快照兜底
-  const hitMap = await readFavoriteRowsByKeys(missingKeys);
+  // ✅ 扁平表优先，快照兜底；同时给收藏页补 pack 等透传字段
+  const snapMap = await readFavoriteRowsByKeys(keys);
 
   const rows = favs.map((f) => {
     const k = String(f.key || "").trim();
@@ -201,7 +198,7 @@ export const GET = withErrorHandler(async () => {
     const baseKey = k ? keyMeta.get(k)?.baseKey : null;
     const baseHit: FlatRow | null =
       k && baseKey && !(keyMeta.get(k)?.hasWarehouse || false) ? baseMap.get(baseKey) : null;
-    const snapHit = k ? hitMap.get(k) || null : null;
+    const snapHit = k ? snapMap.get(k) || null : null;
     const hit = flatHit || baseHit || snapHit || null;
 
     const hitRecord = asRecord(hit) || {};
@@ -223,7 +220,7 @@ export const GET = withErrorHandler(async () => {
       specification: toStrOrNull(hitRecord.spec) || toStrOrNull(f.specification),
       thickness: toStrOrNull(hitRecord.thickness) || toStrOrNull(f.thickness),
       material: toStrOrNull(hitRecord.material),
-      pack: toStrOrNull(hitRecord.pack),
+      pack: toStrOrNull(hitRecord.pack) || toStrOrNull(asRecord(snapHit)?.pack),
 
       productName: f.product?.name || null,
       slug: f.product?.slug || null,

@@ -349,7 +349,6 @@ export async function POST(req: Request) {
         spec: true,
         thickness: true,
         material: true,
-        pack: true,
         priceTax: true,
         priceNet: true,
         updatedAt: true,
@@ -422,7 +421,6 @@ export async function POST(req: Request) {
               spec: true,
               thickness: true,
               material: true,
-              pack: true,
               priceTax: true,
               priceNet: true,
               updatedAt: true,
@@ -455,15 +453,19 @@ export async function POST(req: Request) {
     }
 
     const snapMap =
-      missingKeys.length > 0
-        ? await getBestQuoteMapByKeys(missingKeys, { canSeeNet, userLat, userLng })
+      keys.length > 0
+        ? await getBestQuoteMapByKeys(keys, { canSeeNet, userLat, userLng })
         : ({} as Record<string, QuoteRow>);
 
     const map: Record<string, QuoteRow> = {};
     for (const k of keys) {
       const row = flatBest.get(k);
       if (row) {
-        map[k] = buildQuoteFromFlat(row, { canSeeNet, userLat, userLng });
+        const flatQuote = buildQuoteFromFlat(row, { canSeeNet, userLat, userLng });
+        map[k] = {
+          ...flatQuote,
+          pack: (snapMap[k] as QuoteRow | undefined)?.pack ?? flatQuote.pack ?? null,
+        };
       } else if (keyHasWarehouse.get(k) === false) {
         let meta: unknown = null;
         try {
@@ -482,7 +484,11 @@ export async function POST(req: Request) {
           : "";
         const baseHit = baseKey ? baseBest.get(baseKey) : null;
         if (baseHit) {
-          map[k] = buildQuoteFromFlat(baseHit, { canSeeNet, userLat, userLng });
+          const baseQuote = buildQuoteFromFlat(baseHit, { canSeeNet, userLat, userLng });
+          map[k] = {
+            ...baseQuote,
+            pack: (snapMap[k] as QuoteRow | undefined)?.pack ?? baseQuote.pack ?? null,
+          };
         } else if (snapMap[k]) {
           map[k] = snapMap[k] as QuoteRow;
         }

@@ -134,30 +134,6 @@ function resolveWeightMode(row: {
   weightPerMeter: number | null;
   weightPerPiece: number | null;
 }) {
-  if (row.weightPerMeter != null) return { meter: row.weightPerMeter, piece: row.weightPerPiece };
-  if (row.weightPerPiece != null) return { meter: row.weightPerMeter, piece: row.weightPerPiece };
-
-  const text = `${row.productType || ""} ${row.productName || ""}`.toLowerCase();
-  const fallbackWeight = row.weight != null && Number.isFinite(Number(row.weight)) ? Number(row.weight) : null;
-  if (fallbackWeight == null) return { meter: null, piece: null };
-
-  const isMeterBased =
-    text.includes("strip") ||
-    text.includes("coil") ||
-    text.includes("带钢") ||
-    text.includes("卷") ||
-    text.includes("彩涂") ||
-    text.includes("热轧带钢") ||
-    text.includes("镀锌带钢");
-
-  if (isMeterBased) return { meter: fallbackWeight, piece: null };
-  return { meter: null, piece: fallbackWeight };
-}
-
-function resolveSecondaryInputType(row: {
-  productType?: string | null;
-  productName?: string | null;
-}) {
   const text = `${row.productType || ""} ${row.productName || ""}`.toLowerCase();
 
   const isMeterBased =
@@ -172,8 +148,6 @@ function resolveSecondaryInputType(row: {
     text.includes("z_steel") ||
     text.includes("c型钢") ||
     text.includes("z型钢");
-
-  if (isMeterBased) return "meter" as const;
 
   const isPieceBased =
     text.includes("pipe") ||
@@ -190,9 +164,47 @@ function resolveSecondaryInputType(row: {
     text.includes("h型钢") ||
     text.includes("工字钢");
 
-  if (isPieceBased) return "piece" as const;
+  const fallbackWeight = row.weight != null && Number.isFinite(Number(row.weight)) ? Number(row.weight) : null;
 
-  return null;
+  if (isMeterBased) {
+    return {
+      meter:
+        row.weightPerMeter != null
+          ? row.weightPerMeter
+          : row.weightPerPiece != null
+            ? row.weightPerPiece
+            : fallbackWeight,
+      piece: null,
+      secondaryInputType: "meter" as const,
+    };
+  }
+
+  if (isPieceBased) {
+    return {
+      meter: null,
+      piece:
+        row.weightPerPiece != null
+          ? row.weightPerPiece
+          : row.weightPerMeter != null
+            ? row.weightPerMeter
+            : fallbackWeight,
+      secondaryInputType: "piece" as const,
+    };
+  }
+
+  if (row.weightPerMeter != null) {
+    return { meter: row.weightPerMeter, piece: null, secondaryInputType: "meter" as const };
+  }
+
+  if (row.weightPerPiece != null) {
+    return { meter: null, piece: row.weightPerPiece, secondaryInputType: "piece" as const };
+  }
+
+  if (fallbackWeight != null) {
+    return { meter: fallbackWeight, piece: null, secondaryInputType: "meter" as const };
+  }
+
+  return { meter: null, piece: null, secondaryInputType: null };
 }
 
 function NeedLoginGate() {
@@ -549,10 +561,6 @@ export default function FavoritesPage() {
                   weightPerMeter: row.weightPerMeter,
                   weightPerPiece: row.weightPerPiece,
                 });
-                const secondaryInputType = resolveSecondaryInputType({
-                  productType: row.item.productType,
-                  productName: row.productName,
-                });
                 const draft = draftByKey[row.key] || { tons: "", meters: "", pieces: "" };
                 const tonValue = parseTonValue(draft.tons);
                 const meterValue = parsePositiveNumber(draft.meters);
@@ -561,9 +569,13 @@ export default function FavoritesPage() {
                 const hasPieceInput = pieceValue > 0;
                 const hasTonInput = tonValue > 0;
                 const showMeterInput =
-                  secondaryInputType === "meter" && !hasPieceInput && resolvedWeight.meter != null;
+                  resolvedWeight.secondaryInputType === "meter" &&
+                  !hasPieceInput &&
+                  resolvedWeight.meter != null;
                 const showPieceInput =
-                  secondaryInputType === "piece" && !hasMeterInput && resolvedWeight.piece != null;
+                  resolvedWeight.secondaryInputType === "piece" &&
+                  !hasMeterInput &&
+                  resolvedWeight.piece != null;
                 const computedWeightTons =
                   hasTonInput
                     ? tonValue
@@ -714,14 +726,14 @@ export default function FavoritesPage() {
 
                     {computedWeightTons > 0 && (
                       <div className="mt-4 border-t border-dashed border-gray-200 pt-4">
-                        <div className="ml-auto max-w-[420px]">
+                        <div className="ml-auto max-w-[340px]">
                           <div className="mb-1 flex items-center justify-end gap-2 text-sm">
                             <span className="text-gray-500">汇总吨重</span>
                             <span className="font-bold text-gray-900">
                               {formatWeight(computedWeightTons)} 吨
                             </span>
                           </div>
-                          <div className="flex items-center justify-between gap-6 text-sm">
+                          <div className="flex items-center justify-end gap-4 text-sm">
                             {rowTaxTotal != null ? (
                               <div className="flex min-w-0 items-center gap-2">
                                 <span className="whitespace-nowrap text-gray-500">总含税</span>
@@ -751,12 +763,12 @@ export default function FavoritesPage() {
 
             {hasSummary && (
               <div className="mt-5 border-t border-gray-200 pt-5">
-                <div className="ml-auto max-w-[520px] space-y-2 text-sm sm:text-base">
+                <div className="ml-auto max-w-[380px] space-y-2 text-sm sm:text-base">
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-gray-500">汇总重量</span>
                     <span className="font-bold text-gray-900">{formatWeight(totals.weight)} 吨</span>
                   </div>
-                  <div className="flex items-center justify-between gap-6">
+                  <div className="flex items-center justify-end gap-4">
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="whitespace-nowrap text-gray-500">含税汇总</span>
                       <span className="whitespace-nowrap font-bold text-red-600">

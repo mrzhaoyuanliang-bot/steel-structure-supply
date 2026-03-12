@@ -65,6 +65,12 @@ function toNumOrNull(v: string | null) {
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
 }
+
+function toPositiveNumOrNull(v: unknown) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n;
+}
 function isSameNum(a: unknown, b: unknown) {
   const nA = Number(a);
   const nB = Number(b);
@@ -226,6 +232,16 @@ function buildQuoteFromFlat(
   };
 
   return maskNetIfNeeded(out, canSeeNet);
+}
+
+function normalizeQuoteWeights<T extends QuoteRow>(row: T): T {
+  return {
+    ...row,
+    weight: toPositiveNumOrNull(row.weight),
+    weightPerMeter: toPositiveNumOrNull(row.weightPerMeter),
+    weightPerPiece: toPositiveNumOrNull(row.weightPerPiece),
+    pieceLengthM: toPositiveNumOrNull(row.pieceLengthM),
+  };
 }
 
 /**
@@ -465,11 +481,22 @@ export async function POST(req: Request) {
         map[k] = {
           ...flatQuote,
           pack: (snapMap[k] as QuoteRow | undefined)?.pack ?? flatQuote.pack ?? null,
-          weight: (snapMap[k] as QuoteRow | undefined)?.weight ?? flatQuote.weight ?? null,
+          weight:
+            toPositiveNumOrNull((snapMap[k] as QuoteRow | undefined)?.weight) ??
+            toPositiveNumOrNull(flatQuote.weight) ??
+            null,
           weightPerMeter:
-            (snapMap[k] as QuoteRow | undefined)?.weightPerMeter ?? flatQuote.weightPerMeter ?? null,
+            toPositiveNumOrNull((snapMap[k] as QuoteRow | undefined)?.weightPerMeter) ??
+            toPositiveNumOrNull(flatQuote.weightPerMeter) ??
+            null,
           weightPerPiece:
-            (snapMap[k] as QuoteRow | undefined)?.weightPerPiece ?? flatQuote.weightPerPiece ?? null,
+            toPositiveNumOrNull((snapMap[k] as QuoteRow | undefined)?.weightPerPiece) ??
+            toPositiveNumOrNull(flatQuote.weightPerPiece) ??
+            null,
+          pieceLengthM:
+            toPositiveNumOrNull((snapMap[k] as QuoteRow | undefined)?.pieceLengthM) ??
+            toPositiveNumOrNull(flatQuote.pieceLengthM) ??
+            null,
         };
       } else if (keyHasWarehouse.get(k) === false) {
         let meta: unknown = null;
@@ -493,17 +520,28 @@ export async function POST(req: Request) {
           map[k] = {
             ...baseQuote,
             pack: (snapMap[k] as QuoteRow | undefined)?.pack ?? baseQuote.pack ?? null,
-            weight: (snapMap[k] as QuoteRow | undefined)?.weight ?? baseQuote.weight ?? null,
+            weight:
+              toPositiveNumOrNull((snapMap[k] as QuoteRow | undefined)?.weight) ??
+              toPositiveNumOrNull(baseQuote.weight) ??
+              null,
             weightPerMeter:
-              (snapMap[k] as QuoteRow | undefined)?.weightPerMeter ?? baseQuote.weightPerMeter ?? null,
+              toPositiveNumOrNull((snapMap[k] as QuoteRow | undefined)?.weightPerMeter) ??
+              toPositiveNumOrNull(baseQuote.weightPerMeter) ??
+              null,
             weightPerPiece:
-              (snapMap[k] as QuoteRow | undefined)?.weightPerPiece ?? baseQuote.weightPerPiece ?? null,
+              toPositiveNumOrNull((snapMap[k] as QuoteRow | undefined)?.weightPerPiece) ??
+              toPositiveNumOrNull(baseQuote.weightPerPiece) ??
+              null,
+            pieceLengthM:
+              toPositiveNumOrNull((snapMap[k] as QuoteRow | undefined)?.pieceLengthM) ??
+              toPositiveNumOrNull(baseQuote.pieceLengthM) ??
+              null,
           };
         } else if (snapMap[k]) {
-          map[k] = snapMap[k] as QuoteRow;
+          map[k] = normalizeQuoteWeights(snapMap[k] as QuoteRow);
         }
       } else if (snapMap[k]) {
-        map[k] = snapMap[k] as QuoteRow;
+        map[k] = normalizeQuoteWeights(snapMap[k] as QuoteRow);
       }
     }
 
@@ -719,10 +757,10 @@ export async function GET(req: Request) {
         priceTax: r.priceTax,
         priceNet: r.priceNet || null,
 
-        weight: r.weight || null,
-        weightPerMeter: r.weightPerMeter || null,
-        weightPerPiece: r.weightPerPiece || null,
-        pieceLengthM: r.pieceLengthM || null,
+        weight: toPositiveNumOrNull(r.weight),
+        weightPerMeter: toPositiveNumOrNull(r.weightPerMeter),
+        weightPerPiece: toPositiveNumOrNull(r.weightPerPiece),
+        pieceLengthM: toPositiveNumOrNull(r.pieceLengthM),
 
         inventory: r.inventory || null,
         remark: r.remark || null,

@@ -274,6 +274,50 @@ function normProfileSpec(v: unknown) {
     .toLowerCase();
 }
 
+function getSteelProfileTypeCandidates(productType: string, productTypeRaw: string): string[] {
+  const out = new Set<string>();
+  const push = (value: string) => {
+    const v = normStr(value);
+    if (v) out.add(v);
+  };
+
+  push(productType);
+  push(productTypeRaw);
+
+  const normalized = normStr(productType);
+  const rawNormalized = normStr(productTypeRaw);
+  const both = [normalized, rawNormalized];
+
+  for (const code of both) {
+    if (code === "h_beam") push("h_steel");
+    if (code === "h_steel") push("h_beam");
+    if (code === "channel_steel") push("u_steel");
+    if (code === "u_steel") push("channel_steel");
+    if (code === "channel_gi_steel") push("u_steel_gi");
+    if (code === "u_steel_gi") push("channel_gi_steel");
+  }
+
+  return Array.from(out);
+}
+
+function getSteelProfileSpecCandidates(specRaw: string): string[] {
+  const spec = normStr(specRaw);
+  if (!spec) return [];
+
+  const out = new Set<string>();
+  const push = (value: string) => {
+    const v = normStr(value);
+    if (v) out.add(v);
+  };
+
+  push(spec);
+  const addStar = spec.match(/^([0-9]+(?:\.[0-9]+)?#)([^*].+)$/);
+  if (addStar) push(`${addStar[1]}*${addStar[2]}`);
+  push(spec.replace(/#\*/g, "#"));
+
+  return Array.from(out);
+}
+
 function splitProfileTailThickness(specRaw: string): { model: string; thickness: number | null } {
   const s = normProfileSpec(specRaw);
   if (!s) return { model: "", thickness: null };
@@ -293,11 +337,17 @@ async function findSteelProfileWeight(params: {
   thickness: number | null;
 }) {
   const { productType, productTypeRaw, spec, thickness } = params;
-  const candidateTypes = Array.from(new Set([productType, productTypeRaw]));
-  const qNorm = normProfileSpec(spec);
-  const qSplit = splitProfileTailThickness(spec);
-  const qModel = qSplit.model || qNorm;
-  const qThk = thickness ?? qSplit.thickness;
+  const candidateTypes = getSteelProfileTypeCandidates(productType, productTypeRaw);
+  const specCandidates = getSteelProfileSpecCandidates(spec);
+  const qVariants = specCandidates.map((candidate) => {
+    const qNorm = normProfileSpec(candidate);
+    const qSplit = splitProfileTailThickness(candidate);
+    return {
+      qNorm,
+      qModel: qSplit.model || qNorm,
+      qThk: thickness ?? qSplit.thickness,
+    };
+  });
 
   const rows = await prisma.steelProfilePrice.findMany({
     where: {
@@ -316,17 +366,24 @@ async function findSteelProfileWeight(params: {
       const rSplit = splitProfileTailThickness(rs);
       const rModel = rSplit.model || rs;
       const rThk = rSplit.thickness;
+      let bestScore: number | null = null;
 
-      const exact = rs === qNorm;
-      const modelExact = !!qModel && rModel === qModel;
-      const modelPrefix = !!qModel && (rModel.startsWith(qModel) || qModel.startsWith(rModel));
-      if (!exact && !modelExact && !modelPrefix) return null;
+      for (const q of qVariants) {
+        const exact = rs === q.qNorm;
+        const modelExact = !!q.qModel && rModel === q.qModel;
+        const modelPrefix =
+          !!q.qModel && (rModel.startsWith(q.qModel) || q.qModel.startsWith(rModel));
+        if (!exact && !modelExact && !modelPrefix) continue;
 
-      const thkPenalty =
-        qThk == null || rThk == null ? 1 : sameNum(rThk, qThk, 1e-3) ? 0 : Math.abs(rThk - qThk);
-      const specPenalty = exact ? 0 : modelExact ? 10 : 20;
-      const score = specPenalty * 10_000 + thkPenalty * 100;
-      return { r, score };
+        const thkPenalty =
+          q.qThk == null || rThk == null ? 1 : sameNum(rThk, q.qThk, 1e-3) ? 0 : Math.abs(rThk - q.qThk);
+        const specPenalty = exact ? 0 : modelExact ? 10 : 20;
+        const score = specPenalty * 10_000 + thkPenalty * 100;
+        if (bestScore == null || score < bestScore) bestScore = score;
+      }
+
+      if (bestScore == null) return null;
+      return { r, score: bestScore };
     })
     .filter(Boolean) as Array<{ r: { spec: string; weightPerMeter: number }; score: number }>;
 

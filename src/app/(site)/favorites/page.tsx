@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { splitUnifiedKey } from "@/lib/pricing/unifiedSnapshot";
 import { connectWebSocket } from "@/lib/socket";
+import { isPipeType, isProfileType } from "@/lib/weightCalc";
 
 interface FavoriteItem {
   id: number;
@@ -39,12 +40,18 @@ type QuoteByKey = {
   weight?: number | null;
   weightPerMeter?: number | null;
   weightPerPiece?: number | null;
+  pieceLengthM?: number | null;
 };
 
 type RowInputDraft = {
   tons: string;
   meters: string;
   pieces: string;
+};
+
+type WeightFallback = {
+  weightPerMeter: number | null;
+  weightPerPiece: number | null;
 };
 
 type DisplayRow = {
@@ -62,6 +69,7 @@ type DisplayRow = {
   weight: number | null;
   weightPerMeter: number | null;
   weightPerPiece: number | null;
+  pieceLengthM: number | null;
 };
 
 function formatMoney(v?: number | null) {
@@ -69,6 +77,13 @@ function formatMoney(v?: number | null) {
   const n = Number(v);
   if (!Number.isFinite(n)) return "";
   return n.toLocaleString("zh-CN");
+}
+
+function toPositiveNumberOrNull(v?: number | string | null) {
+  if (v === null || v === undefined) return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n;
 }
 
 function formatWeight(v?: number | null) {
@@ -96,6 +111,15 @@ function parsePositiveNumber(v?: string) {
   const n = Number(String(v ?? "").trim());
   if (!Number.isFinite(n) || n <= 0) return 0;
   return n;
+}
+
+function parseRowThickness(v?: string | null) {
+  const text = String(v ?? "").trim();
+  if (!text) return null;
+  const m = text.match(/[0-9]+(?:\.[0-9]+)?/);
+  if (!m) return null;
+  const n = Number(m[0]);
+  return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 function steelRound(num: number): number {
@@ -127,42 +151,48 @@ function parseFavoriteKey(k?: string | null) {
   }
 }
 
+function buildProfileSpecCandidates(specRaw: string): string[] {
+  const s = String(specRaw || "").trim();
+  if (!s) return [];
+  const out = [s];
+  const addStar = s.match(/^([0-9]+(?:\.[0-9]+)?#)([^*].+)$/);
+  if (addStar) out.push(`${addStar[1]}*${addStar[2]}`);
+  out.push(s.replace(/#\*/g, "#"));
+  return Array.from(new Set(out.filter(Boolean)));
+}
+
 function resolveWeightMode(row: {
   productType?: string | null;
   productName?: string | null;
   weight?: number | null;
   weightPerMeter: number | null;
   weightPerPiece: number | null;
+  pieceLengthM?: number | null;
 }) {
-  const text = `${row.productType || ""} ${row.productName || ""}`.toLowerCase();
+  const productType = String(row.productType || "").trim();
+  const productName = String(row.productName || "").trim().toLowerCase();
+  const pipePieceLength =
+    row.pieceLengthM != null && Number.isFinite(Number(row.pieceLengthM)) && Number(row.pieceLengthM) > 0
+      ? Number(row.pieceLengthM)
+      : 6;
 
   const isMeterBased =
-    text.includes("strip") ||
-    text.includes("coil") ||
-    text.includes("带钢") ||
-    text.includes("卷") ||
-    text.includes("彩涂") ||
-    text.includes("热轧带钢") ||
-    text.includes("镀锌带钢") ||
-    text.includes("c_steel") ||
-    text.includes("z_steel") ||
-    text.includes("c型钢") ||
-    text.includes("z型钢");
+    productType === "c_steel" ||
+    productType === "z_steel" ||
+    productName.includes("带钢") ||
+    productName.includes("卷") ||
+    productName.includes("彩涂") ||
+    productName.includes("板");
 
   const isPieceBased =
-    text.includes("pipe") ||
-    text.includes("square") ||
-    text.includes("rect") ||
-    text.includes("round") ||
-    text.includes("angle") ||
-    text.includes("channel") ||
-    text.includes("h_beam") ||
-    text.includes("ipe") ||
-    text.includes("管") ||
-    text.includes("角钢") ||
-    text.includes("槽钢") ||
-    text.includes("h型钢") ||
-    text.includes("工字钢");
+    !isMeterBased &&
+    (isPipeType(productType) ||
+      (isProfileType(productType) && productType !== "c_steel" && productType !== "z_steel") ||
+      productName.includes("管") ||
+      productName.includes("角钢") ||
+      productName.includes("槽钢") ||
+      productName.includes("h型钢") ||
+      productName.includes("工字钢"));
 
   const fallbackWeight = row.weight != null && Number.isFinite(Number(row.weight)) ? Number(row.weight) : null;
 
@@ -180,14 +210,18 @@ function resolveWeightMode(row: {
   }
 
   if (isPieceBased) {
-    return {
-      meter: null,
-      piece:
-        row.weightPerPiece != null
-          ? row.weightPerPiece
+    const derivedPieceWeight =
+      row.weightPerPiece != null
+        ? row.weightPerPiece
+        : isPipeType(productType) && row.weightPerMeter != null
+          ? row.weightPerMeter * pipePieceLength
           : row.weightPerMeter != null
             ? row.weightPerMeter
-            : fallbackWeight,
+            : fallbackWeight;
+
+    return {
+      meter: null,
+      piece: derivedPieceWeight,
       secondaryInputType: "piece" as const,
     };
   }
@@ -296,6 +330,7 @@ export default function FavoritesPage() {
   const router = useRouter();
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
   const [quoteByKey, setQuoteByKey] = useState<Record<string, QuoteByKey>>({});
+  const [weightFallbackByKey, setWeightFallbackByKey] = useState<Record<string, WeightFallback>>({});
   const [draftByKey, setDraftByKey] = useState<Record<string, RowInputDraft>>({});
   const [loading, setLoading] = useState(true);
   const [needLogin, setNeedLogin] = useState(false);
@@ -384,6 +419,11 @@ export default function FavoritesPage() {
           delete next[k];
           return next;
         });
+        setWeightFallbackByKey((prev) => {
+          const next = { ...prev };
+          delete next[k];
+          return next;
+        });
       }
     } catch {}
   };
@@ -418,16 +458,10 @@ export default function FavoritesPage() {
         pack: normalizeDisplayText(q?.pack ?? item.pack ?? ""),
         taxPrice: toRoundedPrice(q?.priceTax ?? item.taxPrice ?? null),
         netPrice: toRoundedPrice(q?.priceNet ?? item.netPrice ?? null),
-        weight:
-          q?.weight != null && Number.isFinite(Number(q.weight)) ? Number(q.weight) : null,
-        weightPerMeter:
-          q?.weightPerMeter != null && Number.isFinite(Number(q.weightPerMeter))
-            ? Number(q.weightPerMeter)
-            : null,
-        weightPerPiece:
-          q?.weightPerPiece != null && Number.isFinite(Number(q.weightPerPiece))
-            ? Number(q.weightPerPiece)
-            : null,
+        weight: toPositiveNumberOrNull(q?.weight),
+        weightPerMeter: toPositiveNumberOrNull(q?.weightPerMeter),
+        weightPerPiece: toPositiveNumberOrNull(q?.weightPerPiece),
+        pieceLengthM: toPositiveNumberOrNull(q?.pieceLengthM),
       };
     });
   }, [favorites, quoteByKey]);
@@ -435,12 +469,14 @@ export default function FavoritesPage() {
   const totals = useMemo(() => {
     return rows.reduce(
       (acc, row) => {
+        const fallbackWeight = weightFallbackByKey[row.key];
         const resolvedWeight = resolveWeightMode({
           productType: row.item.productType,
           productName: row.productName,
           weight: row.weight,
-          weightPerMeter: row.weightPerMeter,
-          weightPerPiece: row.weightPerPiece,
+          weightPerMeter: fallbackWeight?.weightPerMeter ?? row.weightPerMeter,
+          weightPerPiece: fallbackWeight?.weightPerPiece ?? row.weightPerPiece,
+          pieceLengthM: row.pieceLengthM,
         });
         const draft = draftByKey[row.key] || { tons: "", meters: "", pieces: "" };
         const tonInput = parseTonValue(draft.tons);
@@ -457,16 +493,17 @@ export default function FavoritesPage() {
                 : 0;
 
         if (weightTons <= 0) return acc;
+        acc.count += 1;
         acc.weight += weightTons;
         if (row.taxPrice != null) acc.tax += row.taxPrice * weightTons;
         if (row.netPrice != null) acc.net += row.netPrice * weightTons;
         return acc;
       },
-      { weight: 0, tax: 0, net: 0 }
+      { count: 0, weight: 0, tax: 0, net: 0 }
     );
-  }, [rows, draftByKey]);
+  }, [rows, draftByKey, weightFallbackByKey]);
 
-  const hasSummary = totals.weight > 0;
+  const hasSummary = totals.weight > 0 && totals.count > 1;
 
   useEffect(() => {
     fetchFavorites();
@@ -477,6 +514,82 @@ export default function FavoritesPage() {
     const keys = favorites.map((x) => String(x.key || "").trim()).filter(Boolean);
     fetchQuotesByKeys(keys);
   }, [favorites, needLogin]);
+
+  useEffect(() => {
+    if (needLogin || !rows.length) {
+      setWeightFallbackByKey({});
+      return;
+    }
+
+    const targets = rows.filter((row) => {
+      const pt = String(row.item.productType || "").trim();
+      if (!pt || !row.spec) return false;
+      if (isProfileType(pt)) return row.weightPerPiece == null && row.weightPerMeter == null;
+      if (isPipeType(pt)) return row.weightPerPiece == null && row.weightPerMeter == null;
+      return false;
+    });
+
+    if (!targets.length) {
+      setWeightFallbackByKey({});
+      return;
+    }
+
+    let alive = true;
+    const run = async () => {
+      const entries = await Promise.all(
+        targets.map(async (row) => {
+          const pt = String(row.item.productType || "").trim();
+          const candidates = isProfileType(pt) ? buildProfileSpecCandidates(row.spec) : [row.spec];
+
+          for (const candidate of candidates) {
+            try {
+              const thicknessParam = parseRowThickness(row.thickness);
+              const query = new URLSearchParams({
+                productType: pt,
+                spec: candidate,
+              });
+              if (thicknessParam != null) query.set("thickness", String(thicknessParam));
+              const res = await fetch(
+                `/api/public/weight-by-spec?${query.toString()}`,
+                {
+                  cache: "no-store",
+                  credentials: "include",
+                }
+              );
+              const json = await res.json().catch(() => null);
+              const data = json?.ok ? json.data : null;
+              const weightPerMeter = Number(data?.weightPerMeter);
+              const weightPerPiece = Number(data?.weightPerPiece);
+              const hitWeightPerMeter =
+                Number.isFinite(weightPerMeter) && weightPerMeter > 0 ? weightPerMeter : null;
+              const hitWeightPerPiece =
+                Number.isFinite(weightPerPiece) && weightPerPiece > 0 ? weightPerPiece : null;
+              if (hitWeightPerMeter != null || hitWeightPerPiece != null) {
+                return [
+                  row.key,
+                  {
+                    weightPerMeter: hitWeightPerMeter,
+                    weightPerPiece: hitWeightPerPiece,
+                  },
+                ] as const;
+              }
+            } catch {}
+          }
+
+          return [row.key, { weightPerMeter: null, weightPerPiece: null }] as const;
+        })
+      );
+
+      if (!alive) return;
+      setWeightFallbackByKey(Object.fromEntries(entries));
+    };
+
+    void run();
+
+    return () => {
+      alive = false;
+    };
+  }, [rows, needLogin]);
 
   useEffect(() => {
     if (needLogin) return;
@@ -554,12 +667,14 @@ export default function FavoritesPage() {
           <div className="p-3 md:p-5">
             <div className="space-y-3">
               {rows.map((row) => {
+                const fallbackWeight = weightFallbackByKey[row.key];
                 const resolvedWeight = resolveWeightMode({
                   productType: row.item.productType,
                   productName: row.productName,
                   weight: row.weight,
-                  weightPerMeter: row.weightPerMeter,
-                  weightPerPiece: row.weightPerPiece,
+                  weightPerMeter: fallbackWeight?.weightPerMeter ?? row.weightPerMeter,
+                  weightPerPiece: fallbackWeight?.weightPerPiece ?? row.weightPerPiece,
+                  pieceLengthM: row.pieceLengthM,
                 });
                 const draft = draftByKey[row.key] || { tons: "", meters: "", pieces: "" };
                 const tonValue = parseTonValue(draft.tons);
@@ -763,9 +878,9 @@ export default function FavoritesPage() {
 
             {hasSummary && (
               <div className="mt-5 border-t border-gray-200 pt-5">
-                <div className="ml-auto max-w-[380px] space-y-2 text-sm sm:text-base">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-gray-500">汇总重量</span>
+                <div className="ml-auto max-w-[340px] space-y-2 text-sm sm:text-base">
+                  <div className="flex items-center justify-end gap-2">
+                    <span className="text-gray-500">汇总吨重</span>
                     <span className="font-bold text-gray-900">{formatWeight(totals.weight)} 吨</span>
                   </div>
                   <div className="flex items-center justify-end gap-4">

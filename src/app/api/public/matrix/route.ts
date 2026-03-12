@@ -57,6 +57,72 @@ function normSpecSep(s: unknown) {
 function sameNum(a: number, b: number, eps = 1e-6) {
   return Math.abs(a - b) <= eps;
 }
+
+function splitSpecParts(specRaw: unknown) {
+  return normSpecSep(specRaw)
+    .split("*")
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function compareSpecValue(aRaw: unknown, bRaw: unknown) {
+  const aParts = splitSpecParts(aRaw);
+  const bParts = splitSpecParts(bRaw);
+  const maxLen = Math.max(aParts.length, bParts.length);
+
+  for (let i = 0; i < maxLen; i += 1) {
+    const a = aParts[i] || "";
+    const b = bParts[i] || "";
+    const an = toNum(a, null);
+    const bn = toNum(b, null);
+
+    if (an !== null && bn !== null && !sameNum(an, bn)) {
+      return an - bn;
+    }
+
+    if (a !== b) {
+      return a.localeCompare(b, "zh-CN", { numeric: true });
+    }
+  }
+
+  return 0;
+}
+
+function compareThicknessValue(aRaw: unknown, bRaw: unknown) {
+  const a = toNum(aRaw, null);
+  const b = toNum(bRaw, null);
+
+  if (a !== null && b !== null && !sameNum(a, b)) return a - b;
+  if (a !== null && b === null) return -1;
+  if (a === null && b !== null) return 1;
+
+  return normStr(aRaw).localeCompare(normStr(bRaw), "zh-CN", { numeric: true });
+}
+
+function compareMatrixRows(a: MatrixRow, b: MatrixRow) {
+  const specDiff = compareSpecValue(a.spec, b.spec);
+  if (specDiff !== 0) return specDiff;
+
+  const thicknessDiff = compareThicknessValue(a.thickness, b.thickness);
+  if (thicknessDiff !== 0) return thicknessDiff;
+
+  const materialDiff = normStr(a.material).localeCompare(normStr(b.material), "zh-CN", {
+    numeric: true,
+  });
+  if (materialDiff !== 0) return materialDiff;
+
+  const warehouseDiff = normStr(a.warehouseName).localeCompare(normStr(b.warehouseName), "zh-CN", {
+    numeric: true,
+  });
+  if (warehouseDiff !== 0) return warehouseDiff;
+
+  const pa = typeof a.priceTax === "number" ? a.priceTax : 9e15;
+  const pb = typeof b.priceTax === "number" ? b.priceTax : 9e15;
+  if (pa !== pb) return pa - pb;
+
+  return normStr(a.key).localeCompare(normStr(b.key), "zh-CN", { numeric: true });
+}
+
 function matchSpec(strategy: string, rowSpecRaw: unknown, querySpecRaw: string) {
   const rowSpec = normSpecSep(rowSpecRaw);
   const qSpec = normSpecSep(querySpecRaw);
@@ -491,8 +557,14 @@ export async function GET(req: NextRequest) {
     // ✅ 推荐（基于过滤后的候选集）
     const { recommendedRow, recommendedKey } = pickRecommendedRow(filtered, userPos);
 
-    // ✅ 排序：推荐置顶；其余按含税价升序
+    const shouldSortBySpec = !!q;
+
+    // ✅ 排序：搜索场景按规格/厚度升序；默认场景保留推荐置顶 + 价格升序
     filtered.sort((a, b) => {
+      if (shouldSortBySpec) {
+        return compareMatrixRows(a, b);
+      }
+
       const ka = normStr(a.key);
       const kb = normStr(b.key);
 

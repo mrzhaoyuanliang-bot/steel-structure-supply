@@ -465,6 +465,11 @@ export async function POST(req: Request) {
         map[k] = {
           ...flatQuote,
           pack: (snapMap[k] as QuoteRow | undefined)?.pack ?? flatQuote.pack ?? null,
+          weight: (snapMap[k] as QuoteRow | undefined)?.weight ?? flatQuote.weight ?? null,
+          weightPerMeter:
+            (snapMap[k] as QuoteRow | undefined)?.weightPerMeter ?? flatQuote.weightPerMeter ?? null,
+          weightPerPiece:
+            (snapMap[k] as QuoteRow | undefined)?.weightPerPiece ?? flatQuote.weightPerPiece ?? null,
         };
       } else if (keyHasWarehouse.get(k) === false) {
         let meta: unknown = null;
@@ -488,6 +493,11 @@ export async function POST(req: Request) {
           map[k] = {
             ...baseQuote,
             pack: (snapMap[k] as QuoteRow | undefined)?.pack ?? baseQuote.pack ?? null,
+            weight: (snapMap[k] as QuoteRow | undefined)?.weight ?? baseQuote.weight ?? null,
+            weightPerMeter:
+              (snapMap[k] as QuoteRow | undefined)?.weightPerMeter ?? baseQuote.weightPerMeter ?? null,
+            weightPerPiece:
+              (snapMap[k] as QuoteRow | undefined)?.weightPerPiece ?? baseQuote.weightPerPiece ?? null,
           };
         } else if (snapMap[k]) {
           map[k] = snapMap[k] as QuoteRow;

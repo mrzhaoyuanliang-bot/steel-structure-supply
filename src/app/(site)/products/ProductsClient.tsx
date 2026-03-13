@@ -185,6 +185,13 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
           >
             产品中心
           </motion.h1>
+          <Link
+            href="/prices"
+            className="group mx-auto mt-4 flex w-fit items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-blue-200 transition-all hover:bg-blue-700 sm:hidden"
+          >
+            <TrendingUp size={16} className="group-hover:scale-110 transition-transform" />
+            进入智能调价系统
+          </Link>
           <p className="mt-1.5 flex items-center justify-center gap-1.5 text-sm text-gray-500 sm:justify-start">
             <MousePointer2 size={13} className="text-gray-400" />
             实时现货库存 · 规格镜像识别已开启 · 价格每日更新
@@ -192,7 +199,7 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
         </div>
         <Link
           href="/prices"
-          className="group mx-auto flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-blue-200 transition-all hover:bg-blue-700 sm:mx-0"
+          className="group mx-auto hidden items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-blue-200 transition-all hover:bg-blue-700 sm:mx-0 sm:flex"
         >
           <TrendingUp size={16} className="group-hover:scale-110 transition-transform" />
           进入智能调价系统

@@ -570,8 +570,6 @@ export default function Navbar() {
                       setMenuOpen(false);
                     }}
                     className={`flex items-center justify-between transition ${
-                      hasUnreadFavoritePrice ? "favorite-mobile-link-breath" : ""
-                    } ${
                       isActive(link.href)
                         ? "text-yellow-500 font-semibold"
                         : "text-gray-700 hover:text-yellow-500"

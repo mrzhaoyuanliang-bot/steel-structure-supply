@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight, Heart, Lock, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { resolveProductCode } from "@/lib/productCatalog";
 import { splitUnifiedKey } from "@/lib/pricing/unifiedSnapshot";
 import { connectWebSocket } from "@/lib/socket";
 import { isPipeType, isProfileType } from "@/lib/weightCalc";
@@ -159,6 +160,10 @@ function buildProfileSpecCandidates(specRaw: string): string[] {
   if (addStar) out.push(`${addStar[1]}*${addStar[2]}`);
   out.push(s.replace(/#\*/g, "#"));
   return Array.from(new Set(out.filter(Boolean)));
+}
+
+function resolveRowProductType(productType?: string | null, productName?: string | null) {
+  return resolveProductCode(productType) || resolveProductCode(productName) || String(productType || "").trim();
 }
 
 function resolveWeightMode(row: {
@@ -469,9 +474,10 @@ export default function FavoritesPage() {
   const totals = useMemo(() => {
     return rows.reduce(
       (acc, row) => {
+        const rowProductType = resolveRowProductType(row.item.productType, row.productName);
         const fallbackWeight = weightFallbackByKey[row.key];
         const resolvedWeight = resolveWeightMode({
-          productType: row.item.productType,
+          productType: rowProductType,
           productName: row.productName,
           weight: row.weight,
           weightPerMeter: fallbackWeight?.weightPerMeter ?? row.weightPerMeter,
@@ -522,7 +528,7 @@ export default function FavoritesPage() {
     }
 
     const targets = rows.filter((row) => {
-      const pt = String(row.item.productType || "").trim();
+      const pt = resolveRowProductType(row.item.productType, row.productName);
       if (!pt || !row.spec) return false;
       if (isProfileType(pt)) return row.weightPerPiece == null && row.weightPerMeter == null;
       if (isPipeType(pt)) return row.weightPerPiece == null && row.weightPerMeter == null;
@@ -538,7 +544,7 @@ export default function FavoritesPage() {
     const run = async () => {
       const entries = await Promise.all(
         targets.map(async (row) => {
-          const pt = String(row.item.productType || "").trim();
+          const pt = resolveRowProductType(row.item.productType, row.productName);
           const candidates = isProfileType(pt) ? buildProfileSpecCandidates(row.spec) : [row.spec];
 
           for (const candidate of candidates) {
@@ -667,9 +673,10 @@ export default function FavoritesPage() {
           <div className="p-3 md:p-5">
             <div className="space-y-3">
               {rows.map((row) => {
+                const rowProductType = resolveRowProductType(row.item.productType, row.productName);
                 const fallbackWeight = weightFallbackByKey[row.key];
                 const resolvedWeight = resolveWeightMode({
-                  productType: row.item.productType,
+                  productType: rowProductType,
                   productName: row.productName,
                   weight: row.weight,
                   weightPerMeter: fallbackWeight?.weightPerMeter ?? row.weightPerMeter,
@@ -835,10 +842,6 @@ export default function FavoritesPage() {
                       </button>
                     </div>
 
-                    <div className="mt-2 text-[11px] text-gray-400 md:ml-auto md:max-w-[360px] md:text-right">
-                      输入吨数或米数/支数后自动换算吨重并汇总金额
-                    </div>
-
                     {computedWeightTons > 0 && (
                       <div className="mt-4 border-t border-dashed border-gray-200 pt-4">
                         <div className="ml-auto max-w-[340px]">
@@ -848,9 +851,9 @@ export default function FavoritesPage() {
                               {formatWeight(computedWeightTons)} 吨
                             </span>
                           </div>
-                          <div className="flex items-center justify-end gap-4 text-sm">
+                          <div className="flex items-center justify-end gap-3 text-sm">
                             {rowTaxTotal != null ? (
-                              <div className="flex min-w-0 items-center gap-2">
+                              <div className="flex shrink-0 items-center gap-2">
                                 <span className="whitespace-nowrap text-gray-500">总含税</span>
                                 <span className="whitespace-nowrap font-bold text-red-600">
                                   {formatMoney(rowTaxTotal)} 元
@@ -860,7 +863,7 @@ export default function FavoritesPage() {
                               <div />
                             )}
                             {rowNetTotal != null ? (
-                              <div className="flex min-w-0 items-center gap-2">
+                              <div className="flex shrink-0 items-center gap-2">
                                 <span className="whitespace-nowrap text-gray-500">总不含税</span>
                                 <span className="whitespace-nowrap font-bold text-gray-900">
                                   {formatMoney(rowNetTotal)} 元
@@ -883,14 +886,16 @@ export default function FavoritesPage() {
                     <span className="text-gray-500">汇总吨重</span>
                     <span className="font-bold text-gray-900">{formatWeight(totals.weight)} 吨</span>
                   </div>
-                  <div className="flex items-center justify-end gap-4">
-                    <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex items-center justify-end gap-2">
+                    <div className="flex items-center justify-end gap-2">
                       <span className="whitespace-nowrap text-gray-500">含税汇总</span>
                       <span className="whitespace-nowrap font-bold text-red-600">
                         {formatMoney(totals.tax)} 元
                       </span>
                     </div>
-                    <div className="flex min-w-0 items-center gap-2">
+                  </div>
+                  <div className="flex items-center justify-end gap-2">
+                    <div className="flex items-center justify-end gap-2">
                       <span className="whitespace-nowrap text-gray-500">不含税汇总</span>
                       <span className="whitespace-nowrap font-bold text-gray-900">
                         {formatMoney(totals.net)} 元

@@ -2,17 +2,29 @@
 
 import { useEffect, useState } from "react";
 import { ChevronUp } from "lucide-react";
+import { usePathname } from "next/navigation";
 
 export default function ScrollToTop() {
   const [visible, setVisible] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
-    const handleScroll = () => {
-      setVisible(window.scrollY > 150);
+    const syncVisible = () => {
+      const threshold = Math.max(300, window.innerHeight * 0.6);
+      setVisible(window.scrollY > threshold);
     };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+
+    syncVisible();
+    const rafId = window.requestAnimationFrame(syncVisible);
+    const timerId = window.setTimeout(syncVisible, 300);
+    window.addEventListener("scroll", syncVisible, { passive: true });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timerId);
+      window.removeEventListener("scroll", syncVisible);
+    };
+  }, [pathname]);
 
   return (
     <button
@@ -32,7 +44,7 @@ export default function ScrollToTop() {
     hover:shadow-xl
     transition-all duration-300
     z-[90]
-    ${visible ? "opacity-100" : "opacity-0 pointer-events-none"}
+    ${visible ? "opacity-100" : "pointer-events-none opacity-0"}
   `}
       aria-label="返回顶部"
       title="返回顶部"

@@ -1,7 +1,7 @@
 // src/components/budget/BudgetPageClient.tsx
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import BudgetHelp from "@/components/budget/BudgetHelp";
 import BudgetSummary from "@/components/budget/BudgetSummary";
 import BudgetTable from "@/components/budget/BudgetTable";
@@ -9,6 +9,17 @@ import FormulaReference from "@/components/budget/FormulaReference";
 import { calculateBudgetLine, summarizeBudgetLines } from "@/lib/budget/calculate";
 import { BUDGET_PRODUCT_RULE_MAP, BUDGET_PRODUCT_RULES } from "@/lib/budget/productRules";
 import type { BudgetRowDraft } from "@/lib/budget/types";
+
+let budgetRowFallbackSeq = 0;
+
+function createBudgetRowId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `budget-${crypto.randomUUID()}`;
+  }
+
+  budgetRowFallbackSeq += 1;
+  return `budget-${Date.now()}-${budgetRowFallbackSeq}`;
+}
 
 function createBudgetRow(id: string, partial?: Partial<BudgetRowDraft>): BudgetRowDraft {
   return {
@@ -45,14 +56,7 @@ function isSameValue(left: unknown, right: unknown) {
 }
 
 export default function BudgetPageClient() {
-  const rowSeqRef = useRef(2);
-  const nextRowId = useCallback(() => {
-    const id = `budget-${rowSeqRef.current}`;
-    rowSeqRef.current += 1;
-    return id;
-  }, []);
-
-  const [rows, setRows] = useState<BudgetRowDraft[]>([createBudgetRow("budget-1")]);
+  const [rows, setRows] = useState<BudgetRowDraft[]>([createBudgetRow(createBudgetRowId())]);
 
   const handlePatch = useCallback((id: string, patch: Partial<BudgetRowDraft>) => {
     setRows((current) =>
@@ -100,8 +104,8 @@ export default function BudgetPageClient() {
   );
 
   const handleAdd = useCallback(() => {
-    setRows((current) => [...current, createBudgetRow(nextRowId())]);
-  }, [nextRowId]);
+    setRows((current) => [...current, createBudgetRow(createBudgetRowId())]);
+  }, []);
 
   const handleDelete = useCallback((id: string) => {
     setRows((current) => (current.length <= 1 ? current : current.filter((row) => row.id !== id)));
@@ -111,14 +115,14 @@ export default function BudgetPageClient() {
     setRows((current) => {
       const target = current.find((row) => row.id === id);
       if (!target) return current;
-      const copy = createBudgetRow(nextRowId(), {
+      const copy = createBudgetRow(createBudgetRowId(), {
         ...target,
         unitPriceMode: target.unitPrice ? "manual" : "auto",
         unitPriceHint: target.unitPrice ? "复制自上一行，可继续调整" : "复制后可继续自动匹配报价",
       });
       return [...current, copy];
     });
-  }, [nextRowId]);
+  }, []);
 
   const results = useMemo(() => {
     return Object.fromEntries(

@@ -752,7 +752,7 @@ export default function FavoritesPage() {
                           )}
                           {row.pack && (
                             <span className="inline-flex items-center rounded-full border border-sky-100 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700">
-                              支/件 {row.pack}
+                              {row.pack}
                             </span>
                           )}
                         </div>

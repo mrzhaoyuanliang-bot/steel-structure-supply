@@ -1,7 +1,7 @@
 // src/components/market/MarketOverview.tsx
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import MarketTrendChart from "@/components/market/MarketTrendChart";
 import type {
   MarketCommodityItem,
@@ -24,6 +24,45 @@ const CHART_OPTIONS: MarketCommodityKey[] = [
   "steel-billet",
 ];
 
+const PRODUCT_KEY_MAP: Record<string, MarketCommodityKey> = {
+  热轧带钢: "hot-strip",
+  镀锌带钢: "galvanized-strip",
+  镀锌卷板: "galvanized-coil",
+  彩涂卷: "color-coil",
+  C型钢: "c-steel",
+  Z型钢: "z-steel",
+  钢坯价格: "steel-billet",
+};
+
+type RightSidebarWarehouse = {
+  marketPrice?: number;
+  basePrice?: number;
+  priceChange?: number;
+  trend?: MarketCommodityItem["direction"];
+};
+
+type RightSidebarMoveGroup = {
+  productName?: string;
+  warehouses?: RightSidebarWarehouse[];
+};
+
+type RightSidebarIndex = {
+  point?: number;
+  today?: number;
+};
+
+type RightSidebarResponse = {
+  ok?: boolean;
+  asOf?: string | null;
+  moves?: RightSidebarMoveGroup[];
+  index?: RightSidebarIndex | null;
+};
+
+type MarketSeriesResponse = {
+  ok?: boolean;
+  points?: Array<{ date?: string; label?: string; value?: number }>;
+};
+
 function getDeltaClass(direction: MarketCommodityItem["direction"]) {
   if (direction === "up") return "text-rose-600";
   if (direction === "down") return "text-emerald-600";
@@ -42,16 +81,148 @@ function formatDelta(item: MarketCommodityItem) {
   return digits > 0 ? item.delta.toFixed(digits) : "0";
 }
 
+function formatTimeCN(iso?: string | null) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `今天 ${hh}:${mm}`;
+}
+
+function safeNum(v: unknown, fallback = 0) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function mapRightSidebarOverview(
+  fallbackOverview: MarketCommodityItem[],
+  data: RightSidebarResponse
+): MarketCommodityItem[] {
+  const nextByKey = new Map(fallbackOverview.map((item) => [item.key, item]));
+  const updatedAt = formatTimeCN(data.asOf);
+
+  for (const group of Array.isArray(data.moves) ? data.moves : []) {
+    const name = String(group?.productName || "").trim();
+    const key = PRODUCT_KEY_MAP[name];
+    const firstWarehouse = Array.isArray(group?.warehouses) ? group.warehouses[0] : null;
+    if (!key || !firstWarehouse) continue;
+
+    const latestValue = safeNum(firstWarehouse.marketPrice, 0);
+    const delta = safeNum(firstWarehouse.priceChange, 0);
+    const fallbackItem = nextByKey.get(key);
+
+    nextByKey.set(key, {
+      key,
+      name: fallbackItem?.name || name,
+      latestValue,
+      unit: fallbackItem?.unit || "元/吨",
+      delta,
+      updatedAt,
+      direction:
+        firstWarehouse.trend === "up" ||
+        firstWarehouse.trend === "down" ||
+        firstWarehouse.trend === "flat"
+          ? firstWarehouse.trend
+          : delta > 0
+            ? "up"
+            : delta < 0
+              ? "down"
+              : "flat",
+    });
+  }
+
+  if (data.index) {
+    const fallbackItem = nextByKey.get("sxt-index");
+    const delta = safeNum(data.index.today, 0);
+    nextByKey.set("sxt-index", {
+      key: "sxt-index",
+      name: fallbackItem?.name || "钢信通指数",
+      latestValue: safeNum(data.index.point, fallbackItem?.latestValue || 0),
+      unit: fallbackItem?.unit || "点",
+      delta,
+      updatedAt,
+      direction: delta > 0 ? "up" : delta < 0 ? "down" : "flat",
+    });
+  }
+
+  return fallbackOverview.map((item) => nextByKey.get(item.key) || item);
+}
+
 export default function MarketOverview({ data }: { data: MarketPageData }) {
+  const [overviewItems, setOverviewItems] = useState<MarketCommodityItem[]>(data.overview);
   const [selectedKey, setSelectedKey] = useState<MarketCommodityKey>("sxt-index");
   const [range, setRange] = useState<MarketTimeRange>("30d");
+  const [liveChartPoints, setLiveChartPoints] = useState<
+    Array<{ date: string; label: string; value: number }> | null
+  >(null);
+
+  useEffect(() => {
+    setOverviewItems(data.overview);
+  }, [data.overview]);
+
+  useEffect(() => {
+    let alive = true;
+
+    fetch("/api/market/right-sidebar", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((resData: RightSidebarResponse) => {
+        if (!alive || !resData?.ok) return;
+        setOverviewItems(mapRightSidebarOverview(data.overview, resData));
+      })
+      .catch(() => {
+        // 接口异常时保留 mock 数据，避免行情页左侧空白。
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [data.overview]);
+
+  useEffect(() => {
+    let alive = true;
+
+    fetch(`/api/market/series?commodityKey=${encodeURIComponent(selectedKey)}&range=${range}`, {
+      cache: "no-store",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((resData: MarketSeriesResponse | null) => {
+        if (!alive) return;
+        const points = Array.isArray(resData?.points) ? resData.points : [];
+        if (!resData?.ok || !points.length) {
+          setLiveChartPoints(null);
+          return;
+        }
+        setLiveChartPoints(
+          points
+            .map((point) => ({
+              date: String(point.date || ""),
+              label: String(point.label || ""),
+              value: safeNum(point.value, 0),
+            }))
+            .filter((point) => point.date && point.label)
+        );
+      })
+      .catch(() => {
+        if (!alive) return;
+        setLiveChartPoints(null);
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [selectedKey, range]);
 
   const selectedItem = useMemo(
-    () => data.overview.find((item) => item.key === selectedKey) || data.overview[0],
-    [data.overview, selectedKey]
+    () => overviewItems.find((item) => item.key === selectedKey) || overviewItems[0],
+    [overviewItems, selectedKey]
   );
 
-  const chartPoints = selectedItem ? data.trends[selectedItem.key]?.[range] || [] : [];
+  const chartPoints = selectedItem
+    ? liveChartPoints && liveChartPoints.length
+      ? liveChartPoints
+      : data.trends[selectedItem.key]?.[range] || []
+    : [];
 
   return (
     <section className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
@@ -67,7 +238,7 @@ export default function MarketOverview({ data }: { data: MarketPageData }) {
         </div>
 
         <div className="divide-y divide-gray-100">
-          {data.overview.map((item) => {
+          {overviewItems.map((item) => {
             const isActive = item.key === selectedItem?.key;
             const isChartSupported = CHART_OPTIONS.includes(item.key);
 
@@ -117,7 +288,7 @@ export default function MarketOverview({ data }: { data: MarketPageData }) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-2">
             {CHART_OPTIONS.map((key) => {
-              const item = data.overview.find((entry) => entry.key === key);
+              const item = overviewItems.find((entry) => entry.key === key);
               if (!item) return null;
 
               const isActive = key === selectedItem?.key;

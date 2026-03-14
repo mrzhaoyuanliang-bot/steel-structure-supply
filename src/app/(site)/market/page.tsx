@@ -1,5 +1,6 @@
 // src/app/(site)/market/page.tsx
 import type { Metadata } from "next";
+import { MousePointer2 } from "lucide-react";
 import MarketOverview from "@/components/market/MarketOverview";
 import PolicyImpactPanel from "@/components/market/PolicyImpactPanel";
 import AiMarketAdvice from "@/components/market/AiMarketAdvice";
@@ -16,18 +17,17 @@ export default function MarketPage() {
   return (
     <main className="min-h-screen bg-gray-50">
       <section className="border-b border-gray-200 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-5 lg:px-6 lg:py-16">
-          <div className="max-w-3xl">
-            <div className="text-xs font-semibold uppercase tracking-[0.22em] text-gray-400">
-              Market Decision Center
+        <div className="container mx-auto px-4 py-8 md:py-10">
+          <div className="mb-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="text-center sm:text-left">
+              <h1 className="text-2xl font-black tracking-tight text-gray-900 md:text-3xl">
+                市场行情
+              </h1>
+              <p className="mt-1.5 flex items-center justify-center gap-1.5 text-sm text-gray-500 sm:justify-start">
+                <MousePointer2 size={13} className="text-gray-400" />
+                实时市场快照 · 涨跌趋势联动查看 · 首页同源数据
+              </p>
             </div>
-            <h1 className="mt-3 text-3xl font-black tracking-tight text-gray-900 md:text-5xl">
-              独立行情页
-            </h1>
-            <p className="mt-4 text-base leading-8 text-gray-600 md:text-lg">
-              聚合重点品种涨跌、趋势图、政策扰动和 AI
-              市场建议，帮助贸易商、加工企业与工程采购快速形成当天判断。
-            </p>
           </div>
         </div>
       </section>

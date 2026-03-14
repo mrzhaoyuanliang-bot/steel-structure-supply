@@ -209,12 +209,16 @@ model newspricebasket {
   sourceName    String?  @db.VarChar(100)
   note          String?  @db.VarChar(255)
   enabled       Boolean  @default(true)
+  useForNews    Boolean  @default(true)  @map("use_for_news")
+  useForMarket  Boolean  @default(false) @map("use_for_market")
   sortOrder     Int      @default(0)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   @@unique([productType, specText, warehouseName, sourceKey], map: "uq_news_price_basket")
   @@index([productType, enabled], map: "idx_news_price_basket_filter")
+  @@index([enabled, useForNews], map: "idx_news_price_basket_news")
+  @@index([enabled, useForMarket], map: "idx_news_price_basket_market")
   @@index([updatedAt], map: "idx_news_price_basket_updated")
   @@map("news_price_basket")
 }
@@ -743,6 +747,35 @@ model MarketBasePriceSnapshot {
   @@index([productType, sourceKey], map: "idx_prod_source")
 
   @@map("market_base_price_snapshot")
+}
+
+model MarketPriceSeriesSnapshot {
+  id            BigInt   @id @default(autoincrement())
+  snapshotAt    DateTime @default(now()) @db.DateTime(3)
+
+  basketId      Int      @map("basket_id")
+  productType   String   @db.VarChar(50)
+  specText      String   @map("spec_text") @db.VarChar(100)
+
+  sourceType    String?  @default("FACTORY") @map("source_type") @db.VarChar(20)
+  sourceKey     String?  @map("source_key") @db.VarChar(120)
+  sourceName    String?  @map("source_name") @db.VarChar(100)
+
+  warehouseName String   @map("warehouse_name") @db.VarChar(100)
+
+  priceTax      Decimal  @map("price_tax") @db.Decimal(10, 2)
+  priceNet      Decimal? @map("price_net") @db.Decimal(10, 2)
+  currency      String   @default("CNY") @db.VarChar(10)
+
+  sourceUpdatedAt DateTime? @map("source_updated_at") @db.DateTime(3)
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@unique([snapshotAt, basketId], map: "uk_market_price_series_snapshot")
+  @@index([productType, snapshotAt], map: "idx_market_price_series_type_time")
+  @@index([basketId], map: "idx_market_price_series_basket")
+  @@index([productType, warehouseName], map: "idx_market_price_series_type_wh")
+
+  @@map("market_price_series_snapshot")
 }
 model ProductStandard {
   id       Int     @id @default(autoincrement())

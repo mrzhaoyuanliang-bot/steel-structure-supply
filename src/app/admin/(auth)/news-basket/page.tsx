@@ -16,6 +16,8 @@ type BasketItem = {
   sourceName: string;
   note: string;
   enabled: boolean;
+  useForNews: boolean;
+  useForMarket: boolean;
   sortOrder: number;
   createdAt: string;
   updatedAt: string;
@@ -56,6 +58,8 @@ type FormState = {
   sourceName: string;
   note: string;
   enabled: boolean;
+  useForNews: boolean;
+  useForMarket: boolean;
   sortOrder: string;
 };
 
@@ -73,6 +77,8 @@ const EMPTY_FORM: FormState = {
   sourceName: "",
   note: "",
   enabled: true,
+  useForNews: true,
+  useForMarket: false,
   sortOrder: "0",
 };
 
@@ -133,6 +139,7 @@ export default function NewsBasketPage() {
 
   const [productType, setProductType] = useState("");
   const [enabled, setEnabled] = useState("all");
+  const [usage, setUsage] = useState("all");
   const [q, setQ] = useState("");
 
   const [showForm, setShowForm] = useState(false);
@@ -156,11 +163,12 @@ export default function NewsBasketPage() {
     const usp = new URLSearchParams();
     if (productType) usp.set("productType", productType);
     if (enabled !== "all") usp.set("enabled", enabled === "enabled" ? "true" : "false");
+    if (usage !== "all") usp.set("usage", usage);
     if (q.trim()) usp.set("q", q.trim());
     usp.set("take", String(take));
     usp.set("skip", String(skip));
     return usp.toString();
-  }, [productType, enabled, q]);
+  }, [productType, enabled, usage, q]);
 
   const fetchList = useCallback(async () => {
     try {
@@ -255,6 +263,8 @@ export default function NewsBasketPage() {
       sourceName: item.sourceName || "",
       note: item.note || "",
       enabled: !!item.enabled,
+      useForNews: item.useForNews !== false,
+      useForMarket: !!item.useForMarket,
       sortOrder: String(item.sortOrder ?? 0),
     });
     setShowForm(true);
@@ -339,6 +349,9 @@ export default function NewsBasketPage() {
     if (!form.productType.trim()) return toast.error("品类不能为空");
     if (!normalizedSpecText) return toast.error("规格不能为空");
     if (!form.warehouseName.trim()) return toast.error("仓库不能为空");
+    if (!form.useForNews && !form.useForMarket) {
+      return toast.error("用途至少选择一个：新闻或市场");
+    }
 
     try {
       setSaving(true);
@@ -350,6 +363,8 @@ export default function NewsBasketPage() {
         sourceName: form.sourceName.trim() || null,
         note: form.note.trim() || null,
         enabled: form.enabled,
+        useForNews: form.useForNews,
+        useForMarket: form.useForMarket,
         sortOrder: toNum(form.sortOrder, 0),
       };
 
@@ -468,7 +483,7 @@ export default function NewsBasketPage() {
         </div>
       </div>
 
-      <div className="mb-4 grid gap-2 rounded-xl border bg-white p-3 md:grid-cols-4">
+      <div className="mb-4 grid gap-2 rounded-xl border bg-white p-3 md:grid-cols-5">
         <select
           className="rounded border px-3 py-2 text-sm"
           value={productType}
@@ -490,6 +505,17 @@ export default function NewsBasketPage() {
           <option value="all">全部状态</option>
           <option value="enabled">仅启用</option>
           <option value="disabled">仅停用</option>
+        </select>
+
+        <select
+          className="rounded border px-3 py-2 text-sm"
+          value={usage}
+          onChange={(e) => setUsage(e.target.value)}
+        >
+          <option value="all">全部用途</option>
+          <option value="news">用于新闻</option>
+          <option value="market">用于市场</option>
+          <option value="both">新闻+市场</option>
         </select>
 
         <input
@@ -519,6 +545,7 @@ export default function NewsBasketPage() {
               <th className="px-3 py-2">品类</th>
               <th className="px-3 py-2">规格</th>
               <th className="px-3 py-2">仓库</th>
+              <th className="px-3 py-2">用途</th>
               <th className="px-3 py-2">来源键</th>
               <th className="px-3 py-2">来源名称</th>
               <th className="px-3 py-2">更新时间</th>
@@ -528,7 +555,7 @@ export default function NewsBasketPage() {
           <tbody>
             {!items.length ? (
               <tr>
-                <td colSpan={9} className="px-3 py-8 text-center text-gray-400">
+                <td colSpan={10} className="px-3 py-8 text-center text-gray-400">
                   暂无数据
                 </td>
               </tr>
@@ -553,6 +580,25 @@ export default function NewsBasketPage() {
                   <td className="px-3 py-2 font-semibold">{item.productType}</td>
                   <td className="px-3 py-2">{item.specText}</td>
                   <td className="px-3 py-2">{item.warehouseName}</td>
+                  <td className="px-3 py-2">
+                    <div className="flex flex-wrap items-center justify-center gap-1">
+                      {item.useForNews ? (
+                        <span className="rounded-full bg-blue-50 px-2 py-1 text-xs text-blue-700">
+                          新闻
+                        </span>
+                      ) : null}
+                      {item.useForMarket ? (
+                        <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs text-emerald-700">
+                          市场
+                        </span>
+                      ) : null}
+                      {!item.useForNews && !item.useForMarket ? (
+                        <span className="rounded-full bg-gray-100 px-2 py-1 text-xs text-gray-500">
+                          未分配
+                        </span>
+                      ) : null}
+                    </div>
+                  </td>
                   <td className="px-3 py-2">{item.sourceKey || "-"}</td>
                   <td className="px-3 py-2">{item.sourceName || "-"}</td>
                   <td className="px-3 py-2">
@@ -755,6 +801,24 @@ export default function NewsBasketPage() {
                   onChange={(e) => setForm((p) => ({ ...p, enabled: e.target.checked }))}
                 />
                 启用
+              </label>
+
+              <label className="inline-flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.useForNews}
+                  onChange={(e) => setForm((p) => ({ ...p, useForNews: e.target.checked }))}
+                />
+                用于新闻
+              </label>
+
+              <label className="inline-flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.useForMarket}
+                  onChange={(e) => setForm((p) => ({ ...p, useForMarket: e.target.checked }))}
+                />
+                用于市场走势图
               </label>
             </div>
 

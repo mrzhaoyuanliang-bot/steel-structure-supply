@@ -16,6 +16,8 @@ type BasketRow = {
   sourceName: string | null;
   note: string | null;
   enabled: number | boolean;
+  useForNews: number | boolean;
+  useForMarket: number | boolean;
   sortOrder: number;
   createdAt: Date;
   updatedAt: Date;
@@ -61,6 +63,8 @@ function normalizeOutput(row: BasketRow) {
     sourceName: row.sourceName ? String(row.sourceName) : "",
     note: row.note ? String(row.note) : "",
     enabled: row.enabled === true || Number(row.enabled) === 1,
+    useForNews: row.useForNews === true || Number(row.useForNews) === 1,
+    useForMarket: row.useForMarket === true || Number(row.useForMarket) === 1,
     sortOrder: Number(row.sortOrder || 0),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -73,6 +77,7 @@ export async function GET(req: NextRequest) {
 
     const productType = toStr(searchParams.get("productType"));
     const enabledRaw = toStr(searchParams.get("enabled"));
+    const usage = toStr(searchParams.get("usage"));
     const q = toStr(searchParams.get("q"));
     const take = Math.min(Math.max(toNum(searchParams.get("take"), 50), 1), 200);
     const skip = Math.max(toNum(searchParams.get("skip"), 0), 0);
@@ -82,6 +87,9 @@ export async function GET(req: NextRequest) {
 
     if (enabledRaw === "true" || enabledRaw === "1") whereList.push(Prisma.sql`enabled = 1`);
     if (enabledRaw === "false" || enabledRaw === "0") whereList.push(Prisma.sql`enabled = 0`);
+    if (usage === "news") whereList.push(Prisma.sql`use_for_news = 1`);
+    if (usage === "market") whereList.push(Prisma.sql`use_for_market = 1`);
+    if (usage === "both") whereList.push(Prisma.sql`use_for_news = 1 AND use_for_market = 1`);
 
     if (q) {
       const like = `%${q}%`;
@@ -109,6 +117,8 @@ export async function GET(req: NextRequest) {
         sourceName,
         note,
         enabled,
+        use_for_news AS useForNews,
+        use_for_market AS useForMarket,
         sortOrder,
         createdAt,
         updatedAt
@@ -156,7 +166,16 @@ export async function POST(req: NextRequest) {
     const sourceName = toStr(body.sourceName) || null;
     const note = toStr(body.note) || null;
     const enabled = toBool(body.enabled, true);
+    const useForNews = toBool(body.useForNews, true);
+    const useForMarket = toBool(body.useForMarket, false);
     const sortOrder = toNum(body.sortOrder, 0);
+
+    if (!useForNews && !useForMarket) {
+      return noStoreJson(
+        { ok: false, error: "用途至少选择一个：新闻或市场" },
+        { status: 400 }
+      );
+    }
 
     await prisma.$executeRaw(Prisma.sql`
       INSERT INTO news_price_basket (
@@ -167,6 +186,8 @@ export async function POST(req: NextRequest) {
         sourceName,
         note,
         enabled,
+        use_for_news,
+        use_for_market,
         sortOrder,
         createdAt,
         updatedAt
@@ -178,6 +199,8 @@ export async function POST(req: NextRequest) {
         ${sourceName},
         ${note},
         ${enabled ? 1 : 0},
+        ${useForNews ? 1 : 0},
+        ${useForMarket ? 1 : 0},
         ${sortOrder},
         NOW(),
         NOW()
@@ -229,6 +252,42 @@ export async function PATCH(req: NextRequest) {
     if (body.sourceName !== undefined) patchList.push(Prisma.sql`sourceName = ${toStr(body.sourceName) || null}`);
     if (body.note !== undefined) patchList.push(Prisma.sql`note = ${toStr(body.note) || null}`);
     if (body.enabled !== undefined) patchList.push(Prisma.sql`enabled = ${toBool(body.enabled, true) ? 1 : 0}`);
+    const nextUseForNews =
+      body.useForNews !== undefined ? toBool(body.useForNews, true) : undefined;
+    const nextUseForMarket =
+      body.useForMarket !== undefined ? toBool(body.useForMarket, false) : undefined;
+
+    if (nextUseForNews !== undefined) {
+      patchList.push(Prisma.sql`use_for_news = ${nextUseForNews ? 1 : 0}`);
+    }
+    if (nextUseForMarket !== undefined) {
+      patchList.push(Prisma.sql`use_for_market = ${nextUseForMarket ? 1 : 0}`);
+    }
+
+    if (nextUseForNews !== undefined || nextUseForMarket !== undefined) {
+      const currentRows = await prisma.$queryRaw<Array<{ useForNews: number; useForMarket: number }>>(
+        Prisma.sql`
+          SELECT use_for_news AS useForNews, use_for_market AS useForMarket
+          FROM news_price_basket
+          WHERE id = ${id}
+          LIMIT 1
+        `
+      );
+      const current = currentRows[0];
+      if (!current) {
+        return noStoreJson({ ok: false, error: "记录不存在" }, { status: 404 });
+      }
+      const finalUseForNews =
+        nextUseForNews !== undefined ? nextUseForNews : Number(current.useForNews) === 1;
+      const finalUseForMarket =
+        nextUseForMarket !== undefined ? nextUseForMarket : Number(current.useForMarket) === 1;
+      if (!finalUseForNews && !finalUseForMarket) {
+        return noStoreJson(
+          { ok: false, error: "用途至少选择一个：新闻或市场" },
+          { status: 400 }
+        );
+      }
+    }
     if (body.sortOrder !== undefined) patchList.push(Prisma.sql`sortOrder = ${toNum(body.sortOrder, 0)}`);
 
     if (!patchList.length) {

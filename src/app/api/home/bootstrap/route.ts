@@ -50,7 +50,11 @@ async function safeQuery(db: DbLike, sql: string, params: unknown[] = []) {
   try {
     const [rows] = await db.query(sql, params);
     return (rows || []) as AnyRow[];
-  } catch {
+  } catch (error) {
+    console.error("[home/bootstrap] safeQuery failed", {
+      sql: sql.replace(/\s+/g, " ").trim().slice(0, 220),
+      error: error instanceof Error ? error.message : String(error),
+    });
     return [] as AnyRow[];
   }
 }
@@ -62,6 +66,10 @@ async function safeQueryProduct(db: DbLike, sqlProduct: string, params: unknown[
   const sqlLower = sqlProduct.replace(/\bProduct\b/g, "product");
   if (sqlLower === sqlProduct) return rows1;
   return await safeQuery(db, sqlLower, params);
+}
+
+function getErrorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function pick<T>(row: AnyRow, keys: string[], fallback: T): T {
@@ -293,18 +301,67 @@ async function loadHomeProjects(db: DbLike, limit = 6): Promise<HomeProject[]> {
   });
 }
 
-export async function GET() {
+async function loadHomeProjectsByPrisma(limit = 6): Promise<HomeProject[]> {
   try {
-    const db = (await getDB()) as DbLike;
-    const projects = await loadHomeProjects(db, 6);
+    const rows = await prisma.project.findMany({
+      where: { isPublished: true },
+      orderBy: [{ sort: "asc" }, { updatedAt: "desc" }],
+      take: limit,
+      select: {
+        id: true,
+        code: true,
+        title: true,
+        summary: true,
+        heroImage: true,
+        heroImageThumb: true,
+      },
+    });
 
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.title,
+      summary: row.summary || null,
+      mainImageUrl: passthroughUrl(row.heroImageThumb || row.heroImage),
+      href: `/projects/${encodeURIComponent(row.code)}`,
+      code: row.code,
+    }));
+  } catch (error) {
+    console.error("[home/bootstrap] prisma project fallback failed", getErrorMessage(error));
+    return [];
+  }
+}
+
+export async function GET() {
+  let db: DbLike | null = null;
+  try {
+    db = (await getDB()) as DbLike;
+  } catch (error) {
+    console.error("[home/bootstrap] getDB failed", getErrorMessage(error));
+  }
+
+  let projects: HomeProject[] = [];
+  try {
+    if (db) {
+      projects = await loadHomeProjects(db, 6);
+    }
+    if (!projects.length) {
+      projects = await loadHomeProjectsByPrisma(6);
+    }
+  } catch (error) {
+    console.error("[home/bootstrap] load projects failed", getErrorMessage(error));
+    if (!projects.length) {
+      projects = await loadHomeProjectsByPrisma(6);
+    }
+  }
+
+  try {
     const baseCodes = (BASE_PRICE_PRODUCTS || [])
       .map((x) => String((x as { code?: string | null })?.code || "").trim())
       .filter(Boolean);
 
     const productTypeMap = new Map<string, ProductTypeMapItem>();
 
-    if (baseCodes.length > 0) {
+    if (db && baseCodes.length > 0) {
       const placeholders = baseCodes.map(() => "?").join(",");
 
       const baseProductRows =
@@ -535,7 +592,16 @@ export async function GET() {
         : priceRowsRaw.map((x) => ({ ...x, __sorted: true }));
 
     return NextResponse.json({ ok: true, priceRows, projects });
-  } catch {
-    return NextResponse.json({ ok: false, priceRows: [], projects: [] }, { status: 500 });
+  } catch (error) {
+    console.error("[home/bootstrap] build response failed", getErrorMessage(error));
+    return NextResponse.json(
+      {
+        ok: false,
+        priceRows: [],
+        projects,
+        error: getErrorMessage(error),
+      },
+      { status: 500 }
+    );
   }
 }

@@ -204,6 +204,7 @@ export async function buildNewsBasketPreview(): Promise<NewsPreviewItem[]> {
       sortOrder
     FROM news_price_basket
     WHERE enabled = 1
+      AND use_for_news = 1
     ORDER BY sortOrder ASC, id ASC
     LIMIT 500
   `);

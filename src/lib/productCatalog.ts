@@ -386,6 +386,14 @@ export const PRODUCT_CATALOG: ProductCatalogItem[] = [
     parseStrategy: "STEEL_HASH_RANGE",
   },
   {
+    code: "i_beam_gi",
+    label: "镀锌工字钢",
+    category: "型钢",
+    alias: ["镀锌工字钢", "镀锌I型钢", "镀锌I字钢", "白工字钢"],
+    enableMatrix: false,
+    parseStrategy: "STEEL_HASH_RANGE",
+  },
+  {
     code: "flat_bar",
     label: "扁钢",
     category: "型钢",
@@ -490,13 +498,19 @@ export function getProductBrowseCategory(item: Pick<ProductCatalogItem, "categor
   const category = String(item.category || "").trim();
   const code = String(item.code || "").trim().toLowerCase();
 
-  if (category === "带钢" || category === "板卷" || code.includes("strip") || code.includes("coil")) {
-    return "带钢";
-  }
   if (category === "管材" || code.includes("pipe")) {
     return "管材";
   }
-  if (category === "型钢" || code.endsWith("_steel") || code === "h_steel" || code === "i_beam") {
+  if (category === "带钢" || category === "板卷" || code.includes("strip") || code.includes("coil")) {
+    return "带钢";
+  }
+  if (
+    category === "型钢" ||
+    code.endsWith("_steel") ||
+    code === "h_steel" ||
+    code === "i_beam" ||
+    code === "i_beam_gi"
+  ) {
     return "型钢";
   }
   return "其他";
@@ -564,6 +578,8 @@ const LEGACY_PRODUCT_CODE_MAP: Record<string, string> = {
   duxincao: "u_steel_gi",
   i_steel: "i_beam",
   gongzigang: "i_beam",
+  i_gi_steel: "i_beam_gi",
+  duxingongzigang: "i_beam_gi",
   flat_steel: "flat_bar",
   round_bar: "round_steel",
   round_steel_bar: "round_steel",

@@ -13,6 +13,7 @@ export const PRODUCT_TYPES = {
   /* ===== 型钢类 ===== */
   h_steel: "H型钢",
   i_steel: "工字钢",
+  i_beam_gi: "镀锌工字钢",
   angle_steel: "角钢",
   angle_gi_steel: "镀锌角钢",
   channel_steel: "槽钢",

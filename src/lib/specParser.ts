@@ -12,7 +12,96 @@ export interface ParsedSpec {
   model: string | null;
 }
 
+export interface ParsedSteelHashRangeSpec {
+  model: string | null;
+  weightText: string | null;
+  normalizedCompact: string;
+  normalizedStarred: string;
+}
+
 const isFiniteNumber = (n: unknown) => typeof n === "number" && Number.isFinite(n);
+
+function normalizeSteelHashRangeInput(input: string) {
+  return String(input || "")
+    .trim()
+    .replace(/[×xX]/g, "*")
+    .replace(/[－—–~～]/g, "-")
+    .replace(/\s+/g, "");
+}
+
+export function parseSteelHashRangeSpec(input: string): ParsedSteelHashRangeSpec {
+  const raw = normalizeSteelHashRangeInput(input);
+  if (!raw) {
+    return {
+      model: null,
+      weightText: null,
+      normalizedCompact: "",
+      normalizedStarred: "",
+    };
+  }
+
+  const idx = raw.indexOf("#");
+  if (idx < 0) {
+    return {
+      model: null,
+      weightText: null,
+      normalizedCompact: raw,
+      normalizedStarred: raw,
+    };
+  }
+
+  const model = raw.slice(0, idx + 1);
+  const tail = raw.slice(idx + 1).replace(/^\*/g, "");
+  const matchedWeight = tail.match(/^([0-9]+(?:\.[0-9]+)?(?:-[0-9]+(?:\.[0-9]+)?)?)$/);
+  const weightText = matchedWeight ? matchedWeight[1] : null;
+
+  if (!weightText) {
+    return {
+      model,
+      weightText: null,
+      normalizedCompact: model,
+      normalizedStarred: model,
+    };
+  }
+
+  return {
+    model,
+    weightText,
+    normalizedCompact: `${model}${weightText}`,
+    normalizedStarred: `${model}*${weightText}`,
+  };
+}
+
+export function getSteelHashRangeWeight(input: string): number | null {
+  const { weightText } = parseSteelHashRangeSpec(input);
+  if (!weightText) return null;
+
+  if (!weightText.includes("-")) {
+    const num = Number(weightText);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  const [a, b] = weightText.split("-");
+  const na = Number(a);
+  const nb = Number(b);
+  if (Number.isFinite(na) && Number.isFinite(nb)) return Number((((na + nb) / 2).toFixed(3)));
+  if (Number.isFinite(na)) return na;
+  if (Number.isFinite(nb)) return nb;
+  return null;
+}
+
+export function buildSteelHashRangeCandidates(input: string): string[] {
+  const raw = normalizeSteelHashRangeInput(input);
+  if (!raw) return [];
+
+  const parsed = parseSteelHashRangeSpec(raw);
+  const out = new Set<string>();
+  out.add(raw);
+  if (parsed.normalizedCompact) out.add(parsed.normalizedCompact);
+  if (parsed.normalizedStarred) out.add(parsed.normalizedStarred);
+  if (parsed.model) out.add(parsed.model);
+  return Array.from(out).filter(Boolean);
+}
 
 /**
  * ⭐ 核心：自动判断厚度/宽度（解决 2.5*355 与 355*2.5 都能正确）

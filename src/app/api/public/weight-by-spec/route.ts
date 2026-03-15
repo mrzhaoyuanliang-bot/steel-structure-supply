@@ -7,6 +7,7 @@ import {
 } from "@/lib/productCatalog";
 import { readUnifiedSnapshotRows } from "@/lib/pricing/snapshotReader";
 import { prisma } from "@/lib/prisma";
+import { buildSteelHashRangeCandidates, parseSteelHashRangeSpec, getSteelHashRangeWeight } from "@/lib/specParser";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -280,11 +281,13 @@ function getPipeLookupDebug(params: {
 }
 
 function normProfileSpec(v: unknown) {
-  return normStr(v)
+  const raw = normStr(v)
     .replace(/[×xX]/g, "*")
     .replace(/[－—–~～]/g, "-")
     .replace(/\s+/g, "")
     .toLowerCase();
+  if (!raw.includes("#")) return raw;
+  return parseSteelHashRangeSpec(raw).normalizedCompact.toLowerCase() || raw;
 }
 
 function getSteelProfileTypeCandidates(productType: string, productTypeRaw: string): string[] {
@@ -306,6 +309,11 @@ function getSteelProfileTypeCandidates(productType: string, productTypeRaw: stri
     if (code === "h_steel") push("h_beam");
     if (code === "i_steel") push("i_beam");
     if (code === "i_beam") push("i_steel");
+    if (code === "i_beam_gi") {
+      push("i_beam");
+      push("i_steel");
+      push("i_gi_steel");
+    }
     if (code === "channel_steel") push("u_steel");
     if (code === "u_steel") push("channel_steel");
     if (code === "channel_gi_steel") push("u_steel_gi");
@@ -318,6 +326,10 @@ function getSteelProfileTypeCandidates(productType: string, productTypeRaw: stri
 function getSteelProfileSpecCandidates(specRaw: string): string[] {
   const spec = normStr(specRaw);
   if (!spec) return [];
+
+  if (spec.includes("#")) {
+    return buildSteelHashRangeCandidates(spec);
+  }
 
   const out = new Set<string>();
   const push = (value: string) => {
@@ -336,6 +348,13 @@ function getSteelProfileSpecCandidates(specRaw: string): string[] {
 function splitProfileTailThickness(specRaw: string): { model: string; thickness: number | null } {
   const s = normProfileSpec(specRaw);
   if (!s) return { model: "", thickness: null };
+  if (s.includes("#")) {
+    const parsed = parseSteelHashRangeSpec(s);
+    return {
+      model: parsed.model || s,
+      thickness: getSteelHashRangeWeight(s),
+    };
+  }
   const segs = s.split("*").filter(Boolean);
   if (segs.length < 2) return { model: s, thickness: null };
   const tail = toNum(segs[segs.length - 1]);

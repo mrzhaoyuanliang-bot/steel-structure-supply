@@ -49,9 +49,14 @@ const PIPE_TYPES = [
 
 const PROFILE_TYPES = [
   "angle_steel",
+  "angle_steel_gi",
   "channel_steel",
+  "u_steel",
+  "u_steel_gi",
   "i_beam",
+  "i_beam_gi",
   "h_beam",
+  "h_steel",
   "flat_bar",
   "flat_hot_steel",
   "flat_gi_steel",

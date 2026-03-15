@@ -3,6 +3,7 @@
 import { NextResponse, NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getSteelHashRangeWeight } from "@/lib/specParser";
 
 export const runtime = "nodejs";
 
@@ -13,6 +14,7 @@ const STEEL_PROFILE_TYPES = [
   "u_steel_gi",
   "h_steel",
   "i_beam",
+  "i_beam_gi",
   "flat_bar",
   "flat_hot_steel",
   "flat_gi_steel",
@@ -51,24 +53,7 @@ function extractMaterial(input: unknown): string | null {
 }
 
 function extractWeightFromSpecRange(spec: string): number | null {
-  const s = String(spec || "")
-    .replace(/[－—–~～]/g, "-")
-    .replace(/\s+/g, "");
-  if (!s) return null;
-
-  // 优先取最后一段区间（例如 2.5#*4.5-5 或 50*32*4*13-14）
-  const matches = Array.from(s.matchAll(/(\d+(?:\.\d+)?)\-(\d+(?:\.\d+)?)/g));
-  if (matches.length > 0) {
-    const m = matches[matches.length - 1];
-    const a = Number(m[1]);
-    const b = Number(m[2]);
-    if (Number.isFinite(a) && Number.isFinite(b)) {
-      const avg = (a + b) / 2;
-      return Number(avg.toFixed(3));
-    }
-  }
-
-  return null;
+  return getSteelHashRangeWeight(spec);
 }
 
 function toNullableNumber(value: unknown): number | null {

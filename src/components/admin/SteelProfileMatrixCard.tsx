@@ -10,6 +10,7 @@ const STEEL_PROFILE_CODES = new Set([
   "angle_steel",
   "u_steel",
   "i_beam",
+  "i_beam_gi",
   "h_steel",
   "flat_bar",
   "flat_hot_steel",
@@ -42,14 +43,15 @@ function normalizePack(value: string) {
   return value.trim();
 }
 
-function inferWeightPerMeter(spec: string): string {
+function inferWeightPerMeter(spec: string, profileType?: string): string {
   const s = String(spec || "")
     .replace(/[－—–~～]/g, "-")
     .replace(/\s+/g, "");
   if (!s) return "";
 
   const nums = Array.from(s.matchAll(/(\d+(?:\.\d+)?)/g)).map((m) => Number(m[1]));
-  if (nums.length === 1 && Number.isFinite(nums[0]) && nums[0] > 0) {
+  const isRoundSteel = profileType === "round_steel" || profileType === "round_gi_steel";
+  if (isRoundSteel && nums.length === 1 && Number.isFinite(nums[0]) && nums[0] > 0) {
     const diameter = nums[0];
     const area = (Math.PI * diameter * diameter) / 4;
     return String(Number((area * 0.00785).toFixed(3)));
@@ -187,7 +189,7 @@ export default function SteelProfileMatrixCard() {
   const handleAddRow = () => {
     if (!newSpec) return setMessage("⚠️ 规格不能为空");
     if (!newPrice) return setMessage("⚠️ 价格不能为空");
-    const inferredWeight = newWeight || inferWeightPerMeter(newSpec);
+    const inferredWeight = newWeight || inferWeightPerMeter(newSpec, profileType);
     const newRow: SteelRow = {
       spec: newSpec,
       material: normalizeMaterial(newMaterial),
@@ -457,7 +459,7 @@ export default function SteelProfileMatrixCard() {
               onChange={(e) => {
                 const val = e.target.value;
                 setNewSpec(val);
-                if (!newWeight) setNewWeight(inferWeightPerMeter(val));
+                if (!newWeight) setNewWeight(inferWeightPerMeter(val, profileType));
               }}
             />
             <input
@@ -531,7 +533,8 @@ export default function SteelProfileMatrixCard() {
                             next[idx] = {
                               ...current,
                               spec: val,
-                              weightPerMeter: current.weightPerMeter || inferWeightPerMeter(val),
+                              weightPerMeter:
+                                current.weightPerMeter || inferWeightPerMeter(val, profileType),
                             };
                             return next;
                           });

@@ -71,7 +71,11 @@ function detectKindFromKey(key: string): "base" | "pipe" | "steel" | "unknown" {
     if (/(pipe|tube)/i.test(pt)) return "pipe";
 
     // steel profiles
-    if (/(angle|channel|u_steel|profile|h_beam|i_beam|flat_bar|round_steel|round_gi_steel|beam)/i.test(pt))
+    if (
+      /(angle|channel|u_steel|profile|h_beam|i_beam|flat_bar|flat_hot_steel|flat_gi_steel|round_steel|round_gi_steel|beam)/i.test(
+        pt
+      )
+    )
       return "steel";
 
     // base coils/strips/plates/sheets
@@ -83,7 +87,11 @@ function detectKindFromKey(key: string): "base" | "pipe" | "steel" | "unknown" {
   // key fallback（尽量宽松）
   if (/^S\|/i.test(k)) return "steel";
   if (/(pipe|tube)/i.test(k)) return "pipe";
-  if (/(angle|channel|u_steel|profile|h_beam|i_beam|flat_bar|round_steel|round_gi_steel|beam)/i.test(k))
+  if (
+    /(angle|channel|u_steel|profile|h_beam|i_beam|flat_bar|flat_hot_steel|flat_gi_steel|round_steel|round_gi_steel|beam)/i.test(
+      k
+    )
+  )
     return "steel";
   if (/(strip|coil|plate|sheet|band)/i.test(k)) return "base";
 

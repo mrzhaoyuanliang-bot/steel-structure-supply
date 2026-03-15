@@ -24,6 +24,7 @@
 //   - 其他（含 MODEL_THICKNESS / WT / AB_C / MAX_MIN）：统一走 parseByStrategy，保留 thickness
 
 import { getParseStrategy } from "@/lib/productCatalog";
+import { getSteelHashRangeWeight, parseSteelHashRangeSpec } from "@/lib/specParser";
 
 export type UnifiedQuoteRow = {
   productType: string;
@@ -277,42 +278,17 @@ export function splitSteelModelWeight(specRaw: string): {
 } {
   const s0 = toStr(specRaw);
   if (!s0) return { model: null, weightText: null, specNormalized: "标准规格" };
-
-  const s = s0.replace(/\s+/g, "");
-  const idx = s.indexOf("#");
-  if (idx < 0) return { model: null, weightText: null, specNormalized: s0 };
-
-  const left = s.slice(0, idx + 1);
-  let right = s.slice(idx + 1);
-  right = right.replace(/^\*/g, "");
-
-  const m = right.match(/^([0-9]+(?:\.[0-9]+)?(?:-[0-9]+(?:\.[0-9]+)?)?)$/);
-  const weightText = m ? m[1] : null;
-
-  const specNormalized = weightText ? `${left}${weightText}` : s0;
-  const model = left;
-
-  return { model, weightText, specNormalized };
+  const parsed = parseSteelHashRangeSpec(s0);
+  return {
+    model: parsed.model,
+    weightText: parsed.weightText,
+    specNormalized: parsed.normalizedCompact || s0,
+  };
 }
 
 function parseSteelSpecAndWeight(specRaw: string): { spec: string; weight: number | null } {
-  const { weightText, specNormalized } = splitSteelModelWeight(specRaw);
-
-  let weightNum: number | null = null;
-  if (weightText) {
-    if (weightText.includes("-")) {
-      const [a, b] = weightText.split("-");
-      const na = toNum(a);
-      const nb = toNum(b);
-      if (na != null && nb != null) weightNum = (na + nb) / 2;
-      else if (na != null) weightNum = na;
-      else if (nb != null) weightNum = nb;
-    } else {
-      weightNum = toNum(weightText);
-    }
-  }
-
-  return { spec: specNormalized, weight: weightNum };
+  const { specNormalized } = splitSteelModelWeight(specRaw);
+  return { spec: specNormalized, weight: getSteelHashRangeWeight(specRaw) };
 }
 
 /**

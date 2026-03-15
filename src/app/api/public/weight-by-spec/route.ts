@@ -100,6 +100,7 @@ function isSteelProfileProductType(productType: string): boolean {
   const cat = getProductCategory(pt);
   // C/Z 型钢属于基础价格类，不能走钢型材价格表
   if (pt === "c_steel" || pt === "z_steel") return false;
+  if (pt === "round_steel" || pt === "round_gi_steel") return false;
   return cat === "型钢";
 }
 
@@ -142,6 +143,18 @@ function parsePipeSidePair(specRaw: string): { side: number | null; side2: numbe
   if (n1 == null || n2 == null) return { side, side2: null };
   if (Math.abs(n1 - n2) <= 1e-6) return { side: n1, side2: null };
   return { side: n1, side2: n2 };
+}
+
+function calcRoundBarWeightPerMeter(specRaw: string): number | null {
+  const s = normSpec(specRaw);
+  if (!s) return null;
+  const m = s.match(/(\d+(?:\.\d+)?)/);
+  if (!m) return null;
+  const diameter = Number(m[1]);
+  if (!Number.isFinite(diameter) || diameter <= 0) return null;
+  const area = (Math.PI * diameter * diameter) / 4;
+  const kgPerM = area * 0.00785;
+  return Number.isFinite(kgPerM) && kgPerM > 0 ? Number(kgPerM.toFixed(3)) : null;
 }
 
 async function findPipeWeightFromMatrix(params: {
@@ -291,6 +304,8 @@ function getSteelProfileTypeCandidates(productType: string, productTypeRaw: stri
   for (const code of both) {
     if (code === "h_beam") push("h_steel");
     if (code === "h_steel") push("h_beam");
+    if (code === "i_steel") push("i_beam");
+    if (code === "i_beam") push("i_steel");
     if (code === "channel_steel") push("u_steel");
     if (code === "u_steel") push("channel_steel");
     if (code === "channel_gi_steel") push("u_steel_gi");
@@ -390,10 +405,12 @@ async function findSteelProfileWeight(params: {
   if (!scored.length) return null;
   scored.sort((a, b) => a.score - b.score);
   const best = scored[0].r;
+  const weightPerMeter = Number(best.weightPerMeter);
+  const defaultLengthM = 6;
   return {
     spec: normStr(best.spec),
-    weightPerMeter: Number(best.weightPerMeter),
-    weightPerPiece: null,
+    weightPerMeter,
+    weightPerPiece: Number((weightPerMeter * defaultLengthM).toFixed(3)),
     sourceTable: "steel_profile_price",
   };
 }
@@ -429,6 +446,23 @@ export async function GET(req: NextRequest) {
       thkFromParam != null && thkFromParam > 0
         ? thkFromParam
         : split.thickness ?? parseThicknessLooseFromSpec(specRaw);
+
+    if (productType === "round_steel" || productType === "round_gi_steel") {
+      const weightPerMeter = calcRoundBarWeightPerMeter(qSpec || specRaw);
+      if (weightPerMeter != null) {
+        return NextResponse.json({
+          ok: true,
+          data: {
+            productType,
+            spec: qSpec || specRaw,
+            thickness: null,
+            weightPerMeter,
+            weightPerPiece: null,
+            sourceTable: "formula_round_bar",
+          },
+        });
+      }
+    }
 
     const isPipe = !basePriceType && isPipeProductType(productType);
 
@@ -494,7 +528,7 @@ export async function GET(req: NextRequest) {
             spec: directProfile.spec,
             thickness: qThk,
             weightPerMeter: directProfile.weightPerMeter,
-            weightPerPiece: null,
+            weightPerPiece: directProfile.weightPerPiece,
             sourceTable: directProfile.sourceTable,
           },
         });

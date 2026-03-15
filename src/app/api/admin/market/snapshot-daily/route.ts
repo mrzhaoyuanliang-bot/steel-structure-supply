@@ -11,15 +11,6 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
-// 你右侧栏篮子（和 right-sidebar 一致）
-type BasketItem = { code: string; name: string };
-const BASKET: BasketItem[] = [
-  { code: "strip_hot", name: "热轧带钢" },
-  { code: "strip_galvanized", name: "镀锌带钢" },
-  { code: "coil_galvanized", name: "镀锌卷板" },
-  { code: "coil_color", name: "彩涂卷" },
-];
-
 // ✅ 日终时间（建议 18:00 或 17:30，看你业务）
 // 这个点越固定，快照越稳定；同一天重复跑也会覆盖同一条
 const DAY_END_HOUR = 18;
@@ -50,10 +41,6 @@ function makeDayEndSnapshotAt(dayStr: string) {
   return new Date(`${dayStr}T${pad2(DAY_END_HOUR)}:${pad2(DAY_END_MIN)}:00`);
 }
 
-function inListOf(productTypes: string[]) {
-  return productTypes.map((x) => `'${x}'`).join(",");
-}
-
 const toStringSafe = (value: unknown, fallback = "") =>
   typeof value === "string" ? value : value == null ? fallback : String(value);
 
@@ -78,9 +65,6 @@ export async function POST(req: NextRequest) {
 
     const snapshotAt = makeDayEndSnapshotAt(dayStr);
 
-    const productTypes = BASKET.map((x) => x.code);
-    const inList = inListOf(productTypes);
-
     // ===== 2) 从 product_base_price 取“当前最新基础价”=====
     // 口径：你说“几天不更新=默认昨天就是今天”，所以这里取“每个品种/仓库当前最新值”
     // 这些值会在日终被固化进 snapshot 表
@@ -94,7 +78,7 @@ export async function POST(req: NextRequest) {
         COALESCE(sourceKey, factory, '默认来源') AS sourceKey,
         COALESCE(sourceName, factory, '默认来源') AS sourceName
       FROM product_base_price
-      WHERE productType IN (${inList})
+      WHERE productType IN ('strip_hot','strip_galvanized','coil_galvanized','coil_color')
     `)) as Array<{
       productType: string;
       warehouseName: string;
@@ -104,13 +88,35 @@ export async function POST(req: NextRequest) {
       factory?: unknown;
     }>;
 
-    if (!baseRows.length) {
+    const profileRows = (await prisma.$queryRawUnsafe(`
+      SELECT
+        productType,
+        COALESCE(warehouseName, '默认仓') AS warehouseName,
+        MIN(priceTax) AS basePrice,
+        COALESCE(sourceKey, '默认来源') AS sourceKey,
+        COALESCE(sourceName, '默认来源') AS sourceName
+      FROM product_price_flat
+      WHERE productType IN ('c_steel','z_steel')
+        AND priceTax > 0
+      GROUP BY productType, COALESCE(warehouseName, '默认仓'), COALESCE(sourceKey, '默认来源'), COALESCE(sourceName, '默认来源')
+    `)) as Array<{
+      productType: string;
+      warehouseName: string;
+      basePrice: unknown;
+      sourceKey: string;
+      sourceName: string;
+      factory?: unknown;
+    }>;
+
+    const snapshotRows = [...baseRows, ...profileRows];
+
+    if (!snapshotRows.length) {
       return NextResponse.json({
         ok: true,
         day: dayStr,
         snapshotAt,
         count: 0,
-        note: "product_base_price 没有可快照的数据",
+        note: "没有可快照的市场价格数据",
       });
     }
 
@@ -134,12 +140,13 @@ export async function POST(req: NextRequest) {
     }
 
     await prisma.$transaction(async (tx) => {
-      for (const r of baseRows) {
+      for (const r of snapshotRows) {
         const baseRow: BasePriceRowWithSource = r as BasePriceRowWithSource;
         const pt = toStringSafe(baseRow.productType);
         const wh = toStringSafe(baseRow.warehouseName);
         const price = Number(baseRow.basePrice);
-        const factory = toStringSafe(baseRow.factory);
+        const sourceKey = toStringSafe(baseRow.sourceKey || baseRow.factory);
+        const sourceName = toStringSafe(baseRow.sourceName || baseRow.factory);
 
         const res = await tx.$executeRawUnsafe(
           `
@@ -159,8 +166,8 @@ export async function POST(req: NextRequest) {
           wh,
           price,
           "FACTORY",
-          factory,
-          "",
+          sourceKey,
+          sourceName,
           1,
           "CNY"
         );
@@ -174,7 +181,7 @@ export async function POST(req: NextRequest) {
       ok: true,
       day: dayStr,
       snapshotAt,
-      rows: baseRows.length,
+      rows: snapshotRows.length,
       affected,
       msg: "日终快照写入完成",
     });

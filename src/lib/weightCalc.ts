@@ -108,6 +108,11 @@ export function isProfileType(productCode?: string | null) {
   return item?.category === "型钢";
 }
 
+export function isMeterOnlySteelType(productCode?: string | null) {
+  const pt = String(productCode || "").trim();
+  return pt === "round_steel" || pt === "round_gi_steel";
+}
+
 /** ✅ C/Z：从产品词典拿“展开宽 stripWidth”，不允许任何兜底推导 */
 function getCZStripWidthFromCatalog(productCode: string, model: string): number | null {
   const it = getCatalogItem(productCode);
@@ -142,7 +147,12 @@ export function calcKgPerMeter(productCode?: string | null, spec?: string | null
   if (!pt || ns.length === 0) return null;
 
   // 板带/卷/扁钢：宽*厚（自动识别厚更小）
-  if (isCoilOrStripType(pt) || pt === "flat_bar") {
+  if (
+    isCoilOrStripType(pt) ||
+    pt === "flat_bar" ||
+    pt === "flat_hot_steel" ||
+    pt === "flat_gi_steel"
+  ) {
     if (ns.length < 2) return null;
     const a = ns[0],
       b = ns[1];
@@ -204,7 +214,7 @@ export function calcKgPerMeter(productCode?: string | null, spec?: string | null
   }
 
   // 圆钢/螺纹：D
-  if (pt === "round_bar" || pt === "rebar") {
+  if (pt === "round_bar" || pt === "rebar" || pt === "round_steel" || pt === "round_gi_steel") {
     const D = ns[0];
     if (!(D > 0)) return null;
     const area = (Math.PI * D * D) / 4;

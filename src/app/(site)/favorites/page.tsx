@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { resolveProductCode } from "@/lib/productCatalog";
 import { splitUnifiedKey } from "@/lib/pricing/unifiedSnapshot";
 import { connectWebSocket } from "@/lib/socket";
-import { isPipeType, isProfileType } from "@/lib/weightCalc";
+import { isMeterOnlySteelType, isPipeType, isProfileType } from "@/lib/weightCalc";
 
 interface FavoriteItem {
   id: number;
@@ -184,6 +184,7 @@ function resolveWeightMode(row: {
   const isMeterBased =
     productType === "c_steel" ||
     productType === "z_steel" ||
+    isMeterOnlySteelType(productType) ||
     productName.includes("带钢") ||
     productName.includes("卷") ||
     productName.includes("彩涂") ||
@@ -532,6 +533,7 @@ export default function FavoritesPage() {
       if (!pt || !row.spec) return false;
       if (isProfileType(pt)) return row.weightPerPiece == null && row.weightPerMeter == null;
       if (isPipeType(pt)) return row.weightPerPiece == null && row.weightPerMeter == null;
+      if (isMeterOnlySteelType(pt)) return row.weightPerMeter == null;
       return false;
     });
 

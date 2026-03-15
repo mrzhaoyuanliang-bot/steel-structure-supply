@@ -3,22 +3,26 @@
 import { useEffect, useState, useRef } from "react";
 import { Save, RefreshCw, Plus, Trash2, MapPin } from "lucide-react";
 import MapPicker from "@/components/common/MapPicker";
+import { PRODUCT_CATALOG } from "@/lib/productCatalog";
 import SteelMatrixList from "./SteelMatrixList";
 
-// =========================================================================
-// 1. 产品词典
-// =========================================================================
-const PRODUCT_CATALOG = [
-  { code: "angle_steel", label: "角钢", category: "型钢" },
-  { code: "u_steel", label: "槽钢", category: "型钢" },
-  { code: "i_beam", label: "工字钢", category: "型钢" },
-  { code: "h_steel", label: "H型钢", category: "型钢" },
-  { code: "flat_bar", label: "扁钢", category: "型钢" },
-  { code: "angle_steel_gi", label: "镀锌角钢", category: "型钢" },
-  { code: "u_steel_gi", label: "镀锌槽钢", category: "型钢" },
-];
+const STEEL_PROFILE_CODES = new Set([
+  "angle_steel",
+  "u_steel",
+  "i_beam",
+  "h_steel",
+  "flat_bar",
+  "flat_hot_steel",
+  "flat_gi_steel",
+  "round_steel",
+  "round_gi_steel",
+  "angle_steel_gi",
+  "u_steel_gi",
+]);
 
-const STEEL_PRODUCTS = PRODUCT_CATALOG.filter((p) => p.category === "型钢");
+const STEEL_PRODUCTS = PRODUCT_CATALOG.filter(
+  (p) => p.category === "型钢" && STEEL_PROFILE_CODES.has(p.code)
+);
 const COMMON_STEEL_MATERIALS = ["Q195", "Q215B", "Q235B", "Q355B", "SS400", "DX51D"];
 
 type SteelRow = {
@@ -43,6 +47,20 @@ function inferWeightPerMeter(spec: string): string {
     .replace(/[－—–~～]/g, "-")
     .replace(/\s+/g, "");
   if (!s) return "";
+
+  const nums = Array.from(s.matchAll(/(\d+(?:\.\d+)?)/g)).map((m) => Number(m[1]));
+  if (nums.length === 1 && Number.isFinite(nums[0]) && nums[0] > 0) {
+    const diameter = nums[0];
+    const area = (Math.PI * diameter * diameter) / 4;
+    return String(Number((area * 0.00785).toFixed(3)));
+  }
+  if (nums.length === 2 && Number.isFinite(nums[0]) && Number.isFinite(nums[1])) {
+    const a = nums[0];
+    const b = nums[1];
+    const t = Math.min(a, b);
+    const w = Math.max(a, b);
+    return String(Number((w * t * 0.00785).toFixed(3)));
+  }
 
   const matches = Array.from(s.matchAll(/(\d+(?:\.\d+)?)\-(\d+(?:\.\d+)?)/g));
   if (!matches.length) return "";

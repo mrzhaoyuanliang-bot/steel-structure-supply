@@ -21,8 +21,9 @@ const CHART_OPTIONS: MarketCommodityKey[] = [
   "hot-strip",
   "galvanized-strip",
   "galvanized-coil",
-  "steel-billet",
 ];
+
+const MOCK_ONLY_KEYS = new Set<MarketCommodityKey>(["steel-billet"]);
 
 const PRODUCT_KEY_MAP: Record<string, MarketCommodityKey> = {
   热轧带钢: "hot-strip",
@@ -100,6 +101,7 @@ function mapRightSidebarOverview(
   data: RightSidebarResponse
 ): MarketCommodityItem[] {
   const nextByKey = new Map(fallbackOverview.map((item) => [item.key, item]));
+  const liveKeys = new Set<MarketCommodityKey>(["sxt-index"]);
   const updatedAt = formatTimeCN(data.asOf);
 
   for (const group of Array.isArray(data.moves) ? data.moves : []) {
@@ -111,6 +113,7 @@ function mapRightSidebarOverview(
     const latestValue = safeNum(firstWarehouse.marketPrice, 0);
     const delta = safeNum(firstWarehouse.priceChange, 0);
     const fallbackItem = nextByKey.get(key);
+    liveKeys.add(key);
 
     nextByKey.set(key, {
       key,
@@ -146,7 +149,9 @@ function mapRightSidebarOverview(
     });
   }
 
-  return fallbackOverview.map((item) => nextByKey.get(item.key) || item);
+  return fallbackOverview
+    .filter((item) => !MOCK_ONLY_KEYS.has(item.key) || liveKeys.has(item.key))
+    .map((item) => nextByKey.get(item.key) || item);
 }
 
 export default function MarketOverview({ data }: { data: MarketPageData }) {

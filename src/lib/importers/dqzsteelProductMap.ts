@@ -17,6 +17,10 @@ const IMPORT_SUPPORTED_CODES = new Set([
   "h_steel",
   "i_beam",
   "flat_bar",
+  "flat_hot_steel",
+  "flat_gi_steel",
+  "round_steel",
+  "round_gi_steel",
 ]);
 
 // 明确覆盖：先走手工映射，再走 catalog 智能匹配
@@ -43,6 +47,11 @@ export const dqzsteelProductMap: Record<string, string> = {
   H型钢材: "h_steel",
   工字钢: "i_beam",
   扁钢: "flat_bar",
+  热轧扁钢: "flat_hot_steel",
+  镀锌扁钢: "flat_gi_steel",
+  圆钢: "round_steel",
+  热轧圆钢: "round_steel",
+  镀锌圆钢: "round_gi_steel",
 };
 
 function normalizeName(input: string) {

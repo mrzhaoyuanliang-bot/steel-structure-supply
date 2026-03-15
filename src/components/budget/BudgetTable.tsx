@@ -2,12 +2,20 @@
 "use client";
 
 import BudgetRow from "@/components/budget/BudgetRow";
-import type { BudgetLineCalculation, BudgetProductConfig, BudgetRowDraft } from "@/lib/budget/types";
+import BudgetSummary from "@/components/budget/BudgetSummary";
+import type {
+  BudgetInputKey,
+  BudgetLineCalculation,
+  BudgetProductConfig,
+  BudgetRowDraft,
+  BudgetSummaryData,
+} from "@/lib/budget/types";
 
 type BudgetTableProps = {
   rows: BudgetRowDraft[];
   products: Record<string, BudgetProductConfig>;
   results: Record<string, BudgetLineCalculation>;
+  summary: BudgetSummaryData;
   onPatch: (id: string, patch: Partial<BudgetRowDraft>) => void;
   onValueChange: (id: string, key: keyof BudgetRowDraft["values"], value: string) => void;
   onDelete: (id: string) => void;
@@ -15,29 +23,31 @@ type BudgetTableProps = {
   onAdd: () => void;
 };
 
-const headers = [
-  "产品类型",
-  "规格/型号",
-  "厚度",
-  "宽度",
-  "边长A",
-  "边长B",
-  "外径",
-  "长度",
-  "展开宽",
-  "材质",
-  "国标号",
-  "计价单位",
-  "数量",
-  "单价",
-  "理论重量",
-  "金额",
-  "备注",
-  "操作",
+const INPUT_KEY_ORDER: BudgetInputKey[] = [
+  "thickness",
+  "width",
+  "sideA",
+  "sideB",
+  "diameter",
+  "length",
+  "stripWidth",
 ];
 
+function isVisibleInputForProduct(product: BudgetProductConfig | undefined, key: BudgetInputKey) {
+  if (!product) return false;
+  if (key === "length" && (product.formulaKind === "strip" || product.formulaKind === "cz_purlin")) {
+    return false;
+  }
+  return product.inputs.some((input) => input.key === key);
+}
+
 export default function BudgetTable(props: BudgetTableProps) {
-  const { rows, products, results, onPatch, onValueChange, onDelete, onCopy, onAdd } = props;
+  const { rows, products, results, summary, onPatch, onValueChange, onDelete, onCopy, onAdd } =
+    props;
+  const visibleInputKeys = INPUT_KEY_ORDER.filter((key) =>
+    rows.some((row) => isVisibleInputForProduct(products[row.productKey], key))
+  );
+  const minTableWidth = 440 + visibleInputKeys.length * 120;
 
   return (
     <section className="rounded-[28px] border border-gray-200 bg-white shadow-sm">
@@ -59,20 +69,8 @@ export default function BudgetTable(props: BudgetTableProps) {
         </button>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="min-w-[1760px] table-fixed">
-          <thead>
-            <tr className="bg-slate-50">
-              {headers.map((header) => (
-                <th
-                  key={header}
-                  className="px-3 py-3 text-left text-xs font-bold uppercase tracking-wide text-gray-500"
-                >
-                  {header}
-                </th>
-              ))}
-            </tr>
-          </thead>
+      <div className="overflow-x-auto overflow-y-visible">
+        <table className="table-fixed" style={{ minWidth: `${minTableWidth}px` }}>
           <tbody>
             {rows.map((row) => (
               <BudgetRow
@@ -80,6 +78,7 @@ export default function BudgetTable(props: BudgetTableProps) {
                 row={row}
                 product={products[row.productKey]}
                 result={results[row.id]}
+                visibleInputKeys={visibleInputKeys}
                 canDelete={rows.length > 1}
                 onPatch={onPatch}
                 onValueChange={onValueChange}
@@ -91,6 +90,8 @@ export default function BudgetTable(props: BudgetTableProps) {
           </tbody>
         </table>
       </div>
+
+      <BudgetSummary summary={summary} />
     </section>
   );
 }

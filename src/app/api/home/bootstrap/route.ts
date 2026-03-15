@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getDB } from "@/lib/db";
 import { BASE_PRICE_PRODUCTS, PRODUCT_CATALOG } from "@/lib/productCatalog";
 import { parseSpecWT } from "@/lib/pricing/unifiedSnapshot";
+import { readHomeSnapshotRows } from "@/lib/pricing/snapshotReader";
 import type { HomePriceRow } from "@/app/HomeClient";
 
 export const runtime = "nodejs";
@@ -425,36 +426,11 @@ export async function GET() {
       .map((p) => String((p as { code?: string | null })?.code || "").trim())
       .filter(Boolean);
 
-    const flatRows = await prisma.productpriceflat.findMany({
-      where: { productType: { in: orderedTypes } },
-      orderBy: { updatedAt: "desc" },
-      take: 4000,
-      select: {
-        productType: true,
-        spec: true,
-        thickness: true,
-        material: true,
-        priceTax: true,
-        priceNet: true,
-        updatedAt: true,
-        warehouseName: true,
-        sourceName: true,
-        key: true,
-      },
-    });
-
-    const unified: AnyRow[] = flatRows.map((r) => ({
-      productType: r.productType,
-      spec: r.spec,
-      thickness: r.thickness,
-      material: r.material,
-      priceTax: r.priceTax,
-      priceNet: r.priceNet,
-      updatedAt: r.updatedAt,
-      warehouseName: r.warehouseName,
-      factory: r.sourceName || null,
-      key: r.key,
-    }));
+    const unified = (await readHomeSnapshotRows({
+      takePerCode: 200,
+      takeFinal: 120,
+      dropInvalidPrice: true,
+    })) as unknown as AnyRow[];
 
     const priceRowsRaw = (unified || [])
       .map((row) => {

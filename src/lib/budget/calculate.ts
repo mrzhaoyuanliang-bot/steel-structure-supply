@@ -56,6 +56,10 @@ export function buildBudgetSpecTextFromValues(params: {
     if (diameter) return diameter;
   }
 
+  if (product.formulaKind === "round_bar") {
+    if (diameter) return diameter;
+  }
+
   if (product.formulaKind === "cz_purlin" && model && thickness) {
     return `${model}*${thickness}`;
   }
@@ -105,6 +109,11 @@ export function calculateBudgetLine(
       case "round_pipe":
         if (diameter > 0 && thickness > 0) {
           kgPerM = Math.PI * (diameter * thickness - thickness * thickness) * STEEL_FACTOR;
+        }
+        break;
+      case "round_bar":
+        if (diameter > 0) {
+          kgPerM = ((Math.PI * diameter * diameter) / 4) * STEEL_FACTOR;
         }
         break;
       case "cz_purlin":
@@ -172,6 +181,7 @@ export function summarizeBudgetLines(lines: BudgetLineCalculation[]) {
   const totalRows = lines.filter((line) => line.hasEnoughParams || line.amount > 0).length;
   const totalWeightKg = round(lines.reduce((sum, line) => sum + line.totalWeightKg, 0), 3);
   const totalAmount = round(lines.reduce((sum, line) => sum + line.amount, 0), 2);
+  const totalAmountNoTax = round(totalAmount / 1.13, 2);
   const totalWeightTon = round(totalWeightKg / 1000, 3);
   const averageTonPrice = totalWeightTon > 0 && totalAmount > 0 ? round(totalAmount / totalWeightTon, 2) : null;
 
@@ -180,6 +190,7 @@ export function summarizeBudgetLines(lines: BudgetLineCalculation[]) {
     totalWeightKg,
     totalWeightTon,
     totalAmount,
+    totalAmountNoTax,
     averageTonPrice,
   };
 

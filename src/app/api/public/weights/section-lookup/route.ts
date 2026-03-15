@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
     const q = safeText(sp.get("q"));
     if (!q) return NextResponse.json({ ok: true, rows: [] });
 
-    const kind = safeText(sp.get("kind")); // angle|channel|h（可选）
+    const kind = safeText(sp.get("kind")); // angle|channel|h|i（可选）
 
     const like = `%${q}%`;
 

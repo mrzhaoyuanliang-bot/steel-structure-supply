@@ -133,7 +133,7 @@ export async function lookupBudgetPrice(
 }
 
 export async function lookupSectionWeight(
-  kind: "angle" | "channel" | "h",
+  kind: "angle" | "channel" | "h" | "i",
   model: string
 ): Promise<BudgetSectionLookupResult> {
   const normalizedModel = normalize(model);

@@ -56,6 +56,10 @@ const PRODUCT_TYPE_HINT_ALIASES: Record<string, string> = {
   h_beam: "h_steel",
   i_beam: "i_beam",
   flat_bar: "flat_bar",
+  flat_hot_steel: "flat_hot_steel",
+  flat_gi_steel: "flat_gi_steel",
+  round_steel: "round_steel",
+  round_gi_steel: "round_gi_steel",
 };
 
 function normalizeProductTypeHint(value: string) {

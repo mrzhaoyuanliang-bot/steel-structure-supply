@@ -1,17 +1,25 @@
 // src/components/budget/BudgetRow.tsx
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Copy, Plus, Trash2, RefreshCw } from "lucide-react";
 import { buildBudgetSpecText, convertTonPriceToUnitPrice } from "@/lib/budget/calculate";
 import { buildBudgetPriceLookupParams, lookupBudgetPrice, lookupSectionWeight } from "@/lib/budget/priceLookup";
 import { BUDGET_PRODUCT_RULES } from "@/lib/budget/productRules";
-import type { BudgetLineCalculation, BudgetProductConfig, BudgetRowDraft } from "@/lib/budget/types";
+import { getProductSelectGroups, PRODUCT_CATALOG } from "@/lib/productCatalog";
+import type {
+  BudgetInputKey,
+  BudgetLineCalculation,
+  BudgetProductConfig,
+  BudgetPublishedOptionPayload,
+  BudgetRowDraft,
+} from "@/lib/budget/types";
 
 type BudgetRowProps = {
   row: BudgetRowDraft;
   product?: BudgetProductConfig;
   result: BudgetLineCalculation;
+  visibleInputKeys: BudgetInputKey[];
   canDelete: boolean;
   onPatch: (id: string, patch: Partial<BudgetRowDraft>) => void;
   onValueChange: (id: string, key: keyof BudgetRowDraft["values"], value: string) => void;
@@ -29,12 +37,142 @@ function fmt(value: number | null, suffix = "") {
 }
 
 function isInputVisible(product: BudgetProductConfig | undefined, key: keyof BudgetRowDraft["values"]) {
-  return !!product?.inputs.some((input) => input.key === key);
+  if (!product) return false;
+  if (key === "length" && (product.formulaKind === "strip" || product.formulaKind === "cz_purlin")) {
+    return false;
+  }
+  return !!product.inputs.some((input) => input.key === key);
+}
+
+const EMPTY_PUBLISHED_OPTIONS: BudgetPublishedOptionPayload = {
+  specOptions: [],
+  thicknessOptions: [],
+  thicknessBySpec: {},
+  materialOptions: [],
+  specMetaBySpec: {},
+};
+
+const MODEL_MUTEX_KEYS: Array<keyof BudgetRowDraft["values"]> = [
+  "width",
+  "sideA",
+  "sideB",
+  "diameter",
+  "stripWidth",
+];
+
+function normalizeOptionValue(value: string) {
+  return value.trim().replace(/[×xX]/g, "*").replace(/\s+/g, "");
+}
+
+function extractSpecNumbers(value: string) {
+  return (normalizeOptionValue(value).match(/\d+(?:\.\d+)?/g) || []).map(Number);
+}
+
+function compareNumericSpecs(left: string, right: string) {
+  const a = extractSpecNumbers(left);
+  const b = extractSpecNumbers(right);
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const av = a[i];
+    const bv = b[i];
+    if (av == null && bv == null) break;
+    if (av == null) return -1;
+    if (bv == null) return 1;
+    if (av !== bv) return av - bv;
+  }
+  return normalizeOptionValue(left).localeCompare(normalizeOptionValue(right), "zh-Hans-CN");
+}
+
+function compareSquareRectSpecs(left: string, right: string) {
+  const a = extractSpecNumbers(left);
+  const b = extractSpecNumbers(right);
+  const a1 = a[0] ?? 0;
+  const a2 = a[1] ?? a1;
+  const b1 = b[0] ?? 0;
+  const b2 = b[1] ?? b1;
+  const aIsSquare = a1 === a2;
+  const bIsSquare = b1 === b2;
+
+  if (aIsSquare !== bIsSquare) return aIsSquare ? -1 : 1;
+  if (a1 !== b1) return a1 - b1;
+  if (a2 !== b2) return a2 - b2;
+  return compareNumericSpecs(left, right);
+}
+
+function sortBudgetSpecs(productKey: string, options: string[]) {
+  const list = Array.from(new Set(options.filter(Boolean)));
+  const isSquareRect = [
+    "square_rect_pipe",
+    "galvanized_square_rect_pipe",
+    "strip_galvanized_square_rect_pipe",
+    "zam_square_rect_pipe",
+  ].includes(productKey);
+
+  return list.sort((left, right) =>
+    isSquareRect ? compareSquareRectSpecs(left, right) : compareNumericSpecs(left, right)
+  );
+}
+
+function buildSpecDrivenValues(
+  row: BudgetRowDraft,
+  product: BudgetProductConfig | undefined,
+  publishedOptions: BudgetPublishedOptionPayload
+) {
+  const normalizedModel = normalizeOptionValue(row.model);
+  const meta = normalizedModel ? publishedOptions.specMetaBySpec[normalizedModel] : null;
+  if (!meta) return null;
+
+  const nextValues = { ...row.values };
+
+  for (const key of MODEL_MUTEX_KEYS) {
+    if (key in nextValues) nextValues[key] = "";
+  }
+
+  if (meta.width) nextValues.width = meta.width;
+  if (meta.sideA) nextValues.sideA = meta.sideA;
+  if (meta.sideB) nextValues.sideB = meta.sideB;
+  if (meta.diameter) nextValues.diameter = meta.diameter;
+  if (meta.stripWidth) nextValues.stripWidth = meta.stripWidth;
+
+  if (product?.formulaKind !== "cz_purlin" && !meta.stripWidth) {
+    nextValues.stripWidth = "";
+  }
+
+  const allowedThicknesses = publishedOptions.thicknessBySpec[normalizedModel] || [];
+  const currentThickness = row.values.thickness || "";
+  if (allowedThicknesses.length === 1 && currentThickness !== allowedThicknesses[0]) {
+    nextValues.thickness = allowedThicknesses[0];
+  } else if (
+    allowedThicknesses.length > 1 &&
+    currentThickness &&
+    !allowedThicknesses.includes(currentThickness)
+  ) {
+    nextValues.thickness = "";
+  }
+
+  return {
+    model: meta.spec,
+    values: nextValues,
+  } satisfies Partial<BudgetRowDraft>;
 }
 
 export default function BudgetRow(props: BudgetRowProps) {
-  const { row, product, result, canDelete, onPatch, onValueChange, onDelete, onCopy, onAdd } = props;
+  const {
+    row,
+    product,
+    result,
+    visibleInputKeys,
+    canDelete,
+    onPatch,
+    onValueChange,
+    onDelete,
+    onCopy,
+    onAdd,
+  } = props;
+  const [publishedOptions, setPublishedOptions] =
+    useState<BudgetPublishedOptionPayload>(EMPTY_PUBLISHED_OPTIONS);
   const sectionModel = row.model.trim();
+  const normalizedModel = normalizeOptionValue(row.model);
   const priceLookupParams = useMemo(
     () =>
       buildBudgetPriceLookupParams({
@@ -62,6 +200,52 @@ export default function BudgetRow(props: BudgetRowProps) {
       row.values.width,
     ]
   );
+  const productInputs = product?.inputs ?? [];
+  const unitOptions = product?.supportedUnits ?? ["吨", "米", "支"];
+  const materialOptions = useMemo(
+    () => Array.from(new Set([...(product?.materialOptions || []), ...publishedOptions.materialOptions])),
+    [product?.materialOptions, publishedOptions.materialOptions]
+  );
+  const modelOptions = useMemo(() => {
+    const published = publishedOptions.specOptions;
+    if (published.length) return sortBudgetSpecs(row.productKey, published);
+    return sortBudgetSpecs(row.productKey, product?.modelOptions || []);
+  }, [product?.modelOptions, publishedOptions.specOptions, row.productKey]);
+
+  useEffect(() => {
+    if (!row.productKey) {
+      setPublishedOptions(EMPTY_PUBLISHED_OPTIONS);
+      return;
+    }
+
+    let canceled = false;
+    fetch(`/api/public/budget-product-options?productType=${encodeURIComponent(row.productKey)}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (canceled) return;
+        setPublishedOptions(data?.ok && data?.data ? data.data : EMPTY_PUBLISHED_OPTIONS);
+      })
+      .catch(() => {
+        if (canceled) return;
+        setPublishedOptions(EMPTY_PUBLISHED_OPTIONS);
+      });
+
+    return () => {
+      canceled = true;
+    };
+  }, [row.productKey]);
+
+  useEffect(() => {
+    const nextPatch = buildSpecDrivenValues(row, product, publishedOptions);
+    if (!nextPatch) return;
+
+    const modelChanged = nextPatch.model !== row.model;
+    const valuesChanged =
+      JSON.stringify(nextPatch.values || {}) !== JSON.stringify(row.values || {});
+    if (!modelChanged && !valuesChanged) return;
+
+    onPatch(row.id, nextPatch);
+  }, [onPatch, product, publishedOptions, row, row.id]);
 
   useEffect(() => {
     if (!product || product.formulaKind !== "section_lookup" || !product.sectionKind) {
@@ -156,8 +340,56 @@ export default function BudgetRow(props: BudgetRowProps) {
   ]);
 
   const specPreview = buildBudgetSpecText(row, product);
-  const productInputs = product?.inputs ?? [];
-  const unitOptions = product?.supportedUnits ?? ["吨", "米", "支"];
+  const thicknessInput = productInputs.find((item) => item.key === "thickness");
+  const selectedThickness = (row.values.thickness || "").trim();
+  const modelOptionsFiltered = useMemo(() => {
+    if (!selectedThickness) return modelOptions;
+
+    const next = modelOptions.filter((item) => {
+      const normalized = normalizeOptionValue(item);
+      const allowed = publishedOptions.thicknessBySpec[normalized] || [];
+      return allowed.length === 0 || allowed.includes(selectedThickness);
+    });
+
+    return next.length ? next : modelOptions;
+  }, [modelOptions, publishedOptions.thicknessBySpec, selectedThickness]);
+  const thicknessOptions = useMemo(() => {
+    if (!thicknessInput?.options?.length && !publishedOptions.thicknessOptions.length) return [];
+
+    const linked =
+      normalizedModel && publishedOptions.thicknessBySpec[normalizedModel]?.length
+        ? publishedOptions.thicknessBySpec[normalizedModel]
+        : publishedOptions.thicknessOptions;
+
+    const merged = linked.length ? linked : thicknessInput?.options || [];
+    return Array.from(new Set(merged));
+  }, [
+    normalizedModel,
+    publishedOptions.thicknessBySpec,
+    publishedOptions.thicknessOptions,
+    thicknessInput?.options,
+  ]);
+
+  const handleModelChange = (value: string) => {
+    const normalized = normalizeOptionValue(value);
+    const canonicalValue = publishedOptions.specMetaBySpec[normalized]?.spec || value;
+    onPatch(row.id, { model: canonicalValue });
+  };
+
+  const handleDimensionChange = (key: keyof BudgetRowDraft["values"], value: string) => {
+    if (MODEL_MUTEX_KEYS.includes(key) && value.trim() && row.model) {
+      onPatch(row.id, {
+        model: "",
+        values: {
+          ...row.values,
+          [key]: value,
+        },
+      });
+      return;
+    }
+
+    onValueChange(row.id, key, value);
+  };
 
   return (
     <tr className="border-b border-gray-100 align-top last:border-b-0">
@@ -168,23 +400,28 @@ export default function BudgetRow(props: BudgetRowProps) {
           className="w-40 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-300"
         >
           <option value="">选择产品</option>
-          {PRODUCT_OPTIONS.map((item) => (
-            <option key={item.key} value={item.key}>
-              {item.name}
-            </option>
-          ))}
+          {PRODUCT_OPTION_GROUPS.map((group) => [
+            <option key={`group-${group.group}`} value="" disabled>
+              {`──── ${group.group} ────`}
+            </option>,
+            ...group.list.map((item) => (
+              <option key={item.code} value={item.code}>
+                {item.label}
+              </option>
+            )),
+          ])}
         </select>
       </td>
 
       <td className="px-3 py-3">
-        {product?.modelOptions?.length ? (
+        {modelOptionsFiltered.length ? (
           <select
             value={row.model}
-            onChange={(e) => onPatch(row.id, { model: e.target.value })}
+            onChange={(e) => handleModelChange(e.target.value)}
             className="w-44 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-300"
           >
-            <option value="">选择型号</option>
-            {product.modelOptions.map((item) => (
+            <option value="">选择规格</option>
+            {modelOptionsFiltered.map((item) => (
               <option key={item} value={item}>
                 {item}
               </option>
@@ -193,7 +430,7 @@ export default function BudgetRow(props: BudgetRowProps) {
         ) : (
           <input
             value={row.model}
-            onChange={(e) => onPatch(row.id, { model: e.target.value })}
+            onChange={(e) => handleModelChange(e.target.value)}
             placeholder={specPreview || "可手填型号"}
             className="w-44 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-300"
           />
@@ -201,21 +438,22 @@ export default function BudgetRow(props: BudgetRowProps) {
         <div className="mt-1 text-[11px] text-gray-400">{specPreview || "尺寸会自动拼成规格"}</div>
       </td>
 
-      {ALL_INPUT_KEYS.map((key) => {
+      {visibleInputKeys.map((key) => {
         const input = productInputs.find((item) => item.key === key);
         const visible = isInputVisible(product, key);
+        const options = key === "thickness" ? thicknessOptions : input?.options || [];
 
         return (
           <td key={key} className="px-3 py-3">
             {visible && input ? (
-              input.options?.length ? (
+              options.length ? (
                 <select
                   value={row.values[key] || ""}
-                  onChange={(e) => onValueChange(row.id, key, e.target.value)}
+                  onChange={(e) => handleDimensionChange(key, e.target.value)}
                   className="w-24 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-300"
                 >
                   <option value="">{input.label}</option>
-                  {input.options.map((option) => (
+                  {options.map((option) => (
                     <option key={option} value={option}>
                       {option}
                     </option>
@@ -224,7 +462,7 @@ export default function BudgetRow(props: BudgetRowProps) {
               ) : (
                 <input
                   value={row.values[key] || ""}
-                  onChange={(e) => onValueChange(row.id, key, e.target.value)}
+                  onChange={(e) => handleDimensionChange(key, e.target.value)}
                   placeholder={input.placeholder}
                   className="w-24 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-300"
                 />
@@ -247,19 +485,10 @@ export default function BudgetRow(props: BudgetRowProps) {
           className="w-28 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-300"
         />
         <datalist id={`material-${row.id}`}>
-          {(product?.materialOptions || []).map((item) => (
+          {materialOptions.map((item) => (
             <option key={item} value={item} />
           ))}
         </datalist>
-      </td>
-
-      <td className="px-3 py-3">
-        <input
-          value={row.standardNo}
-          onChange={(e) => onPatch(row.id, { standardNo: e.target.value })}
-          placeholder="国标号"
-          className="w-36 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-300"
-        />
       </td>
 
       <td className="px-3 py-3">
@@ -314,32 +543,12 @@ export default function BudgetRow(props: BudgetRowProps) {
       </td>
 
       <td className="px-3 py-3">
-        <div className="w-32 rounded-2xl bg-slate-50 px-3 py-2 text-sm">
-          <div className="font-semibold text-gray-900">
-            {row.pricingUnit === "支" ? fmt(result.kgPerPiece, " kg/支") : fmt(result.kgPerM, " kg/m")}
-          </div>
-          <div className="mt-1 text-[11px] text-gray-400">
-            总重 {fmt(result.totalWeightTon, " 吨")}
-          </div>
-        </div>
-      </td>
-
-      <td className="px-3 py-3">
         <div className="min-w-28 rounded-2xl bg-emerald-50 px-3 py-2 text-sm">
           <div className="font-extrabold text-emerald-700">¥ {fmt(result.amount)}</div>
           <div className="mt-1 text-[11px] text-emerald-700/80">
             吨价均值 {result.averageTonPrice ? `¥ ${fmt(result.averageTonPrice)}/吨` : "待计算"}
           </div>
         </div>
-      </td>
-
-      <td className="px-3 py-3">
-        <input
-          value={row.remark}
-          onChange={(e) => onPatch(row.id, { remark: e.target.value })}
-          placeholder="仓库、税票、交期等"
-          className="w-40 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-300"
-        />
       </td>
 
       <td className="px-3 py-3">
@@ -375,16 +584,8 @@ export default function BudgetRow(props: BudgetRowProps) {
   );
 }
 
-const ALL_INPUT_KEYS: Array<keyof BudgetRowDraft["values"]> = [
-  "thickness",
-  "width",
-  "sideA",
-  "sideB",
-  "diameter",
-  "length",
-  "stripWidth",
-];
+const BUDGET_PRODUCT_KEYS = new Set(BUDGET_PRODUCT_RULES.map((item) => item.key));
 
-const PRODUCT_OPTIONS = [
-  ...BUDGET_PRODUCT_RULES.map((item) => ({ key: item.key, name: item.name })),
-];
+const PRODUCT_OPTION_GROUPS = getProductSelectGroups(
+  PRODUCT_CATALOG.filter((item) => !item.isProject && item.category !== "项目" && BUDGET_PRODUCT_KEYS.has(item.code))
+);

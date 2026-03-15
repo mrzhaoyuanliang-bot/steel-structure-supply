@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Plus, Save, Trash2, RefreshCw, Play, PencilLine } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { getProductSelectGroups, PRODUCT_CATALOG } from "@/lib/productCatalog";
 
 type SourceItem = {
   id: string;
@@ -44,16 +45,9 @@ const emptyForm: FormState = {
   notes: "",
 };
 
-const PRODUCT_TYPE_HINT_OPTIONS = [
-  { value: "", label: "不限制品类" },
-  { value: "angle_steel", label: "角钢" },
-  { value: "angle_steel_gi", label: "镀锌角钢" },
-  { value: "u_steel", label: "槽钢" },
-  { value: "u_steel_gi", label: "镀锌槽钢" },
-  { value: "h_steel", label: "H型钢" },
-  { value: "i_beam", label: "工字钢" },
-  { value: "flat_bar", label: "扁钢" },
-];
+const PRODUCT_TYPE_HINT_GROUPS = getProductSelectGroups(
+  PRODUCT_CATALOG.filter((item) => item.category !== "项目" && !item.isProject)
+);
 
 export default function DqzSourceManager() {
   const [list, setList] = useState<SourceItem[]>([]);
@@ -222,10 +216,15 @@ export default function DqzSourceManager() {
           value={form.productTypeHint}
           onChange={(e) => setField("productTypeHint", e.target.value)}
         >
-          {PRODUCT_TYPE_HINT_OPTIONS.map((item) => (
-            <option key={item.value || "all"} value={item.value}>
-              {item.label}
-            </option>
+          <option value="">不限制品类</option>
+          {PRODUCT_TYPE_HINT_GROUPS.map((group) => (
+            <optgroup key={group.group} label={group.group}>
+              {group.list.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.label}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </div>

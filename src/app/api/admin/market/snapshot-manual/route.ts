@@ -11,15 +11,6 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
-// 复制必要类型和常量
-type BasketItem = { code: string; name: string };
-const BASKET: BasketItem[] = [
-  { code: "strip_hot", name: "热轧带钢" },
-  { code: "strip_galvanized", name: "镀锌带钢" },
-  { code: "coil_galvanized", name: "镀锌卷板" },
-  { code: "coil_color", name: "彩涂卷" },
-];
-
 const DAY_END_HOUR = 18;
 
 function pad2(n: number) {
@@ -44,7 +35,6 @@ export async function POST(req: NextRequest) {
     const dayStr = dayParam || todayStr;
 
     const snapshotAt = makeDayEndSnapshotAt(dayStr);
-    const productTypes = BASKET.map((x) => x.code);
 
     // 从 product_base_price 取"当前最新基础价"
     const baseRows = (await prisma.$queryRawUnsafe(`
@@ -57,7 +47,7 @@ export async function POST(req: NextRequest) {
         COALESCE(sourceName, factory) AS sourceName,
         factory
       FROM product_base_price
-      WHERE productType IN (${productTypes.map((t) => `'${t}'`).join(",")})
+      WHERE productType IN ('strip_hot','strip_galvanized','coil_galvanized','coil_color')
       ORDER BY productType, sourceKey, warehouseName, updatedAt DESC
     `)) as Array<{
       productType: string;
@@ -68,6 +58,32 @@ export async function POST(req: NextRequest) {
       sourceName: string;
       factory: string | null;
     }>;
+
+    const profileRows = (await prisma.$queryRawUnsafe(`
+      SELECT
+        productType,
+        COALESCE(warehouseName, '默认仓') AS warehouseName,
+        MIN(priceTax) AS basePrice,
+        'FACTORY' AS sourceType,
+        COALESCE(sourceKey, '默认来源') AS sourceKey,
+        COALESCE(sourceName, '默认来源') AS sourceName,
+        NULL AS factory
+      FROM product_price_flat
+      WHERE productType IN ('c_steel','z_steel')
+        AND priceTax > 0
+      GROUP BY productType, COALESCE(warehouseName, '默认仓'), COALESCE(sourceKey, '默认来源'), COALESCE(sourceName, '默认来源')
+      ORDER BY productType, sourceKey, warehouseName
+    `)) as Array<{
+      productType: string;
+      warehouseName: string;
+      basePrice: number;
+      sourceType: string;
+      sourceKey: string;
+      sourceName: string;
+      factory: string | null;
+    }>;
+
+    const mergedRows = [...baseRows, ...profileRows];
 
     // 按品类+来源+仓库去重（取最新）
     const uniqueMap = new Map<
@@ -82,7 +98,7 @@ export async function POST(req: NextRequest) {
         factory: string | null;
       }
     >();
-    for (const row of baseRows) {
+    for (const row of mergedRows) {
       const key = `${row.productType}_${row.sourceKey || "NULL"}_${row.warehouseName}`;
       if (!uniqueMap.has(key)) {
         uniqueMap.set(key, row);

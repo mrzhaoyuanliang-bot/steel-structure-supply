@@ -129,15 +129,17 @@ export async function readUnifiedSnapshotRows(
   if (!info) return [];
 
   const category = info.category;
+  const isCzSteel = productCode === "c_steel" || productCode === "z_steel";
 
   // ✅ Base：带钢 / 板卷 / 基础价格白名单（含 c_steel / z_steel）
   const isBaseSource =
-    category === "带钢" ||
-    category === "板卷" ||
+    !isCzSteel &&
+    (category === "带钢" ||
+      category === "板卷" ||
     (BASE_PRICE_PRODUCTS || []).some((p: unknown) => {
       const rec = asRecord(p);
       return String(rec?.code || "").trim() === productCode;
-    });
+    }));
 
   if (isBaseSource) {
     const list = await prisma.productbaseprice.findMany({

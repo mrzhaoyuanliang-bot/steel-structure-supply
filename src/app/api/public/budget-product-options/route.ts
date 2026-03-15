@@ -88,6 +88,11 @@ function getSteelProfileTypeCandidates(productType: string) {
     push("u_steel");
   }
   if (productType === "u_steel") push("channel_steel");
+  if (productType === "i_beam_gi") {
+    push("i_beam");
+    push("i_steel");
+    push("i_gi_steel");
+  }
   if (productType === "i_beam") push("i_steel");
   if (productType === "h_steel") push("h_beam");
 
@@ -254,6 +259,7 @@ export async function GET(req: NextRequest) {
       "u_steel_gi",
       "h_steel",
       "i_beam",
+      "i_beam_gi",
     ].includes(productType);
     const isBasePriceWidthProduct =
       strategy === "WT" &&

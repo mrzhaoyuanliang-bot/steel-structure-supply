@@ -8,6 +8,7 @@ import Link from "next/link";
 import { formatPhoneDisplay, useSiteSettings } from "@/hooks/useSiteSettings";
 
 import { getWeightDisplayForCard, isMeterOnlySteelType, isPipeType, isProfileType } from "@/lib/weightCalc";
+import { buildSteelHashRangeCandidates } from "@/lib/specParser";
 
 function formatCNY(n: number) {
   return new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 }).format(n);
@@ -28,6 +29,7 @@ function normalizeStandardCode(input?: string | null) {
 function buildProfileSpecCandidates(specRaw: string): string[] {
   const s = String(specRaw || "").trim();
   if (!s) return [];
+  if (s.includes("#")) return buildSteelHashRangeCandidates(s);
   const out = [s];
 
   // 兼容型钢两种写法：5#17-17.5 <-> 5#*17-17.5

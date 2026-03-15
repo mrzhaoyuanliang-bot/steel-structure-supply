@@ -25,13 +25,15 @@ export default function PriceUploadSection() {
   // 判定产品归属大类
   const getProductCategory = (code: string) => {
     if (["strip_hot", "coil_hot"].includes(code)) return "base";
-    if (code.includes("pipe") || code.includes("gi")) return "pipe";
     if (
       [
         "angle_steel",
-        "channel_steel",
+        "angle_steel_gi",
+        "u_steel",
+        "u_steel_gi",
         "i_beam",
-        "h_beam",
+        "i_beam_gi",
+        "h_steel",
         "flat_bar",
         "flat_hot_steel",
         "flat_gi_steel",
@@ -40,6 +42,21 @@ export default function PriceUploadSection() {
       ].includes(code)
     )
       return "profile";
+    if (code.includes("pipe")) return "pipe";
+    if (
+      [
+        "galvanized_square_rect_pipe",
+        "strip_galvanized_square_rect_pipe",
+        "square_rect_pipe",
+        "zam_square_rect_pipe",
+        "pipe_black",
+        "pipe_gi",
+        "strip_galvanized_round_pipe",
+        "zam_round_pipe",
+        "spiral_weld_pipe",
+      ].includes(code)
+    )
+      return "pipe";
     return "unknown";
   };
 

@@ -14,13 +14,14 @@ function createBudgetRowId(seq: number) {
 }
 
 function createBudgetRow(id: string, partial?: Partial<BudgetRowDraft>): BudgetRowDraft {
+  const product = partial?.productKey ? BUDGET_PRODUCT_RULE_MAP[partial.productKey] : null;
   return {
     id,
     productKey: "",
     model: "",
     material: "",
     standardNo: "",
-    pricingUnit: "吨",
+    pricingUnit: product?.defaultUnit || "吨",
     quantity: "",
     unitPrice: "",
     unitPriceMode: "auto",
@@ -69,7 +70,7 @@ export default function BudgetPageClient() {
             model: "",
             material: product?.materialOptions[0] || "",
             standardNo: product?.standardNo || "",
-            pricingUnit: "吨",
+            pricingUnit: product?.defaultUnit || "吨",
             quantity: "",
             unitPrice: "",
             unitPriceMode: "auto",

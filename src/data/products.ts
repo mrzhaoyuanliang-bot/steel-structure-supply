@@ -162,6 +162,21 @@ export const PRODUCTS: Product[] = [
     gallery: ["/images/products/duxinjiaogang/main.webp"],
   },
   {
+    id: "duxingongzigang",
+    name: "镀锌工字钢",
+    material: "Q235B / Q355B",
+    standard: "GB/T 706-2016",
+    origin: "唐山 / 天津",
+    desc: "工字钢经热浸镀锌处理后耐腐蚀性更强，适用于户外钢结构、光伏支架和设备基础。",
+    features: ["防锈耐蚀", "承载稳定", "规格齐全", "支持工程配货"],
+    specs: [
+      { size: "10#*61-62", price: "4180 元/吨" },
+      { size: "12#*71-72", price: "4250 元/吨" },
+    ],
+    mainImage: "/images/products/duxingongzigang/main.webp",
+    gallery: ["/images/products/duxingongzigang/main.webp"],
+  },
+  {
     id: "duxindaigang",
     name: "镀锌带钢",
     material: "Q195 / Q235B",

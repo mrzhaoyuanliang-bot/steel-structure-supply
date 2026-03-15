@@ -27,6 +27,7 @@ const STEEL_PROFILE_TYPES = new Set([
   "u_steel_gi",
   "h_steel",
   "i_beam",
+  "i_beam_gi",
   "flat_bar",
   "flat_hot_steel",
   "flat_gi_steel",

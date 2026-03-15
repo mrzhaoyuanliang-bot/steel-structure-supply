@@ -184,9 +184,15 @@ export async function getSmartPrice(
   // ------------------------------
   // 1) 型钢
   // ------------------------------
-  const isProfile = ["angle_steel", "angle_steel_gi", "u_steel", "u_steel_gi", "h_steel"].includes(
-    productType
-  );
+  const isProfile = [
+    "angle_steel",
+    "angle_steel_gi",
+    "u_steel",
+    "u_steel_gi",
+    "h_steel",
+    "i_beam",
+    "i_beam_gi",
+  ].includes(productType);
   if (isProfile) {
     const snaps = await prisma.steelSnapshot.findMany({
       where: { profileType: productType },

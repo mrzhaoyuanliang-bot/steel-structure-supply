@@ -231,6 +231,7 @@ export const PRODUCT_TYPE_LABELS: Record<string, string> = {
   c_steel: "C型钢",
   z_steel: "Z型钢",
   i_beam: "工字钢",
+  i_beam_gi: "镀锌工字钢",
   h_steel: "H型钢",
   flat_bar: "扁钢",
   flat_hot_steel: "热轧扁钢",

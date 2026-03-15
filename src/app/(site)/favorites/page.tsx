@@ -9,6 +9,7 @@ import { resolveProductCode } from "@/lib/productCatalog";
 import { splitUnifiedKey } from "@/lib/pricing/unifiedSnapshot";
 import { connectWebSocket } from "@/lib/socket";
 import { isMeterOnlySteelType, isPipeType, isProfileType } from "@/lib/weightCalc";
+import { buildSteelHashRangeCandidates } from "@/lib/specParser";
 
 interface FavoriteItem {
   id: number;
@@ -155,6 +156,7 @@ function parseFavoriteKey(k?: string | null) {
 function buildProfileSpecCandidates(specRaw: string): string[] {
   const s = String(specRaw || "").trim();
   if (!s) return [];
+  if (s.includes("#")) return buildSteelHashRangeCandidates(s);
   const out = [s];
   const addStar = s.match(/^([0-9]+(?:\.[0-9]+)?#)([^*].+)$/);
   if (addStar) out.push(`${addStar[1]}*${addStar[2]}`);

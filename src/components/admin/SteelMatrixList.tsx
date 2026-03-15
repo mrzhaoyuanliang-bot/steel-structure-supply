@@ -9,6 +9,7 @@ const STEEL_NAME_MAP: Record<string, string> = {
   channel_steel: "槽钢",
   u_steel: "槽钢",
   i_beam: "工字钢",
+  i_beam_gi: "镀锌工字钢",
   h_beam: "H型钢",
   h_steel: "H型钢",
   flat_bar: "扁钢",

@@ -25,6 +25,10 @@ export const PRODUCT_TYPE_MAP: Record<string, { cn: string; table: string }> = {
     cn: "镀锌槽钢",
     table: "galvanized_channel_steel_prices",
   },
+  duxingongzigang: {
+    cn: "镀锌工字钢",
+    table: "galvanized_i_beam_prices",
+  },
   daigang: {
     cn: "带钢",
     table: "strip_steel_prices",

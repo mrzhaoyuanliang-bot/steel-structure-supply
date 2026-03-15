@@ -55,6 +55,8 @@ const PRODUCT_TYPE_HINT_ALIASES: Record<string, string> = {
   h_steel: "h_steel",
   h_beam: "h_steel",
   i_beam: "i_beam",
+  i_beam_gi: "i_beam_gi",
+  i_gi_steel: "i_beam_gi",
   flat_bar: "flat_bar",
   flat_hot_steel: "flat_hot_steel",
   flat_gi_steel: "flat_gi_steel",

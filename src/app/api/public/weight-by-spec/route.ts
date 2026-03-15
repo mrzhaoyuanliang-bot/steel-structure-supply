@@ -425,11 +425,12 @@ async function findSteelProfileWeight(params: {
   scored.sort((a, b) => a.score - b.score);
   const best = scored[0].r;
   const weightPerMeter = Number(best.weightPerMeter);
-  const defaultLengthM = 6;
   return {
     spec: normStr(best.spec),
     weightPerMeter,
-    weightPerPiece: Number((weightPerMeter * defaultLengthM).toFixed(3)),
+    // 型钢表当前只维护单一重量字段，前端按该口径直接展示；
+    // 这里不能擅自乘 6 生成支重，否则详情页会把米重放大成 6 米重量。
+    weightPerPiece: null,
     sourceTable: "steel_profile_price",
   };
 }

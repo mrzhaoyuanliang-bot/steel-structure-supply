@@ -1504,13 +1504,6 @@ export default function HomeClient({
               <div className="px-4 sm:px-5 py-3 border-t bg-white shrink-0 flex items-center justify-between gap-3">
                 <div className={`${UI.Meta}`}>仅展示前 {SNAPSHOT_LIMIT} 条</div>
                 <div className="flex items-center gap-4">
-                  <Link
-                    href="/market"
-                    className="inline-flex items-center gap-1 text-sm font-bold text-gray-600 hover:text-gray-900 hover:underline"
-                    title="查看完整行情"
-                  >
-                    查看完整行情 <ChevronRight size={16} />
-                  </Link>
                   <button
                     onClick={() => router.push(moreHref)}
                     className="inline-flex items-center gap-1 text-sm font-extrabold text-gray-900 hover:underline"
@@ -1526,15 +1519,10 @@ export default function HomeClient({
             <div className={`${UI.Card} overflow-hidden flex flex-col lg:h-[680px]`}>
               <div className="px-4 sm:px-5 py-4 bg-gray-50 border-b border-gray-200 shrink-0">
                 <div className="flex items-center justify-between gap-3">
-                  <Link
-                    href="/market"
-                    className="flex items-center gap-2 transition hover:opacity-80"
-                    title="查看完整行情"
-                  >
+                  <div className="flex items-center gap-2">
                     <div className="h-5 w-1 rounded-full bg-yellow-400" />
                     <div className="text-sm font-extrabold text-gray-900">市场数据</div>
-                    <ChevronRight size={16} className="text-gray-400" />
-                  </Link>
+                  </div>
                   <div className={`whitespace-nowrap ${UI.Meta}`}>{finalPriceUpdatedAt}</div>
                 </div>
                 <div className={`mt-1 ${UI.Meta}`}>仓库涨跌快照 · 钢信通指数</div>

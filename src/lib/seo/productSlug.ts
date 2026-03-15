@@ -15,6 +15,12 @@ const PRODUCT_TYPE_MAP: Array<[string, string]> = [
   ["coil_color", "color-coated-steel-coil"],
   ["c_steel", "c-steel"],
   ["z_steel", "z-steel"],
+  ["i_beam", "i-beam"],
+  ["flat_bar", "flat-bar"],
+  ["flat_hot_steel", "hot-rolled-flat-bar"],
+  ["flat_gi_steel", "galvanized-flat-bar"],
+  ["round_steel", "round-bar"],
+  ["round_gi_steel", "galvanized-round-bar"],
 ];
 
 const CN_MAP: Array<[string, string]> = [
@@ -28,6 +34,14 @@ const CN_MAP: Array<[string, string]> = [
   ["c 型钢", "c-steel"],
   ["z型钢", "z-steel"],
   ["z 型钢", "z-steel"],
+  ["工字钢", "i-beam"],
+  ["i型钢", "i-beam"],
+  ["扁钢", "flat-bar"],
+  ["热轧扁钢", "flat-bar"],
+  ["镀锌扁钢", "galvanized-flat-bar"],
+  ["圆钢", "round-bar"],
+  ["热轧圆钢", "round-bar"],
+  ["镀锌圆钢", "galvanized-round-bar"],
   ["方管", "square-pipe"],
   ["镀锌方管", "galvanized-square-pipe"],
   ["矩形管", "rectangular-pipe"],

@@ -70,8 +70,11 @@ type Kind =
   | "strip"
   | "pipe"
   | "square_tube"
+  | "flat_bar"
+  | "round_bar"
   | "angle"
   | "channel"
+  | "i_beam"
   | "h_beam"
   | "coil_color"
   | "general";
@@ -83,8 +86,18 @@ function detectKind(input: DescInput): Kind {
   if (pt.includes("strip")) return "strip";
   if (pt.includes("pipe")) return "pipe";
   if (pt.includes("square") || pt.includes("rect")) return "square_tube";
+  if (
+    pt.includes("flat_bar") ||
+    pt.includes("flat-bar") ||
+    pt.includes("flat_hot_steel") ||
+    pt.includes("flat_gi_steel")
+  )
+    return "flat_bar";
+  if (pt.includes("round_steel") || pt.includes("round_gi_steel") || pt.includes("round-bar"))
+    return "round_bar";
   if (pt.includes("angle")) return "angle";
   if (pt.includes("channel") || pt.includes("u_")) return "channel";
+  if (pt.includes("i_beam") || pt.includes("i-beam")) return "i_beam";
   if (pt.includes("h_") || pt.includes("hbeam") || pt.includes("h-beam")) return "h_beam";
   if (pt.includes("coil_color") || pt.includes("color")) return "coil_color";
 
@@ -92,8 +105,11 @@ function detectKind(input: DescInput): Kind {
   if (n.includes("圆管") || n.includes("镀锌管") || n.includes("焊管") || n.includes("无缝管"))
     return "pipe";
   if (n.includes("方管") || n.includes("方矩") || n.includes("矩管")) return "square_tube";
+  if (n.includes("扁钢")) return "flat_bar";
+  if (n.includes("圆钢")) return "round_bar";
   if (n.includes("角钢")) return "angle";
   if (n.includes("槽钢")) return "channel";
+  if (n.includes("工字钢") || n.includes("i型钢") || n.includes("i 字钢")) return "i_beam";
   if (n.includes("h型钢") || n.includes("h 型钢") || n.includes("h钢")) return "h_beam";
   if (n.includes("彩涂") || n.includes("彩钢") || n.includes("彩涂卷")) return "coil_color";
 
@@ -154,6 +170,28 @@ function scenarioBank(kind: Kind) {
     "用途建议：适用于设备支架、楼梯平台、围挡骨架与工装制作。",
     "用途建议：适用于工程配套、加工焊接、结构加强与维护改造。",
   ];
+
+  const flatBarUse = [
+    "用途建议：适用于钢结构连接件、预埋件、支撑条、设备底座与加工备料。",
+    "用途建议：适用于五金加工、构件加固、机械配件与工程配套。",
+    "用途建议：适用于焊接制作、切割下料、平台骨架与项目批量供货。",
+  ];
+  const flatBarProcess = [
+    "交付支持：可按定尺切割、成捆发运，常见规格支持快速报价。",
+    "验收要点：重点确认宽度、厚度、长度与过磅/理论计重口径。",
+    "选型提示：同宽厚组合适合做下料与焊接件，报价前建议确认材质与长度要求。",
+  ];
+
+  const roundBarUse = [
+    "用途建议：适用于机械加工、地脚螺栓、锚固件、拉杆与构件连接件备料。",
+    "用途建议：适用于钢结构配件、五金加工、设备轴类与工程辅材供应。",
+    "用途建议：适用于切断下料、二次车削加工与项目批量配货。",
+  ];
+  const roundBarProcess = [
+    "交付支持：常见直径支持定尺下料与整捆发运，报价口径以吨价为主。",
+    "验收要点：重点确认直径、公差、长度与材质牌号要求。",
+    "选型提示：圆钢理论重量按直径计算米重，适合按米数与吨数双口径换算。",
+  ];
   const angleProcess = [
     "交付支持：可按定尺切割/打孔（如适用），按图纸清单配货更省心。",
     "验收要点：边宽/厚度/直线度抽检，执行标准按合同与行业惯例。",
@@ -182,6 +220,17 @@ function scenarioBank(kind: Kind) {
     "选型提示：常见型号可快速报价，特殊规格需按库存与排产确认。",
   ];
 
+  const iUse = [
+    "用途建议：适用于钢结构次梁、平台骨架、支撑构件与工程配套备料。",
+    "用途建议：适用于厂房结构、设备底座、框架加固与项目批量供货。",
+    "用途建议：适用于承载构件、钢结构加工与现场安装配套。",
+  ];
+  const iProcess = [
+    "交付支持：常见型号可快速报价，支持定尺切割与整车发运。",
+    "验收要点：型号、长度、支重口径需在下单前确认清楚。",
+    "选型提示：轻型/普通工字钢口径不同，报价前建议确认执行标准与理论重量。",
+  ];
+
   const colorUse = [
     "用途建议：适用于建筑围护、压型瓦、彩钢板加工、厂房屋面/墙面与配套。",
     "用途建议：适用于板材加工、彩钢瓦/夹芯板、工程围挡与配套用料。",
@@ -200,10 +249,16 @@ function scenarioBank(kind: Kind) {
       return { use: pipeUse, process: pipeProcess, commonUse, commonProcess };
     case "square_tube":
       return { use: squareUse, process: squareProcess, commonUse, commonProcess };
+    case "flat_bar":
+      return { use: flatBarUse, process: flatBarProcess, commonUse, commonProcess };
+    case "round_bar":
+      return { use: roundBarUse, process: roundBarProcess, commonUse, commonProcess };
     case "angle":
       return { use: angleUse, process: angleProcess, commonUse, commonProcess };
     case "channel":
       return { use: channelUse, process: channelProcess, commonUse, commonProcess };
+    case "i_beam":
+      return { use: iUse, process: iProcess, commonUse, commonProcess };
     case "h_beam":
       return { use: hUse, process: hProcess, commonUse, commonProcess };
     case "coil_color":

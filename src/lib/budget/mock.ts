@@ -26,6 +26,9 @@ const MOCK_SECTION_WEIGHT: Record<string, number> = {
   "channel|8#": 8.045,
   "channel|10#": 10.007,
   "channel|12.6#": 12.318,
+  "i|10#": 11.261,
+  "i|12.6#": 14.223,
+  "i|16#": 20.513,
   "h|200*200*8*12": 49.9,
   "h|250*250*9*14": 72.4,
   "h|300*300*10*15": 94.5,
@@ -46,6 +49,6 @@ export function getMockPricePerTon(productType: string, spec: string, thickness?
   return MOCK_PRICE_PER_TON[key] ?? null;
 }
 
-export function getMockSectionWeight(kind: "angle" | "channel" | "h", model: string) {
+export function getMockSectionWeight(kind: "angle" | "channel" | "h" | "i", model: string) {
   return MOCK_SECTION_WEIGHT[`${kind}|${normalize(model)}`] ?? null;
 }

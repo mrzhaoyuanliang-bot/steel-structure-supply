@@ -47,7 +47,18 @@ const PIPE_TYPES = [
   "spiral_weld_pipe",
 ];
 
-const PROFILE_TYPES = ["angle_steel", "channel_steel", "i_beam", "h_beam", "flat_bar", "c_steel"];
+const PROFILE_TYPES = [
+  "angle_steel",
+  "channel_steel",
+  "i_beam",
+  "h_beam",
+  "flat_bar",
+  "flat_hot_steel",
+  "flat_gi_steel",
+  "round_steel",
+  "round_gi_steel",
+  "c_steel",
+];
 
 const isPipeType = (type: string) => PIPE_TYPES.includes(type);
 const isProfileType = (type: string) => PROFILE_TYPES.includes(type);

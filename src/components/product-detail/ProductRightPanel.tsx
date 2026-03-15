@@ -7,7 +7,7 @@ import WarehouseMapButton from "@/components/common/WarehouseMapButton";
 import Link from "next/link";
 import { formatPhoneDisplay, useSiteSettings } from "@/hooks/useSiteSettings";
 
-import { getWeightDisplayForCard, isPipeType, isProfileType } from "@/lib/weightCalc";
+import { getWeightDisplayForCard, isMeterOnlySteelType, isPipeType, isProfileType } from "@/lib/weightCalc";
 
 function formatCNY(n: number) {
   return new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 }).format(n);
@@ -207,6 +207,7 @@ export default function ProductRightPanel(props: {
   const weight = useMemo(() => {
     const pipe = isPipeType(productType);
     const profile = isProfileType(productType);
+    const meterOnlySteel = isMeterOnlySteelType(productType);
     const isCzSteel = productType === "c_steel" || productType === "z_steel";
 
     if (tableWeight.weightPerMeter != null || tableWeight.weightPerPiece != null) {
@@ -227,7 +228,7 @@ export default function ProductRightPanel(props: {
 
       // 型钢详情卡片展示“支重”口径（kg/支）
       // 但 C/Z 型钢属于基础价格类，按米重口径展示（kg/m）
-      if (profile && !isCzSteel) {
+      if (profile && !isCzSteel && !meterOnlySteel) {
         const kgpc =
           tableWeight.weightPerPiece != null
             ? tableWeight.weightPerPiece
@@ -253,7 +254,7 @@ export default function ProductRightPanel(props: {
     }
 
     // 型钢只读表：无表值不做函数兜底
-    if (profile) return { ok: false as const, reason: "暂无理论重量" };
+    if (profile && !meterOnlySteel) return { ok: false as const, reason: "暂无理论重量" };
 
     try {
       return getWeightDisplayForCard({

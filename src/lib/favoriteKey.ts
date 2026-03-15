@@ -159,7 +159,11 @@ export function detectProductCategory(productType: string): "base" | "pipe" | "s
   const pt = productType.toLowerCase();
 
   if (/(pipe|tube)/i.test(pt)) return "pipe";
-  if (/(angle|channel|u_steel|profile|h_beam|i_beam|beam|c_steel|z_steel)/i.test(pt))
+  if (
+    /(angle|channel|u_steel|profile|h_beam|i_beam|flat_bar|flat_hot_steel|flat_gi_steel|round_steel|round_gi_steel|beam|c_steel|z_steel)/i.test(
+      pt
+    )
+  )
     return "steel";
   if (/(strip|coil|plate|sheet|band)/i.test(pt)) return "base";
 
@@ -226,6 +230,13 @@ export const PRODUCT_TYPE_LABELS: Record<string, string> = {
   coil_color: "彩涂卷钢",
   c_steel: "C型钢",
   z_steel: "Z型钢",
+  i_beam: "工字钢",
+  h_steel: "H型钢",
+  flat_bar: "扁钢",
+  flat_hot_steel: "热轧扁钢",
+  flat_gi_steel: "镀锌扁钢",
+  round_steel: "圆钢",
+  round_gi_steel: "镀锌圆钢",
   pipe: "钢管",
   tube: "管材",
 };

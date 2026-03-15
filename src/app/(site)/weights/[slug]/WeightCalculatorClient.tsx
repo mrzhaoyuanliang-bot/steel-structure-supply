@@ -154,7 +154,7 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
     if (type === "square_tube") return "方管：输入边长(mm) 与 壁厚(mm)，默认 6m 输出支重";
     if (type === "rect_tube") return "矩形管：输入长边/短边(mm) 与 壁厚(mm)，默认 6m 输出支重";
     if (type === "cz_purlin") return "C/Z：输入展开宽(mm) 与 厚度(mm)，输出米重 kg/m（理论估算）";
-    if (type === "section_table") return "角钢/槽钢/H：输入 #号/规格，快速查询理论 kg/m";
+    if (type === "section_table") return "角钢/槽钢/工字钢/H：输入 #号/规格，快速查询理论 kg/m";
     return "请输入参数进行计算";
   }, [type]);
 
@@ -189,7 +189,13 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
                       <div className="text-sm font-extrabold text-gray-900 truncate">
                         {String(r.spec)}
                         <span className="text-xs font-normal text-gray-400 ml-2">
-                          {r.kind === "angle" ? "角钢" : r.kind === "channel" ? "槽钢" : "H型钢"}
+                          {r.kind === "angle"
+                            ? "角钢"
+                            : r.kind === "channel"
+                              ? "槽钢"
+                              : r.kind === "i"
+                                ? "工字钢"
+                                : "H型钢"}
                         </span>
                       </div>
                       {r.alias ? (

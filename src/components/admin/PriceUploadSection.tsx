@@ -26,7 +26,19 @@ export default function PriceUploadSection() {
   const getProductCategory = (code: string) => {
     if (["strip_hot", "coil_hot"].includes(code)) return "base";
     if (code.includes("pipe") || code.includes("gi")) return "pipe";
-    if (["angle_steel", "channel_steel", "i_beam", "h_beam", "flat_bar"].includes(code))
+    if (
+      [
+        "angle_steel",
+        "channel_steel",
+        "i_beam",
+        "h_beam",
+        "flat_bar",
+        "flat_hot_steel",
+        "flat_gi_steel",
+        "round_steel",
+        "round_gi_steel",
+      ].includes(code)
+    )
       return "profile";
     return "unknown";
   };

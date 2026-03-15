@@ -1,24 +1,16 @@
 // src/components/budget/BudgetPageClient.tsx
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import BudgetHelp from "@/components/budget/BudgetHelp";
-import BudgetSummary from "@/components/budget/BudgetSummary";
 import BudgetTable from "@/components/budget/BudgetTable";
 import FormulaReference from "@/components/budget/FormulaReference";
 import { calculateBudgetLine, summarizeBudgetLines } from "@/lib/budget/calculate";
 import { BUDGET_PRODUCT_RULE_MAP, BUDGET_PRODUCT_RULES } from "@/lib/budget/productRules";
 import type { BudgetRowDraft } from "@/lib/budget/types";
 
-let budgetRowFallbackSeq = 0;
-
-function createBudgetRowId() {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `budget-${crypto.randomUUID()}`;
-  }
-
-  budgetRowFallbackSeq += 1;
-  return `budget-${Date.now()}-${budgetRowFallbackSeq}`;
+function createBudgetRowId(seq: number) {
+  return `budget-${seq}`;
 }
 
 function createBudgetRow(id: string, partial?: Partial<BudgetRowDraft>): BudgetRowDraft {
@@ -56,7 +48,13 @@ function isSameValue(left: unknown, right: unknown) {
 }
 
 export default function BudgetPageClient() {
-  const [rows, setRows] = useState<BudgetRowDraft[]>([createBudgetRow(createBudgetRowId())]);
+  const rowSeqRef = useRef(1);
+  const [rows, setRows] = useState<BudgetRowDraft[]>(() => [createBudgetRow(createBudgetRowId(1))]);
+
+  const getNextRowId = useCallback(() => {
+    rowSeqRef.current += 1;
+    return createBudgetRowId(rowSeqRef.current);
+  }, []);
 
   const handlePatch = useCallback((id: string, patch: Partial<BudgetRowDraft>) => {
     setRows((current) =>
@@ -71,7 +69,7 @@ export default function BudgetPageClient() {
             model: "",
             material: product?.materialOptions[0] || "",
             standardNo: product?.standardNo || "",
-            pricingUnit: product?.defaultUnit || "吨",
+            pricingUnit: "吨",
             quantity: "",
             unitPrice: "",
             unitPriceMode: "auto",
@@ -104,8 +102,8 @@ export default function BudgetPageClient() {
   );
 
   const handleAdd = useCallback(() => {
-    setRows((current) => [...current, createBudgetRow(createBudgetRowId())]);
-  }, []);
+    setRows((current) => [...current, createBudgetRow(getNextRowId())]);
+  }, [getNextRowId]);
 
   const handleDelete = useCallback((id: string) => {
     setRows((current) => (current.length <= 1 ? current : current.filter((row) => row.id !== id)));
@@ -115,14 +113,14 @@ export default function BudgetPageClient() {
     setRows((current) => {
       const target = current.find((row) => row.id === id);
       if (!target) return current;
-      const copy = createBudgetRow(createBudgetRowId(), {
+      const copy = createBudgetRow(getNextRowId(), {
         ...target,
         unitPriceMode: target.unitPrice ? "manual" : "auto",
         unitPriceHint: target.unitPrice ? "复制自上一行，可继续调整" : "复制后可继续自动匹配报价",
       });
       return [...current, copy];
     });
-  }, []);
+  }, [getNextRowId]);
 
   const results = useMemo(() => {
     return Object.fromEntries(
@@ -134,24 +132,11 @@ export default function BudgetPageClient() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-[32px] border border-emerald-100 bg-gradient-to-br from-white via-emerald-50 to-amber-50 px-5 py-7 shadow-sm sm:px-8 sm:py-9">
-        <div className="max-w-6xl">
-          <div className="inline-flex items-center rounded-full border border-emerald-200 bg-white/80 px-3 py-1 text-xs font-bold tracking-[0.2em] text-emerald-700">
-            BUDGET TOOL
-          </div>
-          <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-gray-900 sm:text-[42px] lg:text-[44px]">
-            采购成本预算
-          </h1>
-          <p className="mt-4 max-w-[100rem] text-[13px] leading-8 text-gray-600 sm:text-[14px] lg:whitespace-nowrap">
-            面向下游贸易商、加工企业、工程采购人员。这里不是单纯看公式，而是把规格、理论重量、销售价快照和总金额放进同一张预算表里，做成能反复使用的工具页。
-          </p>
-        </div>
-      </section>
-
       <BudgetTable
         rows={rows}
         products={BUDGET_PRODUCT_RULE_MAP}
         results={results}
+        summary={summary}
         onPatch={handlePatch}
         onValueChange={handleValueChange}
         onDelete={handleDelete}
@@ -159,7 +144,6 @@ export default function BudgetPageClient() {
         onAdd={handleAdd}
       />
 
-      <BudgetSummary summary={summary} />
       <FormulaReference />
       <BudgetHelp />
 

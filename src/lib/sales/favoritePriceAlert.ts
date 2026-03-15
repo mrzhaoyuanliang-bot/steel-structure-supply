@@ -2,6 +2,8 @@
 import crypto from "crypto";
 import { prisma } from "../prisma";
 
+const FAVORITE_PRICE_ALERT_LOCK = "favorite_price_alert_dispatch";
+
 type FlatQuote = {
   key: string;
   productType: string;
@@ -192,136 +194,163 @@ function isPriceChanged(a?: number | null, b?: number | null) {
   return Math.round(a) !== Math.round(b);
 }
 
-export async function runFavoritePriceAlert() {
-  const users = await prisma.user.findMany({
-    where: { phone: { not: null } },
-    select: { id: true, phone: true },
-  });
-  if (users.length === 0) return { ok: true, total: 0, sent: 0 };
-
-  const userIds = users.map((u) => String(u.id));
-  const favorites = await prisma.favorite.findMany({
-    where: { userId: { in: userIds } },
-    select: {
-      userId: true,
-      key: true,
-      product: { select: { name: true } },
-    },
-  });
-  if (favorites.length === 0) return { ok: true, total: 0, sent: 0 };
-
-  const keys = Array.from(
-    new Set(favorites.map((f) => String(f.key || "").trim()).filter(Boolean))
+async function acquireDispatchLock() {
+  const rows = await prisma.$queryRawUnsafe<Array<{ locked: number | bigint | null }>>(
+    `SELECT GET_LOCK('${FAVORITE_PRICE_ALERT_LOCK}', 0) AS locked`
   );
+  const locked = Number(rows?.[0]?.locked ?? 0);
+  return locked === 1;
+}
 
-  const flatRows = await prisma.productpriceflat.findMany({
-    where: { key: { in: keys } },
-    select: {
-      key: true,
-      productType: true,
-      spec: true,
-      thickness: true,
-      material: true,
-      priceTax: true,
-      priceNet: true,
-      unit: true,
-      warehouseName: true,
-      updatedAt: true,
-    },
-  });
-  const flatBest = new Map<string, FlatQuote>();
-  for (const r of flatRows) {
-    const k = String(r?.key || "").trim();
-    if (!k) continue;
-    const prev = flatBest.get(k);
-    if (!prev || Number(r.priceTax || 0) < Number(prev.priceTax || 0)) {
-      flatBest.set(k, r as FlatQuote);
-    }
-  }
-
-  const alerts = await prisma.favorite_price_alert.findMany({
-    where: { userId: { in: userIds } },
-  });
-  const alertMap = new Map<string, typeof alerts[number]>();
-  for (const a of alerts) {
-    alertMap.set(`${a.userId}:${a.key}`, a);
-  }
-
-  let sent = 0;
-  const sentPhones: string[] = [];
-  const receipts: SmsReceipt[] = [];
-  const phoneByUserId = new Map(users.map((u) => [String(u.id), u.phone || null]));
-  const favoritesByUser = new Map<string, typeof favorites>();
-  for (const fav of favorites) {
-    const userId = String(fav.userId);
-    const list = favoritesByUser.get(userId) || [];
-    list.push(fav);
-    favoritesByUser.set(userId, list);
-  }
-
-  for (const [userId, userFavorites] of favoritesByUser.entries()) {
-    const phone = phoneByUserId.get(userId);
-    if (!phone) continue;
-
-    const changedFavorites = userFavorites
-      .map((fav) => {
-        const key = String(fav.key || "").trim();
-        if (!key) return null;
-        const best = flatBest.get(key);
-        if (!best) return null;
-
-        const prev = alertMap.get(`${userId}:${key}`);
-        const changed =
-          !prev ||
-          isPriceChanged(prev.lastTax, best.priceTax) ||
-          isPriceChanged(prev.lastNet, best.priceNet);
-
-        if (!changed) return null;
-        return { fav, key, best };
-      })
-      .filter((item): item is NonNullable<typeof item> => item !== null);
-
-    if (!changedFavorites.length) continue;
-
-    const firstChanged = changedFavorites[0];
-    const productName = firstChanged.fav.product?.name || "钢材";
-    const smsParams = buildSmsParams({
-      productName,
-      spec: firstChanged.best.spec,
-      thickness: firstChanged.best.thickness,
-      material: firstChanged.best.material,
-      priceTax: firstChanged.best.priceTax,
-      priceNet: firstChanged.best.priceNet,
-      unit: firstChanged.best.unit || "吨",
-      warehouseName: firstChanged.best.warehouseName,
-    });
-
-    const receipt = await sendAliyunSMS(phone, smsParams);
-    sent += 1;
-    sentPhones.push(phone);
-    receipts.push(receipt);
-
-    const sentAt = new Date();
-    await Promise.all(
-      changedFavorites.map(({ key, best }) =>
-        prisma.favorite_price_alert.upsert({
-          where: { userId_key: { userId, key } },
-          update: {
-            lastTax: best.priceTax,
-            lastNet: best.priceNet,
-            lastSentAt: sentAt,
-          },
-          create: {
-            userId,
-            key,
-            lastTax: best.priceTax,
-            lastNet: best.priceNet,
-            lastSentAt: sentAt,
-          },
-        })
-      )
+async function releaseDispatchLock() {
+  try {
+    await prisma.$queryRawUnsafe(
+      `SELECT RELEASE_LOCK('${FAVORITE_PRICE_ALERT_LOCK}') AS released`
     );
+  } catch (error) {
+    console.error("❌ 收藏价格短信释放锁失败:", error);
+  }
+}
+
+export async function runFavoritePriceAlert() {
+  const locked = await acquireDispatchLock();
+  if (!locked) {
+    return { ok: true, total: 0, sent: 0, skipped: "dispatch_locked" };
   }
 
-  return { ok: true, total: favorites.length, sent, phones: sentPhones, receipts };
+  try {
+    const users = await prisma.user.findMany({
+      where: { phone: { not: null } },
+      select: { id: true, phone: true },
+    });
+    if (users.length === 0) return { ok: true, total: 0, sent: 0 };
+
+    const userIds = users.map((u) => String(u.id));
+    const favorites = await prisma.favorite.findMany({
+      where: { userId: { in: userIds } },
+      select: {
+        userId: true,
+        key: true,
+        product: { select: { name: true } },
+      },
+    });
+    if (favorites.length === 0) return { ok: true, total: 0, sent: 0 };
+
+    const keys = Array.from(
+      new Set(favorites.map((f) => String(f.key || "").trim()).filter(Boolean))
+    );
+
+    const flatRows = await prisma.productpriceflat.findMany({
+      where: { key: { in: keys } },
+      select: {
+        key: true,
+        productType: true,
+        spec: true,
+        thickness: true,
+        material: true,
+        priceTax: true,
+        priceNet: true,
+        unit: true,
+        warehouseName: true,
+        updatedAt: true,
+      },
+    });
+    const flatBest = new Map<string, FlatQuote>();
+    for (const r of flatRows) {
+      const k = String(r?.key || "").trim();
+      if (!k) continue;
+      const prev = flatBest.get(k);
+      if (!prev || Number(r.priceTax || 0) < Number(prev.priceTax || 0)) {
+        flatBest.set(k, r as FlatQuote);
+      }
+    }
+
+    const alerts = await prisma.favorite_price_alert.findMany({
+      where: { userId: { in: userIds } },
+    });
+    const alertMap = new Map<string, typeof alerts[number]>();
+    for (const a of alerts) {
+      alertMap.set(`${a.userId}:${a.key}`, a);
+    }
+
+    let sent = 0;
+    const sentPhones: string[] = [];
+    const receipts: SmsReceipt[] = [];
+    const phoneByUserId = new Map(users.map((u) => [String(u.id), u.phone || null]));
+    const favoritesByUser = new Map<string, typeof favorites>();
+    for (const fav of favorites) {
+      const userId = String(fav.userId);
+      const list = favoritesByUser.get(userId) || [];
+      list.push(fav);
+      favoritesByUser.set(userId, list);
+    }
+
+    for (const [userId, userFavorites] of favoritesByUser.entries()) {
+      const phone = phoneByUserId.get(userId);
+      if (!phone) continue;
+
+      const changedFavorites = userFavorites
+        .map((fav) => {
+          const key = String(fav.key || "").trim();
+          if (!key) return null;
+          const best = flatBest.get(key);
+          if (!best) return null;
+
+          const prev = alertMap.get(`${userId}:${key}`);
+          const changed =
+            !prev ||
+            isPriceChanged(prev.lastTax, best.priceTax) ||
+            isPriceChanged(prev.lastNet, best.priceNet);
+
+          if (!changed) return null;
+          return { fav, key, best };
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null);
+
+      if (!changedFavorites.length) continue;
+
+      const firstChanged = changedFavorites[0];
+      const productName = firstChanged.fav.product?.name || "钢材";
+      const smsParams = buildSmsParams({
+        productName,
+        spec: firstChanged.best.spec,
+        thickness: firstChanged.best.thickness,
+        material: firstChanged.best.material,
+        priceTax: firstChanged.best.priceTax,
+        priceNet: firstChanged.best.priceNet,
+        unit: firstChanged.best.unit || "吨",
+        warehouseName: firstChanged.best.warehouseName,
+      });
+
+      const receipt = await sendAliyunSMS(phone, smsParams);
+      sent += 1;
+      sentPhones.push(phone);
+      receipts.push(receipt);
+
+      const sentAt = new Date();
+      await Promise.all(
+        changedFavorites.map(({ key, best }) =>
+          prisma.favorite_price_alert.upsert({
+            where: { userId_key: { userId, key } },
+            update: {
+              lastTax: best.priceTax,
+              lastNet: best.priceNet,
+              lastSentAt: sentAt,
+            },
+            create: {
+              userId,
+              key,
+              lastTax: best.priceTax,
+              lastNet: best.priceNet,
+              lastSentAt: sentAt,
+            },
+          })
+        )
+      );
+    }
+
+    return { ok: true, total: favorites.length, sent, phones: sentPhones, receipts };
+  } finally {
+    await releaseDispatchLock();
+  }
 }

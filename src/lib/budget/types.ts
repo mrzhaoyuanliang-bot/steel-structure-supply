@@ -6,6 +6,7 @@ export type BudgetFormulaKind =
   | "strip"
   | "square_tube"
   | "round_pipe"
+  | "round_bar"
   | "cz_purlin"
   | "section_lookup"
   | "flat_bar";
@@ -46,7 +47,7 @@ export type BudgetProductConfig = {
   canPriceMatch: boolean;
   modelOptions?: string[];
   modelStripWidthMap?: Record<string, string>;
-  sectionKind?: "angle" | "channel" | "h";
+  sectionKind?: "angle" | "channel" | "h" | "i";
   defaultValues?: Partial<Record<BudgetInputKey, string>>;
 };
 
@@ -84,6 +85,7 @@ export type BudgetSummaryData = {
   totalWeightKg: number;
   totalWeightTon: number;
   totalAmount: number;
+  totalAmountNoTax: number;
   averageTonPrice: number | null;
 };
 
@@ -120,3 +122,21 @@ export type BudgetSectionLookupResult =
       source: "api" | "mock";
       hint: string;
     };
+
+export type BudgetPublishedSpecMeta = {
+  spec: string;
+  thicknesses: string[];
+  width?: string | null;
+  sideA?: string | null;
+  sideB?: string | null;
+  diameter?: string | null;
+  stripWidth?: string | null;
+};
+
+export type BudgetPublishedOptionPayload = {
+  specOptions: string[];
+  thicknessOptions: string[];
+  thicknessBySpec: Record<string, string[]>;
+  materialOptions: string[];
+  specMetaBySpec: Record<string, BudgetPublishedSpecMeta>;
+};

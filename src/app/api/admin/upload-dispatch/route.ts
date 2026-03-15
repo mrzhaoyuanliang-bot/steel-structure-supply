@@ -28,6 +28,10 @@ const STEEL_PROFILE_TYPES = new Set([
   "h_steel",
   "i_beam",
   "flat_bar",
+  "flat_hot_steel",
+  "flat_gi_steel",
+  "round_steel",
+  "round_gi_steel",
 ]);
 
 const DRAFT_SUPPORTED_TYPES = new Set([...PIPE_PRODUCT_TYPES, ...STEEL_PROFILE_TYPES]);

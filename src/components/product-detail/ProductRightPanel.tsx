@@ -8,7 +8,7 @@ import Link from "next/link";
 import { formatPhoneDisplay, useSiteSettings } from "@/hooks/useSiteSettings";
 
 import { getWeightDisplayForCard, isMeterOnlySteelType, isPipeType, isProfileType } from "@/lib/weightCalc";
-import { buildSteelHashRangeCandidates } from "@/lib/specParser";
+import { buildSteelHashRangeCandidates, getSteelHashRangeWeight } from "@/lib/specParser";
 
 function formatCNY(n: number) {
   return new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 }).format(n);
@@ -211,6 +211,16 @@ export default function ProductRightPanel(props: {
     const profile = isProfileType(productType);
     const meterOnlySteel = isMeterOnlySteelType(productType);
     const isCzSteel = productType === "c_steel" || productType === "z_steel";
+    const directProfileWeight = profile ? getSteelHashRangeWeight(modelText) : null;
+
+    if (directProfileWeight != null && !isCzSteel && !meterOnlySteel) {
+      return {
+        ok: true as const,
+        mode: "kg_per_pc" as const,
+        value: directProfileWeight,
+        label: `${directProfileWeight.toFixed(3)} kg/支`,
+      };
+    }
 
     if (tableWeight.weightPerMeter != null || tableWeight.weightPerPiece != null) {
       if (pipe) {

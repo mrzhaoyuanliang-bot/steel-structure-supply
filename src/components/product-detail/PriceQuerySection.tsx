@@ -147,26 +147,12 @@ function formatWeightNumber(value: number) {
   return value.toFixed(3).replace(/\.?0+$/, "");
 }
 
-function getWeightBadgeText(row: UnifiedPriceRow, parseStrategy: ParseStrategy): string | null {
+function getWeightBadgeText(row: UnifiedPriceRow): string | null {
   const direct = readDisplayValue(row.weightDisplayText);
   if (direct) return direct;
 
   if (typeof row.weightPerPiece === "number" && row.weightPerPiece > 0) {
     return `${formatWeightNumber(row.weightPerPiece)} kg/支`;
-  }
-
-  if (parseStrategy === "STEEL_HASH_RANGE") {
-    const weightValue =
-      typeof row.weightPerMeter === "number"
-        ? row.weightPerMeter
-        : typeof row.weight === "number"
-          ? row.weight
-          : null;
-    return weightValue != null ? `${formatWeightNumber(weightValue)} kg/支` : null;
-  }
-
-  if (typeof row.weightPerMeter === "number" && row.weightPerMeter > 0) {
-    return `${formatWeightNumber(row.weightPerMeter)} kg/米`;
   }
 
   return null;
@@ -703,7 +689,7 @@ export default function PriceQuerySection(props: {
 
                 const wh = strOrEmpty(rr.warehouseName) || "—";
                 const spec = strOrEmpty(rr.spec) || "—";
-                const weightText = getWeightBadgeText(rr, parseStrategy);
+                const weightText = getWeightBadgeText(rr);
                 const thk =
                   parseStrategy === "STEEL_HASH_RANGE"
                     ? weightText || "—"
@@ -827,7 +813,7 @@ export default function PriceQuerySection(props: {
 
                   const wh = strOrEmpty(rr.warehouseName) || "—";
                   const spec = strOrEmpty(rr.spec) || "—";
-                  const weightText = getWeightBadgeText(rr, parseStrategy);
+                  const weightText = getWeightBadgeText(rr);
                   const thk =
                     parseStrategy === "STEEL_HASH_RANGE"
                       ? weightText || "—"

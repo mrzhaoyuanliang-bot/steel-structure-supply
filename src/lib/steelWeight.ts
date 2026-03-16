@@ -38,6 +38,11 @@ export type WeightRowLike = {
   pieceLengthM?: number | null;
 };
 
+type ProductWeightRowLike = WeightRowLike & {
+  productType?: string | null;
+  spec?: string | null;
+};
+
 type ResolveSteelWeightInput = {
   productType?: string | null;
   spec?: string | null;
@@ -312,6 +317,80 @@ export function isMeterOnlySteelType(productType?: string | null) {
   return pt === "round_steel" || pt === "round_gi_steel";
 }
 
+function isFlatBarType(productType?: string | null) {
+  const pt = String(productType || "").trim();
+  return pt === "flat_bar" || pt === "flat_hot_steel" || pt === "flat_gi_steel";
+}
+
+function isPendingProfileType(productType?: string | null) {
+  const pt = String(productType || "").trim();
+  return pt === "h_steel" || pt === "h_beam";
+}
+
+function prefersPieceDisplay(productType?: string | null) {
+  const pt = String(productType || "").trim();
+  if (!pt) return false;
+  if (isPendingProfileType(pt)) return false;
+  if (isPipeType(pt)) return true;
+  if (isFlatBarType(pt)) return true;
+  return isProfileType(pt);
+}
+
+export function getDefaultPieceLengthMeter(productType?: string | null) {
+  const pt = String(productType || "").trim();
+
+  if (
+    pt === "pipe_black" ||
+    pt === "pipe_gi" ||
+    pt === "strip_galvanized_round_pipe" ||
+    pt === "zam_round_pipe" ||
+    pt === "spiral_weld_pipe"
+  ) {
+    return DEFAULT_LENGTH_METER.roundPipe;
+  }
+
+  if (
+    pt === "square_rect_pipe" ||
+    pt === "galvanized_square_rect_pipe" ||
+    pt === "strip_galvanized_square_rect_pipe" ||
+    pt === "zam_square_rect_pipe"
+  ) {
+    return DEFAULT_LENGTH_METER.rectPipe;
+  }
+
+  if (pt === "c_steel" || pt === "z_steel" || isFlatBarType(pt)) {
+    return DEFAULT_LENGTH_METER.flatBar;
+  }
+
+  if (pt === "angle_steel" || pt === "angle_steel_gi") {
+    return DEFAULT_LENGTH_METER.angle;
+  }
+
+  if (
+    pt === "u_steel" ||
+    pt === "u_steel_gi" ||
+    pt === "channel_steel" ||
+    pt === "channel_gi_steel"
+  ) {
+    return DEFAULT_LENGTH_METER.channel;
+  }
+
+  if (
+    pt === "i_beam" ||
+    pt === "i_beam_gi" ||
+    pt === "i_steel" ||
+    pt === "i_steel_gi"
+  ) {
+    return DEFAULT_LENGTH_METER.iBeam;
+  }
+
+  if (pt === "h_steel" || pt === "h_beam") {
+    return DEFAULT_LENGTH_METER.hBeam;
+  }
+
+  return null;
+}
+
 export function calcRoundBarWeight(input: {
   diameterMm: number;
   lengthMeter?: number | null;
@@ -535,5 +614,70 @@ export function resolveWeightResultFromRow(row: WeightRowLike): WeightResult | n
 export function formatWeightDisplayFromRow(row: WeightRowLike) {
   const resolved = resolveWeightResultFromRow(row);
   if (!resolved) return null;
+  return formatWeightDisplay(resolved).replace("kg/pcs", "kg/支");
+}
+
+export function formatWeightDisplayForProductRow(row: ProductWeightRowLike) {
+  const productType = String(row.productType || "").trim();
+  const weightPerPiece = toPositiveNumber(row.weightPerPiece);
+  const weightPerMeter = toPositiveNumber(row.weightPerMeter);
+  const pieceLengthM =
+    toPositiveNumber(row.pieceLengthM) ?? getDefaultPieceLengthMeter(productType);
+
+  if (weightPerPiece != null) {
+    return formatWeightDisplayFromRow({
+      weightPerMeter,
+      weightPerPiece,
+      pieceLengthM,
+    });
+  }
+
+  if (isPendingProfileType(productType)) {
+    const resolved = resolveSteelWeight({
+      productType,
+      spec: row.spec,
+      lengthMeter: pieceLengthM,
+    });
+    if (!resolved || resolved.source === "pending" || resolved.displayUnit !== "kg/pcs") {
+      return null;
+    }
+    return formatWeightDisplay(resolved).replace("kg/pcs", "kg/支");
+  }
+
+  if (prefersPieceDisplay(productType) && weightPerMeter != null && pieceLengthM != null) {
+    return formatWeightDisplayFromRow({
+      weightPerMeter,
+      weightPerPiece: round(weightPerMeter * pieceLengthM, 3),
+      pieceLengthM,
+    });
+  }
+
+  const resolved = resolveSteelWeight({
+    productType,
+    spec: row.spec,
+    lengthMeter: pieceLengthM,
+  });
+  if (!resolved || resolved.source === "pending") return null;
+
+  if (prefersPieceDisplay(productType)) {
+    if (resolved.kgPerPiece != null) {
+      return formatWeightDisplay({
+        ...resolved,
+        displayValue: resolved.kgPerPiece,
+        displayUnit: "kg/pcs",
+      }).replace("kg/pcs", "kg/支");
+    }
+    if (resolved.kgPerMeter != null && pieceLengthM != null) {
+      return formatWeightDisplay({
+        ...resolved,
+        kgPerPiece: round(resolved.kgPerMeter * pieceLengthM, 3),
+        defaultLengthMeter: pieceLengthM,
+        displayValue: round(resolved.kgPerMeter * pieceLengthM, 3),
+        displayUnit: "kg/pcs",
+      }).replace("kg/pcs", "kg/支");
+    }
+    return null;
+  }
+
   return formatWeightDisplay(resolved).replace("kg/pcs", "kg/支");
 }

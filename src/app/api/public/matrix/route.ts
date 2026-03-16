@@ -13,7 +13,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { PRODUCT_CATALOG, getParseStrategy, getProductCategory } from "@/lib/productCatalog";
 import { calculateDistance, estimateFreightPerTon, getFreightIndex } from "@/lib/logistics";
-import { formatWeightDisplayFromRow } from "@/lib/steelWeight";
+import { formatWeightDisplayForProductRow } from "@/lib/steelWeight";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -337,9 +337,12 @@ function shapeRow(code: string, r: unknown, productId: number | null, productSlu
     weightPerPiece: toNum(rr.weightPerPiece || rr.weight_per_piece || rr.wpp),
     weight: toNum(rr.weight),
     weightDisplayText:
-      formatWeightDisplayFromRow({
+      formatWeightDisplayForProductRow({
+        productType: code,
+        spec: specFinal || specNorm || null,
         weightPerMeter: toNum(rr.weightPerMeter || rr.weight_per_meter || rr.wpm),
         weightPerPiece: toNum(rr.weightPerPiece || rr.weight_per_piece || rr.wpp),
+        pieceLengthM: toNum(rr.pieceLengthM || rr.piece_length_m || rr.lengthM || rr.length_m),
       }) || null,
     updatedAt:
       rr.updatedAt ||

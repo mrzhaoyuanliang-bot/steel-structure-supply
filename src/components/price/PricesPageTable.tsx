@@ -80,23 +80,13 @@ function formatWeightNumber(value: number) {
   return value.toFixed(3).replace(/\.?0+$/, "");
 }
 
-function getWeightBadgeText(row: RowRecord, code: string): string | null {
+function getWeightBadgeText(row: RowRecord): string | null {
   const direct = readDisplayValue(row.weightDisplayText);
   if (direct) return direct;
 
   const weightPerPiece = Number(row.weightPerPiece);
   if (Number.isFinite(weightPerPiece) && weightPerPiece > 0) {
     return `${formatWeightNumber(weightPerPiece)} kg/支`;
-  }
-
-  const category = getProductCategory(code);
-  const weightPerMeter = Number(row.weightPerMeter ?? row.weight);
-  if (category === "管材" && Number.isFinite(weightPerMeter) && weightPerMeter > 0) {
-    return `${formatWeightNumber(weightPerMeter)} kg/米`;
-  }
-
-  if (category === "型钢" && Number.isFinite(weightPerMeter) && weightPerMeter > 0) {
-    return `${formatWeightNumber(weightPerMeter)} kg/支`;
   }
 
   return null;
@@ -835,7 +825,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                       const record = toRecord(row) || {};
                       const thickness = readDisplayValue(record.thickness);
                       const spec = String(record.spec ?? "");
-                      const weightText = getWeightBadgeText(record, selectedCode);
+                      const weightText = getWeightBadgeText(record);
                       const fav = !!record.is_favorite;
                       const tax = (record.priceTax as number | null | undefined) ?? null;
                       const net = (record.priceNet as number | null | undefined) ?? null;
@@ -972,7 +962,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                           const record = toRecord(row) || {};
                           const thickness = readDisplayValue(record.thickness);
                           const spec = String(record.spec ?? "");
-                          const weightText = getWeightBadgeText(record, selectedCode);
+                          const weightText = getWeightBadgeText(record);
                           const warehouseName = readString(record.warehouseName) || "-";
                           const material = readDisplayValue(record.material);
                           const pack = readDisplayValue(record.pack);

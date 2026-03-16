@@ -548,11 +548,15 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
     return { hasThickness, hasMaterial, hasPack };
   }, [rows]);
+  const showDesktopWeightColumn =
+    getProductCategory(selectedCode) === "管材" &&
+    visibleRows.some((row) => !!getWeightBadgeText(toRecord(row) || {}));
 
   const desktopGridTemplate = [
     "minmax(0,2fr)",
     "minmax(0,3fr)",
     ...(columnVisibility.hasThickness ? ["minmax(88px,1fr)"] : []),
+    ...(showDesktopWeightColumn ? ["minmax(120px,1.4fr)"] : []),
     ...(columnVisibility.hasMaterial ? ["minmax(88px,1fr)"] : []),
     ...(columnVisibility.hasPack ? ["minmax(88px,1fr)"] : []),
     "minmax(120px,2fr)",
@@ -947,6 +951,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                     <div>仓库</div>
                     <div>规格</div>
                     {columnVisibility.hasThickness && <div>厚度</div>}
+                    {showDesktopWeightColumn && <div>理论重量</div>}
                     {columnVisibility.hasMaterial && <div>材质</div>}
                     {columnVisibility.hasPack && <div>支/件</div>}
                     <div className="text-right">含税价</div>
@@ -983,7 +988,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                               <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
                                 {spec || "-"}
                               </span>
-                              {weightText ? (
+                              {!showDesktopWeightColumn && weightText ? (
                                 <span className="ml-2 inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
                                   {weightText}
                                 </span>
@@ -994,6 +999,17 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                                 <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
                                   {thickness || "-"}
                                 </span>
+                              </div>
+                            )}
+                            {showDesktopWeightColumn && (
+                              <div>
+                                {weightText ? (
+                                  <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
+                                    {weightText}
+                                  </span>
+                                ) : (
+                                  <span className="text-gray-300">—</span>
+                                )}
                               </div>
                             )}
                             {columnVisibility.hasMaterial && (

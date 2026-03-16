@@ -329,6 +329,9 @@ export default function PriceQuerySection(props: {
   }, [rowsCount, total]);
   const hideWeightColumn = parseStrategy === "STEEL_HASH_RANGE";
   const thicknessLabel = parseStrategy === "STEEL_HASH_RANGE" ? "支重" : "厚度";
+  const showDesktopWeightColumn =
+    (parseStrategy === "AB_C" || parseStrategy === "ABC_T" || parseStrategy === "MAX_MIN") &&
+    displayRows.some((row) => !!getWeightBadgeText(row));
   const columnVisibility = useMemo(() => {
     const hasThickness =
       !hideWeightColumn &&
@@ -348,6 +351,7 @@ export default function PriceQuerySection(props: {
     "minmax(0,2fr)",
     hideWeightColumn ? "minmax(0,4fr)" : "minmax(0,3fr)",
     ...(columnVisibility.hasThickness ? ["minmax(88px,1fr)"] : []),
+    ...(showDesktopWeightColumn ? ["minmax(120px,1.4fr)"] : []),
     ...(columnVisibility.hasMaterial ? ["minmax(88px,1fr)"] : []),
     ...(columnVisibility.hasPack ? ["minmax(88px,1fr)"] : []),
     "minmax(120px,2fr)",
@@ -784,6 +788,7 @@ export default function PriceQuerySection(props: {
               <div>仓库</div>
               <div>规格</div>
               {columnVisibility.hasThickness && <div>{thicknessLabel}</div>}
+              {showDesktopWeightColumn && <div>理论重量</div>}
               {columnVisibility.hasMaterial && <div>材质</div>}
               {columnVisibility.hasPack && <div>支/件</div>}
               <div className="text-right">含税价</div>
@@ -842,7 +847,7 @@ export default function PriceQuerySection(props: {
                         <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
                           {spec}
                         </span>
-                        {weightText ? (
+                        {!showDesktopWeightColumn && weightText ? (
                           <span className="ml-2 inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
                             {weightText}
                           </span>
@@ -853,6 +858,17 @@ export default function PriceQuerySection(props: {
                           <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
                             {thk}
                           </span>
+                        </div>
+                      )}
+                      {showDesktopWeightColumn && (
+                        <div>
+                          {weightText ? (
+                            <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
+                              {weightText}
+                            </span>
+                          ) : (
+                            <span className="text-gray-300">—</span>
+                          )}
                         </div>
                       )}
                       {columnVisibility.hasMaterial && (

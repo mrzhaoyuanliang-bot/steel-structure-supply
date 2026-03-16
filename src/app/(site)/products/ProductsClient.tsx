@@ -9,6 +9,7 @@ import { TrendingUp, FilterX, MousePointer2 } from "lucide-react";
 import {
   getProductBrowseCategories,
   getProductBrowseCategory,
+  PRODUCT_CATALOG,
   type ProductBrowseCategory,
 } from "@/lib/productCatalog";
 
@@ -34,6 +35,44 @@ const TYPE_KEYWORDS: Record<string, string[]> = {
   c_steel: ["c_steel", "z_steel", "c型钢", "z型钢", "c/z", "c/z 型钢"],
 };
 
+const PRODUCT_TYPE_ORDER = [
+  "strip_hot",
+  "strip_galvanized",
+  "coil_galvanized",
+  "coil_color",
+  "c_steel",
+  "z_steel",
+  "square_rect_pipe",
+  "galvanized_square_rect_pipe",
+  "strip_galvanized_square_rect_pipe",
+  "zam_square_rect_pipe",
+  "pipe_black",
+  "pipe_gi",
+  "strip_galvanized_round_pipe",
+  "zam_round_pipe",
+  "spiral_weld_pipe",
+  "u_steel",
+  "u_steel_gi",
+  "angle_steel",
+  "angle_steel_gi",
+  "h_steel",
+  "i_beam",
+  "i_beam_gi",
+  "flat_bar",
+  "flat_hot_steel",
+  "flat_gi_steel",
+  "round_steel",
+  "round_gi_steel",
+] as const;
+
+const PRODUCT_TYPE_ORDER_MAP = new Map(
+  PRODUCT_TYPE_ORDER.map((code, index) => [code, index] as const)
+);
+
+const PRODUCT_LABEL_ORDER_MAP = new Map(
+  PRODUCT_CATALOG.map((item, index) => [String(item.label || "").trim(), index] as const)
+);
+
 function matchProductTypeFilter(product: ProductItem, typeFilter: string): boolean {
   const filter = String(typeFilter || "")
     .trim()
@@ -57,6 +96,38 @@ type SecondaryFilterOption = {
 function getInitialTypeFilter(typeFilter: string, category: ProductBrowseCategory) {
   if (category !== "全部") return typeFilter;
   return "";
+}
+
+function toTimestamp(value: unknown) {
+  const time = new Date(String(value || "")).getTime();
+  return Number.isFinite(time) ? time : 0;
+}
+
+function compareProducts(left: ProductItem, right: ProductItem) {
+  const leftType = String(left.productType || "").trim();
+  const rightType = String(right.productType || "").trim();
+
+  const leftTypeRank = PRODUCT_TYPE_ORDER_MAP.get(leftType) ?? Number.MAX_SAFE_INTEGER;
+  const rightTypeRank = PRODUCT_TYPE_ORDER_MAP.get(rightType) ?? Number.MAX_SAFE_INTEGER;
+  if (leftTypeRank !== rightTypeRank) return leftTypeRank - rightTypeRank;
+
+  const leftLabelRank =
+    PRODUCT_LABEL_ORDER_MAP.get(String(left.name || "").trim()) ?? Number.MAX_SAFE_INTEGER;
+  const rightLabelRank =
+    PRODUCT_LABEL_ORDER_MAP.get(String(right.name || "").trim()) ?? Number.MAX_SAFE_INTEGER;
+  if (leftLabelRank !== rightLabelRank) return leftLabelRank - rightLabelRank;
+
+  const updatedDiff = toTimestamp((right as ProductItem & { updatedAt?: string | null }).updatedAt) -
+    toTimestamp((left as ProductItem & { updatedAt?: string | null }).updatedAt);
+  if (updatedDiff !== 0) return updatedDiff;
+
+  const leftId = Number(left.id);
+  const rightId = Number(right.id);
+  if (Number.isFinite(leftId) && Number.isFinite(rightId) && leftId !== rightId) {
+    return rightId - leftId;
+  }
+
+  return String(left.name || "").localeCompare(String(right.name || ""), "zh-CN");
 }
 
 export default function ProductsClient({ initialProducts }: { initialProducts: ProductItem[] }) {
@@ -149,21 +220,23 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
    * 🔍 核心逻辑：分类 + 二级品名过滤
    */
   const filteredProducts = useMemo(() => {
-    return initialProducts.filter((p) => {
+    return initialProducts
+      .filter((p) => {
       // 防止 null.id 错误：先过滤掉无效数据
-      if (!p || p == null) {
-        return false;
-      }
+        if (!p || p == null) {
+          return false;
+        }
 
-      // 1. 分类匹配
-      const group = getProductBrowseCategory({
-        code: String(p.productType || ""),
-        category: String(p.category || ""),
-      });
-      const matchCategory = selectedCategory === "全部" || group === selectedCategory;
-      const matchType = matchProductTypeFilter(p, selectedType);
-      return matchCategory && matchType;
-    });
+        // 1. 分类匹配
+        const group = getProductBrowseCategory({
+          code: String(p.productType || ""),
+          category: String(p.category || ""),
+        });
+        const matchCategory = selectedCategory === "全部" || group === selectedCategory;
+        const matchType = matchProductTypeFilter(p, selectedType);
+        return matchCategory && matchType;
+      })
+      .sort(compareProducts);
   }, [initialProducts, selectedCategory, selectedType]);
 
   // 重置操作

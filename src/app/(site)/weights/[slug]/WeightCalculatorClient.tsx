@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { resolveSteelWeight } from "@/lib/steelWeight";
 
 interface WeightConfig {
   type?: string;
@@ -18,13 +19,6 @@ type Props = {
 function toNum(v: unknown, fallback = 0) {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
-}
-
-function round3(n: number) {
-  return Math.round(n * 1000) / 1000;
-}
-function round2(n: number) {
-  return Math.round(n * 100) / 100;
 }
 
 function FieldLabel({ title, tip }: { title: string; tip?: string }) {
@@ -66,53 +60,44 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
     if (!type) return null;
 
     if (type === "strip") {
-      const w = toNum(W, 0);
-      const t = toNum(T, 0);
-      if (w <= 0 || t <= 0) return null;
-      const kgPerM = w * t * 0.00785;
-      return { unit: "kg/m", kgPerM: round3(kgPerM) };
+      return resolveSteelWeight({
+        productType: "strip_hot",
+        dimensions: { widthMm: toNum(W, 0), thicknessMm: toNum(T, 0) },
+      });
     }
 
     if (type === "round_pipe") {
-      const d = toNum(D, 0);
-      const t = toNum(T, 0);
-      const l = toNum(L, 6);
-      if (d <= 0 || t <= 0 || l <= 0) return null;
-      const kgPerM = 0.02466 * (d - t) * t;
-      const kgPerPiece = kgPerM * l;
-      return { unit: `kg/支（${l}m）`, kgPerM: round3(kgPerM), kgPerPiece: round2(kgPerPiece) };
+      return resolveSteelWeight({
+        productType: "pipe_gi",
+        dimensions: { outerDiameterMm: toNum(D, 0), thicknessMm: toNum(T, 0) },
+        lengthMeter: toNum(L, 6),
+      });
     }
 
     if (type === "square_tube") {
-      const a = toNum(A, 0);
-      const t = toNum(T, 0);
-      const l = toNum(L, 6);
-      if (a <= 0 || t <= 0 || l <= 0 || a <= t) return null;
-      const area = 4 * t * (a - t); // mm2
-      const kgPerM = area * 0.00785;
-      const kgPerPiece = kgPerM * l;
-      return { unit: `kg/支（${l}m）`, kgPerM: round3(kgPerM), kgPerPiece: round2(kgPerPiece) };
+      return resolveSteelWeight({
+        productType: "square_rect_pipe",
+        dimensions: { sideAMm: toNum(A, 0), sideBMm: toNum(A, 0), thicknessMm: toNum(T, 0) },
+        lengthMeter: toNum(L, 6),
+      });
     }
 
     if (type === "rect_tube") {
-      const a = toNum(A, 0);
-      const b = toNum(B, 0);
-      const t = toNum(T, 0);
-      const l = toNum(L, 6);
-      if (a <= 0 || b <= 0 || t <= 0 || l <= 0) return null;
-      if (a <= 2 * t || b <= 2 * t) return null;
-      const area = 2 * t * (a + b - 2 * t); // mm2
-      const kgPerM = area * 0.00785;
-      const kgPerPiece = kgPerM * l;
-      return { unit: `kg/支（${l}m）`, kgPerM: round3(kgPerM), kgPerPiece: round2(kgPerPiece) };
+      return resolveSteelWeight({
+        productType: "square_rect_pipe",
+        dimensions: { sideAMm: toNum(A, 0), sideBMm: toNum(B, 0), thicknessMm: toNum(T, 0) },
+        lengthMeter: toNum(L, 6),
+      });
     }
 
     if (type === "cz_purlin") {
       const sw = toNum(stripWidth, 0);
-      const t = toNum(T, 0);
-      if (sw <= 0 || t <= 0) return null;
-      const kgPerM = sw * t * 0.00785;
-      return { unit: "kg/m", kgPerM: round3(kgPerM) };
+      const thickness = toNum(T, 0);
+      if (sw <= 0 || thickness <= 0) return null;
+      return resolveSteelWeight({
+        productType: "strip_hot",
+        dimensions: { widthMm: sw, thicknessMm: thickness },
+      });
     }
 
     return null;
@@ -205,10 +190,21 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
                       ) : null}
                     </div>
                     <div className="shrink-0 text-right">
-                      <div className="text-sm font-extrabold text-emerald-700">
-                        {Number(r.kgPerM).toFixed(3)} kg/m
-                      </div>
-                      <div className="text-[11px] text-gray-400">理论米重</div>
+                      {typeof r.kgPerM === "number" ? (
+                        <>
+                          <div className="text-sm font-extrabold text-emerald-700">
+                            {Number(r.kgPerM).toFixed(3)} kg/m
+                          </div>
+                          <div className="text-[11px] text-gray-400">理论米重</div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-sm font-extrabold text-amber-700">
+                            {String(r.note || "待补充")}
+                          </div>
+                          <div className="text-[11px] text-gray-400">理论重量</div>
+                        </>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -399,20 +395,23 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
                 <div>
                   <div className="text-xs text-gray-500">结果（理论值）</div>
                   <div className="mt-1 text-2xl font-extrabold text-emerald-700">
-                    {"kgPerPiece" in result ? (
+                    {result.kgPerPiece != null ? (
                       <>
-                        {result.kgPerPiece} <span className="text-base">kg/支</span>
+                        {result.kgPerPiece.toFixed(3)} <span className="text-base">kg/支</span>
                       </>
                     ) : (
                       <>
-                        {result.kgPerM} <span className="text-base">kg/m</span>
+                        {result.kgPerMeter?.toFixed(3)} <span className="text-base">kg/m</span>
                       </>
                     )}
                   </div>
-                  {"kgPerPiece" in result ? (
+                  {result.kgPerPiece != null ? (
                     <div className="text-xs text-gray-500 mt-1">
-                      米重：<span className="font-mono text-gray-700">{result.kgPerM}</span> kg/m
+                      米重：<span className="font-mono text-gray-700">{result.kgPerMeter?.toFixed(3)}</span> kg/m
                     </div>
+                  ) : null}
+                  {result.source === "pending" && result.note ? (
+                    <div className="text-xs text-amber-700 mt-1">{result.note}</div>
                   ) : null}
                 </div>
 

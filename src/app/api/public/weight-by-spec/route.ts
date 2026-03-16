@@ -8,6 +8,7 @@ import {
 import { readUnifiedSnapshotRows } from "@/lib/pricing/snapshotReader";
 import { prisma } from "@/lib/prisma";
 import { buildSteelHashRangeCandidates, parseSteelHashRangeSpec, getSteelHashRangeWeight } from "@/lib/specParser";
+import { resolveSteelWeight } from "@/lib/steelWeight";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -144,18 +145,6 @@ function parsePipeSidePair(specRaw: string): { side: number | null; side2: numbe
   if (n1 == null || n2 == null) return { side, side2: null };
   if (Math.abs(n1 - n2) <= 1e-6) return { side: n1, side2: null };
   return { side: n1, side2: n2 };
-}
-
-function calcRoundBarWeightPerMeter(specRaw: string): number | null {
-  const s = normSpec(specRaw);
-  if (!s) return null;
-  const m = s.match(/(\d+(?:\.\d+)?)/);
-  if (!m) return null;
-  const diameter = Number(m[1]);
-  if (!Number.isFinite(diameter) || diameter <= 0) return null;
-  const area = (Math.PI * diameter * diameter) / 4;
-  const kgPerM = area * 0.00785;
-  return Number.isFinite(kgPerM) && kgPerM > 0 ? Number(kgPerM.toFixed(3)) : null;
 }
 
 async function findPipeWeightFromMatrix(params: {
@@ -467,21 +456,30 @@ export async function GET(req: NextRequest) {
         ? thkFromParam
         : split.thickness ?? parseThicknessLooseFromSpec(specRaw);
 
-    if (productType === "round_steel" || productType === "round_gi_steel") {
-      const weightPerMeter = calcRoundBarWeightPerMeter(qSpec || specRaw);
-      if (weightPerMeter != null) {
-        return NextResponse.json({
-          ok: true,
-          data: {
-            productType,
-            spec: qSpec || specRaw,
-            thickness: null,
-            weightPerMeter,
-            weightPerPiece: null,
-            sourceTable: "formula_round_bar",
-          },
-        });
-      }
+    const unified = resolveSteelWeight({
+      productType,
+      spec: specRaw,
+      dimensions: {
+        thicknessMm: qThk,
+      },
+    });
+    if (unified) {
+      return NextResponse.json({
+        ok: true,
+        data: {
+          productType,
+          spec: qSpec || specRaw,
+          thickness: qThk,
+          weightPerMeter: unified.kgPerMeter ?? null,
+          weightPerPiece: unified.kgPerPiece ?? null,
+          defaultLengthMeter: unified.defaultLengthMeter ?? null,
+          displayValue: unified.displayValue ?? null,
+          displayUnit: unified.displayUnit ?? null,
+          source: unified.source,
+          note: unified.note ?? null,
+          sourceTable: unified.source,
+        },
+      });
     }
 
     const isPipe = !basePriceType && isPipeProductType(productType);
@@ -501,6 +499,10 @@ export async function GET(req: NextRequest) {
         thickness: qThk,
       });
       if (direct) {
+        const directResolved = resolveSteelWeight({
+          productType,
+          spec: `${direct.spec}${direct.thickness != null ? `*${direct.thickness}` : ""}`,
+        });
         return NextResponse.json({
           ok: true,
           data: {
@@ -508,8 +510,28 @@ export async function GET(req: NextRequest) {
             spec: direct.spec,
             thickness: direct.thickness,
             weightPerMeter: direct.weightPerMeter,
-            weightPerPiece: null,
+            weightPerPiece: directResolved?.kgPerPiece ?? null,
             sourceTable: "pipe_weight_matrix",
+          },
+        });
+      }
+
+      const formulaWeight = resolveSteelWeight({
+        productType,
+        spec: specRaw,
+        dimensions: { thicknessMm: qThk },
+      });
+      const formulaWeightPerMeter = formulaWeight?.kgPerMeter ?? null;
+      if (formulaWeightPerMeter != null) {
+        return NextResponse.json({
+          ok: true,
+          data: {
+            productType,
+            spec: qSpec || specRaw,
+            thickness: qThk,
+            weightPerMeter: Number(formulaWeightPerMeter.toFixed(3)),
+            weightPerPiece: formulaWeight?.kgPerPiece ?? null,
+            sourceTable: "formula_pipe",
           },
         });
       }

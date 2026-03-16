@@ -8,8 +8,7 @@ import type {
   BudgetRowDraft,
   BudgetSummaryData,
 } from "@/lib/budget/types";
-
-const STEEL_FACTOR = 0.00785;
+import { resolveSteelWeight } from "@/lib/steelWeight";
 
 function toNumber(value: string | number | null | undefined) {
   const num = Number(value);
@@ -93,31 +92,30 @@ export function calculateBudgetLine(
   const formulaLabel = product?.formulaText || "请选择产品类型";
 
   if (product) {
+    const resolved = resolveSteelWeight({
+      productType: product.priceProductType,
+      spec: buildBudgetSpecText(row, product),
+      dimensions: {
+        diameterMm: diameter || null,
+        thicknessMm: thickness || null,
+        widthMm: width || null,
+        sideAMm: sideA || null,
+        sideBMm: sideB || null,
+        stripWidthMm: stripWidth || null,
+      },
+      lengthMeter: lengthM || null,
+    });
+
     switch (product.formulaKind) {
       case "strip":
       case "flat_bar":
-        if (width > 0 && thickness > 0) kgPerM = width * thickness * STEEL_FACTOR;
-        break;
       case "square_tube":
-        if (sideA > 0 && sideB > 0 && thickness > 0) {
-          kgPerM =
-            Math.abs(sideA - sideB) < 0.0001
-              ? 4 * thickness * (sideA - thickness) * STEEL_FACTOR
-              : 2 * thickness * (sideA + sideB - 2 * thickness) * STEEL_FACTOR;
-        }
-        break;
       case "round_pipe":
-        if (diameter > 0 && thickness > 0) {
-          kgPerM = Math.PI * (diameter * thickness - thickness * thickness) * STEEL_FACTOR;
-        }
-        break;
       case "round_bar":
-        if (diameter > 0) {
-          kgPerM = ((Math.PI * diameter * diameter) / 4) * STEEL_FACTOR;
-        }
-        break;
       case "cz_purlin":
-        if (stripWidth > 0 && thickness > 0) kgPerM = stripWidth * thickness * STEEL_FACTOR;
+        if (resolved?.source !== "pending") {
+          kgPerM = resolved?.kgPerMeter ?? null;
+        }
         break;
       case "section_lookup":
         if (row.sectionWeightKgPerM && row.sectionWeightKgPerM > 0) kgPerM = row.sectionWeightKgPerM;

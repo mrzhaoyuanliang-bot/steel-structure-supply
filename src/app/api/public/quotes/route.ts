@@ -7,6 +7,7 @@ import { readUnifiedSnapshotRows, getBestQuoteMapByKeys } from "@/lib/pricing/sn
 import { buildRowKey, parseSpecWT, splitUnifiedKey } from "@/lib/pricing/unifiedSnapshot";
 import { calculateDistance, estimateFreightPerTon } from "@/lib/logistics";
 import { prisma } from "@/lib/prisma";
+import { formatWeightDisplayFromRow } from "@/lib/steelWeight";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,6 +44,7 @@ type QuoteRow = LooseRecord & {
   weightPerMeter?: number | null;
   weightPerPiece?: number | null;
   pieceLengthM?: number | null;
+  weightDisplayText?: string | null;
   inventory?: string | null;
   remark?: string | null;
   updatedAt?: string | Date | null;
@@ -214,6 +216,7 @@ function buildQuoteFromFlat(
     weightPerMeter: null,
     weightPerPiece: null,
     pieceLengthM: null,
+    weightDisplayText: null,
 
     inventory: null,
     remark: null,
@@ -235,12 +238,21 @@ function buildQuoteFromFlat(
 }
 
 function normalizeQuoteWeights<T extends QuoteRow>(row: T): T {
-  return {
+  const normalized = {
     ...row,
     weight: toPositiveNumOrNull(row.weight),
     weightPerMeter: toPositiveNumOrNull(row.weightPerMeter),
     weightPerPiece: toPositiveNumOrNull(row.weightPerPiece),
     pieceLengthM: toPositiveNumOrNull(row.pieceLengthM),
+  };
+  return {
+    ...normalized,
+    weightDisplayText:
+      formatWeightDisplayFromRow({
+        weightPerMeter: normalized.weightPerMeter,
+        weightPerPiece: normalized.weightPerPiece,
+        pieceLengthM: normalized.pieceLengthM,
+      }) ?? null,
   };
 }
 
@@ -761,6 +773,12 @@ export async function GET(req: Request) {
         weightPerMeter: toPositiveNumOrNull(r.weightPerMeter),
         weightPerPiece: toPositiveNumOrNull(r.weightPerPiece),
         pieceLengthM: toPositiveNumOrNull(r.pieceLengthM),
+        weightDisplayText:
+          formatWeightDisplayFromRow({
+            weightPerMeter: toPositiveNumOrNull(r.weightPerMeter),
+            weightPerPiece: toPositiveNumOrNull(r.weightPerPiece),
+            pieceLengthM: toPositiveNumOrNull(r.pieceLengthM),
+          }) ?? null,
 
         inventory: r.inventory || null,
         remark: r.remark || null,

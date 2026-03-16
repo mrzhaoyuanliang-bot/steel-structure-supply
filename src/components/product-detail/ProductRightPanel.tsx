@@ -1,14 +1,13 @@
 // src/components/product-detail/ProductRightPanel.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { TrendingDown, TrendingUp, CheckCircle2, Share2 } from "lucide-react";
 import WarehouseMapButton from "@/components/common/WarehouseMapButton";
 import Link from "next/link";
 import { formatPhoneDisplay, useSiteSettings } from "@/hooks/useSiteSettings";
 
-import { getWeightDisplayForCard, isMeterOnlySteelType, isPipeType, isProfileType } from "@/lib/weightCalc";
-import { buildSteelHashRangeCandidates, getSteelHashRangeWeight } from "@/lib/specParser";
+import { getWeightDisplayForCard } from "@/lib/weightCalc";
 
 function formatCNY(n: number) {
   return new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 }).format(n);
@@ -24,20 +23,6 @@ function normalizeStandardCode(input?: string | null) {
   s = s.replace(/\b([A-Za-z]{1,4}\/T)\s*([0-9])/g, (_m, p1, p2) => `${p1.toUpperCase()} ${p2}`);
   s = s.replace(/^[a-z]+/i, (m) => m.toUpperCase());
   return s.trim();
-}
-
-function buildProfileSpecCandidates(specRaw: string): string[] {
-  const s = String(specRaw || "").trim();
-  if (!s) return [];
-  if (s.includes("#")) return buildSteelHashRangeCandidates(s);
-  const out = [s];
-
-  // 兼容型钢两种写法：5#17-17.5 <-> 5#*17-17.5
-  const addStar = s.match(/^([0-9]+(?:\.[0-9]+)?#)([^*].+)$/);
-  if (addStar) out.push(`${addStar[1]}*${addStar[2]}`);
-
-  out.push(s.replace(/#\*/g, "#"));
-  return Array.from(new Set(out.filter(Boolean)));
 }
 
 export type RightPanelPriceState = {
@@ -149,135 +134,14 @@ export default function ProductRightPanel(props: {
 
   const stdTooltip = stdTitle || stdTextRaw || stdCodeRaw || "点击查看执行标准说明";
 
-  const [tableWeight, setTableWeight] = useState<{
-    loading: boolean;
-    weightPerMeter: number | null;
-    weightPerPiece: number | null;
-  }>({ loading: false, weightPerMeter: null, weightPerPiece: null });
-
-  useEffect(() => {
-    const pt = String(productType || "").trim();
-    const spec = String(modelText || "").trim();
-    if (!pt || !spec) {
-      setTableWeight({ loading: false, weightPerMeter: null, weightPerPiece: null });
-      return;
-    }
-
-    let alive = true;
-    setTableWeight((s) => ({ ...s, loading: true }));
-    const specCandidates = isProfileType(pt) ? buildProfileSpecCandidates(spec) : [spec];
-    const run = async () => {
-      try {
-        for (const candidate of specCandidates) {
-          const res = await fetch(
-            `/api/public/weight-by-spec?productType=${encodeURIComponent(pt)}&spec=${encodeURIComponent(candidate)}`,
-            {
-              cache: "no-store",
-              credentials: "include",
-            }
-          );
-          const json = await res.json().catch(() => null);
-          const data = json?.ok ? json?.data : null;
-          const wpm = Number(data?.weightPerMeter);
-          const wpp = Number(data?.weightPerPiece);
-          const hitWpm = Number.isFinite(wpm) && wpm > 0 ? wpm : null;
-          const hitWpp = Number.isFinite(wpp) && wpp > 0 ? wpp : null;
-          if (hitWpm != null || hitWpp != null) {
-            if (!alive) return;
-            setTableWeight({
-              loading: false,
-              weightPerMeter: hitWpm,
-              weightPerPiece: hitWpp,
-            });
-            return;
-          }
-        }
-        if (!alive) return;
-        setTableWeight({ loading: false, weightPerMeter: null, weightPerPiece: null });
-      } catch {
-        if (!alive) return;
-        setTableWeight({ loading: false, weightPerMeter: null, weightPerPiece: null });
-      }
-    };
-    void run();
-
-    return () => {
-      alive = false;
-    };
-  }, [modelText, productType]);
-
   const weight = useMemo(() => {
-    const pipe = isPipeType(productType);
-    const profile = isProfileType(productType);
-    const meterOnlySteel = isMeterOnlySteelType(productType);
-    const isCzSteel = productType === "c_steel" || productType === "z_steel";
-    const directProfileWeight = profile ? getSteelHashRangeWeight(modelText) : null;
-
-    if (directProfileWeight != null && !isCzSteel && !meterOnlySteel) {
-      return {
-        ok: true as const,
-        mode: "kg_per_pc" as const,
-        value: directProfileWeight,
-        label: `${directProfileWeight.toFixed(3)} kg/支`,
-      };
-    }
-
-    if (tableWeight.weightPerMeter != null || tableWeight.weightPerPiece != null) {
-      if (pipe) {
-        const lengthM = 6;
-        const kgpc =
-          tableWeight.weightPerPiece != null
-            ? tableWeight.weightPerPiece
-            : (tableWeight.weightPerMeter || 0) * lengthM;
-        return {
-          ok: true as const,
-          mode: "kg_per_pc" as const,
-          value: kgpc,
-          label: `${kgpc.toFixed(2)} kg/支`,
-          lengthM,
-        };
-      }
-
-      // 型钢详情卡片展示“支重”口径（kg/支）
-      // 但 C/Z 型钢属于基础价格类，按米重口径展示（kg/m）
-      if (profile && !isCzSteel && !meterOnlySteel) {
-        const kgpc =
-          tableWeight.weightPerPiece != null
-            ? tableWeight.weightPerPiece
-            : (tableWeight.weightPerMeter || 0);
-        return {
-          ok: true as const,
-          mode: "kg_per_pc" as const,
-          value: kgpc,
-          label: `${kgpc.toFixed(3)} kg/支`,
-        };
-      }
-
-      const kgm =
-        tableWeight.weightPerMeter != null
-          ? tableWeight.weightPerMeter
-          : (tableWeight.weightPerPiece || 0) / 6;
-      return {
-        ok: true as const,
-        mode: "kg_per_m" as const,
-        value: kgm,
-        label: `${kgm.toFixed(3)} kg/m`,
-      };
-    }
-
-    // 型钢只读表：无表值不做函数兜底
-    if (profile && !meterOnlySteel) return { ok: false as const, reason: "暂无理论重量" };
-
-    try {
-      return getWeightDisplayForCard({
-        productCode: productType,
-        spec: modelText,
-        defaultPipeLengthM: 6,
-      });
-    } catch {
-      return { ok: false as const, reason: "无法计算" };
-    }
-  }, [modelText, productType, tableWeight.weightPerMeter, tableWeight.weightPerPiece]);
+    return getWeightDisplayForCard({
+      productCode: productType,
+      spec: modelText,
+      defaultPipeLengthM: 6,
+    });
+  }, [modelText, productType]);
+  const weightText = weight.ok ? weight.label : "reason" in weight ? weight.reason : "—";
 
   const weightHref = "/weights/universal";
 
@@ -384,7 +248,7 @@ export default function ProductRightPanel(props: {
             <Link href={weightHref} className="flex items-center justify-between gap-3 group">
               <span className="text-gray-900 font-semibold truncate">
                 <Label>理论重量：</Label>
-                <span>{weight.ok ? weight.label : "—"}</span>
+                <span>{weightText}</span>
               </span>
               <span className="shrink-0 text-xs font-bold text-blue-700 group-hover:underline">
                 去计算 →

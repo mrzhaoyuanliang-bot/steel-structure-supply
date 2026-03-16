@@ -131,10 +131,11 @@ function buildSpecMaterialPairs(rows: unknown[], specKey: "spec" | "width"): Spe
 }
 
 function isStripCategory(category: string, code: string) {
+  if (category === "管材") return false;
   return (
     category === "带钢" ||
     category === "板卷" ||
-    code.startsWith("strip_") ||
+    (code.startsWith("strip_") && !code.includes("pipe")) ||
     code.startsWith("coil_")
   );
 }

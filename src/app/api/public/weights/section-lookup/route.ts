@@ -1,6 +1,7 @@
 // src/app/api/public/weights/section-lookup/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { resolveSteelWeight } from "@/lib/steelWeight";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +15,8 @@ type Row = {
   kind: string;
   spec: string;
   alias: string | null;
-  kgPerM: number;
+  kgPerM: number | null;
+  note?: string | null;
 };
 
 export async function GET(req: NextRequest) {
@@ -24,6 +26,38 @@ export async function GET(req: NextRequest) {
     if (!q) return NextResponse.json({ ok: true, rows: [] });
 
     const kind = safeText(sp.get("kind")); // angle|channel|h|i（可选）
+
+    const directProductType =
+      kind === "angle"
+        ? "angle_steel"
+        : kind === "channel"
+          ? "u_steel"
+          : kind === "i"
+            ? "i_beam"
+            : kind === "h"
+              ? "h_steel"
+              : q.includes("#")
+                ? "angle_steel"
+                : "";
+
+    if (directProductType) {
+      const direct = resolveSteelWeight({ productType: directProductType, spec: q });
+      if (direct) {
+        return NextResponse.json({
+          ok: true,
+          rows: [
+            {
+              id: 0,
+              kind: kind || directProductType,
+              spec: q,
+              alias: null,
+              kgPerM: direct.kgPerMeter ?? null,
+              note: direct.note ?? null,
+            },
+          ],
+        });
+      }
+    }
 
     const like = `%${q}%`;
 

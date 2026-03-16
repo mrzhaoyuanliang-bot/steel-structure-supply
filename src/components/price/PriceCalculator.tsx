@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getAvailableSpecs, getAvailableThickness, calculatePrice } from "@/app/actions/pricing";
+import { formatWeightDisplayFromRow } from "@/lib/steelWeight";
 
 function uniqSortStrings(list: unknown[]): string[] {
   const arr = (list || []).map((x) => String(x ?? "").trim()).filter(Boolean);
@@ -206,21 +207,32 @@ export default function PriceCalculator({ productType }: { productType: string }
       {/* 结果 */}
       {result?.ok && result?.data && (
         <div className="mt-4 rounded-xl bg-gray-50 border border-gray-200 p-3 text-sm">
-          <div className="font-semibold mb-2">推荐报价</div>
-          <div className="grid grid-cols-2 gap-2 text-xs text-gray-700">
-            <div>
-              含税价：{show((result.data as Record<string, unknown>).priceTax)}
-            </div>
-            <div>
-              支重(kg/m)：{show((result.data as Record<string, unknown>).weightPerMeter)}
-            </div>
-            <div>
-              每支价：{show((result.data as Record<string, unknown>).pricePerPiece)}
-            </div>
-            <div>库存：{show((result.data as Record<string, unknown>).inventory)}</div>
-            <div>仓库：{show((result.data as Record<string, unknown>).warehouseName)}</div>
-            <div>距离：{show((result.data as Record<string, unknown>).distance)} km</div>
-          </div>
+          {(() => {
+            const data = result.data as Record<string, unknown>;
+            const weightText =
+              formatWeightDisplayFromRow({
+                weightPerMeter: Number(data.weightPerMeter),
+                weightPerPiece: Number(data.weightPerPiece),
+                pieceLengthM: Number(data.pieceLengthM),
+              }) || "-";
+            return (
+              <>
+                <div className="font-semibold mb-2">推荐报价</div>
+                <div className="grid grid-cols-2 gap-2 text-xs text-gray-700">
+                  <div>
+                    含税价：{show((result.data as Record<string, unknown>).priceTax)}
+                  </div>
+                  <div>理论重量：{weightText}</div>
+                  <div>
+                    每支价：{show((result.data as Record<string, unknown>).pricePerPiece)}
+                  </div>
+                  <div>库存：{show((result.data as Record<string, unknown>).inventory)}</div>
+                  <div>仓库：{show((result.data as Record<string, unknown>).warehouseName)}</div>
+                  <div>距离：{show((result.data as Record<string, unknown>).distance)} km</div>
+                </div>
+              </>
+            );
+          })()}
         </div>
       )}
     </div>

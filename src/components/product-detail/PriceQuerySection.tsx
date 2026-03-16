@@ -675,13 +675,13 @@ export default function PriceQuerySection(props: {
                 const steelWpm =
                   parseStrategy === "STEEL_HASH_RANGE"
                     ? (() => {
-                        const wpm =
+                        const weightValue =
                           typeof rr.weightPerMeter === "number"
                             ? rr.weightPerMeter
                             : typeof rr.weight === "number"
                               ? rr.weight
                               : null;
-                        return wpm != null ? wpm.toFixed(3).replace(/\.?0+$/, "") : null;
+                        return weightValue != null ? `${weightValue.toFixed(3).replace(/\.?0+$/, "")} kg/支` : null;
                       })()
                     : null;
                 const thk =
@@ -724,6 +724,11 @@ export default function PriceQuerySection(props: {
                           {columnVisibility.hasPack && (
                             <span className="inline-flex items-center bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full text-xs font-bold border border-sky-100">
                               {pack}
+                            </span>
+                          )}
+                          {parseStrategy === "STEEL_HASH_RANGE" && steelWpm && (
+                            <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                              理论重量 {steelWpm}
                             </span>
                           )}
                         </div>
@@ -805,13 +810,13 @@ export default function PriceQuerySection(props: {
                   const steelWpm =
                     parseStrategy === "STEEL_HASH_RANGE"
                       ? (() => {
-                          const wpm =
+                          const weightValue =
                             typeof rr.weightPerMeter === "number"
                               ? rr.weightPerMeter
                               : typeof rr.weight === "number"
                                 ? rr.weight
                                 : null;
-                          return wpm != null ? wpm.toFixed(3).replace(/\.?0+$/, "") : null;
+                          return weightValue != null ? `${weightValue.toFixed(3).replace(/\.?0+$/, "")} kg/支` : null;
                         })()
                       : null;
                   const thk =
@@ -841,6 +846,11 @@ export default function PriceQuerySection(props: {
                         <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
                           {spec}
                         </span>
+                        {parseStrategy === "STEEL_HASH_RANGE" && steelWpm ? (
+                          <span className="ml-2 inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
+                            {steelWpm}
+                          </span>
+                        ) : null}
                       </div>
                       {columnVisibility.hasThickness && (
                         <div>

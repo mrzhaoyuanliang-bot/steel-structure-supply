@@ -4,6 +4,7 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
+import { type WeightResult, resolveSteelWeight } from "@/lib/steelWeight";
 
 type ProductType = {
   code: string;
@@ -13,99 +14,38 @@ type ProductType = {
   alias: string[];
 };
 
-type CalculationResult = {
-  meterWeight: number; // kg/m
-  pieceWeight: number; // kg (固定1000米长度)
-  formula: string;
-  isValid: boolean;
-};
-
 export default function UniversalWeightCalculator() {
   const [selectedProduct, setSelectedProduct] = useState<ProductType | null>(null);
   const [inputs, setInputs] = useState<Record<string, string>>({});
-
-  // 钢材密度 (g/cm³)
-  const STEEL_DENSITY = 7.85;
 
   const products = PRODUCT_CATALOG.filter((item) => item.enableMatrix);
 
   const result = useMemo(() => {
     if (!selectedProduct) return null;
-    return calculateWeight(selectedProduct, inputs, 1000); // 固定1000米长度
+    return calculateWeight(selectedProduct, inputs);
   }, [selectedProduct, inputs]);
 
-  function calculateWeight(
-    product: ProductType,
-    inputs: Record<string, string>,
-    lengthM: number
-  ): CalculationResult {
-    const strategy = product.parseStrategy;
-    let meterWeight = 0;
-    let formula = "";
-
-    try {
-      switch (strategy) {
-        case "WT": // 宽度×厚度 (带钢/卷板)
-          const width = parseFloat(inputs.width || "0");
-          const thickness = parseFloat(inputs.thickness || "0");
-          meterWeight = (width * thickness * STEEL_DENSITY) / 1000; // mm² -> m²
-          formula = `${width} × ${thickness} × ${STEEL_DENSITY} ÷ 1000`;
-          break;
-
-        case "AB_C": // 长×宽×厚 (方管/矩管)
-          const A = parseFloat(inputs.A || "0");
-          const B = parseFloat(inputs.B || "0");
-          const C = parseFloat(inputs.C || "0");
-          if (product.category === "管材") {
-            // 管材：((A+B)×2-C)×C×密度÷1000
-            meterWeight = (((A + B) * 2 - C) * C * STEEL_DENSITY) / 1000;
-            formula = `((${A} + ${B}) × 2 - ${C}) × ${C} × ${STEEL_DENSITY} ÷ 1000`;
-          } else {
-            // 实心矩形
-            meterWeight = (A * B * C * STEEL_DENSITY) / 1000000;
-            formula = `${A} × ${B} × ${C} × ${STEEL_DENSITY} ÷ 1000000`;
-          }
-          break;
-
-        case "MAX_MIN": // 圆管
-          const diameter = parseFloat(inputs.diameter || "0");
-          const thickness2 = parseFloat(inputs.thickness || "0");
-          meterWeight = ((diameter - thickness2) * thickness2 * Math.PI * STEEL_DENSITY) / 1000000;
-          formula = `(${diameter} - ${thickness2}) × ${thickness2} × π × ${STEEL_DENSITY} ÷ 1000000`;
-          break;
-
-        case "MODEL_THICKNESS": // C/Z型钢 (展开宽×厚度)
-          const stripWidth = parseFloat(inputs.stripWidth || "0");
-          const thickness3 = parseFloat(inputs.thickness || "0");
-          meterWeight = (stripWidth * thickness3 * STEEL_DENSITY) / 1000; // mm² -> m²
-          formula = `展开宽 × 厚度 × ${STEEL_DENSITY} ÷ 1000`;
-          break;
-
-        case "STEEL_HASH_RANGE": // 型钢查表
-          meterWeight = 0; // 需要查表，这里只显示公式说明
-          formula = "请查阅理论重量表（具体规格型号）";
-          break;
-
-        default:
-          formula = "未知规格类型";
-      }
-    } catch {
-      return {
-        meterWeight: 0,
-        pieceWeight: 0,
-        formula: "计算错误",
-        isValid: false,
-      };
-    }
-
-    const pieceWeight = meterWeight * lengthM;
-
-    return {
-      meterWeight: Math.round(meterWeight * 1000) / 1000,
-      pieceWeight: Math.round(pieceWeight * 1000) / 1000,
-      formula,
-      isValid: meterWeight > 0,
-    };
+  function calculateWeight(product: ProductType, values: Record<string, string>): WeightResult | null {
+    return resolveSteelWeight({
+      productType: product.code,
+      spec:
+        product.parseStrategy === "AB_C"
+          ? `${values.A || ""}*${values.B || ""}*${values.C || ""}`
+          : product.parseStrategy === "MAX_MIN"
+            ? `${values.diameter || ""}*${values.thickness || ""}`
+            : product.parseStrategy === "WT"
+              ? `${values.width || ""}*${values.thickness || ""}`
+              : undefined,
+      dimensions: {
+        widthMm: Number(values.width || 0) || null,
+        thicknessMm: Number(values.thickness || values.C || 0) || null,
+        diameterMm: Number(values.diameter || 0) || null,
+        outerDiameterMm: Number(values.diameter || 0) || null,
+        sideAMm: Number(values.A || 0) || null,
+        sideBMm: Number(values.B || values.A || 0) || null,
+        stripWidthMm: Number(values.stripWidth || 0) || null,
+      },
+    });
   }
 
   function renderInputFields(product: ProductType) {
@@ -295,20 +235,23 @@ export default function UniversalWeightCalculator() {
                 <div className="bg-blue-50 rounded-lg p-4 border border-blue-100">
                   <div className="text-sm text-blue-600 font-medium mb-1">米重</div>
                   <div className="text-2xl font-bold text-blue-900">
-                    {result.isValid ? `${result.meterWeight} kg/m` : "---"}
+                    {result.kgPerMeter != null ? `${result.kgPerMeter.toFixed(3)} kg/m` : result.note || "---"}
                   </div>
                 </div>
                 <div className="bg-green-50 rounded-lg p-4 border border-green-100">
-                  <div className="text-sm text-green-600 font-medium mb-1">一吨出多少米</div>
+                  <div className="text-sm text-green-600 font-medium mb-1">默认展示</div>
                   <div className="text-2xl font-bold text-green-900">
-                    {result.isValid && result.meterWeight > 0
-                      ? (1000 / result.meterWeight).toFixed(1) + " 米"
-                      : "---"}
+                    {result.displayValue != null && result.displayUnit
+                      ? `${result.displayValue.toFixed(3)} ${result.displayUnit}`
+                      : result.note || "---"}
                   </div>
                 </div>
                 <div className="bg-gray-50 rounded-lg p-4 border border-gray-100">
-                  <div className="text-sm text-gray-600 font-medium mb-1">计算公式</div>
-                  <div className="text-xs font-mono text-gray-700">{result.formula}</div>
+                  <div className="text-sm text-gray-600 font-medium mb-1">来源</div>
+                  <div className="text-xs font-mono text-gray-700">
+                    {result.source}
+                    {result.defaultLengthMeter ? ` / 默认长度 ${result.defaultLengthMeter}m` : ""}
+                  </div>
                 </div>
               </div>
             )}
@@ -324,19 +267,19 @@ export default function UniversalWeightCalculator() {
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between py-2 border-b border-gray-100">
                   <span className="font-medium">方管</span>
-                  <span className="font-mono text-gray-600">(边长×4-厚度)×厚度×7.85÷1000</span>
+                  <span className="font-mono text-gray-600">0.0157×(A+B-2t)×t</span>
                 </div>
                 <div className="flex justify-between py-2 border-b border-gray-100">
                   <span className="font-medium">矩管</span>
-                  <span className="font-mono text-gray-600">(长+宽-厚度)×厚度×2×7.85÷1000</span>
+                  <span className="font-mono text-gray-600">0.0157×(A+B-2t)×t</span>
                 </div>
                 <div className="flex justify-between py-2 border-b border-gray-100">
                   <span className="font-medium">圆管</span>
-                  <span className="font-mono text-gray-600">(外径-厚度)×厚度×π×7.85÷1000000</span>
+                  <span className="font-mono text-gray-600">0.02466×(D-t)×t</span>
                 </div>
                 <div className="flex justify-between py-2 border-b border-gray-100">
-                  <span className="font-medium">等边角钢</span>
-                  <span className="font-mono text-gray-600">边厚×(边宽×2-边厚)×7.85÷1000</span>
+                  <span className="font-medium">圆钢</span>
+                  <span className="font-mono text-gray-600">0.00617×d²</span>
                 </div>
               </div>
             </div>
@@ -369,9 +312,9 @@ export default function UniversalWeightCalculator() {
             <ul className="text-sm text-amber-800 space-y-1">
               <li>• 密度统一采用 7.85g/cm³（碳钢标准密度）</li>
               <li>• 长度单位：毫米(mm)，重量单位：kg/m</li>
-              <li>• 支重计算：一吨钢材对应的长度</li>
-              <li>• C/Z型钢使用展开宽度计算，更准确</li>
-              <li>• 型钢复杂规格建议查阅理论重量表</li>
+              <li>• 管材、扁钢默认按 6 米换算支重；H 型钢默认预留 12 米</li>
+              <li>• C/Z型钢当前沿用展开宽口径计算米重</li>
+              <li>• H 型钢米重表未补齐时会显示待补充，不会瞎算</li>
               <li>• 实际重量可能因材质、公差等因素略有差异</li>
             </ul>
           </div>

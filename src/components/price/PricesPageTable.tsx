@@ -9,7 +9,6 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
-  Lock,
   Menu,
   X,
 } from "lucide-react";
@@ -550,11 +549,16 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
     return { hasThickness, hasMaterial, hasPack };
   }, [rows]);
 
-  const desktopColSpan =
-    5 +
-    (columnVisibility.hasThickness ? 1 : 0) +
-    (columnVisibility.hasMaterial ? 1 : 0) +
-    (columnVisibility.hasPack ? 1 : 0);
+  const desktopGridTemplate = [
+    "minmax(0,2fr)",
+    "minmax(0,3fr)",
+    ...(columnVisibility.hasThickness ? ["minmax(88px,1fr)"] : []),
+    ...(columnVisibility.hasMaterial ? ["minmax(88px,1fr)"] : []),
+    ...(columnVisibility.hasPack ? ["minmax(88px,1fr)"] : []),
+    "minmax(120px,2fr)",
+    "minmax(88px,1fr)",
+    "minmax(88px,1fr)",
+  ].join(" ");
 
   const goDetail = (row: unknown) => {
     const record = toRecord(row) || {};
@@ -819,7 +823,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
             ) : (
               <>
                 {/* ✅ 手机端：卡片列表（苹果式：留白 + 轻边框 + 轻阴影） */}
-                <div className="md:hidden p-3 space-y-3">
+                <div className="md:hidden space-y-3">
                   {visibleRows.length > 0 ? (
                     visibleRows.map((row, i) => {
                       const record = toRecord(row) || {};
@@ -848,24 +852,19 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                                 <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
                                   {spec || "-"}
                                 </span>
-                                {weightText && (
-                                  <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                                    {weightText}
-                                  </span>
-                                )}
                                 {columnVisibility.hasThickness && (
                                   <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
-                                    厚 {thickness || "-"}
-                                  </span>
-                                )}
-                                {columnVisibility.hasMaterial && (
-                                  <span className="inline-flex items-center bg-slate-50 text-gray-700 px-2.5 py-1 rounded-full text-xs font-bold border border-gray-100">
-                                    {mat || "-"}
+                                    厚度 {thickness || "-"}
                                   </span>
                                 )}
                                 {columnVisibility.hasPack && (
                                   <span className="inline-flex items-center bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full text-xs font-bold border border-sky-100">
                                     {pack || "-"}
+                                  </span>
+                                )}
+                                {columnVisibility.hasMaterial && (
+                                  <span className="inline-flex items-center bg-slate-50 text-gray-700 px-2.5 py-1 rounded-full text-xs font-bold border border-gray-100">
+                                    {mat || "-"}
                                   </span>
                                 )}
                               </div>
@@ -877,14 +876,19 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                                 {tax != null ? `¥${fmtPricePlain(tax)}` : "—"}
                               </div>
                               <div className="mt-1 text-[11px] text-gray-600 tabular-nums">
-                                不含税：
-                                {isLogin ? (net != null ? fmtPricePlain(net) : "—") : "登录"}
+                                不含税：{isLogin ? (net != null ? fmtPricePlain(net) : "—") : "登录"}
                               </div>
                             </div>
                           </div>
 
                           <div className="mt-3 flex items-center justify-between gap-2">
-                            <div className="text-[11px] text-gray-400">点卡片进入详情页</div>
+                            <div className="min-w-0">
+                              {weightText ? (
+                                <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                                  理论重量 {weightText}
+                                </span>
+                              ) : null}
+                            </div>
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -934,176 +938,105 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                   )}
                 </div>
 
-                {/* ✅ 桌面端：表格 */}
-                <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-left">
-                    <thead className="bg-white">
-                      <tr className={`border-b border-gray-100 ${UI.Meta}`}>
-                        <th className="px-6 py-4">仓库</th>
-                        <th className="px-6 py-4 text-center">规格</th>
-                        {columnVisibility.hasThickness && (
-                          <th className="px-6 py-4 text-center">厚度</th>
-                        )}
-                        {columnVisibility.hasMaterial && (
-                          <th className="px-6 py-4 text-center">材质</th>
-                        )}
-                        {columnVisibility.hasPack && (
-                          <th className="px-6 py-4 text-center">支/件</th>
-                        )}
-                        <th className="px-6 py-4 text-right">含税价</th>
-                        <th className="px-6 py-4 text-right">不含税价</th>
-                        <th className="px-6 py-4 text-center">收藏</th>
-                      </tr>
-                    </thead>
+                {/* ✅ 桌面端：与详情页价格表统一 */}
+                <div className="hidden md:block rounded-2xl border border-gray-100 overflow-hidden">
+                  <div
+                    className="grid bg-gray-50 text-xs text-gray-500 font-semibold px-4 py-3 gap-x-4"
+                    style={{ gridTemplateColumns: desktopGridTemplate }}
+                  >
+                    <div>仓库</div>
+                    <div>规格</div>
+                    {columnVisibility.hasThickness && <div>厚度</div>}
+                    {columnVisibility.hasMaterial && <div>材质</div>}
+                    {columnVisibility.hasPack && <div>支/件</div>}
+                    <div className="text-right">含税价</div>
+                    <div className="text-right">不含税</div>
+                    <div className="text-right">收藏</div>
+                  </div>
 
-                    <tbody className="divide-y divide-gray-100">
-                      {visibleRows.length > 0 ? (
-                        visibleRows.map((row, i) => {
-                          const record = toRecord(row) || {};
-                          const thickness = readDisplayValue(record.thickness);
-                          const spec = String(record.spec ?? "");
-                          const weightText = getWeightBadgeText(record);
-                          const warehouseName = readString(record.warehouseName) || "-";
-                          const material = readDisplayValue(record.material);
-                          const pack = readDisplayValue(record.pack);
-                          const fav = !!record.is_favorite;
+                  <div className="divide-y divide-gray-100">
+                    {visibleRows.length > 0 ? (
+                      visibleRows.map((row, i) => {
+                        const record = toRecord(row) || {};
+                        const thickness = readDisplayValue(record.thickness);
+                        const spec = String(record.spec ?? "");
+                        const weightText = getWeightBadgeText(record);
+                        const warehouseName = readString(record.warehouseName) || "-";
+                        const material = readDisplayValue(record.material);
+                        const pack = readDisplayValue(record.pack);
+                        const fav = !!record.is_favorite;
+                        const tax = (record.priceTax as number | null | undefined) ?? null;
+                        const net = (record.priceNet as number | null | undefined) ?? null;
 
-                          return (
-                            <tr
-                              key={`${record.key || record.spec || "row"}-${i}`}
-                              className="hover:bg-yellow-50/60 transition cursor-pointer"
-                              onClick={() => goDetail(row)}
-                            >
-                              <td className="px-6 py-5">
-                                <div className="font-semibold text-gray-900">
-                                  {warehouseName}
-                                </div>
-                              </td>
-
-                              <td className="px-6 py-5 text-center">
-                                <span className="inline-flex items-center px-3 py-1.5 rounded-2xl bg-gray-100 text-sm font-semibold text-gray-800">
-                                  {spec || "-"}
-                                </span>
-                                {weightText ? (
-                                  <span className="ml-2 inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-700">
-                                    {weightText}
-                                  </span>
-                                ) : null}
-                              </td>
-
-                              {columnVisibility.hasThickness && (
-                                <td className="px-6 py-5 text-center">
-                                  <span className="inline-flex items-center px-3 py-1.5 rounded-2xl bg-gray-50 border border-gray-200 text-sm font-semibold text-gray-800">
-                                    {thickness || "-"}
-                                  </span>
-                                </td>
-                              )}
-
-                              {columnVisibility.hasMaterial && (
-                                <td className="px-6 py-5 text-center">
-                                  <span className="text-sm text-gray-600 font-semibold">
-                                    {material || "-"}
-                                  </span>
-                                </td>
-                              )}
-
-                              {columnVisibility.hasPack && (
-                                <td className="px-6 py-5 text-center">
-                                  <span className="text-sm text-sky-700 font-semibold">
-                                    {pack || "-"}
-                                  </span>
-                                </td>
-                              )}
-
-                              <td className="px-6 py-5 text-right">
-                                <span className="text-base font-extrabold text-red-600">
-                                  {fmtPricePlain(record.priceTax)}
-                                  <span className="ml-1 text-xs font-semibold text-gray-500">
-                                    元/吨
-                                  </span>
-                                </span>
-                              </td>
-
-                              <td className="px-6 py-5 text-right">
-                                {isLogin ? (
-                                  <span className="text-base font-extrabold text-gray-900">
-                                    {fmtPricePlain(record.priceNet)}
-                                    <span className="ml-1 text-xs font-semibold text-gray-500">
-                                      元/吨
-                                    </span>
-                                  </span>
-                                ) : (
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      goLogin();
-                                    }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] bg-gray-50 border border-gray-200 text-gray-600 hover:bg-gray-100"
-                                  >
-                                    <Lock size={12} />
-                                    登录查看
-                                  </button>
-                                )}
-                              </td>
-
-                              <td
-                                className="px-6 py-5 text-center"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    toggleFav(row);
-                                  }}
-                                  className={[
-                                    "inline-flex items-center justify-center px-3 py-1.5 rounded-full text-xs font-bold border transition",
-                                    fav
-                                      ? "bg-red-50 text-red-600 border-red-200 hover:bg-red-100"
-                                      : "bg-white text-gray-600 border-gray-200 hover:border-blue-200 hover:text-blue-700",
-                                  ].join(" ")}
-                                >
-                                  {fav ? "已藏" : "收藏"}
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })
-                      ) : (
-                        <tr>
-                          <td
-                            colSpan={desktopColSpan}
-                            className="py-20 text-center text-gray-300 font-extrabold text-lg"
+                        return (
+                          <div
+                            key={`${record.key || record.spec || "row"}-${i}`}
+                            className="grid px-4 py-3 text-sm hover:bg-blue-50/40 transition cursor-pointer gap-x-4"
+                            style={{ gridTemplateColumns: desktopGridTemplate }}
+                            onClick={() => goDetail(row)}
+                            title="点击进入详情页"
                           >
-                            暂无该品种的实时报价记录
-                          </td>
-                        </tr>
-                      )}
-
-                      {/* ✅ 桌面端分页（主按钮黄） */}
-                      {total > 0 && (
-                        <tr>
-                          <td colSpan={desktopColSpan} className="px-6 py-6">
-                            <div className="flex items-center justify-center gap-3">
+                            <div className="font-semibold text-gray-900 truncate">
+                              {warehouseName}
+                            </div>
+                            <div>
+                              <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
+                                {spec || "-"}
+                              </span>
+                              {weightText ? (
+                                <span className="ml-2 inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
+                                  {weightText}
+                                </span>
+                              ) : null}
+                            </div>
+                            {columnVisibility.hasThickness && (
+                              <div>
+                                <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
+                                  {thickness || "-"}
+                                </span>
+                              </div>
+                            )}
+                            {columnVisibility.hasMaterial && (
+                              <div className="font-semibold text-gray-700 truncate">
+                                {material || "-"}
+                              </div>
+                            )}
+                            {columnVisibility.hasPack && (
+                              <div className="font-semibold text-sky-700 truncate">
+                                {pack || "-"}
+                              </div>
+                            )}
+                            <div className="text-right font-extrabold text-red-600 tabular-nums">
+                              {tax != null ? `¥${fmtPricePlain(tax)}` : "—"}
+                            </div>
+                            <div className="text-right text-xs text-gray-600 tabular-nums">
+                              {isLogin ? (net != null ? fmtPricePlain(net) : "—") : "登录"}
+                            </div>
+                            <div className="text-right">
                               <button
-                                disabled={page <= 1}
-                                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                                className={`px-5 py-2 ${UI.PrimaryBtn} text-sm disabled:opacity-40 disabled:cursor-not-allowed`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleFav(row);
+                                }}
+                                className={[
+                                  "inline-flex items-center justify-center px-3 py-1.5 rounded-full text-xs font-bold border transition",
+                                  fav
+                                    ? "bg-red-50 text-red-600 border-red-200 hover:bg-red-100"
+                                    : "bg-white text-gray-600 border-gray-200 hover:border-blue-200 hover:text-blue-700",
+                                ].join(" ")}
                               >
-                                上一页
-                              </button>
-                              <button
-                                disabled={page >= pageCount}
-                                onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
-                                className={`px-5 py-2 ${UI.PrimaryBtn} text-sm disabled:opacity-40 disabled:cursor-not-allowed`}
-                              >
-                                下一页
+                                {fav ? "已藏" : "收藏"}
                               </button>
                             </div>
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="px-4 py-10 text-center text-sm text-gray-500">
+                        暂无该品种的实时报价记录
+                      </div>
+                    )}
+                  </div>
                 </div>
               </>
             )}

@@ -732,11 +732,6 @@ export default function PriceQuerySection(props: {
                               {pack}
                             </span>
                           )}
-                          {weightText && (
-                            <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                              理论重量 {weightText}
-                            </span>
-                          )}
                         </div>
                       </div>
 
@@ -752,7 +747,13 @@ export default function PriceQuerySection(props: {
                     </div>
 
                     <div className="mt-3 flex items-center justify-between gap-2">
-                      <div className="text-[11px] text-gray-400">点卡片回填到上方价格卡片</div>
+                      <div className="min-w-0">
+                        {weightText ? (
+                          <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                            理论重量 {weightText}
+                          </span>
+                        ) : null}
+                      </div>
                       <button
                         onClick={(e) => {
                           e.stopPropagation();

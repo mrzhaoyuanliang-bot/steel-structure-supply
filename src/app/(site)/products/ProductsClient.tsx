@@ -65,11 +65,11 @@ const PRODUCT_TYPE_ORDER = [
   "round_gi_steel",
 ] as const;
 
-const PRODUCT_TYPE_ORDER_MAP = new Map(
+const PRODUCT_TYPE_ORDER_MAP = new Map<string, number>(
   PRODUCT_TYPE_ORDER.map((code, index) => [code, index] as const)
 );
 
-const PRODUCT_LABEL_ORDER_MAP = new Map(
+const PRODUCT_LABEL_ORDER_MAP = new Map<string, number>(
   PRODUCT_CATALOG.map((item, index) => [String(item.label || "").trim(), index] as const)
 );
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { Phone, MapPin, MessageCircle, ChevronRight, Upload, Sparkles } from "lucide-react";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
+import PwaInstallCard from "@/components/site/PwaInstallCard";
 import PhoneSelectModal from "@/components/site/PhoneSelectModal";
 import WechatQrModal from "@/components/site/WechatQrModal";
 
@@ -112,6 +113,8 @@ export default function ContactPage() {
             )
           }
         />
+
+        <PwaInstallCard />
       </section>
 
       {/* ======= 在线咨询表单（企业官网标配） ======= */}

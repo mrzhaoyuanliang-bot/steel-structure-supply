@@ -340,6 +340,7 @@ function shapeRow(code: string, r: unknown, productId: number | null, productSlu
       formatWeightDisplayForProductRow({
         productType: code,
         spec: specFinal || specNorm || null,
+        thickness: thickness || null,
         weightPerMeter: toNum(rr.weightPerMeter || rr.weight_per_meter || rr.wpm),
         weightPerPiece: toNum(rr.weightPerPiece || rr.weight_per_piece || rr.wpp),
         pieceLengthM: toNum(rr.pieceLengthM || rr.piece_length_m || rr.lengthM || rr.length_m),

@@ -185,7 +185,7 @@ src/
 ### ❗ Absolutely Forbidden
 
 - DO NOT modify the favorite / collect key system or its generation logic
-- DO NOT modify theoretical weight calculation modules
+- DO NOT add or scatter new theoretical weight formulas outside the unified weight module
 - DO NOT change or remove the "favorites" UX/behavior (single-row favorite only)
 - DO NOT rename database fields or Prisma models without explicit instruction
 - DO NOT change pricing formulas or tax logic unless explicitly requested
@@ -207,6 +207,18 @@ src/
 - Ask for confirmation if a change may affect data consistency or favorites keys
 - All changes must pass TypeScript type checking
 - If unsure, STOP and ask instead of guessing
+
+### ⚖️ Unified Weight Module Rules
+
+- All future theoretical weight and piece-weight changes must go through `src/lib/steelWeight.ts`
+- Pure formulas must only live in `src/lib/steelWeightFormula.ts`
+- Table-driven weight data must only live in `src/lib/steelWeightCatalog.ts`
+- `src/lib/weightCalc.ts` is a compatibility wrapper only; do not add new business formulas there
+- Pages, components, and API routes must not each calculate weight separately; they should only call the unified weight module and render the returned result
+- Do not reintroduce direct formulas such as `0.02466`, `0.0157`, `0.00617`, or `0.00785` inside pages or API routes
+- Keep weight display units consistent with the unified return structure from `steelWeight.ts`; avoid ad hoc `kg/m` and `kg/支` conversions in UI code
+- H 型钢 weight data must be maintained only in `src/lib/steelWeightCatalog.ts`; when catalog data is missing, return the existing pending result instead of guessing
+- 收藏页当前不展示重量；后续统一口径时也不要自行把重量渲染回收藏页
 
 ### 🌿 Branch Protection Rules (Must Follow)
 

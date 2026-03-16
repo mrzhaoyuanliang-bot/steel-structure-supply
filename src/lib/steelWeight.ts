@@ -41,6 +41,7 @@ export type WeightRowLike = {
 type ProductWeightRowLike = WeightRowLike & {
   productType?: string | null;
   spec?: string | null;
+  thickness?: string | number | null;
 };
 
 type ResolveSteelWeightInput = {
@@ -327,6 +328,24 @@ function isPendingProfileType(productType?: string | null) {
   return pt === "h_steel" || pt === "h_beam";
 }
 
+function isHashRangeProfileType(productType?: string | null) {
+  const pt = String(productType || "").trim();
+  return (
+    pt === "angle_steel" ||
+    pt === "angle_steel_gi" ||
+    pt === "u_steel" ||
+    pt === "u_steel_gi" ||
+    pt === "channel_steel" ||
+    pt === "channel_gi_steel" ||
+    pt === "i_beam" ||
+    pt === "i_beam_gi" ||
+    pt === "i_steel" ||
+    pt === "i_steel_gi" ||
+    pt === "h_steel" ||
+    pt === "h_beam"
+  );
+}
+
 function prefersPieceDisplay(productType?: string | null) {
   const pt = String(productType || "").trim();
   if (!pt) return false;
@@ -389,6 +408,26 @@ export function getDefaultPieceLengthMeter(productType?: string | null) {
   }
 
   return null;
+}
+
+function buildCalcSpec(productType?: string | null, spec?: string | null, thickness?: string | number | null) {
+  const pt = String(productType || "").trim();
+  const specText = String(spec || "").trim();
+  const thicknessText = String(thickness ?? "").trim();
+
+  if (!specText) return specText;
+  if (!thicknessText) return specText;
+
+  if (
+    isPipeType(pt) ||
+    pt === "c_steel" ||
+    pt === "z_steel" ||
+    isFlatBarType(pt)
+  ) {
+    return `${specText}*${thicknessText}`;
+  }
+
+  return specText;
 }
 
 export function calcRoundBarWeight(input: {
@@ -623,6 +662,23 @@ export function formatWeightDisplayForProductRow(row: ProductWeightRowLike) {
   const weightPerMeter = toPositiveNumber(row.weightPerMeter);
   const pieceLengthM =
     toPositiveNumber(row.pieceLengthM) ?? getDefaultPieceLengthMeter(productType);
+  const calcSpec = buildCalcSpec(productType, row.spec, row.thickness);
+  const resolved = resolveSteelWeight({
+    productType,
+    spec: calcSpec,
+    lengthMeter: pieceLengthM,
+  });
+
+  if (isHashRangeProfileType(productType)) {
+    if (!resolved || resolved.source === "pending" || resolved.displayUnit !== "kg/pcs") {
+      return null;
+    }
+    return formatWeightDisplay({
+      ...resolved,
+      displayValue: resolved.kgPerPiece ?? resolved.displayValue,
+      displayUnit: "kg/pcs",
+    }).replace("kg/pcs", "kg/支");
+  }
 
   if (weightPerPiece != null) {
     return formatWeightDisplayFromRow({
@@ -633,11 +689,6 @@ export function formatWeightDisplayForProductRow(row: ProductWeightRowLike) {
   }
 
   if (isPendingProfileType(productType)) {
-    const resolved = resolveSteelWeight({
-      productType,
-      spec: row.spec,
-      lengthMeter: pieceLengthM,
-    });
     if (!resolved || resolved.source === "pending" || resolved.displayUnit !== "kg/pcs") {
       return null;
     }
@@ -652,11 +703,6 @@ export function formatWeightDisplayForProductRow(row: ProductWeightRowLike) {
     });
   }
 
-  const resolved = resolveSteelWeight({
-    productType,
-    spec: row.spec,
-    lengthMeter: pieceLengthM,
-  });
   if (!resolved || resolved.source === "pending") return null;
 
   if (prefersPieceDisplay(productType)) {

@@ -11,7 +11,9 @@ export type UnifiedPriceRow = {
   spec?: string | null;
   thickness?: string | number | null;
   weightPerMeter?: number | null;
+  weightPerPiece?: number | null;
   weight?: number | null;
+  weightDisplayText?: string | null;
   material?: string | null;
   pack?: string | null;
   priceTax?: number | null;
@@ -139,6 +141,35 @@ function readDisplayValue(v: unknown) {
   }
 
   return text;
+}
+
+function formatWeightNumber(value: number) {
+  return value.toFixed(3).replace(/\.?0+$/, "");
+}
+
+function getWeightBadgeText(row: UnifiedPriceRow, parseStrategy: ParseStrategy): string | null {
+  const direct = readDisplayValue(row.weightDisplayText);
+  if (direct) return direct;
+
+  if (typeof row.weightPerPiece === "number" && row.weightPerPiece > 0) {
+    return `${formatWeightNumber(row.weightPerPiece)} kg/支`;
+  }
+
+  if (parseStrategy === "STEEL_HASH_RANGE") {
+    const weightValue =
+      typeof row.weightPerMeter === "number"
+        ? row.weightPerMeter
+        : typeof row.weight === "number"
+          ? row.weight
+          : null;
+    return weightValue != null ? `${formatWeightNumber(weightValue)} kg/支` : null;
+  }
+
+  if (typeof row.weightPerMeter === "number" && row.weightPerMeter > 0) {
+    return `${formatWeightNumber(row.weightPerMeter)} kg/米`;
+  }
+
+  return null;
 }
 
 export default function PriceQuerySection(props: {
@@ -672,21 +703,10 @@ export default function PriceQuerySection(props: {
 
                 const wh = strOrEmpty(rr.warehouseName) || "—";
                 const spec = strOrEmpty(rr.spec) || "—";
-                const steelWpm =
-                  parseStrategy === "STEEL_HASH_RANGE"
-                    ? (() => {
-                        const weightValue =
-                          typeof rr.weightPerMeter === "number"
-                            ? rr.weightPerMeter
-                            : typeof rr.weight === "number"
-                              ? rr.weight
-                              : null;
-                        return weightValue != null ? `${weightValue.toFixed(3).replace(/\.?0+$/, "")} kg/支` : null;
-                      })()
-                    : null;
+                const weightText = getWeightBadgeText(rr, parseStrategy);
                 const thk =
                   parseStrategy === "STEEL_HASH_RANGE"
-                    ? steelWpm || "—"
+                    ? weightText || "—"
                     : rr.thickness != null
                       ? String(rr.thickness)
                       : "—";
@@ -726,9 +746,9 @@ export default function PriceQuerySection(props: {
                               {pack}
                             </span>
                           )}
-                          {parseStrategy === "STEEL_HASH_RANGE" && steelWpm && (
+                          {weightText && (
                             <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                              理论重量 {steelWpm}
+                              理论重量 {weightText}
                             </span>
                           )}
                         </div>
@@ -807,21 +827,10 @@ export default function PriceQuerySection(props: {
 
                   const wh = strOrEmpty(rr.warehouseName) || "—";
                   const spec = strOrEmpty(rr.spec) || "—";
-                  const steelWpm =
-                    parseStrategy === "STEEL_HASH_RANGE"
-                      ? (() => {
-                          const weightValue =
-                            typeof rr.weightPerMeter === "number"
-                              ? rr.weightPerMeter
-                              : typeof rr.weight === "number"
-                                ? rr.weight
-                                : null;
-                          return weightValue != null ? `${weightValue.toFixed(3).replace(/\.?0+$/, "")} kg/支` : null;
-                        })()
-                      : null;
+                  const weightText = getWeightBadgeText(rr, parseStrategy);
                   const thk =
                     parseStrategy === "STEEL_HASH_RANGE"
-                      ? steelWpm || "—"
+                      ? weightText || "—"
                       : rr.thickness != null
                         ? String(rr.thickness)
                         : "—";
@@ -846,9 +855,9 @@ export default function PriceQuerySection(props: {
                         <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
                           {spec}
                         </span>
-                        {parseStrategy === "STEEL_HASH_RANGE" && steelWpm ? (
+                        {weightText ? (
                           <span className="ml-2 inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
-                            {steelWpm}
+                            {weightText}
                           </span>
                         ) : null}
                       </div>

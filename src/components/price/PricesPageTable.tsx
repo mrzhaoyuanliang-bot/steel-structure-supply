@@ -32,6 +32,10 @@ interface MatrixRow {
 
   priceTax?: number | null;
   priceNet?: number | null;
+  weightPerMeter?: number | null;
+  weightPerPiece?: number | null;
+  weight?: number | null;
+  weightDisplayText?: string | null;
 
   updatedAt?: string | null;
 
@@ -70,6 +74,32 @@ function fmtPricePlain(v: unknown) {
   const n = Number(v);
   if (!Number.isFinite(n) || n <= 0) return "-";
   return `${n.toLocaleString()}`;
+}
+
+function formatWeightNumber(value: number) {
+  return value.toFixed(3).replace(/\.?0+$/, "");
+}
+
+function getWeightBadgeText(row: RowRecord, code: string): string | null {
+  const direct = readDisplayValue(row.weightDisplayText);
+  if (direct) return direct;
+
+  const weightPerPiece = Number(row.weightPerPiece);
+  if (Number.isFinite(weightPerPiece) && weightPerPiece > 0) {
+    return `${formatWeightNumber(weightPerPiece)} kg/支`;
+  }
+
+  const category = getProductCategory(code);
+  const weightPerMeter = Number(row.weightPerMeter ?? row.weight);
+  if (category === "管材" && Number.isFinite(weightPerMeter) && weightPerMeter > 0) {
+    return `${formatWeightNumber(weightPerMeter)} kg/米`;
+  }
+
+  if (category === "型钢" && Number.isFinite(weightPerMeter) && weightPerMeter > 0) {
+    return `${formatWeightNumber(weightPerMeter)} kg/支`;
+  }
+
+  return null;
 }
 
 async function fetchMatrix(params: {
@@ -805,6 +835,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                       const record = toRecord(row) || {};
                       const thickness = readDisplayValue(record.thickness);
                       const spec = String(record.spec ?? "");
+                      const weightText = getWeightBadgeText(record, selectedCode);
                       const fav = !!record.is_favorite;
                       const tax = (record.priceTax as number | null | undefined) ?? null;
                       const net = (record.priceNet as number | null | undefined) ?? null;
@@ -827,6 +858,11 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                                 <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
                                   {spec || "-"}
                                 </span>
+                                {weightText && (
+                                  <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                                    {weightText}
+                                  </span>
+                                )}
                                 {columnVisibility.hasThickness && (
                                   <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
                                     厚 {thickness || "-"}
@@ -936,6 +972,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                           const record = toRecord(row) || {};
                           const thickness = readDisplayValue(record.thickness);
                           const spec = String(record.spec ?? "");
+                          const weightText = getWeightBadgeText(record, selectedCode);
                           const warehouseName = readString(record.warehouseName) || "-";
                           const material = readDisplayValue(record.material);
                           const pack = readDisplayValue(record.pack);
@@ -957,6 +994,11 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                                 <span className="inline-flex items-center px-3 py-1.5 rounded-2xl bg-gray-100 text-sm font-semibold text-gray-800">
                                   {spec || "-"}
                                 </span>
+                                {weightText ? (
+                                  <span className="ml-2 inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-700">
+                                    {weightText}
+                                  </span>
+                                ) : null}
                               </td>
 
                               {columnVisibility.hasThickness && (

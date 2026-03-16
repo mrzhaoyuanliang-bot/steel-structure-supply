@@ -13,6 +13,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { PRODUCT_CATALOG, getParseStrategy, getProductCategory } from "@/lib/productCatalog";
 import { calculateDistance, estimateFreightPerTon, getFreightIndex } from "@/lib/logistics";
+import { formatWeightDisplayFromRow } from "@/lib/steelWeight";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +37,9 @@ type MatrixRow = LooseRecord & {
   priceTax?: number | null;
   priceNet?: number | null;
   weightPerMeter?: number | null;
+  weightPerPiece?: number | null;
   weight?: number | null;
+  weightDisplayText?: string | null;
   pack?: string | null;
   latitude?: number | null;
   longitude?: number | null;
@@ -331,7 +334,13 @@ function shapeRow(code: string, r: unknown, productId: number | null, productSlu
     priceTax: toNum(rr.priceTax || rr.taxPrice || rr.tax_price || rr.price_tax),
     priceNet: toNum(rr.priceNet || rr.netPrice || rr.net_price || rr.price_net),
     weightPerMeter: toNum(rr.weightPerMeter || rr.weight_per_meter || rr.wpm),
+    weightPerPiece: toNum(rr.weightPerPiece || rr.weight_per_piece || rr.wpp),
     weight: toNum(rr.weight),
+    weightDisplayText:
+      formatWeightDisplayFromRow({
+        weightPerMeter: toNum(rr.weightPerMeter || rr.weight_per_meter || rr.wpm),
+        weightPerPiece: toNum(rr.weightPerPiece || rr.weight_per_piece || rr.wpp),
+      }) || null,
     updatedAt:
       rr.updatedAt ||
       rr.updateTime ||

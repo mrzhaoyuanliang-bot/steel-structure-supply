@@ -600,7 +600,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
         {/* ✅ 品类 Pills（轻信息，不做按钮阵列） */}
         <section className="mt-6">
           <div className={`${UI.Card} p-2`}>
-            <div className="flex flex-col gap-2 py-1 px-1 xl:flex-row xl:items-center">
+            <div className="flex items-center gap-2 py-1 px-1 md:flex-col md:items-stretch xl:flex-row xl:items-center">
               <div className="hidden min-w-0 flex-1 flex-wrap gap-2 md:flex">
                 {[
                   groupedTabOptions.base,

@@ -272,6 +272,8 @@ export async function GET(req: NextRequest) {
     const batchId = searchParams.get("batchId");
     const profileType = searchParams.get("profileType");
     const factory = searchParams.get("factory");
+    const snapshotId = searchParams.get("snapshotId");
+    const historyMode = searchParams.get("history") === "1";
 
     if (batchId) {
       const rows = await prisma.dqzsteelRawPrice.findMany({
@@ -310,6 +312,20 @@ export async function GET(req: NextRequest) {
           priceTax: Number(r.basePrice),
         })),
       });
+    }
+
+    if (snapshotId) {
+      const id = Number(snapshotId);
+      if (!Number.isFinite(id) || id <= 0) {
+        return NextResponse.json({ ok: false, error: "快照ID无效" }, { status: 400 });
+      }
+
+      const snapshot = await prisma.steelSnapshot.findUnique({ where: { id } });
+      if (!snapshot) {
+        return NextResponse.json({ ok: false, error: "历史快照不存在" }, { status: 404 });
+      }
+
+      return NextResponse.json({ ok: true, ...(snapshot.snapshotJson as object) });
     }
 
     // 模式 1: 获取列表
@@ -448,6 +464,45 @@ export async function GET(req: NextRequest) {
       });
 
       return NextResponse.json({ ok: true, list: [...draftList, ...savedList] });
+    }
+
+    if (historyMode) {
+      if (!profileType || !factory) {
+        return NextResponse.json({ ok: false, error: "缺少参数" }, { status: 400 });
+      }
+
+      const historyList = await prisma.steelSnapshot.findMany({
+        where: { profileType, factory },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          profileType: true,
+          factory: true,
+          warehouseName: true,
+          createdAt: true,
+          snapshotJson: true,
+        },
+      });
+
+      return NextResponse.json({
+        ok: true,
+        list: historyList.map((item, index) => {
+          const snapshotJson =
+            item.snapshotJson && typeof item.snapshotJson === "object"
+              ? (item.snapshotJson as Record<string, unknown>)
+              : {};
+          const rows = Array.isArray(snapshotJson.rows) ? snapshotJson.rows : [];
+          return {
+            id: item.id,
+            productType: item.profileType,
+            factory: item.factory,
+            warehouseName: item.warehouseName,
+            createdAt: item.createdAt,
+            rowCount: rows.length,
+            isLatest: index === 0,
+          };
+        }),
+      });
     }
 
     // 模式 2: 获取详情

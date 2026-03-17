@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, forwardRef, useImperativeHandle, useCallback } from "react";
-import { Edit, Trash2, RefreshCw } from "lucide-react";
+import { Edit, Trash2, RefreshCw, History, X } from "lucide-react";
 
 // 定义型钢名称映射
 const STEEL_NAME_MAP: Record<string, string> = {
@@ -40,6 +40,16 @@ interface Props {
   onLoad: (data: unknown) => void;
 }
 
+interface SnapshotHistoryItem {
+  id: number;
+  productType: string;
+  factory: string;
+  warehouseName?: string | null;
+  createdAt: string;
+  rowCount: number;
+  isLatest: boolean;
+}
+
 const formatDate = (dateStr: string) => {
   if (!dateStr) return "-";
   const date = new Date(dateStr);
@@ -49,6 +59,10 @@ const formatDate = (dateStr: string) => {
 const SteelMatrixList = forwardRef((props: Props, ref) => {
   const [savedList, setSavedList] = useState<SavedConfigItem[]>([]);
   const [listLoading, setListLoading] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyList, setHistoryList] = useState<SnapshotHistoryItem[]>([]);
+  const [historyTarget, setHistoryTarget] = useState<SavedConfigItem | null>(null);
 
   const fetchSavedList = useCallback(async () => {
     setListLoading(true);
@@ -110,6 +124,43 @@ const SteelMatrixList = forwardRef((props: Props, ref) => {
     }
   };
 
+  const openHistory = async (item: SavedConfigItem) => {
+    setHistoryTarget(item);
+    setHistoryOpen(true);
+    setHistoryLoading(true);
+    setHistoryList([]);
+    try {
+      const res = await fetch(
+        `/api/admin/steel-profile?history=1&profileType=${encodeURIComponent(item.productType)}&factory=${encodeURIComponent(item.factory)}`
+      );
+      const result = await res.json();
+      if (result.ok) {
+        setHistoryList(result.list || []);
+      } else {
+        alert(result.error || "加载历史快照失败");
+      }
+    } catch {
+      alert("加载历史快照失败");
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const loadHistorySnapshot = async (snapshotId: number) => {
+    try {
+      const res = await fetch(`/api/admin/steel-profile?snapshotId=${snapshotId}`);
+      const result = await res.json();
+      if (result.ok) {
+        props.onLoad(result);
+        setHistoryOpen(false);
+      } else {
+        alert(result.error || "加载历史快照失败");
+      }
+    } catch {
+      alert("加载历史快照失败");
+    }
+  };
+
   return (
     <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 mt-6">
       <div className="flex justify-between items-center mb-6">
@@ -163,6 +214,16 @@ const SteelMatrixList = forwardRef((props: Props, ref) => {
             </div>
 
             <div className="flex items-center gap-3 opacity-90">
+              {item.mode !== "draft" && (
+                <button
+                  onClick={() => openHistory(item)}
+                  className="flex items-center justify-center gap-2 px-4 py-2 bg-white text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 hover:border-gray-300 transition-all active:scale-95"
+                  title="查看历史快照"
+                >
+                  <History className="w-4 h-4" />
+                  <span className="text-sm">历史快照</span>
+                </button>
+              )}
               <button
                 onClick={() => handleEditClick(item)}
                 className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg hover:bg-blue-100 hover:border-blue-200 transition-all active:scale-95"
@@ -183,6 +244,74 @@ const SteelMatrixList = forwardRef((props: Props, ref) => {
           <div className="text-center text-gray-400 text-sm">暂无数据</div>
         )}
       </div>
+
+      {historyOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 px-4">
+          <div className="w-full max-w-3xl rounded-2xl bg-white shadow-2xl border border-gray-100 overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <div>
+                <h4 className="text-lg font-bold text-gray-800">历史快照</h4>
+                <p className="mt-1 text-sm text-gray-500">
+                  {historyTarget
+                    ? `${STEEL_NAME_MAP[historyTarget.productType] || historyTarget.productType} · ${historyTarget.factory}`
+                    : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(false)}
+                className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition"
+                aria-label="关闭历史快照"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[70vh] overflow-y-auto px-6 py-5">
+              {historyLoading ? (
+                <div className="py-16 text-center text-gray-500">正在加载历史快照...</div>
+              ) : historyList.length === 0 ? (
+                <div className="py-16 text-center text-gray-400">暂无历史快照</div>
+              ) : (
+                <div className="space-y-3">
+                  {historyList.map((item) => (
+                    <div
+                      key={item.id}
+                      className="rounded-xl border border-gray-200 bg-gray-50/60 px-4 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-semibold text-gray-800">
+                            版本 #{item.id}
+                          </span>
+                          {item.isLatest && (
+                            <span className="rounded-full border border-emerald-100 bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">
+                              当前生效
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-2 text-sm text-gray-500 flex flex-wrap gap-x-6 gap-y-1">
+                          <span>时间: {formatDate(item.createdAt)}</span>
+                          <span>仓库: {item.warehouseName || "未设置"}</span>
+                          <span>行数: {item.rowCount || 0}</span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => loadHistorySnapshot(item.id)}
+                        className="inline-flex items-center justify-center rounded-lg border border-blue-100 bg-blue-50 px-4 py-2 text-sm text-blue-600 hover:bg-blue-100 transition"
+                      >
+                        加载此版本
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 });

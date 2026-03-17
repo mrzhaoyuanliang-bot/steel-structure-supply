@@ -778,34 +778,27 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
         {/* ✅ 品类 Pills（轻信息，不做按钮阵列） */}
         <section className="mt-6">
           <div className={`${UI.Card} p-2`}>
-            <div className="flex items-center gap-2 py-1 px-1 md:flex-col md:items-stretch xl:flex-row xl:items-center">
-              <div className="hidden min-w-0 flex-1 flex-wrap gap-2 md:flex">
-                {[
-                  groupedTabOptions.base,
-                  groupedTabOptions.pipe,
-                  groupedTabOptions.steel,
-                  groupedTabOptions.other,
-                ]
-                  .filter((group) => group.length > 0)
-                  .map((group, groupIndex, allGroups) => (
-                    <div key={`group-${groupIndex}`} className="flex flex-wrap items-center gap-2">
-                      {group.map((prod) => (
-                        <button
-                          key={prod.code}
-                          onClick={() => setSelectedCode(prod.code)}
-                          className={`shrink-0 px-3 py-1.5 ${UI.PillText} ${
-                            selectedCode === prod.code ? UI.Pill : UI.PillIdle
-                          }`}
-                          title={prod.label}
-                        >
-                          {prod.label}
-                        </button>
-                      ))}
-                      {groupIndex < allGroups.length - 1 && (
-                        <span className="mx-1 hidden h-5 w-px shrink-0 rounded-full bg-gray-500 2xl:block" />
-                      )}
-                    </div>
+            <div className="flex items-center gap-2 py-1 px-1 md:flex-col md:items-stretch xl:flex-row xl:items-start">
+              <div className="hidden min-w-0 flex-1 md:block">
+                <div className="grid grid-cols-3 gap-2 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+                  {[
+                    ...groupedTabOptions.base,
+                    ...groupedTabOptions.pipe,
+                    ...groupedTabOptions.steel,
+                    ...groupedTabOptions.other,
+                  ].map((prod) => (
+                    <button
+                      key={prod.code}
+                      onClick={() => setSelectedCode(prod.code)}
+                      className={`min-w-0 w-full px-3 py-1.5 text-center ${UI.PillText} ${
+                        selectedCode === prod.code ? UI.Pill : UI.PillIdle
+                      }`}
+                      title={prod.label}
+                    >
+                      <span className="block truncate">{prod.label}</span>
+                    </button>
                   ))}
+                </div>
               </div>
 
               <div className="md:hidden relative flex-1">
@@ -865,7 +858,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
               </div>
 
               <select
-                className="hidden h-9 self-end rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 md:block md:min-w-[168px] md:max-w-[220px] xl:self-auto"
+                className="hidden h-9 self-end rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 md:block md:min-w-[168px] md:max-w-[220px] xl:mt-1 xl:self-center"
                 value={selectedCode}
                 onChange={(e) => setSelectedCode(e.target.value)}
                 title="已发布产品快捷选择"

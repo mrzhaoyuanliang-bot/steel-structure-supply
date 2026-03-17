@@ -225,6 +225,47 @@ function isAngleSteelType(productType: string) {
   return ["angle_steel", "angle_steel_gi"].includes(String(productType || ""));
 }
 
+function isRoundPipeType(productType: string) {
+  return [
+    "pipe_black",
+    "pipe_gi",
+    "strip_galvanized_round_pipe",
+    "zam_round_pipe",
+    "spiral_pipe",
+  ].includes(String(productType || ""));
+}
+
+function parseRoundPipeSpecOrder(specRaw: string): number | null {
+  const spec = String(specRaw || "")
+    .trim()
+    .replace(/[×xX]/g, "*")
+    .replace(/\s+/g, "");
+  if (!spec) return null;
+
+  const normalized = spec
+    .replace(/吋/g, "寸")
+    .replace(/寸半/g, "1.5寸")
+    .replace(/寸2/g, ".2寸")
+    .replace(/寸5/g, ".5寸");
+
+  const fenMatch = normalized.match(/^([0-9]+(?:\.[0-9]+)?)分$/);
+  if (fenMatch) {
+    const fen = Number(fenMatch[1]);
+    return Number.isFinite(fen) ? fen / 8 : null;
+  }
+
+  const cunMatch = normalized.match(/^([0-9]+(?:\.[0-9]+)?)寸$/);
+  if (cunMatch) {
+    const cun = Number(cunMatch[1]);
+    return Number.isFinite(cun) ? cun : null;
+  }
+
+  const mm = Number(normalized);
+  if (Number.isFinite(mm) && mm > 0) return mm / 33.7;
+
+  return null;
+}
+
 function compareSpecOption(productType: string, aRaw: string, bRaw: string) {
   const a = String(aRaw || "").trim();
   const b = String(bRaw || "").trim();
@@ -255,6 +296,12 @@ function compareSpecOption(productType: string, aRaw: string, bRaw: string) {
       [Math.min(b1, b2), Math.max(b1, b2), ...bRest]
     );
     if (diff !== 0) return diff;
+  } else if (isRoundPipeType(productType)) {
+    const aOrder = parseRoundPipeSpecOrder(a);
+    const bOrder = parseRoundPipeSpecOrder(b);
+    if (aOrder !== null && bOrder !== null && aOrder !== bOrder) return aOrder - bOrder;
+    if (aOrder !== null && bOrder === null) return -1;
+    if (aOrder === null && bOrder !== null) return 1;
   } else if (aNums.length || bNums.length) {
     const diff = compareNumberList(aNums, bNums);
     if (diff !== 0) return diff;

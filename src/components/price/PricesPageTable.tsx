@@ -91,6 +91,13 @@ function getWeightBadgeText(row: RowRecord): string | null {
   return null;
 }
 
+function canDisplayWeightForCode(code: string) {
+  if (code === "c_steel" || code === "z_steel") return false;
+
+  const category = getProductCategory(code);
+  return category === "管材" || category === "型钢";
+}
+
 function toNumOrNull(value: unknown): number | null {
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
@@ -698,8 +705,9 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
     return { hasThickness, hasMaterial, hasPack };
   }, [rows]);
+  const allowWeightDisplay = canDisplayWeightForCode(selectedCode);
   const showDesktopWeightColumn =
-    getProductCategory(selectedCode) === "管材" &&
+    allowWeightDisplay &&
     visibleRows.some((row) => !!getWeightBadgeText(toRecord(row) || {}));
 
   const desktopGridTemplate = [
@@ -976,7 +984,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                       const record = toRecord(row) || {};
                       const thickness = readDisplayValue(record.thickness);
                       const spec = String(record.spec ?? "");
-                      const weightText = getWeightBadgeText(record);
+                      const weightText = allowWeightDisplay ? getWeightBadgeText(record) : null;
                       const fav = !!record.is_favorite;
                       const tax = (record.priceTax as number | null | undefined) ?? null;
                       const net = (record.priceNet as number | null | undefined) ?? null;
@@ -1108,7 +1116,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                         const record = toRecord(row) || {};
                         const thickness = readDisplayValue(record.thickness);
                         const spec = String(record.spec ?? "");
-                        const weightText = getWeightBadgeText(record);
+                        const weightText = allowWeightDisplay ? getWeightBadgeText(record) : null;
                         const warehouseName = readString(record.warehouseName) || "-";
                         const material = readDisplayValue(record.material);
                         const pack = readDisplayValue(record.pack);

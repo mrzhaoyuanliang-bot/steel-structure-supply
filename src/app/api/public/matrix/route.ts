@@ -68,7 +68,82 @@ function splitSpecParts(specRaw: unknown) {
     .filter(Boolean);
 }
 
-function compareSpecValue(aRaw: unknown, bRaw: unknown) {
+function compareSquareRectSpec(aRaw: unknown, bRaw: unknown) {
+  const aParts = splitSpecParts(aRaw);
+  const bParts = splitSpecParts(bRaw);
+  const aNums = aParts.map((part) => toNum(part, null));
+  const bNums = bParts.map((part) => toNum(part, null));
+
+  if (aNums.length < 2 || bNums.length < 2 || aNums.some((n) => n === null) || bNums.some((n) => n === null)) {
+    return 0;
+  }
+
+  const a1 = aNums[0] as number;
+  const a2 = aNums[1] as number;
+  const b1 = bNums[0] as number;
+  const b2 = bNums[1] as number;
+
+  const aMin = Math.min(a1, a2);
+  const aMax = Math.max(a1, a2);
+  const bMin = Math.min(b1, b2);
+  const bMax = Math.max(b1, b2);
+
+  const aIsSquare = sameNum(aMin, aMax);
+  const bIsSquare = sameNum(bMin, bMax);
+  if (aIsSquare !== bIsSquare) return aIsSquare ? -1 : 1;
+
+  if (!sameNum(aMin, bMin)) return aMin - bMin;
+  if (!sameNum(aMax, bMax)) return aMax - bMax;
+
+  return 0;
+}
+
+function parseRoundPipeSpecOrder(specRaw: unknown): number | null {
+  const spec = normSpecSep(specRaw);
+  if (!spec) return null;
+
+  const normalized = spec
+    .replace(/吋/g, "寸")
+    .replace(/寸半/g, "1.5寸")
+    .replace(/寸2/g, ".2寸")
+    .replace(/寸5/g, ".5寸");
+
+  const fenMatch = normalized.match(/^([0-9]+(?:\.[0-9]+)?)分$/);
+  if (fenMatch) {
+    const fen = Number(fenMatch[1]);
+    return Number.isFinite(fen) ? fen / 8 : null;
+  }
+
+  const cunMatch = normalized.match(/^([0-9]+(?:\.[0-9]+)?)寸$/);
+  if (cunMatch) {
+    const cun = Number(cunMatch[1]);
+    return Number.isFinite(cun) ? cun : null;
+  }
+
+  const mm = toNum(normalized, null);
+  if (mm !== null && mm > 0) {
+    return mm / 33.7;
+  }
+
+  return null;
+}
+
+function compareSpecValue(strategy: string, aRaw: unknown, bRaw: unknown) {
+  if (strategy === "AB_C") {
+    const diff = compareSquareRectSpec(aRaw, bRaw);
+    if (diff !== 0) return diff;
+  }
+
+  if (strategy === "MAX_MIN") {
+    const aOrder = parseRoundPipeSpecOrder(aRaw);
+    const bOrder = parseRoundPipeSpecOrder(bRaw);
+    if (aOrder !== null && bOrder !== null && !sameNum(aOrder, bOrder)) {
+      return aOrder - bOrder;
+    }
+    if (aOrder !== null && bOrder === null) return -1;
+    if (aOrder === null && bOrder !== null) return 1;
+  }
+
   const aParts = splitSpecParts(aRaw);
   const bParts = splitSpecParts(bRaw);
   const maxLen = Math.max(aParts.length, bParts.length);
@@ -102,8 +177,8 @@ function compareThicknessValue(aRaw: unknown, bRaw: unknown) {
   return normStr(aRaw).localeCompare(normStr(bRaw), "zh-CN", { numeric: true });
 }
 
-function compareMatrixRows(a: MatrixRow, b: MatrixRow) {
-  const specDiff = compareSpecValue(a.spec, b.spec);
+function compareMatrixRows(strategy: string, a: MatrixRow, b: MatrixRow) {
+  const specDiff = compareSpecValue(strategy, a.spec, b.spec);
   if (specDiff !== 0) return specDiff;
 
   const thicknessDiff = compareThicknessValue(a.thickness, b.thickness);
@@ -133,6 +208,14 @@ function matchSpec(strategy: string, rowSpecRaw: unknown, querySpecRaw: string) 
   if (!rowSpec) return false;
 
   if (strategy === "WT") return rowSpec.startsWith(qSpec);
+  if (strategy === "STEEL_HASH_RANGE") {
+    return (
+      rowSpec === qSpec ||
+      rowSpec.startsWith(`${qSpec}#`) ||
+      rowSpec.startsWith(`${qSpec}*`) ||
+      rowSpec.startsWith(qSpec)
+    );
+  }
 
   // 管类/型钢：避免 contains 误命中（如 2.5 命中 1寸*2.5）
   return rowSpec === qSpec || rowSpec.startsWith(`${qSpec}*`);
@@ -570,25 +653,9 @@ export async function GET(req: NextRequest) {
     // ✅ 推荐（基于过滤后的候选集）
     const { recommendedRow, recommendedKey } = pickRecommendedRow(filtered, userPos);
 
-    const shouldSortBySpec = !!q;
-
-    // ✅ 排序：搜索场景按规格/厚度升序；默认场景保留推荐置顶 + 价格升序
+    // ✅ 默认与搜索场景统一按规格从小到大；厚度、材质、仓库、价格作为次级排序
     filtered.sort((a, b) => {
-      if (shouldSortBySpec) {
-        return compareMatrixRows(a, b);
-      }
-
-      const ka = normStr(a.key);
-      const kb = normStr(b.key);
-
-      if (recommendedKey && ka && kb) {
-        if (ka === recommendedKey && kb !== recommendedKey) return -1;
-        if (kb === recommendedKey && ka !== recommendedKey) return 1;
-      }
-
-      const pa = typeof a.priceTax === "number" ? a.priceTax : 9e15;
-      const pb = typeof b.priceTax === "number" ? b.priceTax : 9e15;
-      return pa - pb;
+      return compareMatrixRows(strategy, a, b);
     });
 
     const start = (page - 1) * pageSize;

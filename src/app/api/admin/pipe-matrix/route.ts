@@ -267,6 +267,8 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const batchId = searchParams.get("batchId");
+    const snapshotId = searchParams.get("snapshotId");
+    const historyMode = searchParams.get("history") === "1";
     const productType = searchParams.get("productType");
     const factory = searchParams.get("factory");
 
@@ -317,6 +319,19 @@ export async function GET(req: NextRequest) {
         })),
       };
       return NextResponse.json({ ok: true, data: details });
+    }
+
+    if (snapshotId) {
+      const id = Number(snapshotId);
+      if (!Number.isFinite(id) || id <= 0) {
+        return NextResponse.json({ ok: false, error: "快照ID无效" }, { status: 400 });
+      }
+
+      const snapshot = await prisma.pipeSnapshot.findUnique({ where: { id } });
+      if (!snapshot) {
+        return NextResponse.json({ ok: false, error: "历史快照不存在" }, { status: 404 });
+      }
+      return NextResponse.json({ ok: true, data: snapshot.snapshotJson });
     }
 
     // 1. 列表模式
@@ -401,6 +416,47 @@ export async function GET(req: NextRequest) {
             updatedAt: r.updatedAt,
           })),
         ],
+      });
+    }
+
+    if (historyMode) {
+      if (!productType || !factory) {
+        return NextResponse.json({ ok: false, error: "缺少参数" }, { status: 400 });
+      }
+
+      const historyList = await prisma.pipeSnapshot.findMany({
+        where: {
+          productType,
+          factory,
+        },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          productType: true,
+          factory: true,
+          warehouseName: true,
+          createdAt: true,
+          snapshotJson: true,
+        },
+      });
+
+      return NextResponse.json({
+        ok: true,
+        list: historyList.map((item, index) => {
+          const jsonRecord = asRecord(item.snapshotJson) || {};
+          const calculatedRows = Array.isArray(jsonRecord.calculatedRows)
+            ? jsonRecord.calculatedRows
+            : [];
+          return {
+            id: item.id,
+            productType: item.productType,
+            factory: item.factory,
+            warehouseName: item.warehouseName,
+            createdAt: item.createdAt,
+            rowCount: calculatedRows.length,
+            isLatest: index === 0,
+          };
+        }),
       });
     }
 

@@ -1,16 +1,53 @@
 import { jsPDF } from "jspdf";
 
+let fontReadyPromise: Promise<void> | null = null;
+
+function arrayBufferToBase64(buffer: ArrayBuffer) {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = "";
+
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode(...chunk);
+  }
+
+  return btoa(binary);
+}
+
 export async function applyChineseFont(doc: jsPDF) {
   try {
-    const fontUrl = `${window.location.origin}/fonts/msyh.ttf`;
-    const response = await fetch(fontUrl);
-    const fontData = await response.arrayBuffer();
+    const fontFileName = "arial-unicode.ttf";
+    const fontName = "ArialUnicodeMS";
 
-    // ✅ 将字体注册进 jsPDF 虚拟文件系统
-    const fontName = "NotoSansSC";
-    const base64Font = btoa(String.fromCharCode(...new Uint8Array(fontData)));
-    doc.addFileToVFS("msyh.ttf", base64Font);
-    doc.addFont("msyh.ttf", fontName, "normal");
+    if (!fontReadyPromise) {
+      fontReadyPromise = (async () => {
+        const fontUrl = `${window.location.origin}/fonts/${fontFileName}`;
+        const response = await fetch(fontUrl);
+        if (!response.ok) {
+          throw new Error(`字体加载失败: ${response.status}`);
+        }
+        const fontData = await response.arrayBuffer();
+        const base64Font = arrayBufferToBase64(fontData);
+        doc.addFileToVFS(fontFileName, base64Font);
+        doc.addFont(fontFileName, fontName, "normal");
+      })();
+    }
+
+    await fontReadyPromise;
+
+    if (!doc.getFontList()[fontName]) {
+      const fontUrl = `${window.location.origin}/fonts/${fontFileName}`;
+      const response = await fetch(fontUrl);
+      if (!response.ok) {
+        throw new Error(`字体加载失败: ${response.status}`);
+      }
+      const fontData = await response.arrayBuffer();
+      const base64Font = arrayBufferToBase64(fontData);
+      doc.addFileToVFS(fontFileName, base64Font);
+      doc.addFont(fontFileName, fontName, "normal");
+    }
+
     doc.setFont(fontName);
 
     console.log("✅ 中文字体加载成功");

@@ -75,6 +75,47 @@ function toNum(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+function normSourcePart(v: unknown): string {
+  return String(v ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "")
+    .replace(/[()（）【】\[\]{}]/g, "")
+    .replace(/[·•]/g, "")
+    .replace(/[-_]/g, "");
+}
+
+function keepLatestSnapshotsBySource<T extends LooseRecord>(
+  rows: T[],
+  options?: {
+    productTypeField?: string;
+    factoryField?: string;
+    warehouseField?: string;
+  }
+) {
+  const productTypeField = options?.productTypeField || "productType";
+  const factoryField = options?.factoryField || "factory";
+  const warehouseField = options?.warehouseField || "warehouseName";
+
+  const seen = new Set<string>();
+  const out: T[] = [];
+
+  for (const row of rows) {
+    const record = asRecord(row) || {};
+    const dedupKey = [
+      normSourcePart(record[productTypeField]),
+      normSourcePart(record[factoryField]),
+      normSourcePart(record[warehouseField]),
+    ].join("|");
+
+    if (seen.has(dedupKey)) continue;
+    seen.add(dedupKey);
+    out.push(row);
+  }
+
+  return out;
+}
+
 function sortByThicknessDesc(rows: UnifiedQuoteRow[]) {
   // ✅ 让“大厚度”优先，确保 2.5/3.0 不会被首页 takePerCode 截掉
   rows.sort((a: unknown, b: unknown) => {
@@ -170,7 +211,7 @@ export async function readUnifiedSnapshotRows(
 
   // ✅ Pipe
   if (category === "管材") {
-    const snaps = await prisma.pipeSnapshot.findMany({
+    const rawSnaps = await prisma.pipeSnapshot.findMany({
       where: { productType: productCode },
       orderBy: { createdAt: "desc" },
       take: o.takeRaw,
@@ -184,6 +225,9 @@ export async function readUnifiedSnapshotRows(
       },
     });
 
+    // ✅ 同厂家/仓库的新价格表整表替换旧价格表：历史快照不再参与前台合并
+    const snaps = keepLatestSnapshotsBySource(rawSnaps);
+
     const rows = snaps.flatMap((s) =>
       normalizePipeSnapshotRows(productCode, s as unknown, { dropInvalidPrice: o.dropInvalidPrice })
     );
@@ -193,7 +237,7 @@ export async function readUnifiedSnapshotRows(
 
   // ✅ Steel
   if (category === "型钢") {
-    const snaps = await prisma.steelSnapshot.findMany({
+    const rawSnaps = await prisma.steelSnapshot.findMany({
       where: { profileType: productCode },
       orderBy: { createdAt: "desc" },
       take: o.takeRaw,
@@ -206,6 +250,9 @@ export async function readUnifiedSnapshotRows(
         snapshotJson: true,
       },
     });
+
+    // ✅ 型钢同样按“最新价格表整表替换旧表”处理
+    const snaps = keepLatestSnapshotsBySource(rawSnaps, { productTypeField: "profileType" });
 
     const rows = snaps.flatMap((s) =>
       normalizeSteelSnapshotRows(productCode, s as unknown, {

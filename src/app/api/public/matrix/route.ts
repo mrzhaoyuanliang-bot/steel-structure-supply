@@ -14,7 +14,11 @@ import { prisma } from "@/lib/prisma";
 import { PRODUCT_CATALOG, getParseStrategy, getProductCategory } from "@/lib/productCatalog";
 import { calculateDistance, estimateFreightPerTon, getFreightIndex } from "@/lib/logistics";
 import { formatWeightDisplayForProductRow } from "@/lib/steelWeight";
-import { buildSearchSpecAliases, normalizeSearchSpec } from "@/utils/spec-helper";
+import {
+  buildSearchSpecAliases,
+  isRoundPipeSearchProduct,
+  normalizeSearchSpec,
+} from "@/utils/spec-helper";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -212,6 +216,21 @@ function matchSpec(strategy: string, rowSpecRaw: unknown, querySpecRaw: string) 
   return aliases.some((alias) => alias === qSpec || alias.startsWith(`${qSpec}*`) || alias.startsWith(qSpec));
 }
 
+function shouldTreatTwoPartRoundPipeQueryAsSpec(
+  rawQuery: string,
+  strategy: string,
+  code: string
+) {
+  if (strategy !== "MAX_MIN" || !isRoundPipeSearchProduct(code)) return false;
+  const normalized = normSpecSep(rawQuery);
+  if (!normalized.includes("*")) return false;
+  const segs = normalized.split("*").filter(Boolean);
+  if (segs.length !== 2) return false;
+  const [a, b] = segs.map((item) => toNum(item, null));
+  if (a === null || b === null) return false;
+  return !isLikelyThickness(a) && isLikelyThickness(b);
+}
+
 function shouldTreatSingleTokenAsSpec(rawQuery: string, strategy: string) {
   const normalized = normSpecSep(rawQuery);
   if (!normalized || normalized.includes("*")) return false;
@@ -257,7 +276,7 @@ function stripThicknessFromModel(modelRaw: string, thickRaw: string) {
 /**
  * 解析 q（支持单输入框：只输宽/只输厚/宽厚材质）
  */
-function parseQ(qRaw: string, strategy: string) {
+function parseQ(qRaw: string, strategy: string, code = "") {
   const q = normStr(qRaw);
   if (!q) return { spec: "", thickness: "", material: "" };
 
@@ -316,7 +335,9 @@ function parseQ(qRaw: string, strategy: string) {
   if (parts.length === 1) {
     const one = parts[0];
 
-    const split = splitSpecAndThickness(one);
+    const split = shouldTreatTwoPartRoundPipeQueryAsSpec(one, strategy, code)
+      ? null
+      : splitSpecAndThickness(one);
     if (split) return { spec: split.spec, thickness: split.thickness, material: "" };
 
     if (shouldTreatSingleTokenAsSpec(one, strategy)) {
@@ -408,6 +429,7 @@ function shapeRow(code: string, r: unknown, productId: number | null, productSlu
     spec: specFinal || specNorm || null,
     thickness: thickness || null,
     parseStrategy: strategy,
+    productType: code,
   });
 
   const latitude = toNum(rr.latitude || rr.warehouseLat || rr.warehouse_lat);
@@ -559,7 +581,7 @@ export async function GET(req: NextRequest) {
 
     const strategy = getParseStrategy(code);
     const isSteelProfileOnly = getProductCategory(code) === "型钢" && code !== "c_steel" && code !== "z_steel";
-    const pq = q ? parseQ(q, strategy) : { spec: "", thickness: "", material: "" };
+    const pq = q ? parseQ(q, strategy, code) : { spec: "", thickness: "", material: "" };
     let qSpec = normSpecSep(pq.spec);
     let qThk = normStr(pq.thickness);
     const qMat = normStr(pq.material);

@@ -12,7 +12,11 @@ import {
   Menu,
   X,
 } from "lucide-react";
-import { getParseStrategy, shouldShowPriceTableWeight } from "@/lib/productCatalog";
+import {
+  getParseStrategy,
+  getProductCategory,
+  shouldShowPriceTableWeight,
+} from "@/lib/productCatalog";
 
 type SortKey = "price" | "updated";
 

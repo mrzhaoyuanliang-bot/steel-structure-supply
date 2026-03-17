@@ -9,7 +9,11 @@ import useCallBehavior from "@/hooks/useCallBehavior";
 import useViewTimeTracker from "@/hooks/useViewTimeTracker";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 
-import { getParseStrategy, resolveProductCode } from "@/lib/productCatalog";
+import {
+  getParseStrategy,
+  resolveProductCode,
+  shouldShowPriceTableWeight,
+} from "@/lib/productCatalog";
 
 import DefaultDescription from "@/components/product-detail/DefaultDescription";
 import ProductHeroGallery from "@/components/product-detail/ProductHeroGallery";
@@ -1112,6 +1116,7 @@ export default function ProductClientView({
   const currentProductType = resolveProductType(product);
   const parseStrategy = ((getParseStrategy(currentProductType) as ParseStrategy) ||
     "WT") as ParseStrategy;
+  const showTheoryWeight = shouldShowPriceTableWeight(currentProductType);
 
   const originalParsedSpec = useMemo(
     () => parseSpecForBestPrice(currentProductType, product.spec),
@@ -2242,6 +2247,7 @@ export default function ProductClientView({
           thkOptions={thkOptions}
           matOptions={matOptions}
           mobileSuggest={mobileSuggest}
+          showTheoryWeight={showTheoryWeight}
           finalQText={buildFinalQ()}
           listLoading={listLoading}
           listErr={listErr}

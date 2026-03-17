@@ -20,7 +20,7 @@
 // ⚠️ 注意：收藏链路现在允许 key 带 W（仓库维度），因此 readFavoriteRowsByKeys 会展开仓库
 
 import { prisma } from "@/lib/prisma";
-import { PRODUCT_CATALOG, BASE_PRICE_PRODUCTS } from "@/lib/productCatalog";
+import { PRODUCT_CATALOG, BASE_PRICE_PRODUCTS, isBasePriceProduct } from "@/lib/productCatalog";
 import {
   normalizeBaseMatrixRows,
   normalizePipeSnapshotRows,
@@ -170,17 +170,15 @@ export async function readUnifiedSnapshotRows(
   if (!info) return [];
 
   const category = info.category;
-  const isCzSteel = productCode === "c_steel" || productCode === "z_steel";
-
   // ✅ Base：带钢 / 板卷 / 基础价格白名单（含 c_steel / z_steel）
   const isBaseSource =
-    !isCzSteel &&
-    (category === "带钢" ||
-      category === "板卷" ||
+    category === "带钢" ||
+    category === "板卷" ||
+    isBasePriceProduct(productCode) ||
     (BASE_PRICE_PRODUCTS || []).some((p: unknown) => {
       const rec = asRecord(p);
       return String(rec?.code || "").trim() === productCode;
-    }));
+    });
 
   if (isBaseSource) {
     const list = await prisma.productbaseprice.findMany({

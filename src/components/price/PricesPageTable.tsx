@@ -12,7 +12,7 @@ import {
   Menu,
   X,
 } from "lucide-react";
-import { getProductCategory, getParseStrategy } from "@/lib/productCatalog";
+import { getParseStrategy, shouldShowPriceTableWeight } from "@/lib/productCatalog";
 
 type SortKey = "price" | "updated";
 
@@ -89,13 +89,6 @@ function getWeightBadgeText(row: RowRecord): string | null {
   }
 
   return null;
-}
-
-function canDisplayWeightForCode(code: string) {
-  if (code === "c_steel" || code === "z_steel") return false;
-
-  const category = getProductCategory(code);
-  return category === "管材" || category === "型钢";
 }
 
 function toNumOrNull(value: unknown): number | null {
@@ -705,16 +698,16 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
     return { hasThickness, hasMaterial, hasPack };
   }, [rows]);
-  const allowWeightDisplay = canDisplayWeightForCode(selectedCode);
+  const allowWeightDisplay = shouldShowPriceTableWeight(selectedCode);
   const showDesktopWeightColumn =
     allowWeightDisplay &&
     visibleRows.some((row) => !!getWeightBadgeText(toRecord(row) || {}));
 
   const desktopGridTemplate = [
     "minmax(0,2fr)",
-    "minmax(0,3fr)",
+    "minmax(0,2.6fr)",
     ...(columnVisibility.hasThickness ? ["minmax(88px,1fr)"] : []),
-    ...(showDesktopWeightColumn ? ["minmax(120px,1.4fr)"] : []),
+    ...(showDesktopWeightColumn ? ["minmax(112px,1.2fr)"] : []),
     ...(columnVisibility.hasMaterial ? ["minmax(88px,1fr)"] : []),
     ...(columnVisibility.hasPack ? ["minmax(88px,1fr)"] : []),
     "minmax(120px,2fr)",
@@ -1096,7 +1089,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                 {/* ✅ 桌面端：与详情页价格表统一 */}
                 <div className="hidden md:block rounded-2xl border border-gray-100 overflow-hidden">
                   <div
-                    className="grid bg-gray-50 text-xs text-gray-500 font-semibold px-4 py-3 gap-x-4"
+                    className="grid bg-gray-50 text-xs text-gray-500 font-semibold px-4 py-3 gap-x-3"
                     style={{ gridTemplateColumns: desktopGridTemplate }}
                   >
                     <div>仓库</div>
@@ -1127,7 +1120,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                         return (
                           <div
                             key={`${record.key || record.spec || "row"}-${i}`}
-                            className="grid px-4 py-3 text-sm hover:bg-blue-50/40 transition cursor-pointer gap-x-4"
+                            className="grid px-4 py-3 text-sm hover:bg-blue-50/40 transition cursor-pointer gap-x-3"
                             style={{ gridTemplateColumns: desktopGridTemplate }}
                             onClick={() => goDetail(row)}
                             title="点击进入详情页"

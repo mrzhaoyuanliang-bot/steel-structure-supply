@@ -14,6 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { PRODUCT_CATALOG, getParseStrategy, getProductCategory } from "@/lib/productCatalog";
 import { calculateDistance, estimateFreightPerTon, getFreightIndex } from "@/lib/logistics";
 import { formatWeightDisplayForProductRow } from "@/lib/steelWeight";
+import { buildSearchSpecAliases, normalizeSearchSpec } from "@/utils/spec-helper";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,10 +53,7 @@ function normStr(v: unknown) {
   return v === null || v === undefined ? "" : String(v).trim();
 }
 function normSpecSep(s: unknown) {
-  return String(s || "")
-    .trim()
-    .replace(/[×xX]/g, "*")
-    .replace(/\s+/g, "");
+  return normalizeSearchSpec(String(s || ""));
 }
 function sameNum(a: number, b: number, eps = 1e-6) {
   return Math.abs(a - b) <= eps;
@@ -202,23 +200,28 @@ function compareMatrixRows(strategy: string, a: MatrixRow, b: MatrixRow) {
 }
 
 function matchSpec(strategy: string, rowSpecRaw: unknown, querySpecRaw: string) {
-  const rowSpec = normSpecSep(rowSpecRaw);
   const qSpec = normSpecSep(querySpecRaw);
   if (!qSpec) return true;
-  if (!rowSpec) return false;
+  const aliases = Array.isArray(rowSpecRaw)
+    ? rowSpecRaw
+        .map((item) => normSpecSep(item))
+        .filter(Boolean)
+    : [normSpecSep(rowSpecRaw)].filter(Boolean);
+  if (!aliases.length) return false;
 
-  if (strategy === "WT") return rowSpec.startsWith(qSpec);
-  if (strategy === "STEEL_HASH_RANGE") {
-    return (
-      rowSpec === qSpec ||
-      rowSpec.startsWith(`${qSpec}#`) ||
-      rowSpec.startsWith(`${qSpec}*`) ||
-      rowSpec.startsWith(qSpec)
-    );
-  }
+  return aliases.some((alias) => alias === qSpec || alias.startsWith(`${qSpec}*`) || alias.startsWith(qSpec));
+}
 
-  // 管类/型钢：避免 contains 误命中（如 2.5 命中 1寸*2.5）
-  return rowSpec === qSpec || rowSpec.startsWith(`${qSpec}*`);
+function shouldTreatSingleTokenAsSpec(rawQuery: string, strategy: string) {
+  const normalized = normSpecSep(rawQuery);
+  if (!normalized || normalized.includes("*")) return false;
+  if (!/^\d+$/.test(normalized)) return false;
+  return (
+    strategy === "AB_C" ||
+    strategy === "ABC_T" ||
+    strategy === "MAX_MIN" ||
+    strategy === "MODEL_THICKNESS"
+  );
 }
 function isLikelyThickness(n: number) {
   return Number.isFinite(n) && n > 0 && n <= 30;
@@ -316,6 +319,10 @@ function parseQ(qRaw: string, strategy: string) {
     const split = splitSpecAndThickness(one);
     if (split) return { spec: split.spec, thickness: split.thickness, material: "" };
 
+    if (shouldTreatSingleTokenAsSpec(one, strategy)) {
+      return { spec: normSpecSep(one), thickness: "", material: "" };
+    }
+
     const n = toNum(one, null);
     if (n !== null && isLikelyThickness(n)) return { spec: "", thickness: String(n), material: "" };
 
@@ -397,6 +404,11 @@ function shapeRow(code: string, r: unknown, productId: number | null, productSlu
 
   // ✅ 展示用：剥掉末尾厚度
   const specFinal = thickness ? stripThicknessFromModel(specNorm, thickness) : specNorm;
+  const searchSpecs = buildSearchSpecAliases({
+    spec: specFinal || specNorm || null,
+    thickness: thickness || null,
+    parseStrategy: strategy,
+  });
 
   const latitude = toNum(rr.latitude || rr.warehouseLat || rr.warehouse_lat);
   const longitude = toNum(rr.longitude || rr.warehouseLng || rr.warehouse_lng);
@@ -409,6 +421,7 @@ function shapeRow(code: string, r: unknown, productId: number | null, productSlu
 
     spec: specFinal || null,
     specRaw: specRawNorm || null,
+    searchSpecs,
 
     thickness: thickness || null,
     material: material || null,
@@ -566,7 +579,6 @@ export async function GET(req: NextRequest) {
     }
 
     const flatWhere: Record<string, unknown> = { productType: code };
-    if (qSpec) flatWhere.spec = { startsWith: qSpec };
     if (qThk) {
       flatWhere.OR = [{ thickness: qThk }, { thickness: String(Number(qThk)) }];
     }
@@ -607,6 +619,32 @@ export async function GET(req: NextRequest) {
           product?.slug ?? null
         )
       );
+      if (q) {
+        if (qSpec) {
+          filtered = filtered.filter((x) => {
+            const aliases = Array.isArray(x.searchSpecs) ? x.searchSpecs : [];
+            const specCompat = [x.spec, x.specRaw, ...aliases].filter(Boolean);
+            return matchSpec(strategy, specCompat, qSpec);
+          });
+        }
+
+        if (qThk) {
+          const t = toNum(qThk, null);
+          if (t !== null) {
+            filtered = filtered.filter((x) => {
+              const xt = toNum(x.thickness, null);
+              return xt !== null && sameNum(xt, t);
+            });
+          }
+        }
+
+        if (qMat) {
+          filtered = filtered.filter((x) => {
+            const xm = normStr(x.material);
+            return xm === qMat;
+          });
+        }
+      }
     } else {
       const raw = await readUnifiedSnapshotRows(code, {
         takeRaw: 200,
@@ -623,9 +661,9 @@ export async function GET(req: NextRequest) {
       if (q) {
         if (qSpec) {
           filtered = filtered.filter((x) => {
-            const s1 = normSpecSep(x.spec || "");
-            const s2 = normSpecSep(x.specRaw || "");
-            return matchSpec(strategy, s1, qSpec) || matchSpec(strategy, s2, qSpec);
+            const aliases = Array.isArray(x.searchSpecs) ? x.searchSpecs : [];
+            const specCompat = [x.spec, x.specRaw, ...aliases].filter(Boolean);
+            return matchSpec(strategy, specCompat, qSpec);
           });
         }
 

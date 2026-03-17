@@ -765,9 +765,9 @@ export default function FavoritesPage() {
               <Button
                 onClick={exportFavoritesPdf}
                 disabled={exporting || !rows.length}
-                className="h-10 rounded-full bg-gray-900 px-5 text-sm font-bold text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300"
+                className="h-9 rounded-full bg-gray-900 px-4 text-[13px] font-bold text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300"
               >
-                <Download className="mr-2 h-4 w-4" />
+                <Download className="mr-1.5 h-3.5 w-3.5" />
                 {exporting ? "正在导出..." : "生产采购清单"}
               </Button>
               <div className="rounded-full bg-gray-100 px-4 py-2 text-sm text-gray-700">

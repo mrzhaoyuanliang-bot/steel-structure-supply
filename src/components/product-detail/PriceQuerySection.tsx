@@ -186,6 +186,7 @@ export default function PriceQuerySection(props: {
   thkOptions: string[];
   matOptions: string[];
   mobileSuggest: { spec: string[]; thk: string[]; mat: string[] };
+  showTheoryWeight: boolean;
 
   /** 查询语句（父组件负责拼接） */
   finalQText: string;
@@ -230,6 +231,7 @@ export default function PriceQuerySection(props: {
     thkOptions,
     matOptions,
     finalQText,
+    showTheoryWeight,
 
     listLoading,
     listErr,
@@ -330,7 +332,7 @@ export default function PriceQuerySection(props: {
   const hideWeightColumn = parseStrategy === "STEEL_HASH_RANGE";
   const thicknessLabel = parseStrategy === "STEEL_HASH_RANGE" ? "支重" : "厚度";
   const showDesktopWeightColumn =
-    (parseStrategy === "AB_C" || parseStrategy === "ABC_T" || parseStrategy === "MAX_MIN") &&
+    showTheoryWeight &&
     displayRows.some((row) => !!getWeightBadgeText(row));
   const columnVisibility = useMemo(() => {
     const hasThickness =
@@ -349,9 +351,9 @@ export default function PriceQuerySection(props: {
 
   const desktopGridTemplate = [
     "minmax(0,2fr)",
-    hideWeightColumn ? "minmax(0,4fr)" : "minmax(0,3fr)",
+    hideWeightColumn ? "minmax(0,3.4fr)" : "minmax(0,2.6fr)",
     ...(columnVisibility.hasThickness ? ["minmax(88px,1fr)"] : []),
-    ...(showDesktopWeightColumn ? ["minmax(120px,1.4fr)"] : []),
+    ...(showDesktopWeightColumn ? ["minmax(112px,1.2fr)"] : []),
     ...(columnVisibility.hasMaterial ? ["minmax(88px,1fr)"] : []),
     ...(columnVisibility.hasPack ? ["minmax(88px,1fr)"] : []),
     "minmax(120px,2fr)",
@@ -693,7 +695,7 @@ export default function PriceQuerySection(props: {
 
                 const wh = strOrEmpty(rr.warehouseName) || "—";
                 const spec = strOrEmpty(rr.spec) || "—";
-                const weightText = getWeightBadgeText(rr);
+                const weightText = showTheoryWeight ? getWeightBadgeText(rr) : null;
                 const thk =
                   parseStrategy === "STEEL_HASH_RANGE"
                     ? weightText || "—"
@@ -782,7 +784,7 @@ export default function PriceQuerySection(props: {
           {/* 电脑端表格 */}
           <div className="hidden md:block rounded-2xl border border-gray-100 overflow-hidden">
             <div
-              className="grid bg-gray-50 text-xs text-gray-500 font-semibold px-4 py-3 gap-x-4"
+              className="grid bg-gray-50 text-xs text-gray-500 font-semibold px-4 py-3 gap-x-3"
               style={{ gridTemplateColumns: desktopGridTemplate }}
             >
               <div>仓库</div>
@@ -819,7 +821,7 @@ export default function PriceQuerySection(props: {
 
                   const wh = strOrEmpty(rr.warehouseName) || "—";
                   const spec = strOrEmpty(rr.spec) || "—";
-                  const weightText = getWeightBadgeText(rr);
+                  const weightText = showTheoryWeight ? getWeightBadgeText(rr) : null;
                   const thk =
                     parseStrategy === "STEEL_HASH_RANGE"
                       ? weightText || "—"
@@ -837,7 +839,7 @@ export default function PriceQuerySection(props: {
                   return (
                     <div
                       key={reactKey}
-                      className="grid px-4 py-3 text-sm hover:bg-blue-50/40 transition cursor-pointer gap-x-4"
+                      className="grid px-4 py-3 text-sm hover:bg-blue-50/40 transition cursor-pointer gap-x-3"
                       style={{ gridTemplateColumns: desktopGridTemplate }}
                       onClick={() => onRowClick(rr)}
                       title="点击回填到上方价格卡片"

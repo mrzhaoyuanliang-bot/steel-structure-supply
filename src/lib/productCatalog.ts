@@ -459,6 +459,17 @@ export const BASE_PRICE_PRODUCTS = PRODUCT_CATALOG.filter((p) =>
   SIX_MAIN_PRODUCTS.includes(p.code)
 );
 
+export function isBasePriceProduct(code?: string | null): boolean {
+  const normalized = String(code || "").trim();
+  return !!normalized && SIX_MAIN_PRODUCTS.includes(normalized);
+}
+
+export function shouldShowPriceTableWeight(code?: string | null): boolean {
+  if (isBasePriceProduct(code)) return false;
+  const category = getProductCategory(code);
+  return category === "管材" || category === "型钢";
+}
+
 /* ======================================================
  * 右侧规则维护下拉菜单
  * ====================================================== */

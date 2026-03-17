@@ -12,7 +12,7 @@ import {
   Menu,
   X,
 } from "lucide-react";
-import { getProductCategory } from "@/lib/productCatalog";
+import { getProductCategory, getParseStrategy } from "@/lib/productCatalog";
 
 type SortKey = "price" | "updated";
 
@@ -89,6 +89,154 @@ function getWeightBadgeText(row: RowRecord): string | null {
   }
 
   return null;
+}
+
+function toNumOrNull(value: unknown): number | null {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function sameNum(a: number, b: number, eps = 1e-6) {
+  return Math.abs(a - b) <= eps;
+}
+
+function splitSpecParts(specRaw: unknown) {
+  return String(specRaw || "")
+    .trim()
+    .replace(/[×xX]/g, "*")
+    .replace(/\s+/g, "")
+    .split("*")
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function compareSquareRectSpec(aRaw: unknown, bRaw: unknown) {
+  const aParts = splitSpecParts(aRaw);
+  const bParts = splitSpecParts(bRaw);
+  const aNums = aParts.map((part) => toNumOrNull(part));
+  const bNums = bParts.map((part) => toNumOrNull(part));
+
+  if (aNums.length < 2 || bNums.length < 2 || aNums.some((n) => n === null) || bNums.some((n) => n === null)) {
+    return 0;
+  }
+
+  const a1 = aNums[0] as number;
+  const a2 = aNums[1] as number;
+  const b1 = bNums[0] as number;
+  const b2 = bNums[1] as number;
+
+  const aMin = Math.min(a1, a2);
+  const aMax = Math.max(a1, a2);
+  const bMin = Math.min(b1, b2);
+  const bMax = Math.max(b1, b2);
+
+  const aIsSquare = sameNum(aMin, aMax);
+  const bIsSquare = sameNum(bMin, bMax);
+  if (aIsSquare !== bIsSquare) return aIsSquare ? -1 : 1;
+
+  if (!sameNum(aMin, bMin)) return aMin - bMin;
+  if (!sameNum(aMax, bMax)) return aMax - bMax;
+
+  return 0;
+}
+
+function parseRoundPipeSpecOrder(specRaw: unknown): number | null {
+  const spec = String(specRaw || "")
+    .trim()
+    .replace(/[×xX]/g, "*")
+    .replace(/\s+/g, "");
+  if (!spec) return null;
+
+  const normalized = spec
+    .replace(/吋/g, "寸")
+    .replace(/寸半/g, "1.5寸")
+    .replace(/寸2/g, ".2寸")
+    .replace(/寸5/g, ".5寸");
+
+  const fenMatch = normalized.match(/^([0-9]+(?:\.[0-9]+)?)分$/);
+  if (fenMatch) {
+    const fen = Number(fenMatch[1]);
+    return Number.isFinite(fen) ? fen / 8 : null;
+  }
+
+  const cunMatch = normalized.match(/^([0-9]+(?:\.[0-9]+)?)寸$/);
+  if (cunMatch) {
+    const cun = Number(cunMatch[1]);
+    return Number.isFinite(cun) ? cun : null;
+  }
+
+  const mm = toNumOrNull(normalized);
+  if (mm !== null && mm > 0) return mm / 33.7;
+
+  return null;
+}
+
+function compareSpecValue(strategy: string | undefined, aRaw: unknown, bRaw: unknown) {
+  if (strategy === "AB_C") {
+    const diff = compareSquareRectSpec(aRaw, bRaw);
+    if (diff !== 0) return diff;
+  }
+
+  if (strategy === "MAX_MIN") {
+    const aOrder = parseRoundPipeSpecOrder(aRaw);
+    const bOrder = parseRoundPipeSpecOrder(bRaw);
+    if (aOrder !== null && bOrder !== null && !sameNum(aOrder, bOrder)) return aOrder - bOrder;
+    if (aOrder !== null && bOrder === null) return -1;
+    if (aOrder === null && bOrder !== null) return 1;
+  }
+
+  const aParts = splitSpecParts(aRaw);
+  const bParts = splitSpecParts(bRaw);
+  const maxLen = Math.max(aParts.length, bParts.length);
+
+  for (let i = 0; i < maxLen; i += 1) {
+    const a = aParts[i] || "";
+    const b = bParts[i] || "";
+    const an = toNumOrNull(a);
+    const bn = toNumOrNull(b);
+
+    if (an !== null && bn !== null && !sameNum(an, bn)) return an - bn;
+    if (a !== b) return a.localeCompare(b, "zh-CN", { numeric: true });
+  }
+
+  return 0;
+}
+
+function compareThicknessValue(aRaw: unknown, bRaw: unknown) {
+  const a = toNumOrNull(aRaw);
+  const b = toNumOrNull(bRaw);
+
+  if (a !== null && b !== null && !sameNum(a, b)) return a - b;
+  if (a !== null && b === null) return -1;
+  if (a === null && b !== null) return 1;
+
+  return String(aRaw || "").localeCompare(String(bRaw || ""), "zh-CN", { numeric: true });
+}
+
+function compareRowsForDisplay(strategy: string | undefined, a: RowRecord, b: RowRecord) {
+  const specDiff = compareSpecValue(strategy, a.spec, b.spec);
+  if (specDiff !== 0) return specDiff;
+
+  const thicknessDiff = compareThicknessValue(a.thickness, b.thickness);
+  if (thicknessDiff !== 0) return thicknessDiff;
+
+  const materialDiff = String(a.material || "").localeCompare(String(b.material || ""), "zh-CN", {
+    numeric: true,
+  });
+  if (materialDiff !== 0) return materialDiff;
+
+  const warehouseDiff = String(a.warehouseName || "").localeCompare(
+    String(b.warehouseName || ""),
+    "zh-CN",
+    { numeric: true }
+  );
+  if (warehouseDiff !== 0) return warehouseDiff;
+
+  const priceA = toNumOrNull(a.priceTax) ?? Number.MAX_SAFE_INTEGER;
+  const priceB = toNumOrNull(b.priceTax) ?? Number.MAX_SAFE_INTEGER;
+  if (priceA !== priceB) return priceA - priceB;
+
+  return String(a.key || "").localeCompare(String(b.key || ""), "zh-CN", { numeric: true });
 }
 
 async function fetchMatrix(params: {
@@ -538,8 +686,10 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
   const visibleRows = useMemo(() => {
     const arr = Array.isArray(rows) ? [...rows] : [];
+    const strategy = getParseStrategy(selectedCode);
+    arr.sort((a, b) => compareRowsForDisplay(strategy, a, b));
     return asc ? arr : arr.reverse();
-  }, [rows, asc]);
+  }, [rows, asc, selectedCode]);
 
   const columnVisibility = useMemo(() => {
     const hasThickness = rows.some((row) => !!readDisplayValue((toRecord(row) || {}).thickness));

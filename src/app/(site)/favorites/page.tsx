@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronRight, Heart, Lock, Trash2 } from "lucide-react";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
+import { ChevronRight, Download, Heart, Lock, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { resolveProductCode } from "@/lib/productCatalog";
@@ -10,6 +12,7 @@ import { splitUnifiedKey } from "@/lib/pricing/unifiedSnapshot";
 import { connectWebSocket } from "@/lib/socket";
 import { isMeterOnlySteelType, isPipeType, isProfileType } from "@/lib/weightCalc";
 import { buildSteelHashRangeCandidates } from "@/lib/specParser";
+import { applyChineseFont } from "@/utils/jspdf-chinese-font";
 
 interface FavoriteItem {
   id: number;
@@ -93,6 +96,11 @@ function formatWeight(v?: number | null) {
   const n = Number(v);
   if (!Number.isFinite(n) || n <= 0) return "";
   return n.toLocaleString("zh-CN", { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+}
+
+function formatDateTime(value: Date) {
+  const pad = (num: number) => String(num).padStart(2, "0");
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())} ${pad(value.getHours())}:${pad(value.getMinutes())}`;
 }
 
 function normalizeDisplayText(v?: string | number | null) {
@@ -343,6 +351,7 @@ export default function FavoritesPage() {
   const [loading, setLoading] = useState(true);
   const [needLogin, setNeedLogin] = useState(false);
   const [priceUpdated, setPriceUpdated] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const fetchFavorites = async () => {
     try {
@@ -514,6 +523,109 @@ export default function FavoritesPage() {
 
   const hasSummary = totals.weight > 0 && totals.count > 1;
 
+  const exportFavoritesPdf = async () => {
+    if (!rows.length || exporting) return;
+
+    try {
+      setExporting(true);
+
+      const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+      await applyChineseFont(doc);
+
+      const now = new Date();
+      const exportedAt = formatDateTime(now);
+
+      doc.setFontSize(18);
+      doc.text("生产采购清单", 14, 16);
+      doc.setFontSize(10);
+      doc.setTextColor(90, 90, 90);
+      doc.text(`导出时间：${exportedAt}`, 14, 23);
+      doc.text(`收藏条数：${rows.length}`, 14, 29);
+
+      const body = rows.map((row) => {
+        const draft = draftByKey[row.key] || { tons: "", meters: "", pieces: "" };
+        return [
+          String(row.index),
+          row.productName || "",
+          row.warehouseName || "",
+          row.spec || "",
+          normalizeDisplayText(row.thickness),
+          normalizeDisplayText(row.material),
+          normalizeDisplayText(row.pack),
+          row.taxPrice != null ? formatMoney(row.taxPrice) : "",
+          row.netPrice != null ? formatMoney(row.netPrice) : "",
+          normalizeDisplayText(draft.tons),
+          normalizeDisplayText(draft.meters),
+          normalizeDisplayText(draft.pieces),
+        ];
+      });
+
+      autoTable(doc, {
+        startY: 36,
+        head: [["序号", "产品", "仓库", "规格", "厚度", "材质", "包装", "含税价", "不含税价", "吨数", "米数", "支数"]],
+        body,
+        theme: "grid",
+        styles: {
+          font: "ArialUnicodeMS",
+          fontSize: 8.5,
+          cellPadding: 2,
+          lineColor: [229, 231, 235],
+          lineWidth: 0.1,
+          textColor: [31, 41, 55],
+          overflow: "linebreak",
+          valign: "middle",
+        },
+        headStyles: {
+          fillColor: [243, 244, 246],
+          textColor: [17, 24, 39],
+          font: "ArialUnicodeMS",
+          fontStyle: "normal",
+        },
+        columnStyles: {
+          0: { cellWidth: 10, halign: "center" },
+          1: { cellWidth: 28 },
+          2: { cellWidth: 24 },
+          3: { cellWidth: 28 },
+          4: { cellWidth: 15, halign: "center" },
+          5: { cellWidth: 18, halign: "center" },
+          6: { cellWidth: 18, halign: "center" },
+          7: { cellWidth: 18, halign: "right" },
+          8: { cellWidth: 20, halign: "right" },
+          9: { cellWidth: 14, halign: "center" },
+          10: { cellWidth: 14, halign: "center" },
+          11: { cellWidth: 14, halign: "center" },
+        },
+        margin: { left: 10, right: 10, bottom: 16 },
+        didDrawPage: () => {
+          const pageHeight = doc.internal.pageSize.getHeight();
+          doc.setFont("ArialUnicodeMS");
+          doc.setFontSize(9);
+          doc.setTextColor(120, 120, 120);
+          doc.text("钢信通收藏导出", 14, pageHeight - 8);
+        },
+      });
+
+      if (hasSummary) {
+        const finalY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 36;
+        doc.setFont("ArialUnicodeMS");
+        doc.setFontSize(10);
+        doc.setTextColor(55, 65, 81);
+        doc.text(
+          `汇总吨重：${formatWeight(totals.weight)} 吨    含税汇总：${formatMoney(totals.tax)} 元    不含税汇总：${formatMoney(totals.net)} 元`,
+          14,
+          Math.min(finalY + 10, doc.internal.pageSize.getHeight() - 14)
+        );
+      }
+
+      doc.save(`生产采购清单-${formatDateTime(now).replace(/[: ]/g, "-")}.pdf`);
+    } catch (error) {
+      console.error("导出生产采购清单失败:", error);
+      window.alert("导出 PDF 失败，请稍后重试");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   useEffect(() => {
     fetchFavorites();
   }, []);
@@ -650,6 +762,14 @@ export default function FavoritesPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
+              <Button
+                onClick={exportFavoritesPdf}
+                disabled={exporting || !rows.length}
+                className="h-10 rounded-full bg-gray-900 px-5 text-sm font-bold text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300"
+              >
+                <Download className="mr-2 h-4 w-4" />
+                {exporting ? "正在导出..." : "生产采购清单"}
+              </Button>
               <div className="rounded-full bg-gray-100 px-4 py-2 text-sm text-gray-700">
                 共 <span className="font-extrabold text-gray-900">{favorites.length}</span> 条
               </div>

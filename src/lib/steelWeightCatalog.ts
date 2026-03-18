@@ -13,6 +13,13 @@ export type WeightMeterCatalogEntry = {
   aliases?: string[];
 };
 
+export type SectionWeightDisplayRow = {
+  model: string;
+  spec: string;
+  weightPerPieceKg: number | null;
+  defaultLengthMeter: number;
+};
+
 export const DEFAULT_LENGTH_METER = {
   roundPipe: 6,
   rectPipe: 6,
@@ -50,7 +57,12 @@ export const I_BEAM_WEIGHT_CATALOG: Record<string, WeightRangeCatalogEntry> = {
 
 // TODO: 后续补 H 型钢米重表时，只需在这里追加数据。
 export const H_BEAM_WEIGHT_CATALOG: Record<string, WeightMeterCatalogEntry> = {
-  // "200*100": { kgPerMeter: 21.7, defaultLengthMeter: DEFAULT_LENGTH_METER.hBeam },
+  "100*100*6*8": { kgPerMeter: 17.2, defaultLengthMeter: DEFAULT_LENGTH_METER.hBeam },
+  "150*100*6*9": { kgPerMeter: 21.4, defaultLengthMeter: DEFAULT_LENGTH_METER.hBeam },
+  "200*100*5.5*8": { kgPerMeter: 21.7, defaultLengthMeter: DEFAULT_LENGTH_METER.hBeam },
+  "200*200*8*12": { kgPerMeter: 49.9, defaultLengthMeter: DEFAULT_LENGTH_METER.hBeam },
+  "250*125*6*9": { kgPerMeter: 29.7, defaultLengthMeter: DEFAULT_LENGTH_METER.hBeam },
+  "300*150*6.5*9": { kgPerMeter: 37.3, defaultLengthMeter: DEFAULT_LENGTH_METER.hBeam },
 };
 
 export const ROUND_PIPE_ALIAS_TO_DIAMETER: Record<string, number> = {
@@ -69,3 +81,33 @@ export const ROUND_PIPE_ALIAS_TO_DIAMETER: Record<string, number> = {
   "6寸": 165,
   "8寸": 219,
 };
+
+export const ANGLE_WEIGHT_TABLE_ROWS: SectionWeightDisplayRow[] = [
+  { model: "2.5#", spec: "2.5#", weightPerPieceKg: 4.75, defaultLengthMeter: DEFAULT_LENGTH_METER.angle },
+  { model: "3#", spec: "3#", weightPerPieceKg: 6.25, defaultLengthMeter: DEFAULT_LENGTH_METER.angle },
+  { model: "4#", spec: "4#", weightPerPieceKg: 8.25, defaultLengthMeter: DEFAULT_LENGTH_METER.angle },
+  { model: "5#", spec: "5#", weightPerPieceKg: 19.25, defaultLengthMeter: DEFAULT_LENGTH_METER.angle },
+  { model: "6.3#", spec: "6.3#", weightPerPieceKg: 18.25, defaultLengthMeter: DEFAULT_LENGTH_METER.angle },
+];
+
+export const CHANNEL_WEIGHT_TABLE_ROWS: SectionWeightDisplayRow[] = [
+  { model: "5#", spec: "5#", weightPerPieceKg: 5.6, defaultLengthMeter: DEFAULT_LENGTH_METER.channel },
+  { model: "6.3#", spec: "6.3#", weightPerPieceKg: 6.8, defaultLengthMeter: DEFAULT_LENGTH_METER.channel },
+  { model: "8#", spec: "8#", weightPerPieceKg: 8.25, defaultLengthMeter: DEFAULT_LENGTH_METER.channel },
+  { model: "10#", spec: "10#", weightPerPieceKg: 10.25, defaultLengthMeter: DEFAULT_LENGTH_METER.channel },
+];
+
+export const I_BEAM_WEIGHT_TABLE_ROWS: SectionWeightDisplayRow[] = [
+  { model: "10#", spec: "10#", weightPerPieceKg: null, defaultLengthMeter: DEFAULT_LENGTH_METER.iBeam },
+  { model: "12#", spec: "12#", weightPerPieceKg: null, defaultLengthMeter: DEFAULT_LENGTH_METER.iBeam },
+  { model: "14#", spec: "14#", weightPerPieceKg: null, defaultLengthMeter: DEFAULT_LENGTH_METER.iBeam },
+];
+
+export const H_BEAM_WEIGHT_TABLE_ROWS: SectionWeightDisplayRow[] = [
+  { model: "100x100", spec: "100*100*6*8", weightPerPieceKg: null, defaultLengthMeter: DEFAULT_LENGTH_METER.hBeam },
+  { model: "150x100", spec: "150*100*6*9", weightPerPieceKg: null, defaultLengthMeter: DEFAULT_LENGTH_METER.hBeam },
+  { model: "200x100", spec: "200*100*5.5*8", weightPerPieceKg: null, defaultLengthMeter: DEFAULT_LENGTH_METER.hBeam },
+  { model: "200x200", spec: "200*200*8*12", weightPerPieceKg: null, defaultLengthMeter: DEFAULT_LENGTH_METER.hBeam },
+  { model: "250x125", spec: "250*125*6*9", weightPerPieceKg: null, defaultLengthMeter: DEFAULT_LENGTH_METER.hBeam },
+  { model: "300x150", spec: "300*150*6.5*9", weightPerPieceKg: null, defaultLengthMeter: DEFAULT_LENGTH_METER.hBeam },
+];

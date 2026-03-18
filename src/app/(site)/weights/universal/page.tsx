@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   BASE_PRICE_PRODUCTS,
@@ -12,10 +11,15 @@ import {
   type ProductCatalogItem,
 } from "@/lib/productCatalog";
 import { type WeightResult, resolveSteelWeight } from "@/lib/steelWeight";
+import WeightsHelpSection from "@/components/weights/WeightsHelpSection";
+import WeightsModeTabs from "@/components/weights/WeightsModeTabs";
 
 type WeightMode = "base" | "pipe";
+type BaseFormulaGroup = "strip" | "cz";
+type PipeFormulaGroup = "round" | "rect";
 
 const PIPE_PRODUCTS = PRODUCT_CATALOG.filter((item) => item.category === "管材");
+const BASE_PRODUCTS = BASE_PRICE_PRODUCTS;
 
 function safeText(v: unknown) {
   return String(v ?? "").trim();
@@ -36,6 +40,27 @@ function toInputValue(value: number | null | undefined) {
 
 function resolveMode(value: string | null): WeightMode {
   return value === "pipe" ? "pipe" : "base";
+}
+
+function resolvePipeFormulaGroup(productCode?: string | null): PipeFormulaGroup {
+  const code = safeText(productCode);
+  if (!code) return "round";
+  if (
+    code === "square_rect_pipe" ||
+    code === "galvanized_square_rect_pipe" ||
+    code === "strip_galvanized_square_rect_pipe" ||
+    code === "zam_square_rect_pipe" ||
+    code.includes("square") ||
+    code.includes("rect")
+  ) {
+    return "rect";
+  }
+  return "round";
+}
+
+function resolveBaseFormulaGroup(productCode?: string | null): BaseFormulaGroup {
+  const code = safeText(productCode);
+  return code === "c_steel" || code === "z_steel" ? "cz" : "strip";
 }
 
 function resolveCzStripWidth(productCode: string, model: string) {
@@ -84,9 +109,34 @@ function buildInitialInputs(product: ProductCatalogItem, spec: string, len: stri
   return nextInputs;
 }
 
+function getPipeFormStrategy(group: PipeFormulaGroup) {
+  return group === "rect" ? "AB_C" : "MAX_MIN";
+}
+
+function getBaseFormStrategy(group: BaseFormulaGroup) {
+  return group === "cz" ? "MODEL_THICKNESS" : "WT";
+}
+
 function calculateWeight(product: ProductCatalogItem, values: Record<string, string>): WeightResult | null {
   const strategy = product.parseStrategy;
   const lengthMeter = Number(values.L || 0) || undefined;
+
+  if (strategy === "MODEL_THICKNESS") {
+    const stripWidth = Number(values.stripWidth || 0) || null;
+    const thickness = Number(values.thickness || 0) || null;
+
+    if (stripWidth != null && thickness != null) {
+      return resolveSteelWeight({
+        productType: "strip_hot",
+        spec: `${stripWidth}*${thickness}`,
+        dimensions: {
+          widthMm: stripWidth,
+          thicknessMm: thickness,
+        },
+        lengthMeter,
+      });
+    }
+  }
 
   return resolveSteelWeight({
     productType: product.code,
@@ -125,13 +175,29 @@ export default function UniversalWeightCalculator() {
   const querySpec = safeText(searchParams.get("spec"));
   const queryLen = safeText(searchParams.get("len"));
 
-  const products = useMemo(
-    () => (mode === "pipe" ? PIPE_PRODUCTS : BASE_PRICE_PRODUCTS),
-    [mode]
-  );
+  const [baseGroup, setBaseGroup] = useState<BaseFormulaGroup>("strip");
+  const [pipeGroup, setPipeGroup] = useState<PipeFormulaGroup>("round");
+
+  const products = useMemo(() => {
+    if (mode === "base") {
+      return BASE_PRODUCTS.filter((item) => resolveBaseFormulaGroup(item.code) === baseGroup);
+    }
+    if (mode !== "pipe") return BASE_PRICE_PRODUCTS;
+    return PIPE_PRODUCTS.filter((item) => resolvePipeFormulaGroup(item.code) === pipeGroup);
+  }, [baseGroup, mode, pipeGroup]);
 
   const [selectedProduct, setSelectedProduct] = useState<ProductCatalogItem | null>(products[0] || null);
   const [inputs, setInputs] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (mode !== "base") return;
+    setBaseGroup(resolveBaseFormulaGroup(queryCode));
+  }, [mode, queryCode]);
+
+  useEffect(() => {
+    if (mode !== "pipe") return;
+    setPipeGroup(resolvePipeFormulaGroup(queryCode));
+  }, [mode, queryCode]);
 
   useEffect(() => {
     const nextProduct = products.find((item) => item.code === queryCode) || products[0] || null;
@@ -177,7 +243,14 @@ export default function UniversalWeightCalculator() {
   }
 
   function renderInputFields(product: ProductCatalogItem) {
-    switch (product.parseStrategy) {
+    const strategy =
+      mode === "pipe"
+        ? getPipeFormStrategy(pipeGroup)
+        : mode === "base"
+          ? getBaseFormStrategy(baseGroup)
+          : product.parseStrategy;
+
+    switch (strategy) {
       case "WT":
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -334,56 +407,137 @@ export default function UniversalWeightCalculator() {
           <p className="text-base text-gray-600 max-w-3xl mx-auto">{modeDesc}</p>
         </div>
 
-        <div className="flex flex-wrap gap-3 mb-6">
-          <Link
-            href="/weights/universal?mode=base"
-            className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
-              mode === "base"
-                ? "border-blue-500 bg-blue-50 text-blue-700"
-                : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            基础价格类
-          </Link>
-          <Link
-            href="/weights/universal?mode=pipe"
-            className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
-              mode === "pipe"
-                ? "border-blue-500 bg-blue-50 text-blue-700"
-                : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            管类
-          </Link>
-          <Link
-            href="/weights/weight-steel-section"
-            className="px-4 py-2 rounded-xl border border-gray-200 bg-white text-gray-700 text-sm font-bold hover:border-gray-300 transition"
-          >
-            型钢理论重量表
-          </Link>
-        </div>
+        <WeightsModeTabs active={mode} />
 
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6">
-          <h2 className="text-xl font-bold text-gray-900 mb-4">选择产品类型</h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-            {products.map((product) => (
-              <button
-                key={product.code}
-                onClick={() => {
-                  setSelectedProduct(product);
-                  setInputs(buildInitialInputs(product, "", mode === "pipe" ? "6" : ""));
-                }}
-                className={`p-3 rounded-lg border text-sm font-medium transition-colors ${
-                  selectedProduct?.code === product.code
-                    ? "border-blue-500 bg-blue-50 text-blue-700"
-                    : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
-                }`}
-              >
-                <div>{product.label}</div>
-                <div className="text-xs text-gray-500 mt-1">{product.parseStrategy || "规格查表"}</div>
-              </button>
-            ))}
-          </div>
+          {mode === "base" ? (
+            <div className="mb-6">
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBaseGroup("strip");
+                    const nextProducts = BASE_PRODUCTS.filter(
+                      (item) => resolveBaseFormulaGroup(item.code) === "strip"
+                    );
+                    const nextProduct = nextProducts[0] || null;
+                    setSelectedProduct(nextProduct);
+                    setInputs(nextProduct ? buildInitialInputs(nextProduct, "", "") : {});
+                  }}
+                  className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
+                    baseGroup === "strip"
+                      ? "border-blue-500 bg-blue-50 text-blue-700"
+                      : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+                  }`}
+                >
+                  带钢类
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBaseGroup("cz");
+                    const nextProducts = BASE_PRODUCTS.filter(
+                      (item) => resolveBaseFormulaGroup(item.code) === "cz"
+                    );
+                    const nextProduct = nextProducts[0] || null;
+                    setSelectedProduct(nextProduct);
+                    setInputs(nextProduct ? buildInitialInputs(nextProduct, "", "") : {});
+                  }}
+                  className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
+                    baseGroup === "cz"
+                      ? "border-blue-500 bg-blue-50 text-blue-700"
+                      : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+                  }`}
+                >
+                  C/Z 型钢
+                </button>
+              </div>
+
+              <p className="mt-3 text-sm text-gray-500">
+                {baseGroup === "strip"
+                  ? "带钢类适用于热轧带钢、镀锌带钢、镀锌卷板、彩涂卷等宽厚计算场景。"
+                  : "C/Z 型钢支持型号辅助带出展开宽，也支持直接输入展开宽和厚度计算。"}
+              </p>
+            </div>
+          ) : null}
+
+          {mode === "pipe" ? (
+            <div className="mb-6">
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPipeGroup("round");
+                    const nextProducts = PIPE_PRODUCTS.filter(
+                      (item) => resolvePipeFormulaGroup(item.code) === "round"
+                    );
+                    const nextProduct = nextProducts[0] || null;
+                    setSelectedProduct(nextProduct);
+                    setInputs(nextProduct ? buildInitialInputs(nextProduct, "", "6") : {});
+                  }}
+                  className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
+                    pipeGroup === "round"
+                      ? "border-blue-500 bg-blue-50 text-blue-700"
+                      : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+                  }`}
+                >
+                  圆管
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPipeGroup("rect");
+                    const nextProducts = PIPE_PRODUCTS.filter(
+                      (item) => resolvePipeFormulaGroup(item.code) === "rect"
+                    );
+                    const nextProduct = nextProducts[0] || null;
+                    setSelectedProduct(nextProduct);
+                    setInputs(nextProduct ? buildInitialInputs(nextProduct, "", "6") : {});
+                  }}
+                  className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
+                    pipeGroup === "rect"
+                      ? "border-blue-500 bg-blue-50 text-blue-700"
+                      : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+                  }`}
+                >
+                  方矩管
+                </button>
+              </div>
+
+              <p className="mt-3 text-sm text-gray-500">
+                {pipeGroup === "round"
+                  ? "圆管模式适用于焊管、镀锌管、镀锌带圆管等圆管类产品。"
+                  : "方矩管模式适用于方管、方矩管、镀锌方矩管、锌铝镁方矩管等产品。"}
+              </p>
+            </div>
+          ) : null}
+
+          {mode !== "pipe" && mode !== "base" ? (
+            <>
+              <h2 className="text-xl font-bold text-gray-900 mb-4">选择产品类型</h2>
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                {products.map((product) => (
+                  <button
+                    key={product.code}
+                    onClick={() => {
+                      setSelectedProduct(product);
+                      setInputs(buildInitialInputs(product, "", ""));
+                    }}
+                    className={`p-3 rounded-lg border text-sm font-medium transition-colors ${
+                      selectedProduct?.code === product.code
+                        ? "border-blue-500 bg-blue-50 text-blue-700"
+                        : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
+                    }`}
+                  >
+                    <div>{product.label}</div>
+                    <div className="text-xs text-gray-500 mt-1">
+                      {product.parseStrategy || "规格查表"}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
         </div>
 
         {selectedProduct ? (
@@ -447,6 +601,8 @@ export default function UniversalWeightCalculator() {
             )}
           </div>
         ) : null}
+
+        <WeightsHelpSection mode={mode} />
       </div>
     </div>
   );

@@ -231,6 +231,26 @@ function shouldTreatTwoPartRoundPipeQueryAsSpec(
   return !isLikelyThickness(a) && isLikelyThickness(b);
 }
 
+function shouldSplitQueryTailAsThickness(
+  qSpec: string,
+  strategy: string,
+  code: string
+) {
+  if (!qSpec || strategy === "STEEL_HASH_RANGE") return false;
+
+  const segs = qSpec.split("*").filter(Boolean);
+  if (segs.length < 2) return false;
+
+  // 方矩管两段规格如 30*60 / 60*30 是完整规格，不应把 30 误判成厚度
+  if (strategy === "AB_C" && segs.length === 2) return false;
+
+  // 圆管两段输入如 89*3.75 也优先按规格搜索意图处理，避免截断掉 alias 反查
+  if (shouldTreatTwoPartRoundPipeQueryAsSpec(qSpec, strategy, code)) return false;
+
+  const last = toNum(segs[segs.length - 1], null);
+  return last !== null && isLikelyThickness(last);
+}
+
 function shouldTreatSingleTokenAsSpec(rawQuery: string, strategy: string) {
   const normalized = normSpecSep(rawQuery);
   if (!normalized || normalized.includes("*")) return false;
@@ -591,10 +611,10 @@ export async function GET(req: NextRequest) {
     }
 
     // 兜底：145*2.5 这种拆分
-    if (strategy !== "STEEL_HASH_RANGE" && qSpec && !qThk && qSpec.includes("*")) {
+    if (qSpec && !qThk && shouldSplitQueryTailAsThickness(qSpec, strategy, code)) {
       const segs = qSpec.split("*").filter(Boolean);
       const last = toNum(segs[segs.length - 1], null);
-      if (last !== null && isLikelyThickness(last)) {
+      if (last !== null) {
         qThk = String(last);
         qSpec = segs.slice(0, -1).join("*");
       }

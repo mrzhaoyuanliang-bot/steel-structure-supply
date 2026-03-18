@@ -73,13 +73,14 @@ function normalizeUrl(value: string | null | undefined) {
 }
 
 type SourceConfigLite = {
+  name: string;
   url: string;
   factoryId: string | null;
   factoryName: string | null;
   warehouseName: string | null;
 };
 
-function pickWarehouseFromSourceConfig(
+function matchSourceConfig(
   configs: SourceConfigLite[],
   params: { sourceUrl: string; factoryId: string | null; factoryName: string }
 ) {
@@ -87,7 +88,7 @@ function pickWarehouseFromSourceConfig(
   const normalizedFactoryId = toStr(params.factoryId);
   const normalizedFactoryName = toStr(params.factoryName);
 
-  const matched =
+  return (
     configs.find((item) => normalizedUrl && normalizeUrl(item.url) === normalizedUrl) ||
     configs.find(
       (item) =>
@@ -100,9 +101,9 @@ function pickWarehouseFromSourceConfig(
         normalizedFactoryName &&
         toStr(item.factoryName) &&
         toStr(item.factoryName) === normalizedFactoryName
-    );
-
-  return matched?.warehouseName ? toStr(matched.warehouseName) || null : null;
+    ) ||
+    null
+  );
 }
 
 export async function OPTIONS() {
@@ -144,6 +145,7 @@ export async function POST(req: NextRequest) {
     const sourceConfigs = await prisma.dqzImportSource.findMany({
       where: { enabled: true },
       select: {
+        name: true,
         url: true,
         factoryId: true,
         factoryName: true,
@@ -200,14 +202,21 @@ export async function POST(req: NextRequest) {
       }
 
       const sourceKey = buildSourceKey(factoryId, factoryName);
+      const matchedSource = matchSourceConfig(sourceConfigs, {
+        sourceUrl,
+        factoryId,
+        factoryName,
+      });
       const warehouseName =
         toStr(rowRaw.warehouseName) ||
-        pickWarehouseFromSourceConfig(sourceConfigs, {
-          sourceUrl,
-          factoryId,
-          factoryName,
-        }) ||
+        (matchedSource?.warehouseName ? toStr(matchedSource.warehouseName) || null : null) ||
         null;
+      const sourceName =
+        toStr(asRecord(rowRaw.rawJson).sourceName) ||
+        toStr(rowRaw.sourceName) ||
+        toStr(matchedSource?.factoryName) ||
+        toStr(matchedSource?.name) ||
+        factoryName;
 
       preparedRows.push({
         factoryId,
@@ -224,7 +233,7 @@ export async function POST(req: NextRequest) {
         remark: toStr(rowRaw.remark) || null,
         dqzUpdatedAt: toStr(rowRaw.updatedAt) || null,
         warehouseName,
-        rawJson: { ...rowRaw, material } as Prisma.InputJsonValue,
+        rawJson: { ...rowRaw, material, sourceName } as Prisma.InputJsonValue,
         createdAt: new Date(),
       });
 

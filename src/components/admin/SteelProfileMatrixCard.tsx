@@ -78,6 +78,7 @@ function inferWeightPerMeter(spec: string, profileType?: string): string {
 export default function SteelProfileMatrixCard() {
   const [profileType, setProfileType] = useState<string>(STEEL_PRODUCTS[0].code);
   const [factory, setFactory] = useState("");
+  const [sourceName, setSourceName] = useState("");
   const [warehouseName, setWarehouseName] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
@@ -114,6 +115,7 @@ export default function SteelProfileMatrixCard() {
   // 重置表单
   const resetForm = () => {
     setFactory("");
+    setSourceName("");
     setWarehouseName("");
     setLatitude("");
     setLongitude("");
@@ -142,6 +144,7 @@ export default function SteelProfileMatrixCard() {
       setProfileType(String(record.productType || record.profileType));
     }
     setFactory(String(record.factory || ""));
+    setSourceName(String(record.sourceName || ""));
     setWarehouseName(String(record.warehouseName || ""));
     if (record.latitude) setLatitude(String(record.latitude));
     if (record.longitude) setLongitude(String(record.longitude));
@@ -240,6 +243,7 @@ export default function SteelProfileMatrixCard() {
       const payload = {
         profileType,
         factory,
+        sourceName: sourceName.trim() || null,
         warehouseName,
         latitude: latitude ? Number(latitude) : null,
         longitude: longitude ? Number(longitude) : null,
@@ -298,12 +302,17 @@ export default function SteelProfileMatrixCard() {
       <div className="space-y-5 rounded-xl border bg-white p-5 shadow-sm">
         {/* 顶部标题 */}
         <div className="flex justify-between border-b pb-3">
-          <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2">
-            <span
-              className={`h-4 w-1 rounded-full ${isEditMode ? "bg-orange-500" : "bg-orange-500"}`}
-            ></span>
-            {isEditMode ? `正在编辑：${factory}` : "型钢价格矩阵"}
-          </h3>
+          <div>
+            <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2">
+              <span
+                className={`h-4 w-1 rounded-full ${isEditMode ? "bg-orange-500" : "bg-orange-500"}`}
+              ></span>
+              {isEditMode ? `正在编辑：${factory}` : "型钢价格矩阵"}
+            </h3>
+            {sourceName && sourceName !== factory && (
+              <p className="mt-1 text-xs text-gray-500">来源名称：{sourceName}</p>
+            )}
+          </div>
           <button
             onClick={resetForm}
             className="flex items-center gap-1 text-xs text-gray-500 hover:text-blue-600"

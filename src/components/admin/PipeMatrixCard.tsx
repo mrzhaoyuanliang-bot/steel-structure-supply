@@ -155,6 +155,7 @@ const calculateTheoreticalWeight = (productType: string, spec: string, thickness
 export default function PipeMatrixCard() {
   const [productType, setProductType] = useState<string>(PIPE_PRODUCTS[0].code);
   const [factory, setFactory] = useState("");
+  const [sourceName, setSourceName] = useState("");
   const [warehouseName, setWarehouseName] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
@@ -298,6 +299,7 @@ export default function PipeMatrixCard() {
 
   const resetForm = () => {
     setFactory("");
+    setSourceName("");
     setWarehouseName("");
     setLatitude("");
     setLongitude("");
@@ -361,6 +363,7 @@ export default function PipeMatrixCard() {
           body: JSON.stringify({
             productType,
             factory,
+            sourceName: sourceName.trim() || null,
             warehouseName,
             latitude: latitude ? Number(latitude) : null,
             longitude: longitude ? Number(longitude) : null,
@@ -404,6 +407,7 @@ export default function PipeMatrixCard() {
       setProductType(String(record.productType));
     }
     setFactory(String(record.factory || ""));
+    setSourceName(String(record.sourceName || ""));
     setWarehouseName(String(record.warehouseName || ""));
     if (record.discountRate) setDiscountRate(String(record.discountRate));
     if (record.profitWithTax) setProfitWithTax(String(record.profitWithTax));
@@ -801,14 +805,19 @@ export default function PipeMatrixCard() {
       <div className="space-y-5 rounded-xl border bg-white p-5 shadow-sm">
         {/* 顶部标题栏 */}
         <div className="flex justify-between border-b pb-3">
-          <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2">
-            <span
-              className={`h-4 w-1 rounded-full ${isEditMode ? "bg-orange-500" : "bg-blue-600"}`}
-            ></span>
-            {isEditMode
-              ? `正在编辑：${factory}`
-              : `${PRODUCT_CATALOG.find((p) => p.code === productType)?.label || productType} 价格矩阵`}
-          </h3>
+          <div>
+            <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2">
+              <span
+                className={`h-4 w-1 rounded-full ${isEditMode ? "bg-orange-500" : "bg-blue-600"}`}
+              ></span>
+              {isEditMode
+                ? `正在编辑：${factory}`
+                : `${PRODUCT_CATALOG.find((p) => p.code === productType)?.label || productType} 价格矩阵`}
+            </h3>
+            {sourceName && sourceName !== factory && (
+              <p className="mt-1 text-xs text-gray-500">来源名称：{sourceName}</p>
+            )}
+          </div>
           <button
             onClick={resetForm}
             className="flex items-center gap-1 text-xs text-gray-500 hover:text-red-600 transition"

@@ -30,6 +30,7 @@ interface SavedConfigItem {
   rowCount?: number | null;
   productType: string;
   factory: string;
+  sourceName?: string | null;
   warehouseName?: string | null;
   discountRate?: number | null;
   profitWithTax?: number | null;
@@ -44,6 +45,7 @@ interface SnapshotHistoryItem {
   id: number;
   productType: string;
   factory: string;
+  sourceName?: string | null;
   warehouseName?: string | null;
   createdAt: string;
   rowCount: number;
@@ -189,6 +191,11 @@ const SteelMatrixList = forwardRef((props: Props, ref) => {
                 <span className="bg-blue-50 text-blue-700 text-xs px-2.5 py-1 rounded-full border border-blue-100">
                   {item.factory}
                 </span>
+                {item.sourceName && item.sourceName !== item.factory && (
+                  <span className="bg-slate-50 text-slate-600 text-xs px-2.5 py-1 rounded-full border border-slate-200">
+                    来源：{item.sourceName}
+                  </span>
+                )}
                 {item.mode === "draft" && (
                   <span className="bg-orange-50 text-orange-700 text-xs px-2.5 py-1 rounded-full border border-orange-100">
                     待审核草稿{item.rowCount ? ` · ${item.rowCount}行` : ""}
@@ -253,7 +260,7 @@ const SteelMatrixList = forwardRef((props: Props, ref) => {
                 <h4 className="text-lg font-bold text-gray-800">历史快照</h4>
                 <p className="mt-1 text-sm text-gray-500">
                   {historyTarget
-                    ? `${STEEL_NAME_MAP[historyTarget.productType] || historyTarget.productType} · ${historyTarget.factory}`
+                    ? `${STEEL_NAME_MAP[historyTarget.productType] || historyTarget.productType} · ${historyTarget.factory}${historyTarget.sourceName && historyTarget.sourceName !== historyTarget.factory ? ` · 来源 ${historyTarget.sourceName}` : ""}`
                     : ""}
                 </p>
               </div>
@@ -292,6 +299,7 @@ const SteelMatrixList = forwardRef((props: Props, ref) => {
                         </div>
                         <div className="mt-2 text-sm text-gray-500 flex flex-wrap gap-x-6 gap-y-1">
                           <span>时间: {formatDate(item.createdAt)}</span>
+                          <span>来源: {item.sourceName || "未标记来源"}</span>
                           <span>仓库: {item.warehouseName || "未设置"}</span>
                           <span>行数: {item.rowCount || 0}</span>
                         </div>

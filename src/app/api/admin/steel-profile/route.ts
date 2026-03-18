@@ -40,6 +40,12 @@ const normalizePack = (value: unknown): string | null => {
   return text || null;
 };
 
+const resolveSourceName = (input: unknown, fallback: string | null = null) => {
+  const sourceName = toStringSafe(asRecord(input)?.sourceName).trim();
+  if (sourceName) return sourceName;
+  return toStringSafe(fallback).trim() || null;
+};
+
 function extractMaterial(input: unknown): string | null {
   const text = toStringSafe(input).trim();
   if (!text) return null;
@@ -294,6 +300,7 @@ export async function GET(req: NextRequest) {
         profileType: first.productType,
         productType: first.productType,
         factory: first.factoryName,
+        sourceName: resolveSourceName(first.rawJson, first.factoryName),
         warehouseName: first.warehouseName || "",
         latitude: null,
         longitude: null,
@@ -338,6 +345,7 @@ export async function GET(req: NextRequest) {
             profileType: true,
             factory: true,
             warehouseName: true,
+            snapshotJson: true,
             createdAt: true,
           },
         }),
@@ -349,6 +357,7 @@ export async function GET(req: NextRequest) {
             productType: true,
             factoryName: true,
             warehouseName: true,
+            rawJson: true,
             createdAt: true,
           },
         }),
@@ -397,12 +406,22 @@ export async function GET(req: NextRequest) {
           profileType: string;
           factory: string;
           warehouseName: string | null;
+          sourceName: string | null;
           createdAt: Date;
         }
       >();
       for (const s of allSnapshots) {
         const key = `${s.profileType}__${s.factory}`;
-        if (!latestSnapshotMap.has(key)) latestSnapshotMap.set(key, s);
+        if (!latestSnapshotMap.has(key)) {
+          latestSnapshotMap.set(key, {
+            id: s.id,
+            profileType: s.profileType,
+            factory: s.factory,
+            warehouseName: s.warehouseName,
+            sourceName: resolveSourceName(s.snapshotJson, s.factory),
+            createdAt: s.createdAt,
+          });
+        }
       }
       const snapshots = Array.from(latestSnapshotMap.values());
 
@@ -413,6 +432,7 @@ export async function GET(req: NextRequest) {
           productType: string;
           factoryName: string;
           warehouseName: string | null;
+          sourceName: string | null;
           createdAt: Date;
           rowCount: number;
         }
@@ -428,6 +448,7 @@ export async function GET(req: NextRequest) {
           productType: r.productType,
           factoryName: r.factoryName,
           warehouseName: r.warehouseName,
+          sourceName: resolveSourceName(r.rawJson, r.factoryName),
           createdAt: r.createdAt,
           rowCount: 1,
         });
@@ -441,6 +462,7 @@ export async function GET(req: NextRequest) {
           batchId: d.batchId,
           productType: d.productType,
           factory: d.factoryName,
+          sourceName: d.sourceName,
           warehouseName: d.warehouseName,
           updatedAt: d.createdAt,
           rowCount: d.rowCount,
@@ -456,6 +478,7 @@ export async function GET(req: NextRequest) {
           rowCount: null,
           productType: s.profileType,
           factory: s.factory,
+          sourceName: s.sourceName,
           warehouseName: s.warehouseName || supplier?.warehouseName || null,
           discountRate: rule?.discountRateOverride ?? null,
           profitWithTax: rule?.profitWithTaxOverride ?? null,
@@ -496,6 +519,7 @@ export async function GET(req: NextRequest) {
             id: item.id,
             productType: item.profileType,
             factory: item.factory,
+            sourceName: resolveSourceName(item.snapshotJson, item.factory),
             warehouseName: item.warehouseName,
             createdAt: item.createdAt,
             rowCount: rows.length,

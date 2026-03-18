@@ -44,6 +44,12 @@ const normalizePack = (value: unknown): string | null => {
   return text || null;
 };
 
+const resolveSourceName = (input: unknown, fallback: string | null = null) => {
+  const sourceName = toStringSafe(asRecord(input)?.sourceName).trim();
+  if (sourceName) return sourceName;
+  return toStringSafe(fallback).trim() || null;
+};
+
 function extractMaterial(input: unknown): string | null {
   const text = toStringSafe(input).trim();
   if (!text) return null;
@@ -286,6 +292,7 @@ export async function GET(req: NextRequest) {
         draftBatchId: batchId,
         productType: first.productType,
         factory: first.factoryName,
+        sourceName: resolveSourceName(first.rawJson, first.factoryName),
         warehouseName: first.warehouseName || "",
         latitude: null,
         longitude: null,
@@ -336,7 +343,7 @@ export async function GET(req: NextRequest) {
 
     // 1. 列表模式
     if (!productType && !factory) {
-      const [rules, rawRows] = await Promise.all([
+      const [rules, rawRows, snapshots] = await Promise.all([
         prisma.supplierRule.findMany({
           where: {
             productType: { in: PIPE_PRODUCT_TYPES },
@@ -352,7 +359,17 @@ export async function GET(req: NextRequest) {
             productType: true,
             factoryName: true,
             warehouseName: true,
+            rawJson: true,
             createdAt: true,
+          },
+        }),
+        prisma.pipeSnapshot.findMany({
+          where: { productType: { in: PIPE_PRODUCT_TYPES } },
+          orderBy: { createdAt: "desc" },
+          select: {
+            productType: true,
+            factory: true,
+            snapshotJson: true,
           },
         }),
       ]);
@@ -363,6 +380,7 @@ export async function GET(req: NextRequest) {
           batchId: string;
           productType: string;
           factoryName: string;
+          sourceName: string | null;
           warehouseName: string | null;
           createdAt: Date;
           rowCount: number;
@@ -378,11 +396,14 @@ export async function GET(req: NextRequest) {
           batchId: r.batchId,
           productType: r.productType,
           factoryName: r.factoryName,
+          sourceName: resolveSourceName(r.rawJson, r.factoryName),
           warehouseName: r.warehouseName,
           createdAt: r.createdAt,
           rowCount: 1,
         });
       }
+
+      const latestSnapshotSourceMap = new Map<string, string | null>();
 
       const draftList = Array.from(draftMap.values())
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
@@ -392,12 +413,23 @@ export async function GET(req: NextRequest) {
           batchId: d.batchId,
           productType: d.productType,
           factory: d.factoryName,
+          sourceName: d.sourceName,
           warehouseName: d.warehouseName,
           discountRate: null,
           profitWithTax: null,
           updatedAt: d.createdAt,
           rowCount: d.rowCount,
         }));
+
+      for (const snapshot of snapshots) {
+        const key = `${snapshot.productType}__${snapshot.factory}`;
+        if (!latestSnapshotSourceMap.has(key)) {
+          latestSnapshotSourceMap.set(
+            key,
+            resolveSourceName(snapshot.snapshotJson, snapshot.factory)
+          );
+        }
+      }
 
       return NextResponse.json({
         ok: true,
@@ -410,6 +442,8 @@ export async function GET(req: NextRequest) {
             rowCount: null,
             productType: r.productType,
             factory: r.supplier.name,
+            sourceName:
+              latestSnapshotSourceMap.get(`${r.productType}__${r.supplier.name}`) || null,
             warehouseName: r.supplier.warehouseName,
             discountRate: r.discountRateOverride,
             profitWithTax: r.profitWithTaxOverride,
@@ -451,6 +485,7 @@ export async function GET(req: NextRequest) {
             id: item.id,
             productType: item.productType,
             factory: item.factory,
+            sourceName: resolveSourceName(item.snapshotJson, item.factory),
             warehouseName: item.warehouseName,
             createdAt: item.createdAt,
             rowCount: calculatedRows.length,

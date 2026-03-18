@@ -161,8 +161,6 @@ export default async function WeightPage({ params }: Props) {
   return (
     <div className="bg-[#f8f9fa] min-h-screen">
       <div className="max-w-6xl mx-auto px-4 py-8 lg:py-10">
-        {isSteelSectionPage ? <WeightsModeTabs active="profile" /> : null}
-
         {isSteelSectionPage ? (
           <div className="text-center mb-10">
             <h1 className="text-3xl lg:text-4xl font-extrabold text-gray-900 mb-4">
@@ -174,7 +172,12 @@ export default async function WeightPage({ params }: Props) {
           </div>
         ) : null}
 
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        {isSteelSectionPage ? <WeightsModeTabs active="profile" /> : null}
+
+        {isSteelSectionPage ? (
+          <WeightCalculatorClient slug={slugText} configJson={page.configJson as WeightConfig} />
+        ) : (
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
           {/* Header */}
           <div className="p-6 lg:p-8 border-b border-gray-100">
             <div className="flex flex-wrap gap-2 items-center mb-4">
@@ -361,7 +364,8 @@ export default async function WeightPage({ params }: Props) {
               </div>
             ) : null}
           </div>
-        </div>
+          </div>
+        )}
 
         {isSteelSectionPage ? <WeightsHelpSection mode="profile" /> : null}
 

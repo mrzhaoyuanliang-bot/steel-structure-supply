@@ -5,6 +5,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getProductLabel, resolveProductCode } from "@/lib/productCatalog";
 import { resolveSteelWeight } from "@/lib/steelWeight";
+import {
+  angleSteelRows,
+  channelSteelRows,
+  hBeamRows,
+  iBeamRows,
+} from "@/lib/weights/steelSectionFixedTables";
 
 interface WeightConfig {
   type?: string;
@@ -16,6 +22,13 @@ interface WeightConfig {
 type Props = {
   slug: string;
   configJson: WeightConfig;
+};
+
+type SectionTab = "angle" | "channel" | "i" | "h";
+
+type SectionDisplayRow = {
+  spec: string;
+  weightPerPieceKg: number;
 };
 
 function toNum(v: unknown, fallback = 0) {
@@ -30,6 +43,22 @@ function FieldLabel({ title, tip }: { title: string; tip?: string }) {
       {tip ? <span className="text-[11px] text-gray-400 font-normal ml-2">{tip}</span> : null}
     </div>
   );
+}
+
+function buildSectionRows(tab: SectionTab): SectionDisplayRow[] {
+  const source =
+    tab === "angle"
+      ? angleSteelRows
+      : tab === "channel"
+        ? channelSteelRows
+        : tab === "i"
+          ? iBeamRows
+          : hBeamRows;
+
+  return source.map((row) => ({
+    spec: row.spec,
+    weightPerPieceKg: row.weightPerPiece,
+  }));
 }
 
 export default function WeightCalculatorClient({ slug, configJson }: Props) {
@@ -54,6 +83,7 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
   // 型钢理论表查询
   const [q, setQ] = useState("");
   const [sectionProductType, setSectionProductType] = useState("");
+  const [sectionTab, setSectionTab] = useState<SectionTab>("angle");
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
   const [loading, setLoading] = useState(false);
 
@@ -108,8 +138,18 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
     if (isSection) {
       setQ(querySpec);
       setSectionProductType(queryProductType || "");
+
+      const tab =
+        queryKind === "channel" || queryProductType === "u_steel" || queryProductType === "u_steel_gi"
+          ? "channel"
+          : queryKind === "i" || queryProductType === "i_beam" || queryProductType === "i_steel"
+            ? "i"
+            : queryKind === "h" || queryProductType === "h_steel"
+              ? "h"
+              : "angle";
+      setSectionTab(tab);
     }
-  }, [isSection, queryLen, queryProductType, querySpec, type]);
+  }, [isSection, queryKind, queryLen, queryProductType, querySpec, type]);
 
   const result = useMemo(() => {
     if (!type) return null;
@@ -189,6 +229,7 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
 
     return () => clearTimeout(t);
   }, [isSection, q, queryKind, sectionProductType]);
+  const sectionTableRows = useMemo(() => buildSectionRows(sectionTab), [sectionTab]);
 
   const headerHint = useMemo(() => {
     if (!type) return "此页面缺少 configJson.type（请检查 weight_formula_page.configJson）";
@@ -197,7 +238,7 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
     if (type === "square_tube") return "方管：输入边长(mm) 与 壁厚(mm)，默认 6m 输出支重";
     if (type === "rect_tube") return "矩形管：输入长边/短边(mm) 与 壁厚(mm)，默认 6m 输出支重";
     if (type === "cz_purlin") return "C/Z：输入展开宽(mm) 与 厚度(mm)，输出米重 kg/m（理论估算）";
-    if (type === "section_table") return "角钢/槽钢/工字钢/H：输入 #号/规格，快速查询理论 kg/m";
+    if (type === "section_table") return "型钢规格重量展示表：主表使用固定规格与支重表，切换标签无需等待接口。";
     return "请输入参数进行计算";
   }, [type]);
 
@@ -208,66 +249,154 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
       {/* section table */}
       {isSection ? (
         <div className="space-y-3">
-          <div>
-            <FieldLabel title="规格/#号" tip="例如：10#、12.6#、50*50*5、H200*200" />
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => setSectionTab("angle")}
+              className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
+                sectionTab === "angle"
+                  ? "border-blue-500 bg-blue-50 text-blue-700"
+                  : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+              }`}
+            >
+              角钢
+            </button>
+            <button
+              type="button"
+              onClick={() => setSectionTab("channel")}
+              className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
+                sectionTab === "channel"
+                  ? "border-blue-500 bg-blue-50 text-blue-700"
+                  : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+              }`}
+            >
+              槽钢
+            </button>
+            <button
+              type="button"
+              onClick={() => setSectionTab("i")}
+              className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
+                sectionTab === "i"
+                  ? "border-blue-500 bg-blue-50 text-blue-700"
+                  : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+              }`}
+            >
+              工字钢
+            </button>
+            <button
+              type="button"
+              onClick={() => setSectionTab("h")}
+              className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
+                sectionTab === "h"
+                  ? "border-blue-500 bg-blue-50 text-blue-700"
+                  : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+              }`}
+            >
+              H 型钢
+            </button>
+          </div>
+
+          <div className="rounded-xl border border-gray-100 bg-slate-50/40 p-3">
+            <div className="mb-3 text-sm text-gray-600">
+              {sectionTab === "angle"
+                ? "当前展示已固化的角钢规格与支重数据，便于长期稳定查看。"
+                : sectionTab === "channel"
+                  ? "当前展示已固化的槽钢规格与支重数据，不依赖价格接口。"
+                  : sectionTab === "i"
+                    ? "当前展示已固化的工字钢规格与支重数据，仅保留规格与支重两列。"
+                    : "当前展示已固化的 H 型钢规格与支重数据，仅保留规格与支重两列。"}
+            </div>
+
+            <div className="h-[420px] overflow-auto rounded-xl border border-gray-100 bg-white">
+              <table className="w-full border-collapse text-sm">
+                <thead className="sticky top-0 z-10 bg-slate-50">
+                  <tr>
+                    <th className="border-b border-gray-100 px-4 py-3 text-left font-bold text-gray-700">
+                      型号/规格
+                    </th>
+                    <th className="border-b border-gray-100 px-4 py-3 text-right font-bold text-gray-700">
+                      支重（kg/支）
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sectionTableRows.length ? (
+                    sectionTableRows.map((row) => (
+                      <tr
+                        key={`${row.spec}-${row.weightPerPieceKg}`}
+                        className="border-b border-gray-50 last:border-b-0"
+                      >
+                        <td className="px-4 py-3 font-semibold text-gray-900">{row.spec}</td>
+                        <td className="px-4 py-3 text-right font-mono text-emerald-700">
+                          {row.weightPerPieceKg.toFixed(3)}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={2} className="px-4 py-10 text-center text-sm text-gray-500">
+                        当前品种暂无固定规格支重数据
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-3 text-xs text-gray-500">
+              数据来源：已固化的型钢规格重量表；页面切换标签时不再请求 `/api/public/matrix`。
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-4">
+            <FieldLabel title="辅助查询（可选）" tip="例如：10#、12.6#、50*50*5、200*200*8*12" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="输入 #号 或 规格…"
               className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-300"
             />
-          </div>
 
-          <div className="rounded-xl border border-gray-100 bg-slate-50/40 p-3">
-            {loading ? (
-              <div className="text-xs text-gray-500">查询中…</div>
-            ) : rows.length ? (
-              <div className="space-y-2">
-                {rows.slice(0, 10).map((r: Record<string, unknown>) => (
-                  <div
-                    key={String(r.id)}
-                    className="flex items-center justify-between gap-3 bg-white border border-gray-100 rounded-xl px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-extrabold text-gray-900 truncate">
-                        {String(r.spec)}
-                        <span className="text-xs font-normal text-gray-400 ml-2">
-                          {getProductLabel(
-                            String(r.productType || sectionProductType || r.kind || "")
-                          ) || "型钢"}
-                        </span>
-                      </div>
-                      {r.alias ? (
-                        <div className="text-[11px] text-gray-400 mt-0.5 truncate">
-                          别名：{String(r.alias)}
+            <div className="mt-3 rounded-xl border border-gray-100 bg-slate-50/40 p-3">
+              {loading ? (
+                <div className="text-xs text-gray-500">查询中…</div>
+              ) : rows.length ? (
+                <div className="space-y-2">
+                  {rows.slice(0, 6).map((r: Record<string, unknown>) => (
+                    <div
+                      key={String(r.id)}
+                      className="flex items-center justify-between gap-3 bg-white border border-gray-100 rounded-xl px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-extrabold text-gray-900 truncate">
+                          {String(r.spec)}
+                          <span className="text-xs font-normal text-gray-400 ml-2">
+                            {getProductLabel(
+                              String(r.productType || sectionProductType || r.kind || "")
+                            ) || "型钢"}
+                          </span>
                         </div>
-                      ) : null}
-                    </div>
-                    <div className="shrink-0 text-right">
-                      {typeof r.kgPerM === "number" ? (
-                        <>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        {typeof r.kgPerM === "number" ? (
                           <div className="text-sm font-extrabold text-emerald-700">
                             {Number(r.kgPerM).toFixed(3)} kg/m
                           </div>
-                          <div className="text-[11px] text-gray-400">理论米重</div>
-                        </>
-                      ) : (
-                        <>
+                        ) : (
                           <div className="text-sm font-extrabold text-amber-700">
                             {String(r.note || "待补充")}
                           </div>
-                          <div className="text-[11px] text-gray-400">理论重量</div>
-                        </>
-                      )}
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-xs text-gray-500">
-                暂无匹配结果。你可以先补充 <code>section_weight_row</code> 理论表数据。
-              </div>
-            )}
+                  ))}
+                </div>
+              ) : (
+                <div className="text-xs text-gray-500">
+                  暂无匹配结果。你可以先参考上方理论重量表。
+                </div>
+              )}
+            </div>
           </div>
         </div>
       ) : null}

@@ -194,10 +194,9 @@ export default function MePage() {
 
             <FeatureCard
               icon={<FileText size={18} />}
-              label="报价记录"
-              desc="未来展示您在平台上的报价明细。"
-              disabled
-              onClick={() => alert("报价记录功能开发中")}
+              label="理论重量计算"
+              desc="快速进入基础价格类理论重量计算页面。"
+              href="/weights/universal?mode=base"
             />
 
             <FeatureCard

@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { ChevronRight, Download, Heart, Lock, Trash2 } from "lucide-react";
+import { ChevronRight, Copy, Download, Heart, Lock, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { resolveProductCode } from "@/lib/productCatalog";
 import { splitUnifiedKey } from "@/lib/pricing/unifiedSnapshot";
@@ -96,6 +97,13 @@ function formatWeight(v?: number | null) {
   const n = Number(v);
   if (!Number.isFinite(n) || n <= 0) return "";
   return n.toLocaleString("zh-CN", { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+}
+
+function formatPieceWeight(v?: number | null) {
+  if (v === null || v === undefined) return "";
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  return n.toLocaleString("zh-CN", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 }
 
 function formatDateTime(value: Date) {
@@ -257,6 +265,59 @@ function resolveWeightMode(row: {
   return { meter: null, piece: null, secondaryInputType: null };
 }
 
+function buildPurchaseListClipboardText(params: {
+  exportedAt: string;
+  rows: DisplayRow[];
+  draftByKey: Record<string, RowInputDraft>;
+  weightFallbackByKey: Record<string, WeightFallback>;
+  totals: { count: number; weight: number; tax: number; net: number };
+  hasSummary: boolean;
+}) {
+  const lines = [
+    "天津市钢信通商贸有限公司",
+    "生产采购清单",
+    `日期：${params.exportedAt}`,
+    "",
+  ];
+
+  params.rows.forEach((row) => {
+    const rowProductType = resolveRowProductType(row.item.productType, row.productName);
+    const fallbackWeight = params.weightFallbackByKey[row.key];
+    const resolvedWeight = resolveWeightMode({
+      productType: rowProductType,
+      productName: row.productName,
+      weight: row.weight,
+      weightPerMeter: fallbackWeight?.weightPerMeter ?? row.weightPerMeter,
+      weightPerPiece: fallbackWeight?.weightPerPiece ?? row.weightPerPiece,
+      pieceLengthM: row.pieceLengthM,
+    });
+    const draft = params.draftByKey[row.key] || { tons: "", meters: "", pieces: "" };
+
+    lines.push(`${row.index}. ${row.productName || "未命名产品"}`);
+    if (normalizeDisplayText(row.spec)) lines.push(`规格：${normalizeDisplayText(row.spec)}`);
+    if (normalizeDisplayText(row.warehouseName)) lines.push(`仓库：${normalizeDisplayText(row.warehouseName)}`);
+    if (row.taxPrice != null) lines.push(`含税价：${formatMoney(row.taxPrice)} 元/吨`);
+    if (row.netPrice != null) lines.push(`不含税价：${formatMoney(row.netPrice)} 元/吨`);
+    if (resolvedWeight.piece != null) lines.push(`支重：${formatPieceWeight(resolvedWeight.piece)} kg/支`);
+    if (normalizeDisplayText(draft.tons)) lines.push(`吨数：${normalizeDisplayText(draft.tons)}`);
+    if (normalizeDisplayText(draft.pieces)) lines.push(`支数：${normalizeDisplayText(draft.pieces)}`);
+    if (normalizeDisplayText(draft.meters)) lines.push(`米数：${normalizeDisplayText(draft.meters)}`);
+    lines.push("");
+  });
+
+  lines.push("————————————");
+  lines.push("汇总");
+  lines.push(`总条目数：${params.rows.length}`);
+
+  if (params.hasSummary) {
+    lines.push(`总吨数：${formatWeight(params.totals.weight)} 吨`);
+    lines.push(`含税总金额：${formatMoney(params.totals.tax)} 元`);
+    lines.push(`不含税总金额：${formatMoney(params.totals.net)} 元`);
+  }
+
+  return lines.join("\n");
+}
+
 function NeedLoginGate() {
   const router = useRouter();
 
@@ -352,6 +413,7 @@ export default function FavoritesPage() {
   const [needLogin, setNeedLogin] = useState(false);
   const [priceUpdated, setPriceUpdated] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [copying, setCopying] = useState(false);
 
   const fetchFavorites = async () => {
     try {
@@ -626,6 +688,32 @@ export default function FavoritesPage() {
     }
   };
 
+  const handleCopyPurchaseList = async () => {
+    if (!rows.length || copying) {
+      if (!rows.length) toast.error("暂无可复制内容");
+      return;
+    }
+
+    try {
+      setCopying(true);
+      const text = buildPurchaseListClipboardText({
+        exportedAt: formatDateTime(new Date()),
+        rows,
+        draftByKey,
+        weightFallbackByKey,
+        totals,
+        hasSummary,
+      });
+      await navigator.clipboard.writeText(text);
+      toast.success("采购清单已复制");
+    } catch (error) {
+      console.error("复制采购清单失败:", error);
+      toast.error("复制失败，请重试");
+    } finally {
+      setCopying(false);
+    }
+  };
+
   useEffect(() => {
     fetchFavorites();
   }, []);
@@ -762,6 +850,14 @@ export default function FavoritesPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
+              <Button
+                onClick={handleCopyPurchaseList}
+                disabled={copying || !rows.length}
+                className="h-9 rounded-full bg-gray-900 px-4 text-[13px] font-bold text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300"
+              >
+                <Copy className="mr-1.5 h-3.5 w-3.5" />
+                {copying ? "复制中..." : "复制微信版"}
+              </Button>
               <Button
                 onClick={exportFavoritesPdf}
                 disabled={exporting || !rows.length}

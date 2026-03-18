@@ -13,10 +13,12 @@ import WechatQrModal from "@/components/site/WechatQrModal";
 ============================= */
 export default function ContactPage() {
   const { settings } = useSiteSettings();
+  const officeAddress = "天津市静海区大邱庄镇科技大道6号（可接待看货）";
 
   // ✅ 与详情页一致：微信二维码弹窗 / 电话弹窗
   const [showQR, setShowQR] = useState(false);
   const [showPhone, setShowPhone] = useState(false);
+  const [copySuccess, setCopySuccess] = useState(false);
 
   const [uploadPreview, setUploadPreview] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -45,6 +47,16 @@ export default function ContactPage() {
   const onSubmit = async () => {
     if (!form.phone) return alert("请填写手机号");
     alert("需求已提交，我们会尽快联系你！");
+  };
+
+  const onCopyAddress = async () => {
+    try {
+      await navigator.clipboard.writeText(officeAddress);
+      setCopySuccess(true);
+      window.setTimeout(() => setCopySuccess(false), 2000);
+    } catch {
+      alert("复制失败，请手动复制地址");
+    }
   };
 
   return (
@@ -101,17 +113,12 @@ export default function ContactPage() {
           onClick={() => setShowQR(true)} // ✅ 详情页同款：弹窗二维码
         />
 
-        <ContactItem
+        <AddressContactItem
           icon={<MapPin size={22} />}
           title="办公地址"
-          desc="天津 · 大邱庄钢铁产业带（可接待看货）"
-          actionText="打开导航"
-          onClick={() =>
-            window.open(
-              "https://map.baidu.com/search/%E5%A4%A7%E9%82%B1%E5%BA%84%E9%92%A2%E9%93%81%E4%BA%A7%E4%B8%9A%E5%B8%A6",
-              "_blank"
-            )
-          }
+          desc={officeAddress}
+          copied={copySuccess}
+          onCopy={onCopyAddress}
         />
 
         <PwaInstallCard />
@@ -219,5 +226,45 @@ function ContactItem({
         <ChevronRight size={18} className="ml-1" />
       </div>
     </button>
+  );
+}
+
+function AddressContactItem({
+  icon,
+  title,
+  desc,
+  copied,
+  onCopy,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  desc: string;
+  copied: boolean;
+  onCopy: () => void;
+}) {
+  return (
+    <div className="w-full bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex items-center justify-between gap-4">
+      <div className="flex items-start gap-4">
+        <div className="w-12 h-12 rounded-full bg-green-50 flex items-center justify-center text-green-600">
+          {icon}
+        </div>
+        <div className="text-left">
+          <p className="font-semibold text-gray-800">{title}</p>
+          <p className="text-sm font-medium text-gray-700 leading-6">{desc}</p>
+        </div>
+      </div>
+
+      <div className="shrink-0 flex items-center gap-3">
+        {copied && <span className="text-xs text-green-600">复制成功</span>}
+        <button
+          type="button"
+          onClick={onCopy}
+          className="rounded-full border border-green-200 px-4 py-2 text-sm font-medium text-green-600 hover:bg-green-50 transition"
+          aria-label="复制办公地址"
+        >
+          复制
+        </button>
+      </div>
+    </div>
   );
 }

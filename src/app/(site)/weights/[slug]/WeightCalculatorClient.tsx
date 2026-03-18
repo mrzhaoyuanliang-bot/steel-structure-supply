@@ -2,6 +2,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { getProductLabel, resolveProductCode } from "@/lib/productCatalog";
 import { resolveSteelWeight } from "@/lib/steelWeight";
 
 interface WeightConfig {
@@ -31,8 +33,13 @@ function FieldLabel({ title, tip }: { title: string; tip?: string }) {
 }
 
 export default function WeightCalculatorClient({ slug, configJson }: Props) {
+  const searchParams = useSearchParams();
   const type = String(configJson?.type || "").trim();
   const isSection = type === "section_table";
+  const querySpec = String(searchParams.get("spec") || searchParams.get("q") || "").trim();
+  const queryLen = String(searchParams.get("len") || "").trim();
+  const queryKind = String(searchParams.get("kind") || "").trim();
+  const queryProductType = resolveProductCode(searchParams.get("productType") || searchParams.get("code"));
 
   // 通用输入
   const [W, setW] = useState(""); // mm
@@ -46,6 +53,7 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
 
   // 型钢理论表查询
   const [q, setQ] = useState("");
+  const [sectionProductType, setSectionProductType] = useState("");
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
   const [loading, setLoading] = useState(false);
 
@@ -55,6 +63,53 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
     if (d > 0) setL(String(d));
     else setL("6");
   }, [slug, configJson]);
+
+  useEffect(() => {
+    const normalizedSpec = querySpec.replace(/[×xX]/g, "*");
+    const numbers = (normalizedSpec.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+
+    if (type === "strip") {
+      setW(numbers[0] ? String(numbers[0]) : "");
+      setT(numbers[1] ? String(numbers[1]) : "");
+      return;
+    }
+
+    if (type === "round_pipe") {
+      setD(numbers[0] ? String(numbers[0]) : "");
+      setT(numbers[1] ? String(numbers[1]) : "");
+      if (queryLen) setL(queryLen);
+      return;
+    }
+
+    if (type === "square_tube") {
+      setA(numbers[0] ? String(numbers[0]) : "");
+      setT(numbers[2] ? String(numbers[2]) : numbers[1] ? String(numbers[1]) : "");
+      if (queryLen) setL(queryLen);
+      return;
+    }
+
+    if (type === "rect_tube") {
+      setA(numbers[0] ? String(numbers[0]) : "");
+      setB(numbers[1] ? String(numbers[1]) : "");
+      setT(numbers[2] ? String(numbers[2]) : "");
+      if (queryLen) setL(queryLen);
+      return;
+    }
+
+    if (type === "cz_purlin") {
+      const parts = normalizedSpec.split("*").filter(Boolean);
+      if (parts.length >= 2) {
+        setModel(parts.slice(0, -1).join("*"));
+        setT(parts[parts.length - 1] || "");
+      }
+      return;
+    }
+
+    if (isSection) {
+      setQ(querySpec);
+      setSectionProductType(queryProductType || "");
+    }
+  }, [isSection, queryLen, queryProductType, querySpec, type]);
 
   const result = useMemo(() => {
     if (!type) return null;
@@ -116,10 +171,13 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
     const t = setTimeout(async () => {
       try {
         setLoading(true);
-        const resp = await fetch(
-          `/api/public/weights/section-lookup?q=${encodeURIComponent(keyword)}`,
-          { cache: "no-store" }
-        );
+        const sp = new URLSearchParams();
+        sp.set("q", keyword);
+        if (queryKind) sp.set("kind", queryKind);
+        if (sectionProductType) sp.set("productType", sectionProductType);
+        const resp = await fetch(`/api/public/weights/section-lookup?${sp.toString()}`, {
+          cache: "no-store",
+        });
         const data = await resp.json();
         setRows(Array.isArray(data?.rows) ? data.rows : []);
       } catch {
@@ -130,7 +188,7 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
     }, 300);
 
     return () => clearTimeout(t);
-  }, [q, isSection]);
+  }, [isSection, q, queryKind, sectionProductType]);
 
   const headerHint = useMemo(() => {
     if (!type) return "此页面缺少 configJson.type（请检查 weight_formula_page.configJson）";
@@ -174,13 +232,9 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
                       <div className="text-sm font-extrabold text-gray-900 truncate">
                         {String(r.spec)}
                         <span className="text-xs font-normal text-gray-400 ml-2">
-                          {r.kind === "angle"
-                            ? "角钢"
-                            : r.kind === "channel"
-                              ? "槽钢"
-                              : r.kind === "i"
-                                ? "工字钢"
-                                : "H型钢"}
+                          {getProductLabel(
+                            String(r.productType || sectionProductType || r.kind || "")
+                          ) || "型钢"}
                         </span>
                       </div>
                       {r.alias ? (

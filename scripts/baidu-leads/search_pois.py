@@ -21,6 +21,7 @@ from dotenv import load_dotenv
 
 API_HOST = "http://api.map.baidu.com"
 API_PATH = "/place/v2/search"
+API_DETAIL_PATH = "/place/v2/detail"
 SOURCE_NAME = "百度地图POI搜索"
 DEFAULT_QUERY = "钢结构"
 DEFAULT_REGION = "衡水市"
@@ -34,6 +35,7 @@ OUTPUT_COLUMNS = [
     "lat",
     "lng",
     "uid",
+    "telephone",
     "province",
     "city",
     "area",
@@ -92,6 +94,18 @@ def build_signed_url(config: SearchConfig, page_num: int, ak: str, sk: str) -> s
     return f"{API_HOST}{query_str}&sn={sn}"
 
 
+def build_signed_detail_url(uid: str, ak: str, sk: str) -> str:
+    query_str = (
+        f"{API_DETAIL_PATH}?uid={urllib.parse.quote(uid)}"
+        f"&output=json"
+        f"&scope=2"
+        f"&ak={ak}"
+    )
+    raw_str = query_str + sk
+    sn = hashlib.md5(urllib.parse.quote_plus(raw_str).encode("utf-8")).hexdigest()
+    return f"{API_HOST}{query_str}&sn={sn}"
+
+
 def fetch_page(config: SearchConfig, page_num: int, ak: str, sk: str) -> list[dict]:
     url = build_signed_url(config, page_num, ak, sk)
     response = requests.get(url, timeout=REQUEST_TIMEOUT)
@@ -106,6 +120,24 @@ def fetch_page(config: SearchConfig, page_num: int, ak: str, sk: str) -> list[di
     if not isinstance(results, list):
         raise RuntimeError("百度地图接口 results 格式异常。")
     return results
+
+
+def fetch_telephone(uid: str, ak: str, sk: str) -> str:
+    if not uid:
+        return ""
+
+    url = build_signed_detail_url(uid, ak, sk)
+    response = requests.get(url, timeout=REQUEST_TIMEOUT)
+    response.raise_for_status()
+    payload = response.json()
+
+    status = payload.get("status")
+    if status != 0:
+        message = payload.get("message") or "未知错误"
+        raise RuntimeError(f"百度地图详情接口返回异常，status={status}，message={message}")
+
+    result = payload.get("result") or {}
+    return str(result.get("telephone") or "").strip()
 
 
 def normalize_cell(value: object) -> str:
@@ -131,17 +163,33 @@ def load_existing_db(path: Path) -> pd.DataFrame:
     return standardize_columns(existing)
 
 
-def transform_results(items: Iterable[dict], config: SearchConfig, fetched_at: str) -> list[dict]:
+def transform_results(
+    items: Iterable[dict], config: SearchConfig, fetched_at: str, ak: str, sk: str
+) -> list[dict]:
     rows: list[dict] = []
+    telephone_cache: dict[str, str] = {}
     for item in items:
         location = item.get("location") or {}
+        uid = str(item.get("uid") or "").strip()
+        if uid not in telephone_cache:
+            try:
+                telephone_cache[uid] = fetch_telephone(uid, ak, sk) if uid else ""
+            except requests.RequestException as exc:
+                print(f"[WARN] 电话补充请求失败，uid={uid}，原因：{exc}")
+                telephone_cache[uid] = ""
+            except RuntimeError as exc:
+                print(f"[WARN] 电话补充失败，uid={uid}，原因：{exc}")
+                telephone_cache[uid] = ""
+            time.sleep(REQUEST_INTERVAL_SECONDS)
+
         rows.append(
             {
                 "name": item.get("name", ""),
                 "address": item.get("address", ""),
                 "lat": location.get("lat"),
                 "lng": location.get("lng"),
-                "uid": item.get("uid", ""),
+                "uid": uid,
+                "telephone": telephone_cache.get(uid, ""),
                 "province": item.get("province", ""),
                 "city": item.get("city", ""),
                 "area": item.get("area", ""),
@@ -172,7 +220,7 @@ def collect_pois(config: SearchConfig, ak: str, sk: str) -> pd.DataFrame:
             print(f"[INFO] 第 {page_num + 1} 页无结果，停止抓取。")
             break
 
-        all_rows.extend(transform_results(items, config, fetched_at))
+        all_rows.extend(transform_results(items, config, fetched_at, ak, sk))
         print(f"[INFO] 已抓取第 {page_num + 1} 页，累计 {len(all_rows)} 条。")
         time.sleep(REQUEST_INTERVAL_SECONDS)
 

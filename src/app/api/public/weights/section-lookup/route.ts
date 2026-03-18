@@ -16,6 +16,7 @@ type Row = {
   spec: string;
   alias: string | null;
   kgPerM: number | null;
+  productType?: string | null;
   note?: string | null;
 };
 
@@ -26,9 +27,11 @@ export async function GET(req: NextRequest) {
     if (!q) return NextResponse.json({ ok: true, rows: [] });
 
     const kind = safeText(sp.get("kind")); // angle|channel|h|i（可选）
+    const productType = safeText(sp.get("productType"));
 
     const directProductType =
-      kind === "angle"
+      productType ||
+      (kind === "angle"
         ? "angle_steel"
         : kind === "channel"
           ? "u_steel"
@@ -38,7 +41,7 @@ export async function GET(req: NextRequest) {
               ? "h_steel"
               : q.includes("#")
                 ? "angle_steel"
-                : "";
+                : "");
 
     if (directProductType) {
       const direct = resolveSteelWeight({ productType: directProductType, spec: q });
@@ -52,6 +55,7 @@ export async function GET(req: NextRequest) {
               spec: q,
               alias: null,
               kgPerM: direct.kgPerMeter ?? null,
+              productType: directProductType,
               note: direct.note ?? null,
             },
           ],

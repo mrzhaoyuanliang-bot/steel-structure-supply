@@ -8,6 +8,7 @@ import Link from "next/link";
 import { formatPhoneDisplay, useSiteSettings } from "@/hooks/useSiteSettings";
 
 import { getWeightDisplayForCard } from "@/lib/weightCalc";
+import { buildWeightHref } from "@/lib/weightCatalog";
 
 function formatCNY(n: number) {
   return new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 }).format(n);
@@ -87,6 +88,7 @@ export default function ProductRightPanel(props: {
     productName,
     productType,
     modelText,
+    materialDisplay,
 
     standardText,
     standardCode,
@@ -143,7 +145,12 @@ export default function ProductRightPanel(props: {
   }, [modelText, productType]);
   const weightText = weight.ok ? weight.label : "reason" in weight ? weight.reason : "—";
 
-  const weightHref = "/weights/universal";
+  const weightHref = buildWeightHref({
+    productCode: productType,
+    spec: modelText,
+    mat: materialDisplay,
+    defaultPipeLengthM: 6,
+  });
 
   // ✅ 统一 label 宽度：让 “：” 后的值完美对齐
   const Label = ({ children }: { children: React.ReactNode }) => (

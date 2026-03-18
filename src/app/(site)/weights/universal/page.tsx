@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   BASE_PRICE_PRODUCTS,
@@ -12,6 +11,8 @@ import {
   type ProductCatalogItem,
 } from "@/lib/productCatalog";
 import { type WeightResult, resolveSteelWeight } from "@/lib/steelWeight";
+import WeightsHelpSection from "@/components/weights/WeightsHelpSection";
+import WeightsModeTabs from "@/components/weights/WeightsModeTabs";
 
 type WeightMode = "base" | "pipe";
 
@@ -334,34 +335,7 @@ export default function UniversalWeightCalculator() {
           <p className="text-base text-gray-600 max-w-3xl mx-auto">{modeDesc}</p>
         </div>
 
-        <div className="flex flex-wrap gap-3 mb-6">
-          <Link
-            href="/weights/universal?mode=base"
-            className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
-              mode === "base"
-                ? "border-blue-500 bg-blue-50 text-blue-700"
-                : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            基础价格类
-          </Link>
-          <Link
-            href="/weights/universal?mode=pipe"
-            className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
-              mode === "pipe"
-                ? "border-blue-500 bg-blue-50 text-blue-700"
-                : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            管类
-          </Link>
-          <Link
-            href="/weights/weight-steel-section"
-            className="px-4 py-2 rounded-xl border border-gray-200 bg-white text-gray-700 text-sm font-bold hover:border-gray-300 transition"
-          >
-            型钢理论重量表
-          </Link>
-        </div>
+        <WeightsModeTabs active={mode} />
 
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6">
           <h2 className="text-xl font-bold text-gray-900 mb-4">选择产品类型</h2>
@@ -447,6 +421,8 @@ export default function UniversalWeightCalculator() {
             )}
           </div>
         ) : null}
+
+        <WeightsHelpSection mode={mode} />
       </div>
     </div>
   );

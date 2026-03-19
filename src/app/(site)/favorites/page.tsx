@@ -327,6 +327,56 @@ function buildPurchaseListClipboardText(params: {
   return lines.join("\n");
 }
 
+async function copyTextWithFallback(text: string) {
+  if (
+    typeof navigator !== "undefined" &&
+    navigator.clipboard &&
+    typeof navigator.clipboard.writeText === "function"
+  ) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // fallback below
+    }
+  }
+
+  if (typeof document === "undefined") return false;
+
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "true");
+  textarea.style.position = "fixed";
+  textarea.style.top = "0";
+  textarea.style.left = "-9999px";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+
+  const selection = document.getSelection();
+  const originalRange =
+    selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+
+  textarea.focus();
+  textarea.select();
+  textarea.setSelectionRange(0, textarea.value.length);
+
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  }
+
+  document.body.removeChild(textarea);
+
+  if (selection) {
+    selection.removeAllRanges();
+    if (originalRange) selection.addRange(originalRange);
+  }
+
+  return copied;
+}
+
 function NeedLoginGate() {
   const router = useRouter();
 
@@ -771,11 +821,14 @@ export default function FavoritesPage() {
         totals,
         hasSummary,
       });
-      await navigator.clipboard.writeText(text);
+      const copied = await copyTextWithFallback(text);
+      if (!copied) {
+        throw new Error("copy_failed");
+      }
       toast.success("采购清单已复制");
     } catch (error) {
       console.error("复制采购清单失败:", error);
-      toast.error("复制失败，请重试");
+      toast.error("复制失败，请长按后手动复制");
     } finally {
       setCopying(false);
     }
@@ -932,7 +985,7 @@ export default function FavoritesPage() {
                 <Button
                   onClick={handleCopyPurchaseList}
                   disabled={copying || !rows.length}
-                  className="h-8 rounded-full bg-gray-900 px-3.5 text-[12px] font-semibold text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300"
+                  className="h-8 rounded-full bg-gray-100 px-3.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
                 >
                   <Copy className="mr-1.5 h-3 w-3" />
                   {copying ? "复制中..." : "复制微信版"}
@@ -942,7 +995,7 @@ export default function FavoritesPage() {
                 <Button
                   onClick={exportFavoritesPdf}
                   disabled={exporting || !rows.length}
-                  className="h-8 rounded-full bg-gray-900 px-3.5 text-[12px] font-semibold text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300"
+                  className="h-8 rounded-full bg-gray-100 px-3.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
                 >
                   <Download className="mr-1.5 h-3 w-3" />
                   {exporting ? "正在导出..." : "生产采购清单"}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Save, Search } from "lucide-react";
 import { toast } from "react-hot-toast";
 import {
@@ -34,35 +34,43 @@ export default function AdminUserPermissionsPage() {
   const [savingUserId, setSavingUserId] = useState<number | null>(null);
   const [loadError, setLoadError] = useState("");
 
-  const loadRows = async (phone = "") => {
+  const loadRows = useCallback(async (phone = "", attempt = 0) => {
     try {
       setLoading(true);
       setLoadError("");
       const keyword = phone.trim();
       const query = keyword ? `?phone=${encodeURIComponent(keyword)}` : "";
-      const res = await fetch(`/api/admin/user-permissions${query}`, { cache: "no-store" });
-      const data = await res.json().catch(() => ({}));
+      const res = await fetch(`/api/admin/user-permissions${query}`, {
+        cache: "no-store",
+        credentials: "include",
+      });
+      const text = await res.text();
+      const data = text ? JSON.parse(text) : {};
 
       if (!res.ok || data?.ok === false) {
-        throw new Error(data?.msg || "加载失败");
+        throw new Error(data?.msg ? `${data.msg}（HTTP ${res.status}）` : `加载失败（HTTP ${res.status}）`);
       }
 
       setActiveKeyword(keyword);
       setRows(Array.isArray(data?.rows) ? (data.rows as UserPermissionRow[]) : []);
     } catch (error) {
+      if (attempt < 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 400));
+        return loadRows(phone, attempt + 1);
+      }
+
       console.error("加载前台用户权限失败:", error);
       const message = error instanceof Error ? error.message : "加载失败";
       setLoadError(message);
       toast.error(message);
-      setRows([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void loadRows();
-  }, []);
+  }, [loadRows]);
 
   const updatePermission = (userId: number, featureKey: UserFeatureKey, enabled: boolean) => {
     setRows((prev) =>

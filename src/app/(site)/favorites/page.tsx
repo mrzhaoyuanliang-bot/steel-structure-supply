@@ -474,6 +474,7 @@ export default function FavoritesPage() {
   const [exporting, setExporting] = useState(false);
   const [copying, setCopying] = useState(false);
   const [permissionMap, setPermissionMap] = useState(createDefaultPermissionMap);
+  const [manualCopyText, setManualCopyText] = useState("");
 
   const fetchFavorites = async () => {
     try {
@@ -823,12 +824,13 @@ export default function FavoritesPage() {
       });
       const copied = await copyTextWithFallback(text);
       if (!copied) {
+        setManualCopyText(text);
         throw new Error("copy_failed");
       }
       toast.success("采购清单已复制");
     } catch (error) {
       console.error("复制采购清单失败:", error);
-      toast.error("复制失败，请长按后手动复制");
+      toast.error("系统复制失败，请在弹窗里长按手动复制");
     } finally {
       setCopying(false);
     }
@@ -1264,6 +1266,50 @@ export default function FavoritesPage() {
           </div>
         </div>
       </div>
+
+      {manualCopyText && (
+        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 p-4 sm:items-center">
+          <div className="w-full max-w-2xl rounded-3xl bg-white p-4 shadow-2xl">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-base font-bold text-gray-900">手动复制微信版</div>
+                <div className="mt-1 text-sm text-gray-500">系统复制失败时，可长按下方内容手动复制。</div>
+              </div>
+              <Button
+                variant="outline"
+                onClick={() => setManualCopyText("")}
+                className="h-8 rounded-full px-3 text-xs font-semibold"
+              >
+                关闭
+              </Button>
+            </div>
+
+            <textarea
+              readOnly
+              value={manualCopyText}
+              onFocus={(e) => e.currentTarget.select()}
+              className="mt-4 h-[50vh] min-h-[280px] w-full rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm leading-6 text-gray-800 outline-none"
+            />
+
+            <div className="mt-3 flex justify-end">
+              <Button
+                onClick={async () => {
+                  const copied = await copyTextWithFallback(manualCopyText);
+                  if (copied) {
+                    toast.success("已复制");
+                    setManualCopyText("");
+                    return;
+                  }
+                  toast.error("仍无法自动复制，请长按文本手动复制");
+                }}
+                className="h-8 rounded-full bg-gray-900 px-3.5 text-[12px] font-semibold text-white hover:bg-black"
+              >
+                再试一次复制
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

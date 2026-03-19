@@ -2,6 +2,50 @@ const apiBaseUrlEl = document.getElementById("apiBaseUrl");
 const tokenEl = document.getElementById("token");
 const saveBtn = document.getElementById("saveBtn");
 const statusEl = document.getElementById("status");
+const LOCAL_FALLBACK_PREFIX = "dqzsteel:";
+
+function getExtensionStorage() {
+  const ext = globalThis.chrome && chrome.storage && chrome.storage.local;
+  if (ext && typeof ext.get === "function" && typeof ext.set === "function") {
+    return {
+      async get(defaults) {
+        return await ext.get(defaults);
+      },
+      async set(values) {
+        await ext.set(values);
+      },
+    };
+  }
+
+  return {
+    async get(defaults) {
+      const base = defaults && typeof defaults === "object" ? defaults : {};
+      const result = { ...base };
+      Object.keys(base).forEach((key) => {
+        try {
+          const raw = globalThis.localStorage.getItem(`${LOCAL_FALLBACK_PREFIX}${key}`);
+          if (raw == null) return;
+          result[key] = JSON.parse(raw);
+        } catch {
+          // ignore malformed cache
+        }
+      });
+      return result;
+    },
+    async set(values) {
+      const data = values && typeof values === "object" ? values : {};
+      Object.keys(data).forEach((key) => {
+        try {
+          globalThis.localStorage.setItem(`${LOCAL_FALLBACK_PREFIX}${key}`, JSON.stringify(data[key]));
+        } catch {
+          // ignore storage quota / access errors
+        }
+      });
+    },
+  };
+}
+
+const extensionStorage = getExtensionStorage();
 
 function showStatus(text, isError = false) {
   statusEl.textContent = text;
@@ -14,7 +58,7 @@ async function loadConfig() {
     gangxintongApiBaseUrl: "https://gangxintong.com",
   };
 
-  const data = await chrome.storage.local.get(defaults);
+  const data = await extensionStorage.get(defaults);
   apiBaseUrlEl.value = data.gangxintongApiBaseUrl || defaults.gangxintongApiBaseUrl;
   tokenEl.value = data.gangxintongImportToken || "";
 }
@@ -28,7 +72,7 @@ async function saveConfig() {
     return;
   }
 
-  await chrome.storage.local.set({
+  await extensionStorage.set({
     gangxintongApiBaseUrl: apiBaseUrl,
     gangxintongImportToken: token,
   });

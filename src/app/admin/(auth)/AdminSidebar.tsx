@@ -85,6 +85,7 @@ export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }
       { href: "/admin/upload-logs", label: "上传记录", icon: Upload },
       { href: "/admin/news", label: "新闻管理", icon: Newspaper },
       { href: "/admin/users", label: "管理员", icon: UserCog },
+      { href: "/admin/user-permissions", label: "前台权限", icon: UserCog },
     ],
     []
   );

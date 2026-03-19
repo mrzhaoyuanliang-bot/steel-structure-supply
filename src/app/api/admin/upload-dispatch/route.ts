@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import * as XLSX from "xlsx";
 import { PRODUCT_CATALOG_MAP } from "@/lib/productCatalog";
 import { resolveDqzsteelProductCodeWithSpec } from "@/lib/importers/dqzsteelProductMap";
+import { normalizeDqzsteelImportSpec, normalizeDqzsteelRawSpec } from "@/lib/importers/dqzsteelSpec";
 
 export const runtime = "nodejs";
 
@@ -50,12 +51,6 @@ const toNullableNumber = (value: unknown): number | null => {
     typeof value === "number" ? value : Number(String(value ?? "").replace(/[,\s]/g, "").trim());
   return Number.isFinite(n) ? n : null;
 };
-
-const normalizeSpec = (value: string) =>
-  String(value || "")
-    .replace(/[×xX]/g, "*")
-    .replace(/\s+/g, "")
-    .trim();
 
 const extractMaterial = (value: unknown): string | null => {
   const text = toStringSafe(value).trim();
@@ -194,7 +189,7 @@ export async function POST(req: Request) {
           continue;
         }
 
-        let specNormalized = normalizeSpec(specRaw);
+        let specNormalized = normalizeDqzsteelRawSpec(specRaw);
         const thkNum = toNullableNumber(thkRaw);
         if (thkNum != null && thkNum > 0 && !specNormalized.includes("*")) {
           specNormalized = `${specNormalized}*${thkNum}`;
@@ -205,6 +200,11 @@ export async function POST(req: Request) {
             productNameFromRow || PRODUCT_CATALOG_MAP[selectedProductType]?.label || "",
             specNormalized
           ) || selectedProductType;
+        specNormalized = normalizeDqzsteelImportSpec({
+          spec: specNormalized,
+          productType: resolvedType,
+          productName: productNameFromRow || PRODUCT_CATALOG_MAP[resolvedType]?.label || "",
+        });
 
         if (!DRAFT_SUPPORTED_TYPES.has(resolvedType)) {
           skipped += 1;

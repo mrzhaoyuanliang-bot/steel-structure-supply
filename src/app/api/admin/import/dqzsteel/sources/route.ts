@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import * as cheerio from "cheerio";
 import { verifyAdminToken } from "@/lib/auth/adminAuth";
 import { resolveDqzsteelProductCodeWithSpec } from "@/lib/importers/dqzsteelProductMap";
+import { normalizeDqzsteelImportSpec, normalizeDqzsteelRawSpec } from "@/lib/importers/dqzsteelSpec";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,10 +39,6 @@ function asRecord(v: unknown): LooseRecord {
 function toNum(v: unknown): number | null {
   const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g, "").trim());
   return Number.isFinite(n) ? n : null;
-}
-
-function normalizeSpec(spec: string) {
-  return spec.replace(/[×xX]/g, "*").replace(/\s+/g, "").trim();
 }
 
 const PRODUCT_TYPE_HINT_ALIASES: Record<string, string> = {
@@ -328,9 +325,14 @@ export async function POST(req: NextRequest) {
 
         for (let i = 0; i < rowsRaw.length; i += 1) {
           const row = rowsRaw[i];
-          const spec = normalizeSpec(toStr(row.spec));
+          const specRaw = normalizeDqzsteelRawSpec(toStr(row.spec));
           const mappedProductType =
-            resolveDqzsteelProductCodeWithSpec(row.dqzProductName, spec) || "";
+            resolveDqzsteelProductCodeWithSpec(row.dqzProductName, specRaw) || "";
+          const spec = normalizeDqzsteelImportSpec({
+            spec: specRaw,
+            productType: mappedProductType,
+            productName: row.dqzProductName,
+          });
           if (!mappedProductType) {
             skipped += 1;
             errors.push(`第${i + 1}行未匹配品类: ${row.dqzProductName}`);

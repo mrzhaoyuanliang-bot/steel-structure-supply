@@ -416,6 +416,10 @@ function parseSpecForBestPrice(productType: string, specRaw?: string | null) {
   const st = (getParseStrategy(productType) as ParseStrategy) || "WT";
   const raw = String(specRaw ?? "").trim();
 
+  if (productType === "round_steel" || productType === "round_gi_steel") {
+    return { spec: normSpecSep(raw || "标准规格"), thickness: null };
+  }
+
   if (st === "STEEL_HASH_RANGE") return { spec: raw || "标准规格", thickness: null };
 
   // ✅ C/Z 型钢等“型号+厚度”类：spec 用原始型号，不拆厚度
@@ -816,6 +820,10 @@ function buildBoardQueryFromInputs(opts: {
 }) {
   const spec = normSpecSep(strOrEmpty(opts.spec));
   const thk = strOrEmpty(opts.thickness);
+
+  if (spec.includes("#")) {
+    return { spec, thickness: "" };
+  }
 
   if (opts.parseStrategy === "STEEL_HASH_RANGE") {
     return { spec, thickness: "" };
@@ -2232,6 +2240,7 @@ export default function ProductClientView({
           quoteLoading={quoteLoading}
           total={total}
           rowsCount={rows.length}
+          productType={currentProductType}
           parseStrategy={parseStrategy}
           qSpec={qSpec}
           setQSpec={setQSpec}

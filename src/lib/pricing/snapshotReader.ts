@@ -655,7 +655,10 @@ export async function getBestUnifiedQuote(params: {
     }
 
     if (wantMat) {
-      filtered = filtered.filter((r) => String(r.material || "").trim() === wantMat);
+      filtered = filtered.filter((r) => {
+        const rowMat = String(r.material || "").trim();
+        return !rowMat || rowMat === wantMat;
+      });
     }
 
     if (!filtered.length) return { ok: false, error: "一单一议" };

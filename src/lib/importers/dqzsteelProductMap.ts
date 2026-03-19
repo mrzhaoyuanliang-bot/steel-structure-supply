@@ -1,4 +1,9 @@
 import { PRODUCT_CATALOG_MAP, resolveProductCode } from "@/lib/productCatalog";
+import {
+  isFlatBarProductType,
+  isRoundSteelProductType,
+  normalizeDqzsteelImportSpec,
+} from "@/lib/importers/dqzsteelSpec";
 
 const IMPORT_SUPPORTED_CODES = new Set([
   "galvanized_square_rect_pipe",
@@ -114,6 +119,12 @@ export function resolveDqzsteelProductCodeWithSpec(
 ): string | null {
   const name = (dqzProductName || "").trim();
   const normalized = normalizeName(name);
+  const directCode = resolveDqzsteelProductCode(dqzProductName);
+  const normalizedSpec = normalizeDqzsteelImportSpec({ spec, productName: name, productType: directCode });
+
+  if (directCode && (isFlatBarProductType(directCode) || isRoundSteelProductType(directCode))) {
+    return directCode;
+  }
 
   if (
     name.includes("方矩管") ||
@@ -123,7 +134,7 @@ export function resolveDqzsteelProductCodeWithSpec(
     normalized.includes("方管") ||
     normalized.includes("矩形")
   ) {
-    const sides = parseSpecSides(spec);
+    const sides = parseSpecSides(normalizedSpec);
     if (!sides) return resolveDqzsteelProductCode(dqzProductName);
     if (name.includes("锌铝镁") || normalized.includes("锌铝镁")) {
       return "zam_square_rect_pipe";
@@ -137,5 +148,5 @@ export function resolveDqzsteelProductCodeWithSpec(
     return "square_rect_pipe";
   }
 
-  return resolveDqzsteelProductCode(dqzProductName);
+  return directCode;
 }

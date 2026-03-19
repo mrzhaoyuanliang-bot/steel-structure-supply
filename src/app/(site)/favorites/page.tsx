@@ -11,6 +11,10 @@ import { Button } from "@/components/ui/button";
 import { resolveProductCode } from "@/lib/productCatalog";
 import { splitUnifiedKey } from "@/lib/pricing/unifiedSnapshot";
 import { connectWebSocket } from "@/lib/socket";
+import {
+  createDefaultPermissionMap,
+  type UserFeatureKey,
+} from "@/lib/user-feature-permission-keys";
 import { isMeterOnlySteelType, isPipeType, isProfileType } from "@/lib/weightCalc";
 import { buildSteelHashRangeCandidates } from "@/lib/specParser";
 import { applyChineseFont } from "@/utils/jspdf-chinese-font";
@@ -182,6 +186,11 @@ function buildProfileSpecCandidates(specRaw: string): string[] {
 
 function resolveRowProductType(productType?: string | null, productName?: string | null) {
   return resolveProductCode(productType) || resolveProductCode(productName) || String(productType || "").trim();
+}
+
+function isRoundSteelRow(productType?: string | null, productName?: string | null) {
+  const resolvedType = resolveRowProductType(productType, productName);
+  return resolvedType === "round_steel" || resolvedType === "round_gi_steel";
 }
 
 function resolveWeightMode(row: {
@@ -414,6 +423,7 @@ export default function FavoritesPage() {
   const [priceUpdated, setPriceUpdated] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [copying, setCopying] = useState(false);
+  const [permissionMap, setPermissionMap] = useState(createDefaultPermissionMap);
 
   const fetchFavorites = async () => {
     try {
@@ -425,6 +435,7 @@ export default function FavoritesPage() {
         setFavorites([]);
         setNeedLogin(true);
         setQuoteByKey({});
+        setPermissionMap(createDefaultPermissionMap());
         return;
       }
 
@@ -441,6 +452,56 @@ export default function FavoritesPage() {
       setQuoteByKey({});
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchFeaturePermissions = async () => {
+    try {
+      const res = await fetch("/api/auth/feature-permissions", { cache: "no-store" });
+      if (res.status === 401) {
+        setPermissionMap(createDefaultPermissionMap());
+        return;
+      }
+
+      const json = await res.json().catch(() => ({}));
+      setPermissionMap(
+        json?.ok && json?.permissions && typeof json.permissions === "object"
+          ? { ...createDefaultPermissionMap(), ...json.permissions }
+          : createDefaultPermissionMap()
+      );
+    } catch {
+      setPermissionMap(createDefaultPermissionMap());
+    }
+  };
+
+  const assertFeatureAccess = async (featureKey: UserFeatureKey) => {
+    try {
+      const res = await fetch("/api/favorites/feature-access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ featureKey }),
+      });
+
+      if (res.status === 401) {
+        setNeedLogin(true);
+        return false;
+      }
+
+      if (res.status === 403) {
+        toast.error("当前账号未开通该功能");
+        return false;
+      }
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false) {
+        toast.error(json?.msg || "权限校验失败");
+        return false;
+      }
+
+      return true;
+    } catch {
+      toast.error("权限校验失败，请稍后重试");
+      return false;
     }
   };
 
@@ -589,6 +650,9 @@ export default function FavoritesPage() {
     if (!rows.length || exporting) return;
 
     try {
+      const allowed = await assertFeatureAccess("favorites.export_pdf");
+      if (!allowed) return;
+
       setExporting(true);
 
       const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
@@ -695,6 +759,9 @@ export default function FavoritesPage() {
     }
 
     try {
+      const allowed = await assertFeatureAccess("favorites.copy_wechat");
+      if (!allowed) return;
+
       setCopying(true);
       const text = buildPurchaseListClipboardText({
         exportedAt: formatDateTime(new Date()),
@@ -717,6 +784,14 @@ export default function FavoritesPage() {
   useEffect(() => {
     fetchFavorites();
   }, []);
+
+  useEffect(() => {
+    if (needLogin) {
+      setPermissionMap(createDefaultPermissionMap());
+      return;
+    }
+    void fetchFeaturePermissions();
+  }, [needLogin]);
 
   useEffect(() => {
     if (needLogin) return;
@@ -837,6 +912,9 @@ export default function FavoritesPage() {
     );
   }
 
+  const canCopyWechat = permissionMap["favorites.copy_wechat"] === true;
+  const canExportPdf = permissionMap["favorites.export_pdf"] === true;
+
   return (
     <main className="min-h-screen bg-gray-50 pb-16">
       <div className="border-b border-gray-200 bg-white">
@@ -850,22 +928,26 @@ export default function FavoritesPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <Button
-                onClick={handleCopyPurchaseList}
-                disabled={copying || !rows.length}
-                className="h-9 rounded-full bg-gray-900 px-4 text-[13px] font-bold text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300"
-              >
-                <Copy className="mr-1.5 h-3.5 w-3.5" />
-                {copying ? "复制中..." : "复制微信版"}
-              </Button>
-              <Button
-                onClick={exportFavoritesPdf}
-                disabled={exporting || !rows.length}
-                className="h-9 rounded-full bg-gray-900 px-4 text-[13px] font-bold text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300"
-              >
-                <Download className="mr-1.5 h-3.5 w-3.5" />
-                {exporting ? "正在导出..." : "生产采购清单"}
-              </Button>
+              {canCopyWechat && (
+                <Button
+                  onClick={handleCopyPurchaseList}
+                  disabled={copying || !rows.length}
+                  className="h-8 rounded-full bg-gray-900 px-3.5 text-[12px] font-semibold text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300"
+                >
+                  <Copy className="mr-1.5 h-3 w-3" />
+                  {copying ? "复制中..." : "复制微信版"}
+                </Button>
+              )}
+              {canExportPdf && (
+                <Button
+                  onClick={exportFavoritesPdf}
+                  disabled={exporting || !rows.length}
+                  className="h-8 rounded-full bg-gray-900 px-3.5 text-[12px] font-semibold text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300"
+                >
+                  <Download className="mr-1.5 h-3 w-3" />
+                  {exporting ? "正在导出..." : "生产采购清单"}
+                </Button>
+              )}
               <div className="rounded-full bg-gray-100 px-4 py-2 text-sm text-gray-700">
                 共 <span className="font-extrabold text-gray-900">{favorites.length}</span> 条
               </div>
@@ -962,7 +1044,8 @@ export default function FavoritesPage() {
                           </span>
                           {normalizeDisplayText(row.thickness) && (
                             <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-800">
-                              厚 {row.thickness}
+                              {isRoundSteelRow(row.item.productType, row.productName) ? "直径" : "厚"}{" "}
+                              {row.thickness}
                             </span>
                           )}
                           {row.material && (

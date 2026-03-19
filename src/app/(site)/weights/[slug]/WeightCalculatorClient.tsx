@@ -28,7 +28,7 @@ type SectionTab = "angle" | "channel" | "i" | "h";
 
 type SectionDisplayRow = {
   spec: string;
-  weightPerPieceKg: number;
+  weightPerPieceKg: number | null;
 };
 
 function toNum(v: unknown, fallback = 0) {
@@ -45,7 +45,7 @@ function FieldLabel({ title, tip }: { title: string; tip?: string }) {
   );
 }
 
-function buildSectionRows(tab: SectionTab): SectionDisplayRow[] {
+function buildFixedSectionRows(tab: SectionTab): SectionDisplayRow[] {
   const source =
     tab === "angle"
       ? angleSteelRows
@@ -86,6 +86,24 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
   const [sectionTab, setSectionTab] = useState<SectionTab>("angle");
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
   const [loading, setLoading] = useState(false);
+  const [sectionTableRowsMap, setSectionTableRowsMap] = useState<Record<SectionTab, SectionDisplayRow[]>>({
+    angle: [],
+    channel: [],
+    i: [],
+    h: [],
+  });
+  const [sectionTableLoaded, setSectionTableLoaded] = useState<Record<SectionTab, boolean>>({
+    angle: false,
+    channel: false,
+    i: false,
+    h: false,
+  });
+  const [sectionTableLoading, setSectionTableLoading] = useState<Record<SectionTab, boolean>>({
+    angle: false,
+    channel: false,
+    i: false,
+    h: false,
+  });
 
   // 默认长度（如果 config 给了）
   useEffect(() => {
@@ -229,7 +247,54 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
 
     return () => clearTimeout(t);
   }, [isSection, q, queryKind, sectionProductType]);
-  const sectionTableRows = useMemo(() => buildSectionRows(sectionTab), [sectionTab]);
+
+  useEffect(() => {
+    if (!isSection) return;
+    if (sectionTableLoaded[sectionTab]) return;
+
+    let cancelled = false;
+
+    const run = async () => {
+      try {
+        setSectionTableLoading((prev) => ({ ...prev, [sectionTab]: true }));
+        const resp = await fetch(`/api/public/weights/section-table?kind=${sectionTab}`, {
+          cache: "no-store",
+        });
+        const data = await resp.json().catch(() => null);
+        if (cancelled) return;
+        const nextRows = Array.isArray(data?.rows)
+          ? data.rows
+              .map((row: Record<string, unknown>) => ({
+                spec: String(row.spec || "").trim(),
+                weightPerPieceKg:
+                  row.weightPerPieceKg == null ? null : toNum(row.weightPerPieceKg, 0),
+              }))
+              .filter((row) => row.spec)
+          : [];
+        setSectionTableRowsMap((prev) => ({ ...prev, [sectionTab]: nextRows }));
+        setSectionTableLoaded((prev) => ({ ...prev, [sectionTab]: true }));
+      } catch {
+        if (!cancelled) {
+          setSectionTableRowsMap((prev) => ({ ...prev, [sectionTab]: [] }));
+          setSectionTableLoaded((prev) => ({ ...prev, [sectionTab]: true }));
+        }
+      } finally {
+        if (!cancelled) {
+          setSectionTableLoading((prev) => ({ ...prev, [sectionTab]: false }));
+        }
+      }
+    };
+
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [isSection, sectionTab, sectionTableLoaded]);
+
+  const sectionTableRows = useMemo(() => {
+    if (sectionTableRowsMap[sectionTab]?.length) return sectionTableRowsMap[sectionTab];
+    return buildFixedSectionRows(sectionTab);
+  }, [sectionTableRowsMap, sectionTab]);
 
   const headerHint = useMemo(() => {
     if (!type) return "此页面缺少 configJson.type（请检查 weight_formula_page.configJson）";
@@ -299,12 +364,20 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
           <div className="rounded-xl border border-gray-100 bg-slate-50/40 p-3">
             <div className="mb-3 text-sm text-gray-600">
               {sectionTab === "angle"
-                ? "当前展示已固化的角钢规格与支重数据，便于长期稳定查看。"
+                ? sectionTableRowsMap.angle.length
+                  ? "当前角钢表已按最新发布价格表规格去重整理，便于直接查表。"
+                  : "当前角钢表优先尝试读取已发布价格表规格；若暂无数据则回退固化表。"
                 : sectionTab === "channel"
-                  ? "当前展示已固化的槽钢规格与支重数据，不依赖价格接口。"
+                  ? sectionTableRowsMap.channel.length
+                    ? "当前槽钢表已按最新发布价格表规格去重整理，便于直接查表。"
+                    : "当前槽钢表优先尝试读取已发布价格表规格；若暂无数据则回退固化表。"
                   : sectionTab === "i"
-                    ? "当前展示已固化的工字钢规格与支重数据，仅保留规格与支重两列。"
-                    : "当前展示已固化的 H 型钢规格与支重数据，仅保留规格与支重两列。"}
+                    ? sectionTableRowsMap.i.length
+                      ? "当前工字钢表已按最新发布价格表规格去重整理；无理论重量的规格先保留空值。"
+                      : "当前工字钢表优先尝试读取已发布价格表规格；若暂无数据则回退固化表。"
+                    : sectionTableRowsMap.h.length
+                      ? "当前 H 型钢表已按最新发布价格表规格去重整理；无理论重量的规格先保留空值。"
+                      : "当前 H 型钢表优先尝试读取已发布价格表规格；若暂无数据则回退固化表。"}
             </div>
 
             <div className="h-[420px] overflow-auto rounded-xl border border-gray-100 bg-white">
@@ -320,7 +393,13 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
                   </tr>
                 </thead>
                 <tbody>
-                  {sectionTableRows.length ? (
+                  {sectionTableLoading[sectionTab] ? (
+                    <tr>
+                      <td colSpan={2} className="px-4 py-10 text-center text-sm text-gray-500">
+                        正在整理规格表…
+                      </td>
+                    </tr>
+                  ) : sectionTableRows.length ? (
                     sectionTableRows.map((row) => (
                       <tr
                         key={`${row.spec}-${row.weightPerPieceKg}`}
@@ -328,7 +407,7 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
                       >
                         <td className="px-4 py-3 font-semibold text-gray-900">{row.spec}</td>
                         <td className="px-4 py-3 text-right font-mono text-emerald-700">
-                          {row.weightPerPieceKg.toFixed(3)}
+                          {row.weightPerPieceKg != null ? row.weightPerPieceKg.toFixed(3) : "—"}
                         </td>
                       </tr>
                     ))
@@ -344,7 +423,15 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
             </div>
 
             <div className="mt-3 text-xs text-gray-500">
-              数据来源：已固化的型钢规格重量表；页面切换标签时不再请求 `/api/public/matrix`。
+              {sectionTableRowsMap[sectionTab]?.length
+                ? sectionTab === "angle"
+                  ? "数据来源：最新角钢/镀锌角钢发布价格表快照，已按规格去重整理。"
+                  : sectionTab === "channel"
+                    ? "数据来源：最新槽钢/镀锌槽钢发布价格表快照，已按规格去重整理。"
+                    : sectionTab === "i"
+                      ? "数据来源：最新工字钢发布价格表快照，已按规格去重整理。"
+                      : "数据来源：最新 H 型钢发布价格表快照，已按规格去重整理。"
+                : "数据来源：已固化的型钢规格重量表；页面切换标签时不再请求 `/api/public/matrix`。"}
             </div>
           </div>
 

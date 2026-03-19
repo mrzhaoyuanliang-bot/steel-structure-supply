@@ -1,6 +1,6 @@
 import { jsPDF } from "jspdf";
 
-let fontReadyPromise: Promise<void> | null = null;
+let fontBase64Promise: Promise<string> | null = null;
 
 function arrayBufferToBase64(buffer: ArrayBuffer) {
   const bytes = new Uint8Array(buffer);
@@ -20,30 +20,21 @@ export async function applyChineseFont(doc: jsPDF) {
     const fontFileName = "arial-unicode.ttf";
     const fontName = "ArialUnicodeMS";
 
-    if (!fontReadyPromise) {
-      fontReadyPromise = (async () => {
+    if (!fontBase64Promise) {
+      fontBase64Promise = (async () => {
         const fontUrl = `${window.location.origin}/fonts/${fontFileName}`;
         const response = await fetch(fontUrl);
         if (!response.ok) {
           throw new Error(`字体加载失败: ${response.status}`);
         }
         const fontData = await response.arrayBuffer();
-        const base64Font = arrayBufferToBase64(fontData);
-        doc.addFileToVFS(fontFileName, base64Font);
-        doc.addFont(fontFileName, fontName, "normal");
+        return arrayBufferToBase64(fontData);
       })();
     }
 
-    await fontReadyPromise;
+    const base64Font = await fontBase64Promise;
 
     if (!doc.getFontList()[fontName]) {
-      const fontUrl = `${window.location.origin}/fonts/${fontFileName}`;
-      const response = await fetch(fontUrl);
-      if (!response.ok) {
-        throw new Error(`字体加载失败: ${response.status}`);
-      }
-      const fontData = await response.arrayBuffer();
-      const base64Font = arrayBufferToBase64(fontData);
       doc.addFileToVFS(fontFileName, base64Font);
       doc.addFont(fontFileName, fontName, "normal");
     }

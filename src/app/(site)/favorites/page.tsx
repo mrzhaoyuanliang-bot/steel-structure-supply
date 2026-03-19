@@ -822,8 +822,10 @@ export default function FavoritesPage() {
     }
 
     try {
-      const allowed = await assertFeatureAccess("favorites.copy_wechat");
-      if (!allowed) return;
+      if (permissionMap["favorites.copy_wechat"] !== true) {
+        toast.error("当前账号未开通该功能");
+        return;
+      }
 
       setCopying(true);
       const text = buildPurchaseListClipboardText({

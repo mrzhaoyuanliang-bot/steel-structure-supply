@@ -1,6 +1,7 @@
 // src/lib/weightCatalog.ts
 
 import { getCatalogItem, isBasePriceProduct, resolveProductCode } from "@/lib/productCatalog";
+import { ROUND_PIPE_ALIAS_TO_DIAMETER } from "@/lib/steelWeightCatalog";
 
 type BuildWeightHrefInput = {
   // 兼容：你现在右侧传的是 productType，但我们也支持 productCode
@@ -26,6 +27,71 @@ function safeStr(v: unknown) {
 
 function encodeQ(v: string) {
   return encodeURIComponent(v);
+}
+
+function normalizePipeSpec(input: string) {
+  return String(input || "")
+    .trim()
+    .replace(/[ΦφØ]/g, "")
+    .replace(/[×xX]/g, "*")
+    .replace(/吋/g, "寸")
+    .replace(/寸半/g, "1.5寸")
+    .replace(/寸2/g, "1.2寸")
+    .replace(/寸5/g, "1.5寸")
+    .replace(/\s+/g, "");
+}
+
+function parsePipeNumbers(input: string) {
+  return (normalizePipeSpec(input).match(/\d+(?:\.\d+)?/g) || [])
+    .map(Number)
+    .filter((n) => Number.isFinite(n) && n > 0);
+}
+
+function getRoundPipeDiameterFromSpec(spec: string) {
+  const normalized = normalizePipeSpec(spec);
+  if (!normalized) return null;
+  const head = normalized.split("*").filter(Boolean)[0] || normalized;
+  if (ROUND_PIPE_ALIAS_TO_DIAMETER[head]) return ROUND_PIPE_ALIAS_TO_DIAMETER[head];
+  const direct = Number(head);
+  if (Number.isFinite(direct) && direct > 0) return direct;
+  const fallback = head.match(/\d+(?:\.\d+)?/);
+  return fallback ? Number(fallback[0]) : null;
+}
+
+function parseRoundPipeSpec(spec: string) {
+  const normalized = normalizePipeSpec(spec);
+  const numbers = parsePipeNumbers(normalized);
+  const outerDiameterMm = getRoundPipeDiameterFromSpec(normalized);
+  const thicknessMm = numbers.length >= 2 ? numbers[numbers.length - 1] : null;
+  return { outerDiameterMm, thicknessMm };
+}
+
+function parseRectPipeSpec(spec: string) {
+  const numbers = parsePipeNumbers(spec);
+  return {
+    sideAMm: numbers[0] ?? null,
+    sideBMm: numbers[1] ?? numbers[0] ?? null,
+    thicknessMm: numbers[2] ?? null,
+  };
+}
+
+function isRectPipeCode(code: string) {
+  return (
+    code === "square_rect_pipe" ||
+    code === "galvanized_square_rect_pipe" ||
+    code === "strip_galvanized_square_rect_pipe" ||
+    code === "zam_square_rect_pipe"
+  );
+}
+
+function isRoundPipeCode(code: string) {
+  return (
+    code === "pipe_black" ||
+    code === "pipe_gi" ||
+    code === "strip_galvanized_round_pipe" ||
+    code === "zam_round_pipe" ||
+    code === "spiral_weld_pipe"
+  );
 }
 
 function pickProfileKind(code: string) {
@@ -84,6 +150,19 @@ export function buildWeightHref(input: BuildWeightHrefInput) {
   }
 
   if (flow === "pipe") {
+    if (spec && isRoundPipeCode(code)) {
+      const { outerDiameterMm, thicknessMm } = parseRoundPipeSpec(spec);
+      if (outerDiameterMm != null) qs.push(`od=${encodeQ(String(outerDiameterMm))}`);
+      if (thicknessMm != null) qs.push(`t=${encodeQ(String(thicknessMm))}`);
+    }
+
+    if (spec && isRectPipeCode(code)) {
+      const { sideAMm, sideBMm, thicknessMm } = parseRectPipeSpec(spec);
+      if (sideAMm != null) qs.push(`a=${encodeQ(String(sideAMm))}`);
+      if (sideBMm != null) qs.push(`b=${encodeQ(String(sideBMm))}`);
+      if (thicknessMm != null) qs.push(`c=${encodeQ(String(thicknessMm))}`);
+    }
+
     qs.unshift("mode=pipe");
     return `/weights/universal?${qs.join("&")}`;
   }

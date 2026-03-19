@@ -313,12 +313,13 @@ function buildPurchaseListClipboardText(params: {
     const draft = params.draftByKey[row.key] || { tons: "", meters: "", pieces: "" };
 
     lines.push(`${row.index}. ${row.productName || "未命名产品"}`);
+    if (normalizeDisplayText(row.warehouseName)) lines.push(`仓库：${normalizeDisplayText(row.warehouseName)}`);
     const wechatSpecText = buildWechatSpecText(row.spec, row.thickness);
     if (wechatSpecText) lines.push(`规格：${wechatSpecText}`);
-    if (normalizeDisplayText(row.warehouseName)) lines.push(`仓库：${normalizeDisplayText(row.warehouseName)}`);
+    if (resolvedWeight.piece != null) lines.push(`支重：${formatPieceWeight(resolvedWeight.piece)} kg/支`);
+    if (normalizeDisplayText(row.pack)) lines.push(`包装：${normalizeDisplayText(row.pack)}`);
     if (row.taxPrice != null) lines.push(`含税价：${formatMoney(row.taxPrice)} 元/吨`);
     if (row.netPrice != null) lines.push(`不含税价：${formatMoney(row.netPrice)} 元/吨`);
-    if (resolvedWeight.piece != null) lines.push(`支重：${formatPieceWeight(resolvedWeight.piece)} kg/支`);
     if (normalizeDisplayText(draft.tons)) lines.push(`吨数：${normalizeDisplayText(draft.tons)}`);
     if (normalizeDisplayText(draft.pieces)) lines.push(`支数：${normalizeDisplayText(draft.pieces)}`);
     if (normalizeDisplayText(draft.meters)) lines.push(`米数：${normalizeDisplayText(draft.meters)}`);

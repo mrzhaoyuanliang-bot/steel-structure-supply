@@ -18,7 +18,6 @@ export default function ContactPage() {
   // ✅ 与详情页一致：微信二维码弹窗 / 电话弹窗
   const [showQR, setShowQR] = useState(false);
   const [showPhone, setShowPhone] = useState(false);
-  const [copySuccess, setCopySuccess] = useState(false);
 
   const [uploadPreview, setUploadPreview] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -47,16 +46,6 @@ export default function ContactPage() {
   const onSubmit = async () => {
     if (!form.phone) return alert("请填写手机号");
     alert("需求已提交，我们会尽快联系你！");
-  };
-
-  const onCopyAddress = async () => {
-    try {
-      await navigator.clipboard.writeText(officeAddress);
-      setCopySuccess(true);
-      window.setTimeout(() => setCopySuccess(false), 2000);
-    } catch {
-      alert("复制失败，请手动复制地址");
-    }
   };
 
   return (
@@ -117,8 +106,6 @@ export default function ContactPage() {
           icon={<MapPin size={22} />}
           title="办公地址"
           desc={officeAddress}
-          copied={copySuccess}
-          onCopy={onCopyAddress}
         />
 
         <PwaInstallCard />
@@ -233,17 +220,13 @@ function AddressContactItem({
   icon,
   title,
   desc,
-  copied,
-  onCopy,
 }: {
   icon: React.ReactNode;
   title: string;
   desc: string;
-  copied: boolean;
-  onCopy: () => void;
 }) {
   return (
-    <div className="w-full bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex items-center justify-between gap-4">
+    <div className="w-full bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
       <div className="flex items-start gap-4">
         <div className="w-12 h-12 rounded-full bg-green-50 flex items-center justify-center text-green-600">
           {icon}
@@ -252,18 +235,6 @@ function AddressContactItem({
           <p className="font-semibold text-gray-800">{title}</p>
           <p className="text-sm font-medium text-gray-700 leading-6">{desc}</p>
         </div>
-      </div>
-
-      <div className="shrink-0 flex items-center gap-3">
-        {copied && <span className="text-xs text-green-600">复制成功</span>}
-        <button
-          type="button"
-          onClick={onCopy}
-          className="rounded-full border border-green-200 px-4 py-2 text-sm font-medium text-green-600 hover:bg-green-50 transition"
-          aria-label="复制办公地址"
-        >
-          复制
-        </button>
       </div>
     </div>
   );

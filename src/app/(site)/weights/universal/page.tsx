@@ -34,6 +34,17 @@ function parseNumbers(spec: string) {
     .filter((part) => Number.isFinite(part) && part > 0);
 }
 
+function normalizePipeSpec(spec: string) {
+  return safeText(spec)
+    .replace(/[ΦφØ]/g, "")
+    .replace(/[×xX]/g, "*")
+    .replace(/吋/g, "寸")
+    .replace(/寸半/g, "1.5寸")
+    .replace(/寸2/g, "1.2寸")
+    .replace(/寸5/g, "1.5寸")
+    .replace(/\s+/g, "");
+}
+
 function toInputValue(value: number | null | undefined) {
   return value == null ? "" : String(value);
 }
@@ -56,6 +67,14 @@ function resolvePipeFormulaGroup(productCode?: string | null): PipeFormulaGroup 
     return "rect";
   }
   return "round";
+}
+
+function isRectPipeCode(productCode?: string | null) {
+  return resolvePipeFormulaGroup(productCode) === "rect";
+}
+
+function isRoundPipeCode(productCode?: string | null) {
+  return resolvePipeFormulaGroup(productCode) === "round";
 }
 
 function resolveBaseFormulaGroup(productCode?: string | null): BaseFormulaGroup {
@@ -107,6 +126,58 @@ function buildInitialInputs(product: ProductCatalogItem, spec: string, len: stri
 
   if (!nextInputs.L && product.category === "管材") nextInputs.L = "6";
   return nextInputs;
+}
+
+function buildPipeInitialInputs(params: {
+  product: ProductCatalogItem;
+  spec: string;
+  len: string;
+  od: string;
+  t: string;
+  a: string;
+  b: string;
+  c: string;
+}) {
+  const { product, spec, len, od, t, a, b, c } = params;
+  const nextInputs: Record<string, string> = {};
+
+  if (len) nextInputs.L = len;
+  else nextInputs.L = "6";
+
+  if (isRoundPipeCode(product.code)) {
+    const normalizedSpec = normalizePipeSpec(spec);
+    const specNumbers = parseNumbers(normalizedSpec);
+    const head = normalizedSpec.split("*").filter(Boolean)[0] || "";
+    const aliasDiameter =
+      head && /^[0-9.]+寸$|^[0-9]+分$/.test(head)
+        ? ({
+            "4分": 21.3,
+            "6分": 26.9,
+            "1寸": 33.7,
+            "1.2寸": 42.4,
+            "1.5寸": 48.3,
+            "2寸": 60.3,
+            "2.5寸": 76.1,
+            "3寸": 89,
+            "4寸": 114.3,
+            "5寸": 140,
+            "6寸": 165,
+          }[head] ?? null)
+        : null;
+
+    nextInputs.diameter = od || toInputValue(aliasDiameter ?? specNumbers[0]);
+    nextInputs.thickness = t || toInputValue(specNumbers.length >= 2 ? specNumbers[specNumbers.length - 1] : null);
+    return nextInputs;
+  }
+
+  if (isRectPipeCode(product.code)) {
+    nextInputs.A = a;
+    nextInputs.B = b;
+    nextInputs.C = c;
+    return nextInputs;
+  }
+
+  return buildInitialInputs(product, spec, len);
 }
 
 function getPipeFormStrategy(group: PipeFormulaGroup) {
@@ -174,9 +245,15 @@ export default function UniversalWeightCalculator() {
   const queryCode = resolveProductCode(searchParams.get("code")) || "";
   const querySpec = safeText(searchParams.get("spec"));
   const queryLen = safeText(searchParams.get("len"));
+  const queryOd = safeText(searchParams.get("od"));
+  const queryT = safeText(searchParams.get("t"));
+  const queryA = safeText(searchParams.get("a"));
+  const queryB = safeText(searchParams.get("b"));
+  const queryC = safeText(searchParams.get("c"));
 
   const [baseGroup, setBaseGroup] = useState<BaseFormulaGroup>("strip");
   const [pipeGroup, setPipeGroup] = useState<PipeFormulaGroup>("round");
+  const [pipeGroupTouched, setPipeGroupTouched] = useState(false);
 
   const products = useMemo(() => {
     if (mode === "base") {
@@ -197,13 +274,52 @@ export default function UniversalWeightCalculator() {
   useEffect(() => {
     if (mode !== "pipe") return;
     setPipeGroup(resolvePipeFormulaGroup(queryCode));
+    setPipeGroupTouched(false);
   }, [mode, queryCode]);
 
   useEffect(() => {
     const nextProduct = products.find((item) => item.code === queryCode) || products[0] || null;
     setSelectedProduct(nextProduct);
-    setInputs(nextProduct ? buildInitialInputs(nextProduct, querySpec, queryLen) : {});
-  }, [products, queryCode, querySpec, queryLen]);
+
+    if (!nextProduct) {
+      setInputs({});
+      return;
+    }
+
+    if (mode === "pipe") {
+      const canApplyQuery = !pipeGroupTouched && resolvePipeFormulaGroup(queryCode) === pipeGroup;
+      setInputs(
+        canApplyQuery
+          ? buildPipeInitialInputs({
+              product: nextProduct,
+              spec: querySpec,
+              len: queryLen,
+              od: queryOd,
+              t: queryT,
+              a: queryA,
+              b: queryB,
+              c: queryC,
+            })
+          : { L: queryLen || "6" }
+      );
+      return;
+    }
+
+    setInputs(buildInitialInputs(nextProduct, querySpec, queryLen));
+  }, [
+    products,
+    queryA,
+    queryB,
+    queryC,
+    queryCode,
+    queryLen,
+    queryOd,
+    querySpec,
+    queryT,
+    mode,
+    pipeGroup,
+    pipeGroupTouched,
+  ]);
 
   const result = useMemo(() => {
     if (!selectedProduct) return null;
@@ -467,13 +583,14 @@ export default function UniversalWeightCalculator() {
                 <button
                   type="button"
                   onClick={() => {
+                    setPipeGroupTouched(true);
                     setPipeGroup("round");
                     const nextProducts = PIPE_PRODUCTS.filter(
                       (item) => resolvePipeFormulaGroup(item.code) === "round"
                     );
                     const nextProduct = nextProducts[0] || null;
                     setSelectedProduct(nextProduct);
-                    setInputs(nextProduct ? buildInitialInputs(nextProduct, "", "6") : {});
+                    setInputs({ L: inputs.L || queryLen || "6" });
                   }}
                   className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
                     pipeGroup === "round"
@@ -486,13 +603,14 @@ export default function UniversalWeightCalculator() {
                 <button
                   type="button"
                   onClick={() => {
+                    setPipeGroupTouched(true);
                     setPipeGroup("rect");
                     const nextProducts = PIPE_PRODUCTS.filter(
                       (item) => resolvePipeFormulaGroup(item.code) === "rect"
                     );
                     const nextProduct = nextProducts[0] || null;
                     setSelectedProduct(nextProduct);
-                    setInputs(nextProduct ? buildInitialInputs(nextProduct, "", "6") : {});
+                    setInputs({ L: inputs.L || queryLen || "6" });
                   }}
                   className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
                     pipeGroup === "rect"

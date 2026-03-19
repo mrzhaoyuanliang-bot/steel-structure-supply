@@ -168,6 +168,7 @@ export default function PriceQuerySection(props: {
   rowsCount: number;
 
   /** 输入框 */
+  productType?: string | null;
   parseStrategy: ParseStrategy;
   qSpec: string;
   setQSpec: (v: string) => void;
@@ -215,6 +216,7 @@ export default function PriceQuerySection(props: {
     total,
     rowsCount,
 
+    productType,
     parseStrategy,
     qSpec,
     setQSpec,
@@ -330,7 +332,11 @@ export default function PriceQuerySection(props: {
     return "—";
   }, [rowsCount, total]);
   const hideWeightColumn = parseStrategy === "STEEL_HASH_RANGE";
-  const thicknessLabel = parseStrategy === "STEEL_HASH_RANGE" ? "支重" : "厚度";
+  const isRoundSteel =
+    String(productType || "").trim() === "round_steel" ||
+    String(productType || "").trim() === "round_gi_steel";
+  const thicknessLabel =
+    parseStrategy === "STEEL_HASH_RANGE" ? "支重" : isRoundSteel ? "直径" : "厚度";
   const showDesktopWeightColumn =
     showTheoryWeight &&
     displayRows.some((row) => !!getWeightBadgeText(row));

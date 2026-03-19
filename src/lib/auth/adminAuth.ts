@@ -18,3 +18,9 @@ export function verifyAdminToken(token: string) {
     return null;
   }
 }
+
+export function isAdminCookieAuthorized(token?: string | null) {
+  if (!token) return false;
+  const payload = verifyAdminToken(token);
+  return !!(payload && payload.role === "admin");
+}

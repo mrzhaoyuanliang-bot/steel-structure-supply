@@ -46,6 +46,9 @@ function extractWidth(spec: string) {
   const m = s.match(/^(\d+(?:\.\d+)?)(?:\*|$)/);
   return m ? Number(m[1]) : NaN;
 }
+function isRoundSteelProduct(productType: string) {
+  return productType === "round_steel" || productType === "round_gi_steel";
+}
 function sameNum(a: number, b: number, eps = 1e-6) {
   return Math.abs(a - b) <= eps;
 }
@@ -118,6 +121,7 @@ export async function GET(req: NextRequest) {
     const strategy = getParseStrategy(productType);
     const specNorm = spec ? normSpecSep(spec) : "";
     const thickNum = thicknessRaw ? toNum(thicknessRaw) : null;
+    const effectiveThickNum = isRoundSteelProduct(productType) ? null : thickNum;
     const mm = normalizeMaterial(material);
     const widthNum = specNorm ? extractWidth(specNorm) : NaN;
 
@@ -129,7 +133,7 @@ export async function GET(req: NextRequest) {
         : specNorm
           ? specNorm
           : "";
-    const thkKey = thickNum != null ? String(thickNum) : "";
+    const thkKey = effectiveThickNum != null ? String(effectiveThickNum) : "";
 
     const andFilters: LooseRecord[] = [{ productType }];
     if (specKey) andFilters.push({ spec: { startsWith: specKey } });
@@ -205,17 +209,17 @@ export async function GET(req: NextRequest) {
           const specOk = !specNorm || matchSpec(strategy, x.spec, specNorm);
 
           const thkOk =
-            thickNum == null ||
+            effectiveThickNum == null ||
             (() => {
               const xt = toNum(x.thickness);
-              return xt != null && sameNum(xt, thickNum);
+              return xt != null && sameNum(xt, effectiveThickNum);
             })();
 
           const matOk =
             !mm ||
             (() => {
               const xm = normalizeMaterial(x.material);
-              return !!xm && xm === mm;
+              return !xm || xm === mm;
             })();
 
           return specOk && thkOk && matOk;

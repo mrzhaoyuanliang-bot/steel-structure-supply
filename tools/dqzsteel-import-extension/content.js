@@ -6,6 +6,53 @@
   const SINGLE_BUTTON_ID = "dqzsteel-import-btn";
   const TOAST_ID = "dqzsteel-import-toast";
   const ROW_HISTORY_KEY = "gangxintongDqzRowHistory";
+  const LOCAL_FALLBACK_PREFIX = "dqzsteel:";
+
+  function getExtensionStorage() {
+    const ext = globalThis.chrome && chrome.storage && chrome.storage.local;
+    if (ext && typeof ext.get === "function" && typeof ext.set === "function") {
+      return {
+        async get(defaults) {
+          return await ext.get(defaults);
+        },
+        async set(values) {
+          await ext.set(values);
+        },
+      };
+    }
+
+    return {
+      async get(defaults) {
+        const base = defaults && typeof defaults === "object" ? defaults : {};
+        const result = { ...base };
+        Object.keys(base).forEach((key) => {
+          try {
+            const raw = globalThis.localStorage.getItem(`${LOCAL_FALLBACK_PREFIX}${key}`);
+            if (raw == null) return;
+            result[key] = JSON.parse(raw);
+          } catch {
+            // ignore malformed cache
+          }
+        });
+        return result;
+      },
+      async set(values) {
+        const data = values && typeof values === "object" ? values : {};
+        Object.keys(data).forEach((key) => {
+          try {
+            globalThis.localStorage.setItem(
+              `${LOCAL_FALLBACK_PREFIX}${key}`,
+              JSON.stringify(data[key])
+            );
+          } catch {
+            // ignore storage quota / access errors
+          }
+        });
+      },
+    };
+  }
+
+  const extensionStorage = getExtensionStorage();
 
   function showToast(message, isError = false) {
     const old = document.getElementById(TOAST_ID);
@@ -230,13 +277,13 @@
   }
 
   async function readRowHistory() {
-    const data = await chrome.storage.local.get({ [ROW_HISTORY_KEY]: {} });
+    const data = await extensionStorage.get({ [ROW_HISTORY_KEY]: {} });
     const rec = data && data[ROW_HISTORY_KEY];
     return rec && typeof rec === "object" ? rec : {};
   }
 
   async function saveRowHistory(history) {
-    await chrome.storage.local.set({ [ROW_HISTORY_KEY]: history || {} });
+    await extensionStorage.set({ [ROW_HISTORY_KEY]: history || {} });
   }
 
   async function updateRowHistory(historyKey, rowCount) {
@@ -297,7 +344,7 @@
       gangxintongImportToken: "",
       gangxintongApiBaseUrl: "https://gangxintong.com",
     };
-    const data = await chrome.storage.local.get(defaults);
+    const data = await extensionStorage.get(defaults);
     return {
       token: (data.gangxintongImportToken || "").trim(),
       apiBaseUrl: (data.gangxintongApiBaseUrl || "").trim() || defaults.gangxintongApiBaseUrl,
@@ -333,7 +380,7 @@
     );
     const apiBaseUrl = (apiInput || "").trim() || currentApiBaseUrl || "https://gangxintong.com";
 
-    await chrome.storage.local.set({
+    await extensionStorage.set({
       gangxintongImportToken: token,
       gangxintongApiBaseUrl: apiBaseUrl,
     });

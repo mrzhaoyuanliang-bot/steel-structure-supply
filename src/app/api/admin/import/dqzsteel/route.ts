@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { resolveDqzsteelProductCodeWithSpec } from "@/lib/importers/dqzsteelProductMap";
+import { normalizeDqzsteelImportSpec, normalizeDqzsteelRawSpec } from "@/lib/importers/dqzsteelSpec";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,10 +37,6 @@ function toStr(v: unknown): string {
 function toNum(v: unknown): number | null {
   const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g, "").trim());
   return Number.isFinite(n) ? n : null;
-}
-
-function normalizeSpec(spec: string) {
-  return spec.replace(/[×xX]/g, "*").replace(/\s+/g, "").trim();
 }
 
 function extractMaterial(input: unknown): string | null {
@@ -163,13 +160,18 @@ export async function POST(req: NextRequest) {
       const rowRaw = asRecord(rowsRaw[i]);
 
       const dqzProductName = toStr(rowRaw.dqzProductName);
-      const spec = normalizeSpec(toStr(rowRaw.spec));
+      const specRaw = normalizeDqzsteelRawSpec(toStr(rowRaw.spec));
       const material =
         extractMaterial(rowRaw.material) ||
         extractMaterial(rowRaw.remark) ||
         extractMaterial(asRecord(rowRaw.rawJson).remark) ||
         null;
-      const mappedProductType = resolveDqzsteelProductCodeWithSpec(dqzProductName, spec) || "";
+      const mappedProductType = resolveDqzsteelProductCodeWithSpec(dqzProductName, specRaw) || "";
+      const spec = normalizeDqzsteelImportSpec({
+        spec: specRaw,
+        productType: mappedProductType,
+        productName: dqzProductName,
+      });
       if (!mappedProductType) {
         skipped += 1;
         errors.push({

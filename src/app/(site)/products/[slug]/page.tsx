@@ -7,6 +7,7 @@ import { signUrlFromOssUrl } from "@/utils/storage";
 import { getSpecVariants } from "@/utils/spec-helper";
 import { getBestUnifiedQuote } from "@/lib/pricing/snapshotReader";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
+import { resolveProductCode } from "@/lib/productCatalog";
 
 // 导入客户端组件所需的类型
 type ProductProps = {
@@ -83,7 +84,15 @@ function shouldSignOssUrl(url?: string | null) {
 }
 
 /** ✅ 从产品信息兜底解析 thickness（只用于“更精准命中”） */
-function parseThicknessFromProductSpec(spec?: string | null): string | null {
+function parseThicknessFromProductSpec(
+  spec?: string | null,
+  productType?: string | null
+): string | null {
+  const resolvedType = resolveProductCode(productType) || String(productType || "").trim();
+  if (resolvedType === "round_steel" || resolvedType === "round_gi_steel") {
+    return null;
+  }
+
   const s0 = String(spec || "").trim();
   if (!s0) return null;
 
@@ -435,7 +444,7 @@ export default async function ProductPage({ params }: Props) {
   if (productType) {
     try {
       const spec = (displaySpec || null) as string | null;
-      const thickness = parseThicknessFromProductSpec(displaySpec || null);
+      const thickness = parseThicknessFromProductSpec(displaySpec || null, productType);
 
       const material = (productWithSignedUrls.material || null) as string | null;
 

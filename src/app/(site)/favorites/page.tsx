@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -89,6 +89,24 @@ type FavoriteListSummary = {
   updatedAt: string;
   itemCount: number;
 };
+
+function normalizeDraftMap(value: unknown): Record<string, RowInputDraft> {
+  if (!value || typeof value !== "object") return {};
+
+  const entries = Object.entries(value as Record<string, unknown>).map(([key, item]) => {
+    const record = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+    return [
+      String(key),
+      {
+        tons: String(record.tons ?? ""),
+        meters: String(record.meters ?? ""),
+        pieces: String(record.pieces ?? ""),
+      },
+    ] as const;
+  });
+
+  return Object.fromEntries(entries);
+}
 
 function formatMoney(v?: number | null) {
   if (v === null || v === undefined) return "";
@@ -505,6 +523,8 @@ export default function FavoritesPage() {
   const [saveListName, setSaveListName] = useState("");
   const [createListName, setCreateListName] = useState("");
   const [listActionLoading, setListActionLoading] = useState(false);
+  const draftHydratedRef = useRef(false);
+  const draftSaveTimerRef = useRef<number | null>(null);
 
   const canManageQuoteLists = permissionMap.customer_quote_list === true;
 
@@ -594,6 +614,54 @@ export default function FavoritesPage() {
       setFavoriteLists([]);
     }
   };
+
+  const fetchDrafts = useCallback(async (listId?: number | null) => {
+    try {
+      const query = listId ? `?listId=${listId}` : "";
+      const res = await fetch(`/api/favorites/drafts${query}`, {
+        cache: "no-store",
+        credentials: "include",
+      });
+
+      if (res.status === 401) {
+        setDraftByKey({});
+        draftHydratedRef.current = true;
+        return;
+      }
+
+      if (res.status === 403) {
+        setDraftByKey({});
+        draftHydratedRef.current = true;
+        return;
+      }
+
+      const json = await res.json().catch(() => ({}));
+      setDraftByKey(json?.ok ? normalizeDraftMap(json?.drafts) : {});
+    } catch {
+      setDraftByKey({});
+    } finally {
+      draftHydratedRef.current = true;
+    }
+  }, []);
+
+  const persistDrafts = useCallback(
+    async (drafts: Record<string, RowInputDraft>, listId?: number | null) => {
+      try {
+        await fetch("/api/favorites/drafts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            listId: listId ?? null,
+            drafts,
+          }),
+        });
+      } catch {
+        // ignore autosave errors
+      }
+    },
+    []
+  );
 
   const assertFeatureAccess = async (featureKey: UserFeatureKey) => {
     try {
@@ -770,6 +838,30 @@ export default function FavoritesPage() {
       setListActionLoading(false);
     }
   };
+
+  useEffect(() => {
+    draftHydratedRef.current = false;
+    void fetchDrafts(activeListId);
+  }, [activeListId, fetchDrafts]);
+
+  useEffect(() => {
+    if (!draftHydratedRef.current) return;
+
+    if (draftSaveTimerRef.current) {
+      window.clearTimeout(draftSaveTimerRef.current);
+    }
+
+    draftSaveTimerRef.current = window.setTimeout(() => {
+      void persistDrafts(draftByKey, activeListId);
+    }, 300);
+
+    return () => {
+      if (draftSaveTimerRef.current) {
+        window.clearTimeout(draftSaveTimerRef.current);
+        draftSaveTimerRef.current = null;
+      }
+    };
+  }, [activeListId, draftByKey, persistDrafts]);
 
   const rows = useMemo<DisplayRow[]>(() => {
     return favorites.map((item, index) => {
@@ -1173,28 +1265,34 @@ export default function FavoritesPage() {
                 <Button
                   onClick={() => setListDialog("save")}
                   disabled={!rows.length}
-                  className="h-8 rounded-full bg-gray-900 px-3.5 text-[12px] font-semibold text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300"
+                  className="h-8 rounded-full bg-gray-900 px-2.5 text-[12px] font-semibold text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300 sm:px-3.5"
+                  aria-label="保存清单"
+                  title="保存清单"
                 >
-                  <Save className="mr-1.5 h-3 w-3" />
-                  保存清单
+                  <Save className="h-3 w-3 sm:mr-1.5" />
+                  <span className="hidden sm:inline">保存清单</span>
                 </Button>
               )}
               {canManageQuoteLists && (
                 <Button
                   onClick={() => setListDialog("create")}
-                  className="h-8 rounded-full bg-gray-100 px-3.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200"
+                  className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 sm:px-3.5"
+                  aria-label="新建清单"
+                  title="新建清单"
                 >
-                  <Plus className="mr-1.5 h-3 w-3" />
-                  新建清单
+                  <Plus className="h-3 w-3 sm:mr-1.5" />
+                  <span className="hidden sm:inline">新建清单</span>
                 </Button>
               )}
               {canManageQuoteLists && (
                 <Button
                   onClick={() => setListDialog("open")}
-                  className="h-8 rounded-full bg-gray-100 px-3.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200"
+                  className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 sm:px-3.5"
+                  aria-label="打开清单"
+                  title="打开清单"
                 >
-                  <FolderOpen className="mr-1.5 h-3 w-3" />
-                  打开清单
+                  <FolderOpen className="h-3 w-3 sm:mr-1.5" />
+                  <span className="hidden sm:inline">打开清单</span>
                 </Button>
               )}
               {currentList && (
@@ -1210,20 +1308,24 @@ export default function FavoritesPage() {
                 <Button
                   onClick={handleCopyPurchaseList}
                   disabled={copying || !rows.length}
-                  className="h-8 rounded-full bg-gray-100 px-3.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                  className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 sm:px-3.5"
+                  aria-label={copying ? "复制中" : "复制微信版"}
+                  title={copying ? "复制中" : "复制微信版"}
                 >
-                  <Copy className="mr-1.5 h-3 w-3" />
-                  {copying ? "复制中..." : "复制微信版"}
+                  <Copy className="h-3 w-3 sm:mr-1.5" />
+                  <span className="hidden sm:inline">{copying ? "复制中..." : "复制微信版"}</span>
                 </Button>
               )}
               {canExportPdf && (
                 <Button
                   onClick={exportFavoritesPdf}
                   disabled={exporting || !rows.length}
-                  className="h-8 rounded-full bg-gray-100 px-3.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                  className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 sm:px-3.5"
+                  aria-label={exporting ? "正在导出" : "生产采购清单"}
+                  title={exporting ? "正在导出" : "生产采购清单"}
                 >
-                  <Download className="mr-1.5 h-3 w-3" />
-                  {exporting ? "正在导出..." : "生产采购清单"}
+                  <Download className="h-3 w-3 sm:mr-1.5" />
+                  <span className="hidden sm:inline">{exporting ? "正在导出..." : "生产采购清单"}</span>
                 </Button>
               )}
               <div className="rounded-full bg-gray-100 px-4 py-2 text-sm text-gray-700">

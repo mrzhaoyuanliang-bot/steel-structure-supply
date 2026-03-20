@@ -319,8 +319,27 @@ model User {
   role        String                  @default("user")
   createdAt   DateTime                @default(now())
   updatedAt   DateTime                @updatedAt
+  favoriteDrafts FavoriteQuantityDraft[]
   favoriteLists FavoriteList[]
   permissions UserFeaturePermission[]
+}
+
+model FavoriteQuantityDraft {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  scopeKey  String   @db.VarChar(50)
+  key       String   @db.VarChar(255)
+  tons      String?  @db.VarChar(50)
+  meters    String?  @db.VarChar(50)
+  pieces    String?  @db.VarChar(50)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, scopeKey, key], map: "uq_favorite_quantity_draft_scope_key")
+  @@index([userId, scopeKey, updatedAt], map: "idx_favorite_quantity_draft_scope")
+  @@map("favorite_quantity_draft")
 }
 
 model FavoriteList {

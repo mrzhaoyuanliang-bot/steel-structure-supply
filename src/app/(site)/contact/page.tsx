@@ -13,7 +13,8 @@ import WechatQrModal from "@/components/site/WechatQrModal";
 ============================= */
 export default function ContactPage() {
   const { settings } = useSiteSettings();
-  const officeAddress = "天津市静海区大邱庄镇科技大道6号（可接待看货）";
+  const officeAddress = "天津市静海区大邱庄镇科技大道6号";
+  const officeAddressNote = "可接待看货";
 
   // ✅ 与详情页一致：微信二维码弹窗 / 电话弹窗
   const [showQR, setShowQR] = useState(false);
@@ -106,6 +107,7 @@ export default function ContactPage() {
           icon={<MapPin size={22} />}
           title="办公地址"
           desc={officeAddress}
+          note={officeAddressNote}
         />
 
         <PwaInstallCard />
@@ -220,10 +222,12 @@ function AddressContactItem({
   icon,
   title,
   desc,
+  note,
 }: {
   icon: React.ReactNode;
   title: string;
   desc: string;
+  note?: string;
 }) {
   return (
     <div className="w-full bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
@@ -233,7 +237,15 @@ function AddressContactItem({
         </div>
         <div className="text-left">
           <p className="font-semibold text-gray-800">{title}</p>
-          <p className="text-sm font-medium text-gray-700 leading-6">{desc}</p>
+          <p className="text-sm font-medium text-gray-700 leading-6">
+            <span>{desc}</span>
+            {note ? (
+              <>
+                <span className="ml-2 hidden text-gray-500 sm:inline">{note}</span>
+                <span className="block text-gray-500 sm:hidden">{note}</span>
+              </>
+            ) : null}
+          </p>
         </div>
       </div>
     </div>

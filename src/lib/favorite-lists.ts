@@ -1,5 +1,4 @@
-import type { PoolConnection, RowDataPacket } from "mysql2/promise";
-import { getDB, getDBConnection } from "@/lib/db";
+import { prisma } from "@/lib/prisma";
 
 export type FavoriteListSummary = {
   id: number;
@@ -26,105 +25,60 @@ export type FavoriteListItemRow = {
   productType: string | null;
 };
 
-type FavoriteListRow = RowDataPacket & {
-  id: number;
-  userId: number;
-  name: string;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-  itemCount?: number;
-};
-
-type FavoriteListItemDbRow = RowDataPacket & {
-  id: number;
-  productId: number;
-  key: string;
-  specification: string | null;
-  thickness: string | null;
-  createdAt: Date | string;
-  productName: string | null;
-  slug: string | null;
-  productType: string | null;
-};
-
-type CurrentFavoriteRow = RowDataPacket & {
-  productId: number;
-  key: string;
-  specification: string | null;
-  thickness: string | null;
-};
-
 function toIsoString(value: Date | string) {
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString();
 }
 
-function mapSummary(row: FavoriteListRow): FavoriteListSummary {
+function mapSummary(row: {
+  id: number;
+  userId: number;
+  name: string;
+  createdAt: Date;
+  updatedAt: Date;
+  _count?: { items?: number };
+}): FavoriteListDetail {
   return {
-    id: Number(row.id),
+    id: row.id,
+    userId: row.userId,
     name: String(row.name || "").trim(),
     createdAt: toIsoString(row.createdAt),
     updatedAt: toIsoString(row.updatedAt),
-    itemCount: Number(row.itemCount || 0),
+    itemCount: Number(row._count?.items || 0),
   };
 }
 
 export async function listFavoriteListsByUser(userId: number): Promise<FavoriteListSummary[]> {
-  const db = await getDB();
-  const [rows] = await db.query<FavoriteListRow[]>(
-    `
-      SELECT
-        l.id,
-        l.userId,
-        l.name,
-        l.createdAt,
-        l.updatedAt,
-        COUNT(i.id) AS itemCount
-      FROM favorite_lists l
-      LEFT JOIN favorite_list_items i
-        ON i.listId = l.id
-      WHERE l.userId = ?
-      GROUP BY l.id, l.userId, l.name, l.createdAt, l.updatedAt
-      ORDER BY l.updatedAt DESC, l.id DESC
-    `,
-    [userId]
-  );
+  const rows = await prisma.favoriteList.findMany({
+    where: { userId },
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    include: {
+      _count: {
+        select: { items: true },
+      },
+    },
+  });
 
-  return rows.map(mapSummary);
+  return rows.map((row) => mapSummary(row));
 }
 
 export async function findFavoriteListById(
   userId: number,
   listId: number
 ): Promise<FavoriteListDetail | null> {
-  const db = await getDB();
-  const [rows] = await db.query<FavoriteListRow[]>(
-    `
-      SELECT
-        l.id,
-        l.userId,
-        l.name,
-        l.createdAt,
-        l.updatedAt,
-        COUNT(i.id) AS itemCount
-      FROM favorite_lists l
-      LEFT JOIN favorite_list_items i
-        ON i.listId = l.id
-      WHERE l.userId = ?
-        AND l.id = ?
-      GROUP BY l.id, l.userId, l.name, l.createdAt, l.updatedAt
-      LIMIT 1
-    `,
-    [userId, listId]
-  );
+  const row = await prisma.favoriteList.findFirst({
+    where: {
+      id: listId,
+      userId,
+    },
+    include: {
+      _count: {
+        select: { items: true },
+      },
+    },
+  });
 
-  const row = rows[0];
-  if (!row) return null;
-
-  return {
-    userId: Number(row.userId),
-    ...mapSummary(row),
-  };
+  return row ? mapSummary(row) : null;
 }
 
 export async function listFavoriteListItems(
@@ -136,44 +90,33 @@ export async function listFavoriteListItems(
     return { list: null, items: [] };
   }
 
-  const db = await getDB();
-  const [rows] = await db.query<FavoriteListItemDbRow[]>(
-    `
-      SELECT
-        i.id,
-        i.productId,
-        i.key,
-        i.specification,
-        i.thickness,
-        i.createdAt,
-        p.name AS productName,
-        p.slug AS slug,
-        p.productType AS productType
-      FROM favorite_list_items i
-      INNER JOIN favorite_lists l
-        ON l.id = i.listId
-      LEFT JOIN product p
-        ON p.id = i.productId
-      WHERE l.userId = ?
-        AND i.listId = ?
-      ORDER BY i.createdAt DESC, i.id DESC
-    `,
-    [userId, listId]
-  );
+  const rows = await prisma.favoriteListItem.findMany({
+    where: { listId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    include: {
+      product: {
+        select: {
+          name: true,
+          slug: true,
+          productType: true,
+        },
+      },
+    },
+  });
 
   return {
     list,
     items: rows.map((row) => ({
-      id: Number(row.id),
-      productId: Number(row.productId),
+      id: row.id,
+      productId: row.productId,
       userId: String(userId),
       key: String(row.key || "").trim(),
       specification: row.specification ? String(row.specification) : null,
       thickness: row.thickness ? String(row.thickness) : null,
       createdAt: toIsoString(row.createdAt),
-      productName: row.productName ? String(row.productName) : null,
-      slug: row.slug ? String(row.slug) : null,
-      productType: row.productType ? String(row.productType) : null,
+      productName: row.product?.name || null,
+      slug: row.product?.slug || null,
+      productType: row.product?.productType || null,
     })),
   };
 }
@@ -184,35 +127,31 @@ export async function createFavoriteList(userId: number, name: string) {
     throw new Error("清单名称不能为空");
   }
 
-  const db = await getDB();
-  const [result] = await db.query(
-    `
-      INSERT INTO favorite_lists (userId, name, createdAt, updatedAt)
-      VALUES (?, ?, NOW(), NOW())
-    `,
-    [userId, normalizedName]
-  );
+  const existing = await prisma.favoriteList.findFirst({
+    where: {
+      userId,
+      name: normalizedName,
+    },
+    select: { id: true },
+  });
 
-  const listId = Number((result as { insertId?: number }).insertId || 0);
-  if (!Number.isInteger(listId) || listId <= 0) {
-    throw new Error("创建清单失败");
+  if (existing) {
+    throw new Error("清单名称已存在，请换一个名称");
   }
 
-  return findFavoriteListById(userId, listId);
-}
+  const row = await prisma.favoriteList.create({
+    data: {
+      userId,
+      name: normalizedName,
+    },
+    include: {
+      _count: {
+        select: { items: true },
+      },
+    },
+  });
 
-async function readCurrentFavorites(conn: PoolConnection, userId: number) {
-  const [rows] = await conn.query<CurrentFavoriteRow[]>(
-    `
-      SELECT productId, \`key\`, specification, thickness
-      FROM favorites
-      WHERE userId = ?
-      ORDER BY createdAt DESC, id DESC
-    `,
-    [String(userId)]
-  );
-
-  return rows;
+  return mapSummary(row);
 }
 
 export async function overwriteFavoriteListWithCurrentFavorites(params: {
@@ -224,112 +163,110 @@ export async function overwriteFavoriteListWithCurrentFavorites(params: {
   const targetListId = Number(params.listId || 0);
   const targetName = String(params.name || "").trim();
 
-  const conn = await getDBConnection();
+  const favorites = await prisma.favorite.findMany({
+    where: { userId: String(userId) },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: {
+      productId: true,
+      key: true,
+      specification: true,
+      thickness: true,
+    },
+  });
 
-  try {
-    await conn.beginTransaction();
+  if (!favorites.length) {
+    throw new Error("当前收藏为空，无法保存清单");
+  }
 
-    const favorites = await readCurrentFavorites(conn, userId);
-    if (!favorites.length) {
-      throw new Error("当前收藏为空，无法保存清单");
-    }
+  const uniqueFavorites = Array.from(
+    new Map(
+      favorites.map((item) => [
+        String(item.key || "").trim(),
+        {
+          productId: Number(item.productId),
+          key: String(item.key || "").trim(),
+          specification: item.specification ? String(item.specification) : null,
+          thickness: item.thickness ? String(item.thickness) : null,
+        },
+      ])
+    ).values()
+  ).filter((item) => item.key);
 
+  const list = await prisma.$transaction(async (tx) => {
     let listId = targetListId;
 
     if (listId > 0) {
-      const [rows] = await conn.query<FavoriteListRow[]>(
-        `
-          SELECT id, userId, name, createdAt, updatedAt
-          FROM favorite_lists
-          WHERE id = ?
-            AND userId = ?
-          LIMIT 1
-        `,
-        [listId, userId]
-      );
+      const existing = await tx.favoriteList.findFirst({
+        where: { id: listId, userId },
+        select: { id: true },
+      });
 
-      if (!rows[0]) {
+      if (!existing) {
         throw new Error("清单不存在");
       }
 
       if (targetName) {
-        await conn.query(
-          `
-            UPDATE favorite_lists
-            SET name = ?, updatedAt = NOW()
-            WHERE id = ?
-              AND userId = ?
-          `,
-          [targetName, listId, userId]
-        );
+        await tx.favoriteList.update({
+          where: { id: listId },
+          data: { name: targetName },
+        });
       }
     } else {
       if (!targetName) {
         throw new Error("请选择清单或输入新清单名称");
       }
 
-      const [result] = await conn.query(
-        `
-          INSERT INTO favorite_lists (userId, name, createdAt, updatedAt)
-          VALUES (?, ?, NOW(), NOW())
-        `,
-        [userId, targetName]
-      );
-      listId = Number((result as { insertId?: number }).insertId || 0);
-      if (!Number.isInteger(listId) || listId <= 0) {
-        throw new Error("创建清单失败");
+      const existingByName = await tx.favoriteList.findFirst({
+        where: {
+          userId,
+          name: targetName,
+        },
+        select: { id: true },
+      });
+
+      if (existingByName) {
+        listId = existingByName.id;
+      } else {
+        const created = await tx.favoriteList.create({
+          data: {
+            userId,
+            name: targetName,
+          },
+          select: { id: true },
+        });
+        listId = created.id;
       }
     }
 
-    await conn.query("DELETE FROM favorite_list_items WHERE listId = ?", [listId]);
-
-    const uniqueFavorites = Array.from(
-      new Map(
-        favorites.map((item) => [
-          String(item.key || "").trim(),
-          {
-            productId: Number(item.productId),
-            key: String(item.key || "").trim(),
-            specification: item.specification ? String(item.specification) : null,
-            thickness: item.thickness ? String(item.thickness) : null,
-          },
-        ])
-      ).values()
-    ).filter((item) => item.key);
+    await tx.favoriteListItem.deleteMany({
+      where: { listId },
+    });
 
     if (uniqueFavorites.length) {
-      const placeholders = uniqueFavorites.map(() => "(?, ?, ?, ?, ?, NOW())").join(", ");
-      const values = uniqueFavorites.flatMap((item) => [
-        listId,
-        item.productId,
-        item.key,
-        item.specification,
-        item.thickness,
-      ]);
-
-      await conn.query(
-        `
-          INSERT INTO favorite_list_items (listId, productId, \`key\`, specification, thickness, createdAt)
-          VALUES ${placeholders}
-        `,
-        values
-      );
+      await tx.favoriteListItem.createMany({
+        data: uniqueFavorites.map((item) => ({
+          listId,
+          productId: item.productId,
+          key: item.key,
+          specification: item.specification,
+          thickness: item.thickness,
+        })),
+      });
     }
 
-    await conn.query("UPDATE favorite_lists SET updatedAt = NOW() WHERE id = ?", [listId]);
+    return tx.favoriteList.findUnique({
+      where: { id: listId },
+      include: {
+        _count: {
+          select: { items: true },
+        },
+      },
+    });
+  });
 
-    await conn.commit();
-
-    const list = await findFavoriteListById(userId, listId);
-    if (!list) {
-      throw new Error("保存清单失败");
-    }
-
-    return list;
-  } catch (error) {
-    await conn.rollback();
-    throw error;
-  } finally {
-    conn.release();
+  if (!list) {
+    throw new Error("保存清单失败");
   }
+
+  return mapSummary(list);
 }

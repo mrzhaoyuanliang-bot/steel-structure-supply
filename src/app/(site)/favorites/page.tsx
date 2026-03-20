@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { ChevronRight, Copy, Download, FolderOpen, Heart, Lock, Plus, Save, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Download, FolderOpen, Heart, Lock, Plus, Save, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
@@ -523,6 +523,7 @@ export default function FavoritesPage() {
   const [saveListName, setSaveListName] = useState("");
   const [createListName, setCreateListName] = useState("");
   const [listActionLoading, setListActionLoading] = useState(false);
+  const [deletingListId, setDeletingListId] = useState<number | null>(null);
   const draftHydratedRef = useRef(false);
   const draftSaveTimerRef = useRef<number | null>(null);
 
@@ -836,6 +837,37 @@ export default function FavoritesPage() {
       toast.error(error instanceof Error ? error.message : "保存清单失败");
     } finally {
       setListActionLoading(false);
+    }
+  };
+
+  const handleDeleteList = async (listId: number, listName: string) => {
+    if (deletingListId === listId) return;
+    if (typeof window !== "undefined" && !window.confirm(`确认删除清单“${listName}”吗？`)) {
+      return;
+    }
+
+    try {
+      setDeletingListId(listId);
+      const res = await fetch(`/api/favorite-lists/${listId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const json = await res.json().catch(() => ({}));
+
+      if (!res.ok || json?.ok === false) {
+        throw new Error(json?.msg || "删除清单失败");
+      }
+
+      toast.success("清单已删除");
+      await fetchFavoriteLists();
+
+      if (currentList?.id === listId) {
+        openBaseFavorites();
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "删除清单失败");
+    } finally {
+      setDeletingListId(null);
     }
   };
 
@@ -1260,7 +1292,7 @@ export default function FavoritesPage() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3 md:justify-center">
               {canManageQuoteLists && !currentList && (
                 <Button
                   onClick={() => setListDialog("save")}
@@ -1273,7 +1305,7 @@ export default function FavoritesPage() {
                   <span className="hidden sm:inline">保存清单</span>
                 </Button>
               )}
-              {canManageQuoteLists && (
+              {canManageQuoteLists && !currentList && (
                 <Button
                   onClick={() => setListDialog("create")}
                   className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 sm:px-3.5"
@@ -1293,15 +1325,6 @@ export default function FavoritesPage() {
                 >
                   <FolderOpen className="h-3 w-3 sm:mr-1.5" />
                   <span className="hidden sm:inline">打开清单</span>
-                </Button>
-              )}
-              {currentList && (
-                <Button
-                  variant="outline"
-                  onClick={openBaseFavorites}
-                  className="h-8 rounded-full px-3.5 text-[12px] font-semibold"
-                >
-                  返回我的收藏
                 </Button>
               )}
               {canCopyWechat && (
@@ -1326,6 +1349,18 @@ export default function FavoritesPage() {
                 >
                   <Download className="h-3 w-3 sm:mr-1.5" />
                   <span className="hidden sm:inline">{exporting ? "正在导出..." : "生产采购清单"}</span>
+                </Button>
+              )}
+              {currentList && (
+                <Button
+                  variant="outline"
+                  onClick={openBaseFavorites}
+                  className="h-8 rounded-full px-2.5 text-[12px] font-semibold text-gray-700 sm:px-3.5"
+                  aria-label="返回我的收藏"
+                  title="返回我的收藏"
+                >
+                  <ChevronLeft className="h-3 w-3 sm:mr-1.5" />
+                  <span className="hidden sm:inline">返回我的收藏</span>
                 </Button>
               )}
               <div className="rounded-full bg-gray-100 px-4 py-2 text-sm text-gray-700">
@@ -1742,25 +1777,45 @@ export default function FavoritesPage() {
 
                 {favoriteLists.length ? (
                   favoriteLists.map((list) => (
-                    <button
+                    <div
                       key={list.id}
-                      onClick={() => openQuoteList(list.id)}
-                      className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
+                      className={`w-full rounded-2xl border px-4 py-3 transition ${
                         currentList?.id === list.id
                           ? "border-gray-900 bg-gray-900 text-white"
                           : "border-gray-200 bg-white text-gray-900 hover:border-gray-300"
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="text-sm font-semibold">{list.name}</div>
-                        <div className={`text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}>
-                          {list.itemCount} 条
-                        </div>
+                      <div className="flex items-start justify-between gap-3">
+                        <button
+                          onClick={() => openQuoteList(list.id)}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="truncate text-sm font-semibold">{list.name}</div>
+                            <div className={`shrink-0 text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}>
+                              {list.itemCount} 条
+                            </div>
+                          </div>
+                          <div className={`mt-1 text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}>
+                            最近更新：{formatDateTime(new Date(list.updatedAt))}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteList(list.id, list.name)}
+                          disabled={deletingListId === list.id}
+                          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition ${
+                            currentList?.id === list.id
+                              ? "border-white/20 bg-white/10 text-white hover:bg-white/20"
+                              : "border-red-200 bg-red-50 text-red-600 hover:bg-red-100"
+                          } disabled:cursor-not-allowed disabled:opacity-50`}
+                          title="删除清单"
+                          aria-label="删除清单"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
-                      <div className={`mt-1 text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}>
-                        最近更新：{formatDateTime(new Date(list.updatedAt))}
-                      </div>
-                    </button>
+                    </div>
                   ))
                 ) : (
                   <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-5 text-sm text-gray-400">

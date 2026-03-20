@@ -154,6 +154,30 @@ export async function createFavoriteList(userId: number, name: string) {
   return mapSummary(row);
 }
 
+export async function deleteFavoriteList(userId: number, listId: number) {
+  const target = await prisma.favoriteList.findFirst({
+    where: {
+      id: listId,
+      userId,
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  if (!target) {
+    throw new Error("清单不存在");
+  }
+
+  await prisma.favoriteList.delete({
+    where: {
+      id: listId,
+    },
+  });
+
+  return { id: listId };
+}
+
 export async function overwriteFavoriteListWithCurrentFavorites(params: {
   userId: number;
   listId?: number | null;

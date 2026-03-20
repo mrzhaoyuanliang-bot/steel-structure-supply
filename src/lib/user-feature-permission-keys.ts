@@ -1,10 +1,15 @@
-export const USER_FEATURE_KEYS = ["favorites.copy_wechat", "favorites.export_pdf"] as const;
+export const USER_FEATURE_KEYS = [
+  "favorites.copy_wechat",
+  "favorites.export_pdf",
+  "customer_quote_list",
+] as const;
 
 export type UserFeatureKey = (typeof USER_FEATURE_KEYS)[number];
 
 export const USER_FEATURE_LABELS: Record<UserFeatureKey, string> = {
   "favorites.copy_wechat": "复制微信版",
   "favorites.export_pdf": "生产采购清单",
+  customer_quote_list: "客户报价清单",
 };
 
 const userFeatureKeySet = new Set<string>(USER_FEATURE_KEYS);
@@ -17,5 +22,6 @@ export function createDefaultPermissionMap(): Record<UserFeatureKey, boolean> {
   return {
     "favorites.copy_wechat": false,
     "favorites.export_pdf": false,
+    customer_quote_list: false,
   };
 }

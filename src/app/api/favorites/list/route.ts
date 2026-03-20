@@ -1,9 +1,12 @@
 // src/app/api/favorites/list/route.ts
 
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
+import { listFavoriteListItems } from "@/lib/favorite-lists";
 import { readFavoriteRowsByKeys } from "@/lib/pricing/snapshotReader";
 import { buildRowKey, splitUnifiedKey } from "@/lib/pricing/unifiedSnapshot";
+import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
 import {
   withErrorHandler,
   createSuccessResponse,
@@ -73,17 +76,54 @@ function compareFlatRow(a: FlatRow, b: FlatRow): number {
   return aWh.localeCompare(bWh, "zh-Hans-CN", { sensitivity: "base" });
 }
 
-export const GET = withErrorHandler(async () => {
+export const GET = withErrorHandler(async (req: NextRequest) => {
   const u = await getUserFromRequest();
   if (!u?.id) throw new UnauthorizedError();
 
-  const favs = await prisma.favorite.findMany({
-    where: { userId: String(u.id) },
-    orderBy: { createdAt: "desc" },
-    include: {
-      product: { select: { id: true, name: true, slug: true, productType: true } },
-    },
-  });
+  const rawListId = Number(req.nextUrl.searchParams.get("listId"));
+  const listId = Number.isInteger(rawListId) && rawListId > 0 ? rawListId : null;
+
+  const listResult = listId
+      ? await (async () => {
+          const allowed = await userHasFeaturePermission(u.id, "customer_quote_list");
+        if (!allowed) {
+          return NextResponse.json({ ok: false, msg: "当前账号未开通客户报价清单" }, { status: 403 });
+        }
+        return listFavoriteListItems(u.id, listId);
+      })()
+    : null;
+
+  if (listResult instanceof NextResponse) {
+    return listResult;
+  }
+
+  if (listId && !listResult?.list) {
+    return NextResponse.json({ ok: true, data: [], msg: "获取客户报价清单成功", list: null, mode: "list" });
+  }
+
+  const favs = listResult
+    ? listResult.items.map((item) => ({
+        id: item.id,
+        productId: item.productId,
+        userId: item.userId,
+        key: item.key,
+        specification: item.specification,
+        thickness: item.thickness,
+        createdAt: new Date(item.createdAt),
+        product: {
+          id: item.productId,
+          name: item.productName,
+          slug: item.slug,
+          productType: item.productType,
+        },
+      }))
+    : await prisma.favorite.findMany({
+        where: { userId: String(u.id) },
+        orderBy: { createdAt: "desc" },
+        include: {
+          product: { select: { id: true, name: true, slug: true, productType: true } },
+        },
+      });
 
   const keys = favs.map((f) => String(f.key || "").trim()).filter(Boolean);
   const keyMeta = new Map<string, { baseKey: string; hasWarehouse: boolean }>();
@@ -234,6 +274,16 @@ export const GET = withErrorHandler(async () => {
       updateTime: (hitRecord.updatedAt as string | Date | null | undefined) || null,
     };
   });
+
+  if (listResult) {
+    return NextResponse.json({
+      ok: true,
+      data: rows,
+      msg: "获取客户报价清单成功",
+      list: listResult.list,
+      mode: "list",
+    });
+  }
 
   return createSuccessResponse(rows, "获取收藏列表成功");
 });

@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { ChevronRight, Copy, Download, Heart, Lock, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { ChevronRight, Copy, Download, FolderOpen, Heart, Lock, Plus, Save, Trash2 } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { resolveProductCode } from "@/lib/productCatalog";
@@ -81,6 +81,32 @@ type DisplayRow = {
   weightPerPiece: number | null;
   pieceLengthM: number | null;
 };
+
+type FavoriteListSummary = {
+  id: number;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  itemCount: number;
+};
+
+function normalizeDraftMap(value: unknown): Record<string, RowInputDraft> {
+  if (!value || typeof value !== "object") return {};
+
+  const entries = Object.entries(value as Record<string, unknown>).map(([key, item]) => {
+    const record = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+    return [
+      String(key),
+      {
+        tons: String(record.tons ?? ""),
+        meters: String(record.meters ?? ""),
+        pieces: String(record.pieces ?? ""),
+      },
+    ] as const;
+  });
+
+  return Object.fromEntries(entries);
+}
 
 function formatMoney(v?: number | null) {
   if (v === null || v === undefined) return "";
@@ -476,6 +502,8 @@ function NeedLoginGate() {
 
 export default function FavoritesPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeListId = Number(searchParams.get("listId") || 0) || null;
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
   const [quoteByKey, setQuoteByKey] = useState<Record<string, QuoteByKey>>({});
   const [weightFallbackByKey, setWeightFallbackByKey] = useState<Record<string, WeightFallback>>({});
@@ -486,19 +514,40 @@ export default function FavoritesPage() {
   const [exporting, setExporting] = useState(false);
   const [copying, setCopying] = useState(false);
   const [permissionMap, setPermissionMap] = useState(createDefaultPermissionMap);
+  const [permissionLoaded, setPermissionLoaded] = useState(false);
   const [manualCopyText, setManualCopyText] = useState("");
+  const [favoriteLists, setFavoriteLists] = useState<FavoriteListSummary[]>([]);
+  const [currentList, setCurrentList] = useState<FavoriteListSummary | null>(null);
+  const [listDialog, setListDialog] = useState<null | "save" | "create" | "open">(null);
+  const [selectedSaveListId, setSelectedSaveListId] = useState<number | null>(null);
+  const [saveListName, setSaveListName] = useState("");
+  const [createListName, setCreateListName] = useState("");
+  const [listActionLoading, setListActionLoading] = useState(false);
+  const draftHydratedRef = useRef(false);
+  const draftSaveTimerRef = useRef<number | null>(null);
 
-  const fetchFavorites = async () => {
+  const canManageQuoteLists = permissionMap.customer_quote_list === true;
+
+  const fetchFavorites = useCallback(async (listId?: number | null) => {
     try {
       setLoading(true);
       setNeedLogin(false);
 
-      const res = await fetch("/api/favorites/list", { cache: "no-store" });
+      const query = listId ? `?listId=${listId}` : "";
+      const res = await fetch(`/api/favorites/list${query}`, { cache: "no-store" });
       if (res.status === 401) {
         setFavorites([]);
         setNeedLogin(true);
         setQuoteByKey({});
         setPermissionMap(createDefaultPermissionMap());
+        setCurrentList(null);
+        return;
+      }
+
+      if (res.status === 403) {
+        toast.error("当前账号未开通客户报价清单");
+        setCurrentList(null);
+        router.replace("/favorites");
         return;
       }
 
@@ -510,19 +559,22 @@ export default function FavoritesPage() {
         [];
 
       setFavorites(json?.ok && Array.isArray(arr) ? (arr as FavoriteItem[]) : []);
+      setCurrentList(json?.mode === "list" && json?.list ? (json.list as FavoriteListSummary) : null);
     } catch {
       setFavorites([]);
       setQuoteByKey({});
+      setCurrentList(null);
     } finally {
       setLoading(false);
     }
-  };
+  }, [router]);
 
   const fetchFeaturePermissions = async () => {
     try {
       const res = await fetch("/api/auth/feature-permissions", { cache: "no-store" });
       if (res.status === 401) {
         setPermissionMap(createDefaultPermissionMap());
+        setPermissionLoaded(true);
         return;
       }
 
@@ -534,8 +586,82 @@ export default function FavoritesPage() {
       );
     } catch {
       setPermissionMap(createDefaultPermissionMap());
+    } finally {
+      setPermissionLoaded(true);
     }
   };
+
+  const fetchFavoriteLists = async () => {
+    try {
+      const res = await fetch("/api/favorite-lists", {
+        cache: "no-store",
+        credentials: "include",
+      });
+
+      if (res.status === 401) {
+        setFavoriteLists([]);
+        return;
+      }
+
+      if (res.status === 403) {
+        setFavoriteLists([]);
+        return;
+      }
+
+      const json = await res.json().catch(() => ({}));
+      setFavoriteLists(json?.ok && Array.isArray(json?.lists) ? (json.lists as FavoriteListSummary[]) : []);
+    } catch {
+      setFavoriteLists([]);
+    }
+  };
+
+  const fetchDrafts = useCallback(async (listId?: number | null) => {
+    try {
+      const query = listId ? `?listId=${listId}` : "";
+      const res = await fetch(`/api/favorites/drafts${query}`, {
+        cache: "no-store",
+        credentials: "include",
+      });
+
+      if (res.status === 401) {
+        setDraftByKey({});
+        draftHydratedRef.current = true;
+        return;
+      }
+
+      if (res.status === 403) {
+        setDraftByKey({});
+        draftHydratedRef.current = true;
+        return;
+      }
+
+      const json = await res.json().catch(() => ({}));
+      setDraftByKey(json?.ok ? normalizeDraftMap(json?.drafts) : {});
+    } catch {
+      setDraftByKey({});
+    } finally {
+      draftHydratedRef.current = true;
+    }
+  }, []);
+
+  const persistDrafts = useCallback(
+    async (drafts: Record<string, RowInputDraft>, listId?: number | null) => {
+      try {
+        await fetch("/api/favorites/drafts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            listId: listId ?? null,
+            drafts,
+          }),
+        });
+      } catch {
+        // ignore autosave errors
+      }
+    },
+    []
+  );
 
   const assertFeatureAccess = async (featureKey: UserFeatureKey) => {
     try {
@@ -630,6 +756,112 @@ export default function FavoritesPage() {
       }
     } catch {}
   };
+
+  const openBaseFavorites = () => {
+    setCurrentList(null);
+    setListDialog(null);
+    router.push("/favorites");
+  };
+
+  const openQuoteList = (listId: number) => {
+    router.push(`/favorites?listId=${listId}`);
+    setListDialog(null);
+  };
+
+  const handleCreateList = async () => {
+    const name = createListName.trim();
+    if (!name) {
+      toast.error("请输入清单名称");
+      return;
+    }
+
+    try {
+      setListActionLoading(true);
+      const res = await fetch("/api/favorite-lists", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false || !json?.list?.id) {
+        throw new Error(json?.msg || "创建清单失败");
+      }
+
+      toast.success("清单已创建");
+      setCreateListName("");
+      setListDialog(null);
+      await fetchFavoriteLists();
+      openQuoteList(Number(json.list.id));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "创建清单失败");
+    } finally {
+      setListActionLoading(false);
+    }
+  };
+
+  const handleSaveList = async () => {
+    if (!favorites.length) {
+      toast.error("当前收藏为空，无法保存清单");
+      return;
+    }
+
+    const payload: { listId?: number; name?: string } = {};
+    if (selectedSaveListId) payload.listId = selectedSaveListId;
+    if (saveListName.trim()) payload.name = saveListName.trim();
+
+    if (!payload.listId && !payload.name) {
+      toast.error("请选择已有清单或输入新清单名称");
+      return;
+    }
+
+    try {
+      setListActionLoading(true);
+      const res = await fetch("/api/favorite-lists/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false || !json?.list?.id) {
+        throw new Error(json?.msg || "保存清单失败");
+      }
+
+      toast.success("清单已保存");
+      setSelectedSaveListId(null);
+      setSaveListName("");
+      setListDialog(null);
+      await fetchFavoriteLists();
+      openQuoteList(Number(json.list.id));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "保存清单失败");
+    } finally {
+      setListActionLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    draftHydratedRef.current = false;
+    void fetchDrafts(activeListId);
+  }, [activeListId, fetchDrafts]);
+
+  useEffect(() => {
+    if (!draftHydratedRef.current) return;
+
+    if (draftSaveTimerRef.current) {
+      window.clearTimeout(draftSaveTimerRef.current);
+    }
+
+    draftSaveTimerRef.current = window.setTimeout(() => {
+      void persistDrafts(draftByKey, activeListId);
+    }, 300);
+
+    return () => {
+      if (draftSaveTimerRef.current) {
+        window.clearTimeout(draftSaveTimerRef.current);
+        draftSaveTimerRef.current = null;
+      }
+    };
+  }, [activeListId, draftByKey, persistDrafts]);
 
   const rows = useMemo<DisplayRow[]>(() => {
     return favorites.map((item, index) => {
@@ -851,16 +1083,32 @@ export default function FavoritesPage() {
   };
 
   useEffect(() => {
-    fetchFavorites();
-  }, []);
+    void fetchFavorites(activeListId);
+  }, [activeListId, fetchFavorites]);
 
   useEffect(() => {
     if (needLogin) {
       setPermissionMap(createDefaultPermissionMap());
+      setPermissionLoaded(false);
+      setFavoriteLists([]);
       return;
     }
     void fetchFeaturePermissions();
   }, [needLogin]);
+
+  useEffect(() => {
+    if (!permissionLoaded) return;
+
+    if (!canManageQuoteLists) {
+      setFavoriteLists([]);
+      if (activeListId) {
+        router.replace("/favorites");
+      }
+      return;
+    }
+
+    void fetchFavoriteLists();
+  }, [activeListId, canManageQuoteLists, permissionLoaded, router]);
 
   useEffect(() => {
     if (needLogin) return;
@@ -958,7 +1206,7 @@ export default function FavoritesPage() {
     });
 
     return () => ws && ws.close();
-  }, [needLogin]);
+  }, [fetchFavorites, needLogin]);
 
   if (loading) {
     return (
@@ -976,13 +1224,26 @@ export default function FavoritesPage() {
         <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 120 }}>
           <Heart className="mb-3 h-12 w-12 animate-pulse fill-red-500 text-red-500" />
         </motion.div>
-        <p className="mt-1 text-gray-600">还没有收藏任何产品</p>
+        <p className="mt-1 text-gray-600">{currentList ? "当前清单暂无商品" : "还没有收藏任何产品"}</p>
+        {currentList && (
+          <Button
+            variant="outline"
+            onClick={openBaseFavorites}
+            className="mt-4 h-9 rounded-full px-4 text-sm font-semibold"
+          >
+            返回我的收藏
+          </Button>
+        )}
       </div>
     );
   }
 
   const canCopyWechat = permissionMap["favorites.copy_wechat"] === true;
   const canExportPdf = permissionMap["favorites.export_pdf"] === true;
+  const pageTitle = currentList ? currentList.name : "我的收藏";
+  const pageDesc = currentList
+    ? "当前清单使用收藏页相同界面，价格始终读取最新报价。"
+    : "用列表查看当前收藏的仓库、规格和最新报价。";
 
   return (
     <main className="min-h-screen bg-gray-50 pb-16">
@@ -990,31 +1251,81 @@ export default function FavoritesPage() {
         <div className="gxt-container px-4 py-6 md:px-8">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div className="text-center md:text-left">
-              <h1 className="text-3xl font-extrabold text-gray-900">我的收藏</h1>
-              <p className="mt-2 text-sm text-gray-500">
-                用列表查看当前收藏的仓库、规格和最新报价。
-              </p>
+              <h1 className="text-3xl font-extrabold text-gray-900">{pageTitle}</h1>
+              <p className="mt-2 text-sm text-gray-500">{pageDesc}</p>
+              {currentList && (
+                <div className="mt-3 inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                  当前清单：{currentList.name}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
+              {canManageQuoteLists && !currentList && (
+                <Button
+                  onClick={() => setListDialog("save")}
+                  disabled={!rows.length}
+                  className="h-8 rounded-full bg-gray-900 px-2.5 text-[12px] font-semibold text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300 sm:px-3.5"
+                  aria-label="保存清单"
+                  title="保存清单"
+                >
+                  <Save className="h-3 w-3 sm:mr-1.5" />
+                  <span className="hidden sm:inline">保存清单</span>
+                </Button>
+              )}
+              {canManageQuoteLists && (
+                <Button
+                  onClick={() => setListDialog("create")}
+                  className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 sm:px-3.5"
+                  aria-label="新建清单"
+                  title="新建清单"
+                >
+                  <Plus className="h-3 w-3 sm:mr-1.5" />
+                  <span className="hidden sm:inline">新建清单</span>
+                </Button>
+              )}
+              {canManageQuoteLists && (
+                <Button
+                  onClick={() => setListDialog("open")}
+                  className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 sm:px-3.5"
+                  aria-label="打开清单"
+                  title="打开清单"
+                >
+                  <FolderOpen className="h-3 w-3 sm:mr-1.5" />
+                  <span className="hidden sm:inline">打开清单</span>
+                </Button>
+              )}
+              {currentList && (
+                <Button
+                  variant="outline"
+                  onClick={openBaseFavorites}
+                  className="h-8 rounded-full px-3.5 text-[12px] font-semibold"
+                >
+                  返回我的收藏
+                </Button>
+              )}
               {canCopyWechat && (
                 <Button
                   onClick={handleCopyPurchaseList}
                   disabled={copying || !rows.length}
-                  className="h-8 rounded-full bg-gray-100 px-3.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                  className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 sm:px-3.5"
+                  aria-label={copying ? "复制中" : "复制微信版"}
+                  title={copying ? "复制中" : "复制微信版"}
                 >
-                  <Copy className="mr-1.5 h-3 w-3" />
-                  {copying ? "复制中..." : "复制微信版"}
+                  <Copy className="h-3 w-3 sm:mr-1.5" />
+                  <span className="hidden sm:inline">{copying ? "复制中..." : "复制微信版"}</span>
                 </Button>
               )}
               {canExportPdf && (
                 <Button
                   onClick={exportFavoritesPdf}
                   disabled={exporting || !rows.length}
-                  className="h-8 rounded-full bg-gray-100 px-3.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                  className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 sm:px-3.5"
+                  aria-label={exporting ? "正在导出" : "生产采购清单"}
+                  title={exporting ? "正在导出" : "生产采购清单"}
                 >
-                  <Download className="mr-1.5 h-3 w-3" />
-                  {exporting ? "正在导出..." : "生产采购清单"}
+                  <Download className="h-3 w-3 sm:mr-1.5" />
+                  <span className="hidden sm:inline">{exporting ? "正在导出..." : "生产采购清单"}</span>
                 </Button>
               )}
               <div className="rounded-full bg-gray-100 px-4 py-2 text-sm text-gray-700">
@@ -1205,13 +1516,15 @@ export default function FavoritesPage() {
                           />
                         </div>
                       )}
-                      <button
-                        onClick={() => removeFavorite(row.item.productId, row.item.key)}
-                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100"
-                        title="删除收藏"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      {!currentList && (
+                        <button
+                          onClick={() => removeFavorite(row.item.productId, row.item.key)}
+                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100"
+                          title="删除收藏"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
                     </div>
 
                     {computedWeightTons > 0 && (
@@ -1280,6 +1593,185 @@ export default function FavoritesPage() {
           </div>
         </div>
       </div>
+
+      {listDialog && (
+        <div className="fixed inset-0 z-[65] flex items-end justify-center bg-black/40 p-4 sm:items-center">
+          <div className="w-full max-w-xl rounded-3xl bg-white p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-lg font-bold text-gray-900">
+                  {listDialog === "save"
+                    ? "保存清单"
+                    : listDialog === "create"
+                      ? "新建清单"
+                      : "打开清单"}
+                </div>
+                <div className="mt-1 text-sm text-gray-500">
+                  {listDialog === "save"
+                    ? "把当前收藏池内容覆盖保存到指定客户清单。"
+                    : listDialog === "create"
+                      ? "先创建客户清单，后续可反复打开。"
+                      : "选择一个客户报价清单进入。"}
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setListDialog(null);
+                  setSaveListName("");
+                  setCreateListName("");
+                  setSelectedSaveListId(null);
+                }}
+                className="h-8 rounded-full px-3 text-xs font-semibold"
+              >
+                关闭
+              </Button>
+            </div>
+
+            {listDialog === "save" && (
+              <div className="mt-5 space-y-4">
+                <div>
+                  <div className="mb-2 text-sm font-semibold text-gray-700">选择已有清单</div>
+                  <div className="space-y-2">
+                    {favoriteLists.length ? (
+                      favoriteLists.map((list) => (
+                        <label
+                          key={list.id}
+                          className="flex items-center justify-between rounded-2xl border border-gray-200 px-4 py-3"
+                        >
+                          <div>
+                            <div className="text-sm font-semibold text-gray-900">{list.name}</div>
+                            <div className="mt-1 text-xs text-gray-500">{list.itemCount} 条商品</div>
+                          </div>
+                          <input
+                            type="radio"
+                            name="save-list"
+                            checked={selectedSaveListId === list.id}
+                            onChange={() => {
+                              setSelectedSaveListId(list.id);
+                              setSaveListName("");
+                            }}
+                            className="h-4 w-4 border-gray-300 text-gray-900 focus:ring-gray-900"
+                          />
+                        </label>
+                      ))
+                    ) : (
+                      <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-5 text-sm text-gray-400">
+                        还没有客户清单，可直接在下方输入新清单名称。
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-2 text-sm font-semibold text-gray-700">或新建清单</div>
+                  <input
+                    value={saveListName}
+                    onChange={(e) => {
+                      setSaveListName(e.target.value);
+                      if (e.target.value.trim()) {
+                        setSelectedSaveListId(null);
+                      }
+                    }}
+                    placeholder="例如：刘经理"
+                    className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm text-gray-900 outline-none focus:border-gray-900"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-3">
+                  <Button
+                    variant="outline"
+                    onClick={() => setListDialog(null)}
+                    className="h-9 rounded-full px-4 text-sm font-semibold"
+                  >
+                    取消
+                  </Button>
+                  <Button
+                    onClick={handleSaveList}
+                    disabled={listActionLoading}
+                    className="h-9 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black disabled:bg-gray-300"
+                  >
+                    {listActionLoading ? "保存中..." : "确认保存"}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {listDialog === "create" && (
+              <div className="mt-5 space-y-4">
+                <input
+                  value={createListName}
+                  onChange={(e) => setCreateListName(e.target.value)}
+                  placeholder="例如：张经理"
+                  className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm text-gray-900 outline-none focus:border-gray-900"
+                />
+                <div className="flex justify-end gap-3">
+                  <Button
+                    variant="outline"
+                    onClick={() => setListDialog(null)}
+                    className="h-9 rounded-full px-4 text-sm font-semibold"
+                  >
+                    取消
+                  </Button>
+                  <Button
+                    onClick={handleCreateList}
+                    disabled={listActionLoading}
+                    className="h-9 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black disabled:bg-gray-300"
+                  >
+                    {listActionLoading ? "创建中..." : "确认新建"}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {listDialog === "open" && (
+              <div className="mt-5 space-y-3">
+                <button
+                  onClick={openBaseFavorites}
+                  className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
+                    !currentList
+                      ? "border-gray-900 bg-gray-900 text-white"
+                      : "border-gray-200 bg-white text-gray-900 hover:border-gray-300"
+                  }`}
+                >
+                  <div className="text-sm font-semibold">我的收藏（临时池）</div>
+                  <div className={`mt-1 text-xs ${!currentList ? "text-gray-100" : "text-gray-500"}`}>
+                    默认收藏逻辑，不做任何改动。
+                  </div>
+                </button>
+
+                {favoriteLists.length ? (
+                  favoriteLists.map((list) => (
+                    <button
+                      key={list.id}
+                      onClick={() => openQuoteList(list.id)}
+                      className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
+                        currentList?.id === list.id
+                          ? "border-gray-900 bg-gray-900 text-white"
+                          : "border-gray-200 bg-white text-gray-900 hover:border-gray-300"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="text-sm font-semibold">{list.name}</div>
+                        <div className={`text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}>
+                          {list.itemCount} 条
+                        </div>
+                      </div>
+                      <div className={`mt-1 text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}>
+                        最近更新：{formatDateTime(new Date(list.updatedAt))}
+                      </div>
+                    </button>
+                  ))
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-5 text-sm text-gray-400">
+                    还没有客户清单，请先新建或保存一个清单。
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {manualCopyText && (
         <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 p-4 sm:items-center">

@@ -26,6 +26,7 @@ export async function GET(req: NextRequest) {
   try {
     const phone = normalizePhone(req.nextUrl.searchParams.get("phone"));
     const db = await getDB();
+    const featurePlaceholders = USER_FEATURE_KEYS.map(() => "?").join(", ");
     const sql = `
       SELECT
         u.id,
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
       FROM user u
       LEFT JOIN user_feature_permission p
         ON p.userId = u.id
-       AND p.featureKey IN (?, ?)
+       AND p.featureKey IN (${featurePlaceholders})
       ${phone ? "WHERE u.phone LIKE ?" : ""}
       ORDER BY u.id DESC
       LIMIT 400
@@ -136,7 +137,7 @@ export async function POST(req: NextRequest) {
         SELECT featureKey, enabled, updatedAt
         FROM user_feature_permission
         WHERE userId = ?
-          AND featureKey IN (?, ?)
+          AND featureKey IN (${USER_FEATURE_KEYS.map(() => "?").join(", ")})
       `,
       [userId, ...USER_FEATURE_KEYS]
     );

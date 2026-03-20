@@ -1,10 +1,15 @@
 // src/components/Footer.tsx
 "use client";
 
+import { useState } from "react";
 import { Mail, MessageCircle, Phone } from "lucide-react";
+import PhoneSelectModal from "@/components/site/PhoneSelectModal";
+import WechatQrModal from "@/components/site/WechatQrModal";
 import { formatPhoneDisplay, useSiteSettings } from "@/hooks/useSiteSettings";
 
 export default function Footer() {
+  const [showPhone, setShowPhone] = useState(false);
+  const [showQR, setShowQR] = useState(false);
   const currentYear = new Date().getFullYear();
   const ICP = "津ICP备2025039822号-1";
   const { settings } = useSiteSettings();
@@ -13,6 +18,10 @@ export default function Footer() {
     settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
   const phones = settings?.phone_list?.length ? settings.phone_list : ["15620702717"];
   const wechatId = settings?.email || "TJ-GXT";
+  const wechatQrUrls =
+    settings?.wechat_qrcode_urls?.length
+      ? settings.wechat_qrcode_urls
+      : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
   const email = "info@gangxintong.com";
   const phoneDisplay = phones.map(formatPhoneDisplay).join(", ");
   const friendLinks = [
@@ -44,14 +53,26 @@ export default function Footer() {
                 <Phone className="mt-1 h-3.5 w-3.5 shrink-0 text-gray-500" />
                 <div>
                   <div className="text-gray-500">电话</div>
-                  <div className="text-yellow-400">{phoneDisplay}</div>
+                  <button
+                    type="button"
+                    onClick={() => setShowPhone(true)}
+                    className="text-left text-yellow-400 transition hover:opacity-85"
+                  >
+                    {phoneDisplay}
+                  </button>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
                 <MessageCircle className="mt-1 h-3.5 w-3.5 shrink-0 text-gray-500" />
                 <div>
                   <div className="text-gray-500">微信</div>
-                  <div>{wechatId}</div>
+                  <button
+                    type="button"
+                    onClick={() => setShowQR(true)}
+                    className="text-left transition hover:opacity-85"
+                  >
+                    {wechatId}
+                  </button>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
@@ -109,8 +130,23 @@ export default function Footer() {
           <p className="text-base font-medium">© {currentYear} 钢信通 | {companyName}</p>
 
           <p className="text-sm opacity-80">
-            电话：<span className="text-yellow-400">{phoneDisplay}</span>　 微信：
-            <span>{wechatId}</span>　 邮箱：
+            电话：
+            <button
+              type="button"
+              onClick={() => setShowPhone(true)}
+              className="text-yellow-400 transition hover:opacity-85"
+            >
+              {phoneDisplay}
+            </button>
+            　 微信：
+            <button
+              type="button"
+              onClick={() => setShowQR(true)}
+              className="transition hover:opacity-85"
+            >
+              {wechatId}
+            </button>
+            　 邮箱：
             <span>{email}</span>
           </p>
 
@@ -142,6 +178,15 @@ export default function Footer() {
           </p>
         </div>
       </div>
+
+      <PhoneSelectModal
+        isOpen={showPhone}
+        onClose={() => setShowPhone(false)}
+        phones={phones}
+        companyName={companyName}
+      />
+
+      <WechatQrModal isOpen={showQR} onClose={() => setShowQR(false)} urls={wechatQrUrls} />
     </footer>
   );
 }

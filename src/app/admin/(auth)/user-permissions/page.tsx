@@ -236,8 +236,11 @@ export default function AdminUserPermissionsPage() {
                 <th className="px-4 py-3 text-center font-semibold">用户ID</th>
                 <th className="px-4 py-3 text-left font-semibold">手机号</th>
                 <th className="px-4 py-3 text-center font-semibold">role</th>
-                <th className="px-4 py-3 text-center font-semibold">复制微信版</th>
-                <th className="px-4 py-3 text-center font-semibold">生产采购清单</th>
+                {USER_FEATURE_KEYS.map((featureKey) => (
+                  <th key={featureKey} className="px-4 py-3 text-center font-semibold">
+                    {USER_FEATURE_LABELS[featureKey]}
+                  </th>
+                ))}
                 <th className="px-4 py-3 text-center font-semibold">更新时间</th>
                 <th className="px-4 py-3 text-center font-semibold">操作</th>
               </tr>
@@ -245,13 +248,13 @@ export default function AdminUserPermissionsPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-gray-400">
+                  <td colSpan={USER_FEATURE_KEYS.length + 5} className="px-4 py-6 text-center text-gray-400">
                     正在加载用户权限...
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-gray-400">
+                  <td colSpan={USER_FEATURE_KEYS.length + 5} className="px-4 py-6 text-center text-gray-400">
                     {activeKeyword ? "未找到匹配的前台用户。" : "暂无前台用户。"}
                   </td>
                 </tr>

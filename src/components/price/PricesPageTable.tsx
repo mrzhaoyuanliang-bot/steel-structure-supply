@@ -810,12 +810,14 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                 <button
                   type="button"
                   onClick={() => setMobileTabMenuOpen((open) => !open)}
-                  className="flex h-10 w-full items-center justify-between rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-800 shadow-sm transition hover:bg-gray-50"
+                  className="relative flex h-10 w-full items-center justify-center rounded-xl border border-gray-200 bg-white px-3 pr-11 text-sm font-semibold text-gray-800 shadow-sm transition hover:bg-gray-50"
                   aria-expanded={mobileTabMenuOpen}
                   aria-label="打开产品分类菜单"
                 >
-                  <span className="truncate">{selectedLabel}</span>
-                  {mobileTabMenuOpen ? <X size={18} /> : <Menu size={18} />}
+                  <span className="block max-w-full truncate text-center">{selectedLabel}</span>
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
+                    {mobileTabMenuOpen ? <X size={18} /> : <Menu size={18} />}
+                  </span>
                 </button>
 
                 {mobileTabMenuOpen && (

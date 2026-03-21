@@ -1,5 +1,6 @@
 "use client";
 
+// src/components/admin/SteelProfileMatrixCard.tsx
 import { useEffect, useState, useRef } from "react";
 import { Save, RefreshCw, Plus, Trash2, MapPin } from "lucide-react";
 import MapPicker from "@/components/common/MapPicker";
@@ -76,6 +77,16 @@ function inferWeightPerMeter(spec: string, profileType?: string): string {
 }
 
 export default function SteelProfileMatrixCard() {
+  type MatrixParamField =
+    | "factory"
+    | "warehouseName"
+    | "latitude"
+    | "longitude"
+    | "discountRate"
+    | "profitWithTax"
+    | "profitWithoutTax"
+    | "includeTax";
+
   const [profileType, setProfileType] = useState<string>(STEEL_PRODUCTS[0].code);
   const [factory, setFactory] = useState("");
   const [sourceName, setSourceName] = useState("");
@@ -104,6 +115,8 @@ export default function SteelProfileMatrixCard() {
   const [showMap, setShowMap] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false); // 标记编辑模式
   const [draftBatchId, setDraftBatchId] = useState<string | null>(null);
+  const [parameterSourceLabel, setParameterSourceLabel] = useState("手工填写");
+  const [manualFields, setManualFields] = useState<MatrixParamField[]>([]);
 
   const listRef = useRef<{ refreshList?: () => void } | null>(null);
 
@@ -126,8 +139,14 @@ export default function SteelProfileMatrixCard() {
     setIncludeTax(true);
     setIsEditMode(false);
     setDraftBatchId(null);
+    setParameterSourceLabel("手工填写");
+    setManualFields([]);
     setMessage(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const markFieldManual = (field: MatrixParamField) => {
+    setManualFields((prev) => (prev.includes(field) ? prev : [...prev, field]));
   };
 
   const handleProfileChange = (val: string) => {
@@ -156,6 +175,8 @@ export default function SteelProfileMatrixCard() {
     // ⭐ 回显含税状态
     setIncludeTax(record.includeTax !== false);
     setDraftBatchId(record.draftBatchId ? String(record.draftBatchId) : null);
+    setParameterSourceLabel(String(record.parameterSourceLabel || "手工填写"));
+    setManualFields([]);
 
     let targetRows: SteelRow[] = [];
     if (record.rows && Array.isArray(record.rows) && record.rows.length > 0) {
@@ -295,6 +316,8 @@ export default function SteelProfileMatrixCard() {
         onSelect={(lat, lng) => {
           setLatitude(String(lat));
           setLongitude(String(lng));
+          markFieldManual("latitude");
+          markFieldManual("longitude");
         }}
         onAddressChange={(addr) => !warehouseName && setWarehouseName(addr)}
       />
@@ -312,6 +335,10 @@ export default function SteelProfileMatrixCard() {
             {sourceName && sourceName !== factory && (
               <p className="mt-1 text-xs text-gray-500">来源名称：{sourceName}</p>
             )}
+            <p className="mt-1 text-xs text-gray-500">
+              参数来源：{parameterSourceLabel}
+              {manualFields.length ? ` ｜ 手工修改 ${manualFields.length} 项` : ""}
+            </p>
           </div>
           <button
             onClick={resetForm}
@@ -342,7 +369,10 @@ export default function SteelProfileMatrixCard() {
             <input
               className={inputClass}
               value={factory}
-              onChange={(e) => setFactory(e.target.value)}
+              onChange={(e) => {
+                setFactory(e.target.value);
+                markFieldManual("factory");
+              }}
               placeholder="如：唐山大钢"
             />
           </div>
@@ -351,7 +381,10 @@ export default function SteelProfileMatrixCard() {
             <input
               className={inputClass}
               value={warehouseName}
-              onChange={(e) => setWarehouseName(e.target.value)}
+              onChange={(e) => {
+                setWarehouseName(e.target.value);
+                markFieldManual("warehouseName");
+              }}
               placeholder="如：大邱庄库"
             />
           </div>
@@ -362,13 +395,19 @@ export default function SteelProfileMatrixCard() {
                 className={inputClass}
                 placeholder="纬度"
                 value={latitude}
-                onChange={(e) => setLatitude(e.target.value)}
+                onChange={(e) => {
+                  setLatitude(e.target.value);
+                  markFieldManual("latitude");
+                }}
               />
               <input
                 className={inputClass}
                 placeholder="经度"
                 value={longitude}
-                onChange={(e) => setLongitude(e.target.value)}
+                onChange={(e) => {
+                  setLongitude(e.target.value);
+                  markFieldManual("longitude");
+                }}
               />
               <button
                 onClick={() => setShowMap(true)}
@@ -387,7 +426,10 @@ export default function SteelProfileMatrixCard() {
             <input
               className={inputClass}
               value={discountRate}
-              onChange={(e) => setDiscountRate(e.target.value)}
+              onChange={(e) => {
+                setDiscountRate(e.target.value);
+                markFieldManual("discountRate");
+              }}
             />
           </div>
           <div>
@@ -396,7 +438,10 @@ export default function SteelProfileMatrixCard() {
               type="number"
               className={inputClass}
               value={profitWithTax}
-              onChange={(e) => setProfitWithTax(e.target.value)}
+              onChange={(e) => {
+                setProfitWithTax(e.target.value);
+                markFieldManual("profitWithTax");
+              }}
             />
           </div>
           <div>
@@ -405,7 +450,10 @@ export default function SteelProfileMatrixCard() {
               type="number"
               className={inputClass}
               value={profitWithoutTax}
-              onChange={(e) => setProfitWithoutTax(e.target.value)}
+              onChange={(e) => {
+                setProfitWithoutTax(e.target.value);
+                markFieldManual("profitWithoutTax");
+              }}
             />
           </div>
 
@@ -435,7 +483,10 @@ export default function SteelProfileMatrixCard() {
                 type="checkbox"
                 className="hidden"
                 checked={includeTax}
-                onChange={(e) => setIncludeTax(e.target.checked)}
+                onChange={(e) => {
+                  setIncludeTax(e.target.checked);
+                  markFieldManual("includeTax");
+                }}
               />
               <span className="text-xs font-medium text-gray-700">进价已含税</span>
             </label>

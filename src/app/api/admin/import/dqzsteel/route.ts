@@ -70,12 +70,39 @@ function normalizeUrl(value: string | null | undefined) {
 }
 
 type SourceConfigLite = {
+  id: bigint;
   name: string;
   url: string;
   factoryId: string | null;
   factoryName: string | null;
+  productTypeHint: string | null;
   warehouseName: string | null;
 };
+
+const PRODUCT_TYPE_HINT_ALIASES: Record<string, string> = {
+  angle_steel: "angle_steel",
+  angle_steel_gi: "angle_steel_gi",
+  gi_angle: "angle_steel_gi",
+  u_steel: "u_steel",
+  channel_steel: "u_steel",
+  u_steel_gi: "u_steel_gi",
+  gi_channel: "u_steel_gi",
+  h_steel: "h_steel",
+  h_beam: "h_steel",
+  i_beam: "i_beam",
+  i_beam_gi: "i_beam_gi",
+  i_gi_steel: "i_beam_gi",
+  flat_bar: "flat_bar",
+  flat_hot_steel: "flat_hot_steel",
+  flat_gi_steel: "flat_gi_steel",
+  round_steel: "round_steel",
+  round_gi_steel: "round_gi_steel",
+};
+
+function normalizeProductTypeHint(value: string) {
+  const key = toStr(value).toLowerCase();
+  return PRODUCT_TYPE_HINT_ALIASES[key] || null;
+}
 
 function matchSourceConfig(
   configs: SourceConfigLite[],
@@ -142,10 +169,12 @@ export async function POST(req: NextRequest) {
     const sourceConfigs = await prisma.dqzImportSource.findMany({
       where: { enabled: true },
       select: {
+        id: true,
         name: true,
         url: true,
         factoryId: true,
         factoryName: true,
+        productTypeHint: true,
         warehouseName: true,
       },
       orderBy: [{ sortOrder: "asc" }, { id: "desc" }],
@@ -209,6 +238,11 @@ export async function POST(req: NextRequest) {
         factoryId,
         factoryName,
       });
+      const hintedProductType = normalizeProductTypeHint(toStr(matchedSource?.productTypeHint));
+      if (hintedProductType && mappedProductType !== hintedProductType) {
+        skipped += 1;
+        continue;
+      }
       const warehouseName =
         toStr(rowRaw.warehouseName) ||
         (matchedSource?.warehouseName ? toStr(matchedSource.warehouseName) || null : null) ||
@@ -235,7 +269,14 @@ export async function POST(req: NextRequest) {
         remark: toStr(rowRaw.remark) || null,
         dqzUpdatedAt: toStr(rowRaw.updatedAt) || null,
         warehouseName,
-        rawJson: { ...rowRaw, material, sourceName } as Prisma.InputJsonValue,
+        rawJson: {
+          ...rowRaw,
+          material,
+          sourceName,
+          sourceUrl,
+          sourceId: matchedSource?.id ? String(matchedSource.id) : null,
+          sourceConfigName: matchedSource?.name || null,
+        } as Prisma.InputJsonValue,
         createdAt: new Date(),
       });
 

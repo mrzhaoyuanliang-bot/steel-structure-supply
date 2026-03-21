@@ -363,7 +363,13 @@ export async function POST(req: NextRequest) {
             remark: toStr(row.remark) || null,
             dqzUpdatedAt: toStr(row.updatedAt) || null,
             warehouseName,
-            rawJson: { ...row, material: row.material } as Prisma.InputJsonValue,
+            rawJson: {
+              ...row,
+              material: row.material,
+              sourceId: src.id.toString(),
+              sourceUrl,
+              sourceName: src.name,
+            } as Prisma.InputJsonValue,
             createdAt: new Date(),
           });
         }

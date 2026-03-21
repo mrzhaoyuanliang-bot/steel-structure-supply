@@ -1,9 +1,21 @@
 "use client";
 
+// src/components/admin/DqzSourceManager.tsx
 import { useEffect, useState } from "react";
-import { Plus, Save, Trash2, RefreshCw, Play, PencilLine } from "lucide-react";
+import {
+  Plus,
+  Save,
+  Trash2,
+  RefreshCw,
+  Play,
+  PencilLine,
+  MapPin,
+  ChevronUp,
+  X,
+} from "lucide-react";
 import { toast } from "react-hot-toast";
 import { getProductSelectGroups, PRODUCT_CATALOG } from "@/lib/productCatalog";
+import MapPicker from "@/components/common/MapPicker";
 
 type SourceItem = {
   id: string;
@@ -15,6 +27,12 @@ type SourceItem = {
   factoryId?: string | null;
   factoryName?: string | null;
   warehouseName?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  taxRate?: number | null;
+  profitWithTax?: number | null;
+  profitWithoutTax?: number | null;
+  isTaxIncluded?: boolean;
   notes?: string | null;
   updatedAt?: string;
 };
@@ -29,6 +47,12 @@ type FormState = {
   factoryId: string;
   factoryName: string;
   warehouseName: string;
+  latitude: string;
+  longitude: string;
+  taxRate: string;
+  profitWithTax: string;
+  profitWithoutTax: string;
+  isTaxIncluded: boolean;
   notes: string;
 };
 
@@ -42,6 +66,12 @@ const emptyForm: FormState = {
   factoryId: "",
   factoryName: "",
   warehouseName: "",
+  latitude: "",
+  longitude: "",
+  taxRate: "0.08",
+  profitWithTax: "60",
+  profitWithoutTax: "40",
+  isTaxIncluded: true,
   notes: "",
 };
 
@@ -54,6 +84,8 @@ export default function DqzSourceManager() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
+  const [showMap, setShowMap] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
 
   async function fetchList() {
     setLoading(true);
@@ -95,6 +127,12 @@ export default function DqzSourceManager() {
         factoryId: form.factoryId.trim() || null,
         factoryName: form.factoryName.trim() || null,
         warehouseName: form.warehouseName.trim() || null,
+        latitude: form.latitude.trim() ? Number(form.latitude) : null,
+        longitude: form.longitude.trim() ? Number(form.longitude) : null,
+        taxRate: form.taxRate.trim() ? Number(form.taxRate) : null,
+        profitWithTax: form.profitWithTax.trim() ? Number(form.profitWithTax) : null,
+        profitWithoutTax: form.profitWithoutTax.trim() ? Number(form.profitWithoutTax) : null,
+        isTaxIncluded: form.isTaxIncluded,
         notes: form.notes.trim() || null,
       };
 
@@ -110,6 +148,7 @@ export default function DqzSourceManager() {
 
       toast.success(form.id ? "采集源已更新" : "采集源已新增");
       setForm(emptyForm);
+      setEditorOpen(false);
       await fetchList();
     } catch (err) {
       toast.error(`保存失败：${err instanceof Error ? err.message : String(err)}`);
@@ -129,8 +168,25 @@ export default function DqzSourceManager() {
       factoryId: item.factoryId || "",
       factoryName: item.factoryName || "",
       warehouseName: item.warehouseName || "",
+      latitude: item.latitude != null ? String(item.latitude) : "",
+      longitude: item.longitude != null ? String(item.longitude) : "",
+      taxRate: item.taxRate != null ? String(item.taxRate) : "0.08",
+      profitWithTax: item.profitWithTax != null ? String(item.profitWithTax) : "60",
+      profitWithoutTax: item.profitWithoutTax != null ? String(item.profitWithoutTax) : "40",
+      isTaxIncluded: item.isTaxIncluded !== false,
       notes: item.notes || "",
     });
+    setEditorOpen(true);
+  }
+
+  function handleCreate() {
+    setForm(emptyForm);
+    setEditorOpen(true);
+  }
+
+  function handleCollapseEditor() {
+    setForm(emptyForm);
+    setEditorOpen(false);
   }
 
   async function handleDelete(item: SourceItem) {
@@ -161,149 +217,262 @@ export default function DqzSourceManager() {
   }
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-bold text-gray-800">dqz 采集源配置</h3>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => void fetchList()}
-            className="text-xs text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg border border-blue-100 transition-colors flex items-center gap-1"
-          >
-            <RefreshCw className="w-3.5 h-3.5" /> 刷新
-          </button>
+    <>
+      <MapPicker
+        visible={showMap}
+        onClose={() => setShowMap(false)}
+        onSelect={(lat, lng) => {
+          setField("latitude", String(lat));
+          setField("longitude", String(lng));
+        }}
+        onAddressChange={(addr) => {
+          if (!form.warehouseName.trim()) {
+            setField("warehouseName", addr);
+          }
+        }}
+      />
+
+      <div className="flex h-full flex-col rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-bold text-gray-800">dqz 采集源配置</h3>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleCreate}
+              className="text-xs px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors flex items-center gap-1"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              新增采集源
+            </button>
+            <button
+              onClick={() => void fetchList()}
+              className="text-xs text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg border border-blue-100 transition-colors flex items-center gap-1"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> 刷新
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-2 overflow-auto max-h-[520px] xl:max-h-[580px]">
+          {loading && <div className="text-xs text-gray-400">加载中...</div>}
+          {!loading && list.length === 0 && <div className="text-xs text-gray-400">暂无采集源</div>}
+
+          {list.map((item) => (
+            <div key={item.id} className="border rounded-lg p-3 bg-gray-50">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-gray-800 truncate">{item.name}</div>
+                  <div className="text-[11px] text-gray-500 truncate">{item.url}</div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => handleRunOne(item)}
+                    className="inline-flex items-center justify-center gap-1.5 h-8 min-w-[58px] px-2.5 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold whitespace-nowrap transition-colors"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    执行
+                  </button>
+                  <button
+                    onClick={() => handleEdit(item)}
+                    className="inline-flex items-center justify-center gap-1.5 h-8 min-w-[58px] px-2.5 rounded-md border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold whitespace-nowrap transition-colors"
+                  >
+                    <PencilLine className="w-3.5 h-3.5" />
+                    编辑
+                  </button>
+                  <button
+                    onClick={() => void handleDelete(item)}
+                    className="inline-flex items-center justify-center h-8 min-w-[32px] px-2 rounded-md border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+              <div className="mt-1 text-[11px] text-gray-500">
+                状态：{item.enabled ? "启用" : "停用"} ｜ 排序：{item.sortOrder}
+                {item.productTypeHint ? ` ｜ 品类：${item.productTypeHint}` : ""}
+                {item.factoryName ? ` ｜ 厂家：${item.factoryName}` : ""}
+              </div>
+              <div className="mt-1 text-[11px] text-gray-500">
+                默认参数：
+                仓库 {item.warehouseName || "未设"} ｜ 坐标{" "}
+                {item.latitude != null && item.longitude != null
+                  ? `${item.latitude}, ${item.longitude}`
+                  : "未设"}{" "}
+                ｜ 税点 {item.taxRate ?? "未设"} ｜ 含税利润 {item.profitWithTax ?? "未设"} ｜ 不含税利润{" "}
+                {item.profitWithoutTax ?? "未设"} ｜ 进价
+                {item.isTaxIncluded === false ? "未含税" : "已含税"}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-3">
-        <input
-          className="h-9 border rounded-lg px-3 text-xs"
-          placeholder="来源名称（如：搜索统计-宝升）"
-          value={form.name}
-          onChange={(e) => setField("name", e.target.value)}
-        />
-        <input
-          className="h-9 border rounded-lg px-3 text-xs"
-          placeholder="URL（ProducerDetail.jsp?...）"
-          value={form.url}
-          onChange={(e) => setField("url", e.target.value)}
-        />
-        <input
-          className="h-9 border rounded-lg px-3 text-xs"
-          placeholder="排序（越小越靠前）"
-          value={form.sortOrder}
-          onChange={(e) => setField("sortOrder", e.target.value)}
-        />
-        <input
-          className="h-9 border rounded-lg px-3 text-xs"
-          placeholder="工厂ID（可空）"
-          value={form.factoryId}
-          onChange={(e) => setField("factoryId", e.target.value)}
-        />
-        <input
-          className="h-9 border rounded-lg px-3 text-xs"
-          placeholder="厂家名（可空，留空自动识别）"
-          value={form.factoryName}
-          onChange={(e) => setField("factoryName", e.target.value)}
-        />
-        <input
-          className="h-9 border rounded-lg px-3 text-xs"
-          placeholder="仓库名（可空）"
-          value={form.warehouseName}
-          onChange={(e) => setField("warehouseName", e.target.value)}
-        />
-        <select
-          className="h-9 border rounded-lg px-3 text-xs bg-white"
-          value={form.productTypeHint}
-          onChange={(e) => setField("productTypeHint", e.target.value)}
-        >
-          <option value="">不限制品类</option>
-          {PRODUCT_TYPE_HINT_GROUPS.map((group) => (
-            <optgroup key={group.group} label={group.group}>
-              {group.list.map((item) => (
-                <option key={item.code} value={item.code}>
-                  {item.label}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-      </div>
-
-      <div className="flex items-center gap-2 mb-3">
-        <label className="text-xs text-gray-600 flex items-center gap-1">
-          <input
-            type="checkbox"
-            checked={form.enabled}
-            onChange={(e) => setField("enabled", e.target.checked)}
-          />
-          启用
-        </label>
-        <input
-          className="h-9 border rounded-lg px-3 text-xs flex-1"
-          placeholder="备注（可空）"
-          value={form.notes}
-          onChange={(e) => setField("notes", e.target.value)}
-        />
-      </div>
-
-      <div className="flex gap-2 mb-4">
-        <button
-          onClick={() => void handleSave()}
-          disabled={saving}
-          className="text-xs px-3 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 flex items-center gap-1"
-        >
-          <Save className="w-3.5 h-3.5" /> {form.id ? "更新采集源" : "新增采集源"}
-        </button>
-        <button
-          onClick={() => setForm(emptyForm)}
-          className="text-xs px-3 py-2 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 flex items-center gap-1"
-        >
-          <Plus className="w-3.5 h-3.5" /> 清空表单
-        </button>
-      </div>
-
-      <div className="space-y-2 max-h-[320px] overflow-auto">
-        {loading && <div className="text-xs text-gray-400">加载中...</div>}
-        {!loading && list.length === 0 && <div className="text-xs text-gray-400">暂无采集源</div>}
-
-        {list.map((item) => (
-          <div key={item.id} className="border rounded-lg p-3 bg-gray-50">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-gray-800 truncate">{item.name}</div>
-                <div className="text-[11px] text-gray-500 truncate">{item.url}</div>
+      {editorOpen && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/30 px-4 py-6 backdrop-blur-[1px]">
+          <div className="w-full max-w-3xl rounded-2xl border border-emerald-100 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+              <div>
+                <div className="text-sm font-semibold text-gray-800">
+                  {form.id ? "编辑采集源" : "新增采集源"}
+                </div>
+                <div className="text-xs text-gray-500">
+                  保存后该采集源默认参数会用于草稿审核自动回填。
+                </div>
               </div>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => handleRunOne(item)}
-                  className="inline-flex items-center justify-center gap-1.5 h-8 min-w-[58px] px-2.5 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold whitespace-nowrap transition-colors"
+              <button
+                type="button"
+                onClick={handleCollapseEditor}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:bg-gray-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[75vh] overflow-auto px-5 py-4">
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                <input
+                  className="h-9 border rounded-lg px-3 text-xs"
+                  placeholder="来源名称（如：搜索统计-宝升）"
+                  value={form.name}
+                  onChange={(e) => setField("name", e.target.value)}
+                />
+                <input
+                  className="h-9 border rounded-lg px-3 text-xs"
+                  placeholder="URL（ProducerDetail.jsp?...）"
+                  value={form.url}
+                  onChange={(e) => setField("url", e.target.value)}
+                />
+                <input
+                  className="h-9 border rounded-lg px-3 text-xs"
+                  placeholder="排序（越小越靠前）"
+                  value={form.sortOrder}
+                  onChange={(e) => setField("sortOrder", e.target.value)}
+                />
+                <input
+                  className="h-9 border rounded-lg px-3 text-xs"
+                  placeholder="工厂ID（可空）"
+                  value={form.factoryId}
+                  onChange={(e) => setField("factoryId", e.target.value)}
+                />
+                <input
+                  className="h-9 border rounded-lg px-3 text-xs"
+                  placeholder="厂家名（草稿/矩阵中显示的厂家，如：宝升）"
+                  value={form.factoryName}
+                  onChange={(e) => setField("factoryName", e.target.value)}
+                />
+                <input
+                  className="h-9 border rounded-lg px-3 text-xs"
+                  placeholder="仓库名（可空）"
+                  value={form.warehouseName}
+                  onChange={(e) => setField("warehouseName", e.target.value)}
+                />
+                <div className="flex gap-2 md:col-span-2">
+                  <input
+                    className="h-9 flex-1 border rounded-lg px-3 text-xs"
+                    placeholder="纬度（默认参数）"
+                    value={form.latitude}
+                    onChange={(e) => setField("latitude", e.target.value)}
+                  />
+                  <input
+                    className="h-9 flex-1 border rounded-lg px-3 text-xs"
+                    placeholder="经度（默认参数）"
+                    value={form.longitude}
+                    onChange={(e) => setField("longitude", e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowMap(true)}
+                    className="whitespace-nowrap rounded-lg border border-purple-100 bg-purple-50 px-3 text-xs font-medium text-purple-600 hover:bg-purple-100"
+                  >
+                    <MapPin className="mr-1 inline h-3.5 w-3.5" />
+                    选点
+                  </button>
+                </div>
+                <input
+                  className="h-9 border rounded-lg px-3 text-xs"
+                  placeholder="税点（如 0.08）"
+                  value={form.taxRate}
+                  onChange={(e) => setField("taxRate", e.target.value)}
+                />
+                <input
+                  className="h-9 border rounded-lg px-3 text-xs"
+                  placeholder="含税利润"
+                  value={form.profitWithTax}
+                  onChange={(e) => setField("profitWithTax", e.target.value)}
+                />
+                <input
+                  className="h-9 border rounded-lg px-3 text-xs"
+                  placeholder="不含税利润"
+                  value={form.profitWithoutTax}
+                  onChange={(e) => setField("profitWithoutTax", e.target.value)}
+                />
+                <select
+                  className="h-9 border rounded-lg px-3 text-xs bg-white"
+                  value={form.productTypeHint}
+                  onChange={(e) => setField("productTypeHint", e.target.value)}
                 >
-                  <Play className="w-3.5 h-3.5" />
-                  执行
-                </button>
-                <button
-                  onClick={() => handleEdit(item)}
-                  className="inline-flex items-center justify-center gap-1.5 h-8 min-w-[58px] px-2.5 rounded-md border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold whitespace-nowrap transition-colors"
-                >
-                  <PencilLine className="w-3.5 h-3.5" />
-                  编辑
-                </button>
-                <button
-                  onClick={() => void handleDelete(item)}
-                  className="inline-flex items-center justify-center h-8 min-w-[32px] px-2 rounded-md border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                  <option value="">不限制品类</option>
+                  {PRODUCT_TYPE_HINT_GROUPS.map((group) => (
+                    <optgroup key={group.group} label={group.group}>
+                      {group.list.map((item) => (
+                        <option key={item.code} value={item.code}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+
+              <div className="mt-3 flex items-center gap-2">
+                <label className="text-xs text-gray-600 flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={form.enabled}
+                    onChange={(e) => setField("enabled", e.target.checked)}
+                  />
+                  启用
+                </label>
+                <label className="text-xs text-gray-600 flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={form.isTaxIncluded}
+                    onChange={(e) => setField("isTaxIncluded", e.target.checked)}
+                  />
+                  进价已含税
+                </label>
+                <input
+                  className="h-9 border rounded-lg px-3 text-xs flex-1"
+                  placeholder="备注（可空）"
+                  value={form.notes}
+                  onChange={(e) => setField("notes", e.target.value)}
+                />
               </div>
             </div>
-            <div className="mt-1 text-[11px] text-gray-500">
-              状态：{item.enabled ? "启用" : "停用"} ｜ 排序：{item.sortOrder}
-              {item.productTypeHint ? ` ｜ 品类：${item.productTypeHint}` : ""}
-              {item.factoryName ? ` ｜ 厂家：${item.factoryName}` : ""}
+
+            <div className="flex gap-2 border-t border-gray-100 px-5 py-4">
+              <button
+                onClick={() => void handleSave()}
+                disabled={saving}
+                className="text-xs px-3 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 flex items-center gap-1"
+              >
+                <Save className="w-3.5 h-3.5" /> {form.id ? "更新采集源" : "保存采集源"}
+              </button>
+              <button
+                onClick={() => setForm(emptyForm)}
+                className="text-xs px-3 py-2 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" /> 重置表单
+              </button>
+              <button
+                onClick={handleCollapseEditor}
+                className="text-xs px-3 py-2 rounded-lg bg-white text-gray-600 hover:bg-gray-50 border border-gray-200 flex items-center gap-1"
+              >
+                <ChevronUp className="w-3.5 h-3.5" /> 取消
+              </button>
             </div>
           </div>
-        ))}
-      </div>
-    </div>
+        </div>
+      )}
+    </>
   );
 }

@@ -1,6 +1,11 @@
 import { NextResponse, NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import {
+  applySourceDefaultsToDraft,
+  findDqzSourceDefaults,
+  readDraftSourceLookup,
+} from "@/lib/dqz-source-defaults";
 
 type PipeMatrixPayloadRow = {
   specRaw?: string;
@@ -287,22 +292,28 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ ok: false, error: "草稿批次不存在或已处理" }, { status: 404 });
       }
       const first = rows[0];
-      const details = {
-        mode: "draft",
-        draftBatchId: batchId,
+      const lookup = readDraftSourceLookup(asRecord(first.rawJson), {
         productType: first.productType,
-        factory: first.factoryName,
-        sourceName: resolveSourceName(first.rawJson, first.factoryName),
-        warehouseName: first.warehouseName || "",
-        latitude: null,
-        longitude: null,
-        discountRate: 0.08,
-        profitWithTax: 60,
-        profitWithoutTax: 40,
-        includeTax: true,
-        rows: rows.map((r) => ({
-          spec: r.spec,
-          specRaw: r.spec,
+        factoryName: first.factoryName,
+      });
+      const sourceDefaults = await findDqzSourceDefaults(lookup);
+      const details = applySourceDefaultsToDraft(
+        {
+          mode: "draft",
+          draftBatchId: batchId,
+          productType: first.productType,
+          factory: first.factoryName,
+          sourceName: resolveSourceName(first.rawJson, first.factoryName),
+          warehouseName: first.warehouseName || "",
+          latitude: null,
+          longitude: null,
+          discountRate: null,
+          profitWithTax: null,
+          profitWithoutTax: null,
+          includeTax: undefined,
+          rows: rows.map((r) => ({
+            spec: r.spec,
+            specRaw: r.spec,
           material:
             extractMaterial(asRecord(r.rawJson)?.material) ||
             extractMaterial(r.remark) ||
@@ -320,11 +331,13 @@ export async function GET(req: NextRequest) {
             null,
           thickness: extractTailThickness(r.spec),
           priceTax: Number(r.basePrice),
-          dqzUpdatedAt: r.dqzUpdatedAt,
-          pack: r.pack,
-          remark: r.remark,
-        })),
-      };
+            dqzUpdatedAt: r.dqzUpdatedAt,
+            pack: r.pack,
+            remark: r.remark,
+          })),
+        },
+        sourceDefaults
+      );
       return NextResponse.json({ ok: true, data: details });
     }
 

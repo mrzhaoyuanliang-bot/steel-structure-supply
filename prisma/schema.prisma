@@ -1034,6 +1034,12 @@ model DqzImportSource {
   factoryId       String?  @map("factory_id") @db.VarChar(64)
   factoryName     String?  @map("factory_name") @db.VarChar(128)
   warehouseName   String?  @map("warehouse_name") @db.VarChar(100)
+  latitude        Float?
+  longitude       Float?
+  taxRate         Float?   @map("tax_rate")
+  profitWithTax   Float?   @map("profit_with_tax")
+  profitWithoutTax Float?  @map("profit_without_tax")
+  isTaxIncluded   Boolean  @default(true) @map("is_tax_included")
   notes           String?  @db.VarChar(255)
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")

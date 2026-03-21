@@ -1,5 +1,6 @@
 "use client";
 
+// src/components/admin/PipeMatrixCard.tsx
 import { useEffect, useMemo, useState, useRef } from "react";
 import { Save, RefreshCw, X, MapPin, Calculator } from "lucide-react";
 import MapPicker from "@/components/common/MapPicker";
@@ -153,6 +154,16 @@ const calculateTheoreticalWeight = (productType: string, spec: string, thickness
 };
 
 export default function PipeMatrixCard() {
+  type MatrixParamField =
+    | "factory"
+    | "warehouseName"
+    | "latitude"
+    | "longitude"
+    | "discountRate"
+    | "profitWithTax"
+    | "profitWithoutTax"
+    | "includeTax";
+
   const [productType, setProductType] = useState<string>(PIPE_PRODUCTS[0].code);
   const [factory, setFactory] = useState("");
   const [sourceName, setSourceName] = useState("");
@@ -186,6 +197,8 @@ export default function PipeMatrixCard() {
   const [savingWeightOnly, setSavingWeightOnly] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [draftBatchId, setDraftBatchId] = useState<string | null>(null);
+  const [parameterSourceLabel, setParameterSourceLabel] = useState("手工填写");
+  const [manualFields, setManualFields] = useState<MatrixParamField[]>([]);
 
   const listRef = useRef<{ refreshList?: () => void } | null>(null);
   const keyOf = (spec: string, thickness: string) => `${spec}__${thickness}`;
@@ -295,6 +308,12 @@ export default function PipeMatrixCard() {
     setFactory("");
     setIsEditMode(false);
     setIncludeTax(true);
+    setParameterSourceLabel("手工填写");
+    setManualFields([]);
+  };
+
+  const markFieldManual = (field: MatrixParamField) => {
+    setManualFields((prev) => (prev.includes(field) ? prev : [...prev, field]));
   };
 
   const resetForm = () => {
@@ -312,6 +331,8 @@ export default function PipeMatrixCard() {
     setIncludeTax(true);
     setIsEditMode(false);
     setDraftBatchId(null);
+    setParameterSourceLabel("手工填写");
+    setManualFields([]);
     setMessage(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -415,6 +436,8 @@ export default function PipeMatrixCard() {
     if (record.latitude) setLatitude(String(record.latitude));
     if (record.longitude) setLongitude(String(record.longitude));
     setDraftBatchId(record.draftBatchId ? String(record.draftBatchId) : null);
+    setParameterSourceLabel(String(record.parameterSourceLabel || "手工填写"));
+    setManualFields([]);
 
     setIncludeTax(record.includeTax !== false);
 
@@ -790,6 +813,8 @@ export default function PipeMatrixCard() {
         onSelect={(lat, lng) => {
           setLatitude(String(lat));
           setLongitude(String(lng));
+          markFieldManual("latitude");
+          markFieldManual("longitude");
         }}
         onAddressChange={(addr) => !warehouseName && setWarehouseName(addr)}
       />
@@ -817,6 +842,10 @@ export default function PipeMatrixCard() {
             {sourceName && sourceName !== factory && (
               <p className="mt-1 text-xs text-gray-500">来源名称：{sourceName}</p>
             )}
+            <p className="mt-1 text-xs text-gray-500">
+              参数来源：{parameterSourceLabel}
+              {manualFields.length ? ` ｜ 手工修改 ${manualFields.length} 项` : ""}
+            </p>
           </div>
           <button
             onClick={resetForm}
@@ -847,7 +876,10 @@ export default function PipeMatrixCard() {
             <input
               className={inputClass}
               value={factory}
-              onChange={(e) => setFactory(e.target.value)}
+              onChange={(e) => {
+                setFactory(e.target.value);
+                markFieldManual("factory");
+              }}
               placeholder="如：源泰"
             />
           </div>
@@ -856,7 +888,10 @@ export default function PipeMatrixCard() {
             <input
               className={inputClass}
               value={warehouseName}
-              onChange={(e) => setWarehouseName(e.target.value)}
+              onChange={(e) => {
+                setWarehouseName(e.target.value);
+                markFieldManual("warehouseName");
+              }}
               placeholder="大邱庄"
             />
           </div>
@@ -867,13 +902,19 @@ export default function PipeMatrixCard() {
                 className={inputClass}
                 placeholder="纬度"
                 value={latitude}
-                onChange={(e) => setLatitude(e.target.value)}
+                onChange={(e) => {
+                  setLatitude(e.target.value);
+                  markFieldManual("latitude");
+                }}
               />
               <input
                 className={inputClass}
                 placeholder="经度"
                 value={longitude}
-                onChange={(e) => setLongitude(e.target.value)}
+                onChange={(e) => {
+                  setLongitude(e.target.value);
+                  markFieldManual("longitude");
+                }}
               />
               <button
                 onClick={() => setShowMap(true)}
@@ -892,7 +933,10 @@ export default function PipeMatrixCard() {
             <input
               className={inputClass}
               value={discountRate}
-              onChange={(e) => setDiscountRate(e.target.value)}
+              onChange={(e) => {
+                setDiscountRate(e.target.value);
+                markFieldManual("discountRate");
+              }}
             />
           </div>
           <div>
@@ -901,7 +945,10 @@ export default function PipeMatrixCard() {
               type="number"
               className={inputClass}
               value={profitWithTax}
-              onChange={(e) => setProfitWithTax(e.target.value)}
+              onChange={(e) => {
+                setProfitWithTax(e.target.value);
+                markFieldManual("profitWithTax");
+              }}
             />
           </div>
           <div>
@@ -910,7 +957,10 @@ export default function PipeMatrixCard() {
               type="number"
               className={inputClass}
               value={profitWithoutTax}
-              onChange={(e) => setProfitWithoutTax(e.target.value)}
+              onChange={(e) => {
+                setProfitWithoutTax(e.target.value);
+                markFieldManual("profitWithoutTax");
+              }}
             />
           </div>
           <div className="flex items-center h-full pt-4">
@@ -938,7 +988,10 @@ export default function PipeMatrixCard() {
                 type="checkbox"
                 className="hidden"
                 checked={includeTax}
-                onChange={(e) => setIncludeTax(e.target.checked)}
+                onChange={(e) => {
+                  setIncludeTax(e.target.checked);
+                  markFieldManual("includeTax");
+                }}
               />
               <span className="text-xs font-medium text-gray-700">进价已含税</span>
             </label>

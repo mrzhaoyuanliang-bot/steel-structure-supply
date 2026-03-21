@@ -16,6 +16,12 @@ function toInt(v: unknown, fallback = 0): number {
   return Number.isFinite(n) ? Math.trunc(n) : fallback;
 }
 
+function toNullableNumber(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
 function toBool(v: unknown, fallback = true): boolean {
   if (typeof v === "boolean") return v;
   if (typeof v === "string") {
@@ -43,6 +49,12 @@ export async function GET() {
         factoryId: x.factoryId,
         factoryName: x.factoryName,
         warehouseName: x.warehouseName,
+        latitude: x.latitude,
+        longitude: x.longitude,
+        taxRate: x.taxRate,
+        profitWithTax: x.profitWithTax,
+        profitWithoutTax: x.profitWithoutTax,
+        isTaxIncluded: x.isTaxIncluded,
         notes: x.notes,
         updatedAt: x.updatedAt,
       })),
@@ -79,6 +91,12 @@ export async function POST(req: NextRequest) {
       factoryId: toStr(body.factoryId) || null,
       factoryName: toStr(body.factoryName) || null,
       warehouseName: toStr(body.warehouseName) || null,
+      latitude: toNullableNumber(body.latitude),
+      longitude: toNullableNumber(body.longitude),
+      taxRate: toNullableNumber(body.taxRate),
+      profitWithTax: toNullableNumber(body.profitWithTax),
+      profitWithoutTax: toNullableNumber(body.profitWithoutTax),
+      isTaxIncluded: toBool(body.isTaxIncluded, true),
       notes: toStr(body.notes) || null,
     };
 
@@ -101,6 +119,12 @@ export async function POST(req: NextRequest) {
         factoryId: saved.factoryId,
         factoryName: saved.factoryName,
         warehouseName: saved.warehouseName,
+        latitude: saved.latitude,
+        longitude: saved.longitude,
+        taxRate: saved.taxRate,
+        profitWithTax: saved.profitWithTax,
+        profitWithoutTax: saved.profitWithoutTax,
+        isTaxIncluded: saved.isTaxIncluded,
         notes: saved.notes,
         updatedAt: saved.updatedAt,
       },

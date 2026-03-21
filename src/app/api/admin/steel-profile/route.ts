@@ -4,6 +4,11 @@ import { NextResponse, NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSteelHashRangeWeight } from "@/lib/specParser";
+import {
+  applySourceDefaultsToDraft,
+  findDqzSourceDefaults,
+  readDraftSourceLookup,
+} from "@/lib/dqz-source-defaults";
 
 export const runtime = "nodejs";
 
@@ -293,32 +298,42 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ ok: false, error: "草稿批次不存在或已处理" }, { status: 404 });
       }
       const first = rows[0];
-      return NextResponse.json({
-        ok: true,
-        mode: "draft",
-        draftBatchId: batchId,
-        profileType: first.productType,
+      const lookup = readDraftSourceLookup(asRecord(first.rawJson), {
         productType: first.productType,
-        factory: first.factoryName,
-        sourceName: resolveSourceName(first.rawJson, first.factoryName),
-        warehouseName: first.warehouseName || "",
-        latitude: null,
-        longitude: null,
-        discountRate: 0.08,
-        profitWithTax: 60,
-        profitWithoutTax: 40,
-        includeTax: true,
-        rows: rows.map((r) => ({
-          spec: r.spec,
-          material:
-            extractMaterial(asRecord(r.rawJson)?.material) ||
-            extractMaterial(r.remark) ||
-            null,
-          pack: r.pack,
-          weightPerMeter: extractWeightFromSpecRange(r.spec) ?? "",
-          priceTax: Number(r.basePrice),
-        })),
+        factoryName: first.factoryName,
       });
+      const sourceDefaults = await findDqzSourceDefaults(lookup);
+      return NextResponse.json(
+        applySourceDefaultsToDraft(
+          {
+            ok: true,
+            mode: "draft",
+            draftBatchId: batchId,
+            profileType: first.productType,
+            productType: first.productType,
+            factory: first.factoryName,
+            sourceName: resolveSourceName(first.rawJson, first.factoryName),
+            warehouseName: first.warehouseName || "",
+            latitude: null,
+            longitude: null,
+            discountRate: null,
+            profitWithTax: null,
+            profitWithoutTax: null,
+            includeTax: undefined,
+            rows: rows.map((r) => ({
+              spec: r.spec,
+              material:
+                extractMaterial(asRecord(r.rawJson)?.material) ||
+                extractMaterial(r.remark) ||
+                null,
+              pack: r.pack,
+              weightPerMeter: extractWeightFromSpecRange(r.spec) ?? "",
+              priceTax: Number(r.basePrice),
+            })),
+          },
+          sourceDefaults
+        )
+      );
     }
 
     if (snapshotId) {

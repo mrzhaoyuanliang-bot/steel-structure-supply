@@ -83,6 +83,17 @@ dev.log
 *.ts.backup
 *.tsx.backup
 
+# Baidu leads export artifacts
+exports/
+output/
+tmp/
+*.xlsx
+*.csv
+~$*.xlsx
+exports/**/*.json
+output/**/*.json
+tmp/**/*.json
+
 # Weird runtime artifact you had in git status list
 session=;
 

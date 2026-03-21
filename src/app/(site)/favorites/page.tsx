@@ -1252,21 +1252,119 @@ export default function FavoritesPage() {
 
   if (!favorites.length) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center text-gray-500">
-        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 120 }}>
-          <Heart className="mb-3 h-12 w-12 animate-pulse fill-red-500 text-red-500" />
-        </motion.div>
-        <p className="mt-1 text-gray-600">{currentList ? "当前清单暂无商品" : "还没有收藏任何产品"}</p>
-        {currentList && (
-          <Button
-            variant="outline"
-            onClick={openBaseFavorites}
-            className="mt-4 h-9 rounded-full px-4 text-sm font-semibold"
-          >
-            返回我的收藏
-          </Button>
+      <>
+        <div className="flex min-h-[60vh] flex-col items-center justify-center text-gray-500">
+          <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 120 }}>
+            <Heart className="mb-3 h-12 w-12 animate-pulse fill-red-500 text-red-500" />
+          </motion.div>
+          <p className="mt-1 text-gray-600">{currentList ? "当前清单暂无商品" : "还没有收藏任何产品"}</p>
+          {!currentList && canManageQuoteLists && (
+            <Button
+              variant="outline"
+              onClick={() => setListDialog("open")}
+              className="mt-4 h-9 rounded-full px-4 text-sm font-semibold"
+            >
+              <FolderOpen className="mr-1.5 h-4 w-4" />
+              打开清单
+            </Button>
+          )}
+          {currentList && (
+            <Button
+              variant="outline"
+              onClick={openBaseFavorites}
+              className="mt-4 h-9 rounded-full px-4 text-sm font-semibold"
+            >
+              返回我的收藏
+            </Button>
+          )}
+        </div>
+
+        {listDialog === "open" && (
+          <div className="fixed inset-0 z-[65] flex items-end justify-center bg-black/40 p-4 sm:items-center">
+            <div className="w-full max-w-xl rounded-3xl bg-white p-5 shadow-2xl">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-lg font-bold text-gray-900">打开清单</div>
+                  <div className="mt-1 text-sm text-gray-500">选择一个客户报价清单进入。</div>
+                </div>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setListDialog(null);
+                  }}
+                  className="h-8 rounded-full px-3 text-xs font-semibold"
+                >
+                  关闭
+                </Button>
+              </div>
+
+              <div className="mt-5 space-y-3">
+                <button
+                  onClick={openBaseFavorites}
+                  className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
+                    !currentList
+                      ? "border-gray-900 bg-gray-900 text-white"
+                      : "border-gray-200 bg-white text-gray-900 hover:border-gray-300"
+                  }`}
+                >
+                  <div className="text-sm font-semibold">我的收藏（临时池）</div>
+                  <div className={`mt-1 text-xs ${!currentList ? "text-gray-100" : "text-gray-500"}`}>
+                    默认收藏逻辑，不做任何改动。
+                  </div>
+                </button>
+
+                {favoriteLists.length ? (
+                  favoriteLists.map((list) => (
+                    <div
+                      key={list.id}
+                      className={`w-full rounded-2xl border px-4 py-3 transition ${
+                        currentList?.id === list.id
+                          ? "border-gray-900 bg-gray-900 text-white"
+                          : "border-gray-200 bg-white text-gray-900 hover:border-gray-300"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <button
+                          onClick={() => openQuoteList(list.id)}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="truncate text-sm font-semibold">{list.name}</div>
+                            <div className={`shrink-0 text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}>
+                              {list.itemCount} 条
+                            </div>
+                          </div>
+                          <div className={`mt-1 text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}>
+                            最近更新：{formatDateTime(new Date(list.updatedAt))}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteList(list.id, list.name)}
+                          disabled={deletingListId === list.id}
+                          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition ${
+                            currentList?.id === list.id
+                              ? "border-white/20 bg-white/10 text-white hover:bg-white/20"
+                              : "border-red-200 bg-red-50 text-red-600 hover:bg-red-100"
+                          } disabled:cursor-not-allowed disabled:opacity-50`}
+                          title="删除清单"
+                          aria-label="删除清单"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-5 text-sm text-gray-400">
+                    还没有客户清单，请先新建或保存一个清单。
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         )}
-      </div>
+      </>
     );
   }
 

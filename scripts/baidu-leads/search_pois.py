@@ -59,16 +59,25 @@ def project_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
-def exports_dir() -> Path:
-    return project_root() / "exports" / "baidu-leads"
+def get_baidu_leads_output_dir() -> Path:
+    custom_dir = (getenv("BAIDU_LEADS_OUTPUT_DIR") or "").strip()
+    if custom_dir:
+        return Path(custom_dir).expanduser().resolve()
+    return (Path.home() / "Desktop" / "百度采集客户").resolve()
+
+
+def ensure_baidu_leads_output_dir() -> Path:
+    output_dir = get_baidu_leads_output_dir()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    return output_dir
 
 
 def db_file_path() -> Path:
-    return exports_dir() / "steel_company_db.xlsx"
+    return get_baidu_leads_output_dir() / "steel_company_db.xlsx"
 
 
 def new_file_path(now: datetime) -> Path:
-    return exports_dir() / f"new_companies_{now.strftime('%Y-%m-%d')}.xlsx"
+    return get_baidu_leads_output_dir() / f"new_companies_{now.strftime('%Y-%m-%d')}.xlsx"
 
 
 def load_env() -> tuple[str, str]:
@@ -260,14 +269,13 @@ def merge_database(existing_df: pd.DataFrame, current_df: pd.DataFrame) -> pd.Da
 
 
 def save_results(existing_df: pd.DataFrame, current_df: pd.DataFrame, now: datetime) -> tuple[Path, Path]:
-    output_root = exports_dir()
-    output_root.mkdir(parents=True, exist_ok=True)
+    output_root = ensure_baidu_leads_output_dir()
 
     combined_df = merge_database(existing_df, current_df)
     new_df = split_new_rows(existing_df, current_df)
 
-    db_path = db_file_path()
-    new_path = new_file_path(now)
+    db_path = output_root / "steel_company_db.xlsx"
+    new_path = output_root / f"new_companies_{now.strftime('%Y-%m-%d')}.xlsx"
 
     combined_df.to_excel(db_path, index=False)
     if not new_df.empty:

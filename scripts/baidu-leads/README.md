@@ -8,7 +8,7 @@
 scripts/baidu-leads/
   search_pois.py
   README.md
-exports/baidu-leads/
+~/Desktop/百度采集客户/
   steel_company_db.xlsx
   new_companies_YYYY-MM-DD.xlsx
 ```
@@ -72,10 +72,19 @@ python3 scripts/baidu-leads/search_pois.py --queries "钢结构,方矩管,镀锌
 
 ## 输出说明
 
-脚本运行后会写出两个结果：
+脚本运行后会默认写出两个结果到桌面目录 `~/Desktop/百度采集客户`：
 
-1. 累计数据库：`exports/baidu-leads/steel_company_db.xlsx`
-2. 本次新增文件：`exports/baidu-leads/new_companies_YYYY-MM-DD.xlsx`
+1. 累计数据库：`~/Desktop/百度采集客户/steel_company_db.xlsx`
+2. 本次新增文件：`~/Desktop/百度采集客户/new_companies_YYYY-MM-DD.xlsx`
+
+脚本会自动创建该目录。
+
+如果你想临时改到别的位置，可以在运行前设置环境变量：
+
+```bash
+export BAIDU_LEADS_OUTPUT_DIR="~/Desktop/百度采集客户"
+python3 scripts/baidu-leads/search_pois.py
+```
 
 输出字段固定为：
 

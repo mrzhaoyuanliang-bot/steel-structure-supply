@@ -105,6 +105,7 @@ type InitialSmartPrice = {
   priceTax: number | null;
   priceNet: number | null;
   warehouseName: string | null;
+  factory: string | null;
   material: string | null;
   spec: string | null;
   thickness: string | null;
@@ -124,6 +125,7 @@ interface PriceState {
 
   unit: string | null;
   warehouseName?: string | null;
+  factory?: string | null;
 
   latitude?: number | null;
   longitude?: number | null;
@@ -1229,12 +1231,14 @@ export default function ProductClientView({
       unit: productUnit || "吨",
 
       warehouseName: initialSmartPrice?.warehouseName || productOrigin || "天津",
+      factory: initialSmartPrice?.factory || null,
       latitude: initialSmartPrice?.latitude ?? null,
       longitude: initialSmartPrice?.longitude ?? null,
 
       key: initialSmartPrice?.key || null,
     };
   }, [
+    initialSmartPrice?.factory,
     initialSmartPrice?.key,
     initialSmartPrice?.latitude,
     initialSmartPrice?.longitude,
@@ -1548,6 +1552,7 @@ export default function ProductClientView({
         taxIncluded: tax ?? s.taxIncluded,
         net: net ?? s.net,
         warehouseName: strOrEmpty(rr.warehouseName) || s.warehouseName,
+        factory: strOrEmpty(rr.factory) || s.factory,
         latitude: finiteNum(rr.latitude) ?? s.latitude ?? null,
         longitude: finiteNum(rr.longitude) ?? s.longitude ?? null,
         updatedAt: rr.updatedAt ?? s.updatedAt,
@@ -1796,7 +1801,11 @@ export default function ProductClientView({
         const qs = new URLSearchParams({
           productType: String(currentProductType),
         });
+        if (modelText) qs.set("spec", modelText);
+        if (materialDisplay) qs.set("material", materialDisplay);
         if (warehouseName) qs.set("warehouseName", warehouseName);
+        if (priceState.factory) qs.set("factory", priceState.factory);
+        if (priceState.key) qs.set("key", priceState.key);
         const res = await fetch(`/api/public/market-delta?${qs.toString()}`, {
           cache: "no-store",
         });
@@ -1820,7 +1829,15 @@ export default function ProductClientView({
     return () => {
       aborted = true;
     };
-  }, [currentProductType, priceState.warehouseName, product.origin]);
+  }, [
+    currentProductType,
+    materialDisplay,
+    modelText,
+    priceState.factory,
+    priceState.key,
+    priceState.warehouseName,
+    product.origin,
+  ]);
 
   // ✅ 初次加载：价格表按“清空态”展示（输入框为空 + 空查询列表）
   // 右侧看板仍独立按产品默认规则取价

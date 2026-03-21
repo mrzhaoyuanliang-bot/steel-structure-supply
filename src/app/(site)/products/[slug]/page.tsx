@@ -434,6 +434,7 @@ export default async function ProductPage({ params }: Props) {
     priceTax: number | null;
     priceNet: number | null;
     warehouseName: string | null;
+    factory: string | null;
     material: string | null;
     spec: string | null;
     thickness: string | null;
@@ -465,6 +466,7 @@ export default async function ProductPage({ params }: Props) {
           priceTax: row.priceTax ?? null,
           priceNet: row.priceNet ?? null,
           warehouseName: row.warehouseName ?? row.factory ?? null,
+          factory: row.factory ?? null,
           material: row.material ?? null,
           spec: row.spec ?? spec ?? null,
           thickness: row.thickness ? String(row.thickness) : (thickness ?? null),

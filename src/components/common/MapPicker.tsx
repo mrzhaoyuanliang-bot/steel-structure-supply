@@ -260,7 +260,7 @@ export default function MapPicker({ visible, onClose, onSelect, onAddressChange 
   if (!visible) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm">
       <div className="flex h-[85vh] w-[95%] max-w-[900px] flex-col overflow-hidden rounded-xl bg-white shadow-2xl md:h-[600px]">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b px-4 py-3 bg-gray-50">

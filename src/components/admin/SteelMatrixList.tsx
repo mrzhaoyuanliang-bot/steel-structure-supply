@@ -98,8 +98,9 @@ const SteelMatrixList = forwardRef((props: Props, ref) => {
       const res = await fetch(url);
       const result = await res.json();
       if (result.ok) {
-        // 把数据传给父组件回填
-        props.onLoad({ ...result, productType: item.productType, factory: item.factory });
+        // 草稿审核模式下，接口可能已经根据采集源默认值修正了厂家等参数；
+        // 不要再用列表旧值覆盖接口返回值。
+        props.onLoad(result);
       }
     } catch {
       alert("加载失败");

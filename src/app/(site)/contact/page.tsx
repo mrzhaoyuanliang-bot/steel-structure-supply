@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Phone, MapPin, MessageCircle, ChevronRight, Upload, Sparkles } from "lucide-react";
+import { Phone, MapPin, MessageCircle, ChevronRight, Sparkles } from "lucide-react";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
 import PwaInstallCard from "@/components/site/PwaInstallCard";
 import PhoneSelectModal from "@/components/site/PhoneSelectModal";
@@ -20,12 +20,6 @@ export default function ContactPage() {
   const [showQR, setShowQR] = useState(false);
   const [showPhone, setShowPhone] = useState(false);
 
-  const [uploadPreview, setUploadPreview] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    phone: "",
-    message: "",
-  });
-
   const companyName =
     settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
   const companyNameEn =
@@ -38,16 +32,6 @@ export default function ContactPage() {
       ? settings.wechat_qrcode_urls
       : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
   const phoneList = settings?.phone_list?.length ? settings.phone_list : ["15620702717"];
-
-  const onFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) setUploadPreview(URL.createObjectURL(file));
-  };
-
-  const onSubmit = async () => {
-    if (!form.phone) return alert("请填写手机号");
-    alert("需求已提交，我们会尽快联系你！");
-  };
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-gray-50 to-green-50 pb-20">
@@ -111,55 +95,6 @@ export default function ContactPage() {
         />
 
         <PwaInstallCard />
-      </section>
-
-      {/* ======= 在线咨询表单（企业官网标配） ======= */}
-      <section className="w-full max-w-4xl mx-auto px-4 mt-10">
-        <h2 className="text-lg font-semibold text-gray-800 mb-3">在线咨询 / 查价请求</h2>
-
-        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-          <div className="space-y-4">
-            <input
-              type="text"
-              placeholder="请输入您的手机号（必填）"
-              className="w-full border rounded-lg px-4 py-3 text-sm outline-green-400"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-            />
-
-            <textarea
-              placeholder="您的需求（例如：295*2.5 热卷，含税与不含税价格）"
-              className="w-full border rounded-lg px-4 py-3 text-sm outline-green-400 min-h-[120px]"
-              value={form.message}
-              onChange={(e) => setForm({ ...form, message: e.target.value })}
-            />
-
-            <label className="flex items-center justify-between border rounded-lg px-4 py-3 cursor-pointer hover:border-green-400">
-              <div className="flex items-center gap-2 text-gray-600">
-                <Upload size={18} />
-                <span className="text-sm">上传价单照片（可选）</span>
-              </div>
-              <input hidden type="file" accept="image/*" onChange={onFileSelect} />
-            </label>
-
-            {uploadPreview && (
-              <Image
-                src={uploadPreview}
-                alt="preview"
-                width={400}
-                height={400}
-                className="w-40 rounded-lg mt-2 shadow-sm border"
-              />
-            )}
-
-            <button
-              onClick={onSubmit}
-              className="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-lg text-sm font-medium"
-            >
-              提交查价请求
-            </button>
-          </div>
-        </div>
       </section>
 
       {/* ======= ✅ 电话弹窗（与详情页一致） ======= */}

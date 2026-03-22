@@ -183,7 +183,7 @@ export default function HoldOrderDialog({
                       {item.pack ? <span>{item.pack}</span> : null}
                       {item.warehouseName ? <span>{item.warehouseName}</span> : null}
                       {item.draft.tons ? <span>默认吨数：{item.draft.tons}</span> : null}
-                      {item.draft.meters ? <span>默认米数：{item.draft.meters}</span> : null}
+                      {item.draft.meters ? <span>默认件数：{item.draft.meters}</span> : null}
                       {item.draft.pieces ? <span>默认支数：{item.draft.pieces}</span> : null}
                     </div>
                     <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">

@@ -1402,12 +1402,7 @@ export default function FavoritesPage() {
             <div className="rounded-[28px] border border-gray-100 bg-gradient-to-b from-white to-gray-50/80 px-5 py-6 shadow-sm">
               <div className="text-center">
                 <h1 className="text-[32px] font-extrabold tracking-tight text-gray-900">{pageTitle}</h1>
-                <p className="mt-3 text-base leading-7 text-gray-500">{pageDesc}</p>
-                {currentList && (
-                  <div className="mt-4 inline-flex items-center rounded-full bg-amber-50 px-4 py-1.5 text-sm font-semibold text-amber-700">
-                    当前清单：{currentList.name}
-                  </div>
-                )}
+                {!currentList && <p className="mt-3 text-base leading-7 text-gray-500">{pageDesc}</p>}
               </div>
 
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
@@ -1452,7 +1447,7 @@ export default function FavoritesPage() {
                     aria-label="留货清单"
                     title="留货清单"
                   >
-                    留货
+                    留货单
                   </Button>
                 )}
                 {canUseHoldOrders && currentList && (
@@ -1515,12 +1510,7 @@ export default function FavoritesPage() {
           <div className="hidden md:flex md:flex-row md:items-end md:justify-between">
             <div className="text-left">
               <h1 className="text-3xl font-extrabold text-gray-900">{pageTitle}</h1>
-              <p className="mt-2 text-sm text-gray-500">{pageDesc}</p>
-              {currentList && (
-                <div className="mt-3 inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
-                  当前清单：{currentList.name}
-                </div>
-              )}
+              {!currentList && <p className="mt-2 text-sm text-gray-500">{pageDesc}</p>}
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3">
@@ -1565,8 +1555,8 @@ export default function FavoritesPage() {
                   aria-label="留货清单"
                   title="留货清单"
                 >
-                  <span className="hidden sm:inline">留货</span>
-                  <span className="sm:hidden">留货</span>
+                  <span className="hidden sm:inline">留货单</span>
+                  <span className="sm:hidden">留货单</span>
                 </Button>
               )}
               {canUseHoldOrders && currentList && (

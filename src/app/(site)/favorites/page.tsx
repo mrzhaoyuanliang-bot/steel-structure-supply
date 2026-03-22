@@ -7,6 +7,7 @@ import autoTable from "jspdf-autotable";
 import { ChevronLeft, ChevronRight, Copy, Download, FolderOpen, Heart, Lock, Plus, Save, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-hot-toast";
+import HoldOrderDialog, { type HoldOrderDialogItem } from "@/components/favorites/HoldOrderDialog";
 import { Button } from "@/components/ui/button";
 import { resolveProductCode } from "@/lib/productCatalog";
 import { splitUnifiedKey } from "@/lib/pricing/unifiedSnapshot";
@@ -519,6 +520,7 @@ export default function FavoritesPage() {
   const [favoriteLists, setFavoriteLists] = useState<FavoriteListSummary[]>([]);
   const [currentList, setCurrentList] = useState<FavoriteListSummary | null>(null);
   const [listDialog, setListDialog] = useState<null | "save" | "create" | "open">(null);
+  const [holdOrderDialogOpen, setHoldOrderDialogOpen] = useState(false);
   const [selectedSaveListId, setSelectedSaveListId] = useState<number | null>(null);
   const [saveListName, setSaveListName] = useState("");
   const [createListName, setCreateListName] = useState("");
@@ -528,6 +530,7 @@ export default function FavoritesPage() {
   const draftSaveTimerRef = useRef<number | null>(null);
 
   const canManageQuoteLists = permissionMap.customer_quote_list === true;
+  const canUseHoldOrders = permissionMap["favorites.hold_order"] === true;
 
   const fetchFavorites = useCallback(async (listId?: number | null) => {
     try {
@@ -932,6 +935,22 @@ export default function FavoritesPage() {
       };
     });
   }, [favorites, quoteByKey]);
+
+  const holdOrderItems = useMemo<HoldOrderDialogItem[]>(() => {
+    if (!currentList) return [];
+
+    return rows.map((row) => ({
+      key: row.key,
+      productId: row.item.productId,
+      productName: row.productName,
+      spec: buildWechatSpecText(row.spec, row.thickness),
+      warehouseName: row.warehouseName || null,
+      pack: row.pack || null,
+      taxPrice: row.taxPrice ?? null,
+      netPrice: row.netPrice ?? null,
+      draft: draftByKey[row.key] || { tons: "", meters: "", pieces: "" },
+    }));
+  }, [currentList, draftByKey, rows]);
 
   const totals = useMemo(() => {
     return rows.reduce(
@@ -1379,8 +1398,122 @@ export default function FavoritesPage() {
     <main className="min-h-screen bg-gray-50 pb-16">
       <div className="border-b border-gray-200 bg-white">
         <div className="gxt-container px-4 py-6 md:px-8">
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div className="text-center md:text-left">
+          <div className="md:hidden">
+            <div className="rounded-[28px] border border-gray-100 bg-gradient-to-b from-white to-gray-50/80 px-5 py-6 shadow-sm">
+              <div className="text-center">
+                <h1 className="text-[32px] font-extrabold tracking-tight text-gray-900">{pageTitle}</h1>
+                <p className="mt-3 text-base leading-7 text-gray-500">{pageDesc}</p>
+                {currentList && (
+                  <div className="mt-4 inline-flex items-center rounded-full bg-amber-50 px-4 py-1.5 text-sm font-semibold text-amber-700">
+                    当前清单：{currentList.name}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                {canManageQuoteLists && !currentList && (
+                  <Button
+                    onClick={() => setListDialog("save")}
+                    disabled={!rows.length}
+                    className="h-11 rounded-2xl bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300"
+                    aria-label="保存清单"
+                    title="保存清单"
+                  >
+                    <Save className="mr-1.5 h-4 w-4" />
+                    保存
+                  </Button>
+                )}
+                {canManageQuoteLists && !currentList && (
+                  <Button
+                    onClick={() => setListDialog("create")}
+                    className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200"
+                    aria-label="新建清单"
+                    title="新建清单"
+                  >
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    新建
+                  </Button>
+                )}
+                {canManageQuoteLists && (
+                  <Button
+                    onClick={() => setListDialog("open")}
+                    className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200"
+                    aria-label="打开清单"
+                    title="打开清单"
+                  >
+                    <FolderOpen className="mr-1.5 h-4 w-4" />
+                    打开
+                  </Button>
+                )}
+                {canUseHoldOrders && !currentList && (
+                  <Button
+                    onClick={() => router.push("/favorites/hold-orders")}
+                    className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200"
+                    aria-label="留货清单"
+                    title="留货清单"
+                  >
+                    留货
+                  </Button>
+                )}
+                {canUseHoldOrders && currentList && (
+                  <Button
+                    onClick={() => setHoldOrderDialogOpen(true)}
+                    disabled={!rows.length}
+                    className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                    aria-label="留货"
+                    title="留货"
+                  >
+                    留货
+                  </Button>
+                )}
+                {canCopyWechat && (
+                  <Button
+                    onClick={handleCopyPurchaseList}
+                    disabled={copying || !rows.length}
+                    className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                    aria-label={copying ? "复制中" : "复制微信版"}
+                    title={copying ? "复制中" : "复制微信版"}
+                  >
+                    <Copy className="mr-1.5 h-4 w-4" />
+                    {copying ? "复制中" : "复制"}
+                  </Button>
+                )}
+                {canExportPdf && (
+                  <Button
+                    onClick={exportFavoritesPdf}
+                    disabled={exporting || !rows.length}
+                    className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                    aria-label={exporting ? "正在导出" : "生产采购清单"}
+                    title={exporting ? "正在导出" : "生产采购清单"}
+                  >
+                    <Download className="mr-1.5 h-4 w-4" />
+                    {exporting ? "导出中" : "采购单"}
+                  </Button>
+                )}
+                {currentList && (
+                  <Button
+                    variant="outline"
+                    onClick={openBaseFavorites}
+                    className="h-11 rounded-2xl px-4 text-sm font-semibold text-gray-700"
+                    aria-label="返回我的收藏"
+                    title="返回我的收藏"
+                  >
+                    <ChevronLeft className="mr-1.5 h-4 w-4" />
+                    返回
+                  </Button>
+                )}
+              </div>
+
+              <div className="mt-5 flex justify-center">
+                <div className="inline-flex h-11 items-center rounded-full bg-gray-100 px-5 text-base font-semibold text-gray-700">
+                  共 <span className="mx-1 font-extrabold text-gray-900">{favorites.length}</span> 条
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="hidden md:flex md:flex-row md:items-end md:justify-between">
+            <div className="text-left">
               <h1 className="text-3xl font-extrabold text-gray-900">{pageTitle}</h1>
               <p className="mt-2 text-sm text-gray-500">{pageDesc}</p>
               {currentList && (
@@ -1390,7 +1523,7 @@ export default function FavoritesPage() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-3 md:justify-center">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               {canManageQuoteLists && !currentList && (
                 <Button
                   onClick={() => setListDialog("save")}
@@ -1423,6 +1556,29 @@ export default function FavoritesPage() {
                 >
                   <FolderOpen className="h-3 w-3 sm:mr-1.5" />
                   <span className="hidden sm:inline">打开清单</span>
+                </Button>
+              )}
+              {canUseHoldOrders && !currentList && (
+                <Button
+                  onClick={() => router.push("/favorites/hold-orders")}
+                  className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 sm:px-3.5"
+                  aria-label="留货清单"
+                  title="留货清单"
+                >
+                  <span className="hidden sm:inline">留货</span>
+                  <span className="sm:hidden">留货</span>
+                </Button>
+              )}
+              {canUseHoldOrders && currentList && (
+                <Button
+                  onClick={() => setHoldOrderDialogOpen(true)}
+                  disabled={!rows.length}
+                  className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 sm:px-3.5"
+                  aria-label="留货"
+                  title="留货"
+                >
+                  <span className="hidden sm:inline">留货</span>
+                  <span className="sm:hidden">留货</span>
                 </Button>
               )}
               {canCopyWechat && (
@@ -1968,6 +2124,16 @@ export default function FavoritesPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {currentList && canUseHoldOrders && (
+        <HoldOrderDialog
+          open={holdOrderDialogOpen}
+          listId={currentList.id}
+          listName={currentList.name}
+          items={holdOrderItems}
+          onClose={() => setHoldOrderDialogOpen(false)}
+        />
       )}
     </main>
   );

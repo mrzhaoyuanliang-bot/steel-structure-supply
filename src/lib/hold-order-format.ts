@@ -36,7 +36,7 @@ function buildQuantityText(item: HoldOrderItemDetail) {
     return `留${formatNumber(item.quantityTon, 3)}吨`;
   }
   if (item.quantityMeter != null && item.quantityMeter > 0) {
-    return `留${formatNumber(item.quantityMeter, 3)}米`;
+    return `留${formatNumber(item.quantityMeter, 3)}件`;
   }
   return "留货数量未填写";
 }
@@ -51,32 +51,16 @@ export function buildHoldOrderItemLine(item: HoldOrderItemDetail) {
   return parts.join("  ");
 }
 
-function getDisplayWidth(value: string) {
-  return Array.from(value).reduce((total, char) => {
-    return total + (/[\u0000-\u00ff]/.test(char) ? 1 : 2);
-  }, 0);
-}
-
-function padLineRight(prefix: string, suffix: string, targetWidth: number) {
-  const currentWidth = getDisplayWidth(prefix);
-  const gap = Math.max(targetWidth - currentWidth, 2);
-  const fullWidthSpaces = "　".repeat(Math.max(1, Math.floor(gap / 2)));
-  const halfWidthSpaces = " ".repeat(gap % 2);
-  return `${prefix}${fullWidthSpaces}${halfWidthSpaces}${suffix}`;
-}
-
 function buildAlignedHoldOrderItemLines(items: HoldOrderItemDetail[]) {
-  const rows = items.map((item) => {
+  return items.flatMap((item) => {
     const name = String(item.productNameSnapshot || "").trim() || "未命名商品";
     const spec = String(item.specSnapshot || "").trim() || "—";
     const pack = String(item.packCountPerUnit || "").trim();
     const quantity = buildQuantityText(item);
-    const prefix = pack ? `${name}：${spec}  ${pack}` : `${name}：${spec}`;
-    return { prefix, quantity };
+    const firstLine = `${name}：${spec}`;
+    const secondLine = pack ? `${pack}，${quantity}` : quantity;
+    return [firstLine, secondLine];
   });
-
-  const maxPrefixWidth = rows.reduce((max, row) => Math.max(max, getDisplayWidth(row.prefix)), 0);
-  return rows.map((row) => padLineRight(row.prefix, row.quantity, maxPrefixWidth + 4));
 }
 
 export function buildHoldOrderCopyText(order: HoldOrderDetail) {

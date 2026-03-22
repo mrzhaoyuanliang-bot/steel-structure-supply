@@ -321,6 +321,7 @@ model User {
   updatedAt   DateTime                @updatedAt
   favoriteDrafts FavoriteQuantityDraft[]
   favoriteLists FavoriteList[]
+  holdOrders  HoldOrder[]
   permissions UserFeaturePermission[]
 }
 
@@ -349,8 +350,9 @@ model FavoriteList {
   createdAt DateTime           @default(now())
   updatedAt DateTime           @updatedAt
 
-  user  User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items FavoriteListItem[]
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  holdOrders HoldOrder[]
+  items      FavoriteListItem[]
 
   @@index([userId, updatedAt], map: "idx_favorite_lists_user_updated")
   @@unique([userId, name], map: "uq_favorite_lists_user_name")
@@ -389,6 +391,52 @@ model UserFeaturePermission {
   @@unique([userId, featureKey], map: "uq_user_feature_permission")
   @@index([featureKey], map: "idx_user_feature_permission_feature")
   @@map("user_feature_permission")
+}
+
+model HoldOrder {
+  id               Int             @id @default(autoincrement())
+  userId           Int
+  listId           Int?
+  listNameSnapshot String?         @db.VarChar(100)
+  factoryName      String          @db.VarChar(100)
+  itemCount        Int             @default(0)
+  remark           String?         @db.VarChar(255)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  list  FavoriteList? @relation(fields: [listId], references: [id], onDelete: SetNull)
+  items HoldOrderItem[]
+
+  @@index([userId, createdAt], map: "idx_hold_orders_user_created")
+  @@index([userId, listId], map: "idx_hold_orders_user_list")
+  @@index([factoryName], map: "idx_hold_orders_factory")
+  @@map("hold_orders")
+}
+
+model HoldOrderItem {
+  id                  Int       @id @default(autoincrement())
+  holdOrderId         Int
+  productId           Int?
+  key                 String    @db.VarChar(255)
+  productNameSnapshot String    @db.VarChar(191)
+  specSnapshot        String?   @db.VarChar(255)
+  warehouseSnapshot   String?   @db.VarChar(100)
+  packCountPerUnit    String?   @db.VarChar(50)
+  quantityTon         Decimal?  @db.Decimal(10, 3)
+  quantityMeter       Decimal?  @db.Decimal(10, 3)
+  quantityPiece       Int?
+  unitPriceWithTax    Decimal?  @db.Decimal(10, 2)
+  unitPriceWithoutTax Decimal?  @db.Decimal(10, 2)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  holdOrder HoldOrder @relation(fields: [holdOrderId], references: [id], onDelete: Cascade)
+
+  @@index([holdOrderId], map: "idx_hold_order_items_order")
+  @@index([productId], map: "idx_hold_order_items_product")
+  @@index([key], map: "idx_hold_order_items_key")
+  @@map("hold_order_items")
 }
 
 model aichatlog {

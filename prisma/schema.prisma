@@ -1,3 +1,4 @@
+// /Users/zhaoyuanliang/www/gangxintong-frontend-server-2026-01-18 5/prisma/schema.prisma
 generator client {
   provider      = "prisma-client-js"
   binaryTargets = ["native", "darwin-arm64"]
@@ -573,7 +574,7 @@ model productpriceflat {
   @@index([productType, spec, thickness, material], map: "idx_price_flat_match")
   @@index([updatedAt], map: "idx_price_flat_updated")
   @@index([key], map: "idx_price_flat_key")
-  @@unique([productType, spec, thickness, material, warehouseName], map: "uq_price_flat_main")
+  @@unique([productType, spec, thickness, material, sourceKey], map: "uq_price_flat_main")
 
   @@map("product_price_flat")
 }
@@ -1146,9 +1147,23 @@ model DqzImportSource {
   notes           String?  @db.VarChar(255)
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
+  productTypes     DqzImportSourceProductType[]
 
   @@index([enabled, sortOrder], map: "idx_dqz_source_enabled_sort")
   @@map("dqz_import_sources")
+}
+
+model DqzImportSourceProductType {
+  id          BigInt          @id @default(autoincrement())
+  sourceId    BigInt          @map("source_id")
+  productType String          @map("product_type") @db.VarChar(50)
+  createdAt   DateTime        @default(now()) @map("created_at")
+
+  source DqzImportSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceId, productType], map: "uq_dqz_source_product_type")
+  @@index([productType], map: "idx_dqz_source_product_type")
+  @@map("dqz_import_source_product_types")
 }
 
 model Project {

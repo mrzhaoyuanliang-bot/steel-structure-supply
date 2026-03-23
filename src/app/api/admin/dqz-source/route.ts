@@ -32,32 +32,85 @@ function toBool(v: unknown, fallback = true): boolean {
   return fallback;
 }
 
+function toProductTypes(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return Array.from(
+    new Set(
+      value
+        .map((item) => toStr(item))
+        .filter(Boolean)
+    )
+  );
+}
+
+function toSourcePayload(
+  item: {
+    id: bigint;
+    name: string;
+    url: string;
+    enabled: boolean;
+    sortOrder: number;
+    productTypeHint: string | null;
+    factoryId: string | null;
+    factoryName: string | null;
+    warehouseName: string | null;
+    latitude: number | null;
+    longitude: number | null;
+    taxRate: number | null;
+    profitWithTax: number | null;
+    profitWithoutTax: number | null;
+    isTaxIncluded: boolean;
+    notes: string | null;
+    updatedAt: Date;
+    productTypes?: Array<{ productType: string }>;
+  }
+) {
+  const productTypes = Array.from(
+    new Set(
+      (item.productTypes || [])
+        .map((entry) => toStr(entry.productType))
+        .filter(Boolean)
+    )
+  );
+
+  return {
+    id: item.id.toString(),
+    name: item.name,
+    url: item.url,
+    enabled: item.enabled,
+    sortOrder: item.sortOrder,
+    productTypeHint: item.productTypeHint,
+    productTypes,
+    factoryId: item.factoryId,
+    factoryName: item.factoryName,
+    warehouseName: item.warehouseName,
+    latitude: item.latitude,
+    longitude: item.longitude,
+    taxRate: item.taxRate,
+    profitWithTax: item.profitWithTax,
+    profitWithoutTax: item.profitWithoutTax,
+    isTaxIncluded: item.isTaxIncluded,
+    notes: item.notes,
+    updatedAt: item.updatedAt,
+  };
+}
+
 export async function GET() {
   try {
     const list = await prisma.dqzImportSource.findMany({
+      include: {
+        productTypes: {
+          select: {
+            productType: true,
+          },
+          orderBy: [{ productType: "asc" }],
+        },
+      },
       orderBy: [{ sortOrder: "asc" }, { id: "desc" }],
     });
     return NextResponse.json({
       ok: true,
-      list: list.map((x) => ({
-        id: x.id.toString(),
-        name: x.name,
-        url: x.url,
-        enabled: x.enabled,
-        sortOrder: x.sortOrder,
-        productTypeHint: x.productTypeHint,
-        factoryId: x.factoryId,
-        factoryName: x.factoryName,
-        warehouseName: x.warehouseName,
-        latitude: x.latitude,
-        longitude: x.longitude,
-        taxRate: x.taxRate,
-        profitWithTax: x.profitWithTax,
-        profitWithoutTax: x.profitWithoutTax,
-        isTaxIncluded: x.isTaxIncluded,
-        notes: x.notes,
-        updatedAt: x.updatedAt,
-      })),
+      list: list.map((x) => toSourcePayload(x)),
     });
   } catch (err) {
     return NextResponse.json(
@@ -74,6 +127,7 @@ export async function POST(req: NextRequest) {
     const idRaw = toStr(body.id);
     const name = toStr(body.name);
     const url = toStr(body.url);
+    const productTypes = toProductTypes(body.productTypes);
 
     if (!name || !url) {
       return NextResponse.json({ ok: false, msg: "name/url 不能为空" }, { status: 400 });
@@ -87,7 +141,7 @@ export async function POST(req: NextRequest) {
       url,
       enabled: toBool(body.enabled, true),
       sortOrder: toInt(body.sortOrder, 0),
-      productTypeHint: toStr(body.productTypeHint) || null,
+      productTypeHint: productTypes[0] || toStr(body.productTypeHint) || null,
       factoryId: toStr(body.factoryId) || null,
       factoryName: toStr(body.factoryName) || null,
       warehouseName: toStr(body.warehouseName) || null,
@@ -101,33 +155,58 @@ export async function POST(req: NextRequest) {
     };
 
     const saved = idRaw
-      ? await prisma.dqzImportSource.update({
-          where: { id: BigInt(idRaw) },
-          data,
+      ? await prisma.$transaction(async (tx) => {
+          await tx.dqzImportSource.update({
+            where: { id: BigInt(idRaw) },
+            data,
+          });
+          await tx.dqzImportSourceProductType.deleteMany({
+            where: { sourceId: BigInt(idRaw) },
+          });
+          if (productTypes.length) {
+            await tx.dqzImportSourceProductType.createMany({
+              data: productTypes.map((productType) => ({
+                sourceId: BigInt(idRaw),
+                productType,
+              })),
+            });
+          }
+          return tx.dqzImportSource.findUniqueOrThrow({
+            where: { id: BigInt(idRaw) },
+            include: {
+              productTypes: {
+                select: {
+                  productType: true,
+                },
+                orderBy: [{ productType: "asc" }],
+              },
+            },
+          });
         })
-      : await prisma.dqzImportSource.create({ data });
+      : await prisma.dqzImportSource.create({
+          data: {
+            ...data,
+            productTypes: productTypes.length
+              ? {
+                  create: productTypes.map((productType) => ({
+                    productType,
+                  })),
+                }
+              : undefined,
+          },
+          include: {
+            productTypes: {
+              select: {
+                productType: true,
+              },
+              orderBy: [{ productType: "asc" }],
+            },
+          },
+        });
 
     return NextResponse.json({
       ok: true,
-      item: {
-        id: saved.id.toString(),
-        name: saved.name,
-        url: saved.url,
-        enabled: saved.enabled,
-        sortOrder: saved.sortOrder,
-        productTypeHint: saved.productTypeHint,
-        factoryId: saved.factoryId,
-        factoryName: saved.factoryName,
-        warehouseName: saved.warehouseName,
-        latitude: saved.latitude,
-        longitude: saved.longitude,
-        taxRate: saved.taxRate,
-        profitWithTax: saved.profitWithTax,
-        profitWithoutTax: saved.profitWithoutTax,
-        isTaxIncluded: saved.isTaxIncluded,
-        notes: saved.notes,
-        updatedAt: saved.updatedAt,
-      },
+      item: toSourcePayload(saved),
     });
   } catch (err) {
     return NextResponse.json(

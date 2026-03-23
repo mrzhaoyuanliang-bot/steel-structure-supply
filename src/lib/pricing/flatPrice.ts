@@ -1,13 +1,8 @@
-// src/lib/pricing/flatPrice.ts
-import { prisma } from "@/lib/prisma";
+// /Users/zhaoyuanliang/www/gangxintong-frontend-server-2026-01-18 5/src/lib/pricing/flatPrice.ts
 import type { UnifiedQuoteRow } from "@/lib/pricing/unifiedSnapshot";
+import { rebuildFlatPricesForProduct } from "@/lib/pricing/basePricePublish";
 import { runFavoritePriceAlert } from "@/lib/sales/favoritePriceAlert";
 import { publishNewsFromBasket } from "@/lib/newsBasketAutoNews";
-
-function toNum(v: unknown): number | null {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-}
 
 function delayMsForAttempt(attempt: number) {
   if (attempt <= 1) return 5_000;
@@ -19,45 +14,10 @@ export async function upsertFlatPrices(
   productType: string,
   rows: UnifiedQuoteRow[]
 ): Promise<{ count: number }> {
-  if (!productType || !rows.length) return { count: 0 };
+  if (!productType) return { count: 0 };
+  void rows;
 
-  const now = new Date();
-  const data = rows.map((r) => ({
-    productType,
-    spec: String(r.spec || "").trim(),
-    thickness: r.thickness ? String(r.thickness) : null,
-    material: r.material ? String(r.material) : null,
-    priceTax: toNum(r.priceTax) ?? 0,
-    priceNet: toNum(r.priceNet),
-    unit: "吨",
-    warehouseName: r.warehouseName || null,
-    latitude: toNum(r.latitude),
-    longitude: toNum(r.longitude),
-    sourceType: r.sourceType || null,
-    sourceKey: r.sourceKey || null,
-    sourceName: r.sourceName || r.factory || null,
-    sourceTable: r.sourceTable || null,
-    key: r.key || null,
-    updatedAt: now,
-  }));
-
-  if (!data.length) return { count: 0 };
-
-  for (const row of data) {
-    await prisma.productpriceflat.upsert({
-      where: {
-        productType_spec_thickness_material_warehouseName: {
-          productType: row.productType,
-          spec: row.spec,
-          thickness: row.thickness,
-          material: row.material,
-          warehouseName: row.warehouseName,
-        },
-      },
-      update: row,
-      create: row,
-    });
-  }
+  const out = await rebuildFlatPricesForProduct(productType);
 
   // 扁平表更新后，触发收藏价格短信（失败不影响主流程）
   setTimeout(() => {
@@ -76,7 +36,7 @@ export async function upsertFlatPrices(
     });
   }, 0);
 
-  return { count: data.length };
+  return out;
 }
 
 export function scheduleFlatPriceUpsert(

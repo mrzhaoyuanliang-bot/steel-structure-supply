@@ -1,4 +1,4 @@
-// src/app/api/public/matrix/route.ts
+// /Users/zhaoyuanliang/www/gangxintong-frontend-server-2026-01-18 5/src/app/api/public/matrix/route.ts
 // ✅ 按 SPEC_CONVENTION 统一：spec=展示型号；specRaw=搜索兼容；thickness/material 独立字段
 // ✅ 修复：c_steel / z_steel 展示一律以 unifiedSnapshot 输出的 r.spec 为准（不再从 width/stripWidth 猜型号）
 // ✅ 搜索兼容：MODEL_THICKNESS（C/Z）自动补一个 “spec*thickness” 的兼容串，保证你搜 80*40*20*2.5 也能命中
@@ -496,8 +496,41 @@ function shapeRow(code: string, r: unknown, productId: number | null, productSlu
     warehouseLng: longitude,
 
     sourceTable: rr.sourceTable || null,
+    sourceType: rr.sourceType || null,
+    sourceKey: rr.sourceKey || null,
+    sourceName: rr.sourceName || rr.factory || null,
     code,
   };
+}
+
+function dedupeMatrixRowsByStableSource(rows: MatrixRow[]) {
+  const map = new Map<string, MatrixRow>();
+
+  for (const row of rows) {
+    const stableSource =
+      normStr(row.sourceKey) || normStr(row.sourceName) || normStr(row.warehouseName) || "UNKNOWN";
+    const dedupKey = [
+      normStr(row.code),
+      normSpecSep(row.spec),
+      normStr(row.thickness),
+      normStr(row.material).toUpperCase(),
+      stableSource,
+    ].join("|");
+
+    const prev = map.get(dedupKey);
+    if (!prev) {
+      map.set(dedupKey, row);
+      continue;
+    }
+
+    const prevTime = prev.updatedAt ? new Date(String(prev.updatedAt)).getTime() : 0;
+    const nextTime = row.updatedAt ? new Date(String(row.updatedAt)).getTime() : 0;
+    if (nextTime >= prevTime) {
+      map.set(dedupKey, row);
+    }
+  }
+
+  return Array.from(map.values());
 }
 
 /** ✅ 推荐：有定位则按“含税 + 估算运费(元/吨)”排序；无定位则按含税最低兜底 */
@@ -650,6 +683,9 @@ export async function GET(req: NextRequest) {
           latitude: true,
           longitude: true,
           sourceTable: true,
+          sourceType: true,
+          sourceKey: true,
+          sourceName: true,
         },
       });
 
@@ -687,6 +723,8 @@ export async function GET(req: NextRequest) {
           });
         }
       }
+
+      filtered = dedupeMatrixRowsByStableSource(filtered);
     } else {
       const raw = await readUnifiedSnapshotRows(code, {
         takeRaw: 200,
@@ -726,9 +764,11 @@ export async function GET(req: NextRequest) {
           });
         }
       }
+
+      filtered = dedupeMatrixRowsByStableSource(filtered);
     }
 
-    const total = totalFlat > 0 ? totalFlat : filtered.length;
+    const total = filtered.length;
 
     // ✅ 推荐（基于过滤后的候选集）
     const { recommendedRow, recommendedKey } = pickRecommendedRow(filtered, userPos);

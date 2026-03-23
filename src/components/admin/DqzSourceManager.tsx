@@ -24,6 +24,7 @@ type SourceItem = {
   enabled: boolean;
   sortOrder: number;
   productTypeHint?: string | null;
+  productTypes?: string[];
   factoryId?: string | null;
   factoryName?: string | null;
   warehouseName?: string | null;
@@ -43,7 +44,7 @@ type FormState = {
   url: string;
   enabled: boolean;
   sortOrder: string;
-  productTypeHint: string;
+  productTypes: string[];
   factoryId: string;
   factoryName: string;
   warehouseName: string;
@@ -62,7 +63,7 @@ const emptyForm: FormState = {
   url: "",
   enabled: true,
   sortOrder: "0",
-  productTypeHint: "",
+  productTypes: [],
   factoryId: "",
   factoryName: "",
   warehouseName: "",
@@ -77,6 +78,9 @@ const emptyForm: FormState = {
 
 const PRODUCT_TYPE_HINT_GROUPS = getProductSelectGroups(
   PRODUCT_CATALOG.filter((item) => item.category !== "项目" && !item.isProject)
+);
+const PRODUCT_TYPE_LABEL_MAP = new Map(
+  PRODUCT_TYPE_HINT_GROUPS.flatMap((group) => group.list.map((item) => [item.code, item.label] as const))
 );
 
 export default function DqzSourceManager() {
@@ -123,7 +127,7 @@ export default function DqzSourceManager() {
         url: form.url.trim(),
         enabled: form.enabled,
         sortOrder: Number(form.sortOrder || 0),
-        productTypeHint: form.productTypeHint.trim() || null,
+        productTypes: form.productTypes,
         factoryId: form.factoryId.trim() || null,
         factoryName: form.factoryName.trim() || null,
         warehouseName: form.warehouseName.trim() || null,
@@ -164,7 +168,12 @@ export default function DqzSourceManager() {
       url: item.url || "",
       enabled: item.enabled !== false,
       sortOrder: String(item.sortOrder ?? 0),
-      productTypeHint: item.productTypeHint || "",
+      productTypes:
+        item.productTypes && item.productTypes.length
+          ? item.productTypes
+          : item.productTypeHint
+            ? [item.productTypeHint]
+            : [],
       factoryId: item.factoryId || "",
       factoryName: item.factoryName || "",
       warehouseName: item.warehouseName || "",
@@ -187,6 +196,15 @@ export default function DqzSourceManager() {
   function handleCollapseEditor() {
     setForm(emptyForm);
     setEditorOpen(false);
+  }
+
+  function toggleProductType(productType: string) {
+    setForm((prev) => ({
+      ...prev,
+      productTypes: prev.productTypes.includes(productType)
+        ? prev.productTypes.filter((item) => item !== productType)
+        : [...prev.productTypes, productType],
+    }));
   }
 
   async function handleDelete(item: SourceItem) {
@@ -288,7 +306,13 @@ export default function DqzSourceManager() {
               </div>
               <div className="mt-1 text-[11px] text-gray-500">
                 状态：{item.enabled ? "启用" : "停用"} ｜ 排序：{item.sortOrder}
-                {item.productTypeHint ? ` ｜ 品类：${item.productTypeHint}` : ""}
+                {(item.productTypes?.length || item.productTypeHint)
+                  ? ` ｜ 品类：${
+                      (item.productTypes?.length ? item.productTypes : item.productTypeHint ? [item.productTypeHint] : [])
+                        .map((productType) => PRODUCT_TYPE_LABEL_MAP.get(productType) || productType)
+                        .join("、")
+                    }`
+                  : ""}
                 {item.factoryName ? ` ｜ 厂家：${item.factoryName}` : ""}
               </div>
               <div className="mt-1 text-[11px] text-gray-500">
@@ -405,22 +429,64 @@ export default function DqzSourceManager() {
                   value={form.profitWithoutTax}
                   onChange={(e) => setField("profitWithoutTax", e.target.value)}
                 />
-                <select
-                  className="h-9 border rounded-lg px-3 text-xs bg-white"
-                  value={form.productTypeHint}
-                  onChange={(e) => setField("productTypeHint", e.target.value)}
-                >
-                  <option value="">不限制品类</option>
-                  {PRODUCT_TYPE_HINT_GROUPS.map((group) => (
-                    <optgroup key={group.group} label={group.group}>
-                      {group.list.map((item) => (
-                        <option key={item.code} value={item.code}>
-                          {item.label}
-                        </option>
+                <div className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs md:col-span-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="font-medium text-gray-700">适用品类（可多选）</div>
+                    <button
+                      type="button"
+                      onClick={() => setField("productTypes", [])}
+                      className="text-[11px] text-gray-500 hover:text-gray-700"
+                    >
+                      不限制品类
+                    </button>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {form.productTypes.length ? (
+                      form.productTypes.map((productType) => (
+                        <span
+                          key={productType}
+                          className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700"
+                        >
+                          {PRODUCT_TYPE_LABEL_MAP.get(productType) || productType}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-[11px] text-gray-400">未限制，匹配该页面所有识别出的品类</span>
+                    )}
+                  </div>
+                  <div className="mt-3 max-h-52 overflow-auto rounded-lg border border-gray-100 bg-gray-50 p-2">
+                    <div className="space-y-2">
+                      {PRODUCT_TYPE_HINT_GROUPS.map((group) => (
+                        <div key={group.group}>
+                          <div className="mb-1 text-[11px] font-medium text-gray-500">{group.group}</div>
+                          <div className="flex flex-wrap gap-2">
+                            {group.list.map((item) => {
+                              const checked = form.productTypes.includes(item.code);
+                              return (
+                                <label
+                                  key={item.code}
+                                  className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-1 text-[11px] transition-colors ${
+                                    checked
+                                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                      : "border-gray-200 bg-white text-gray-600 hover:border-gray-300"
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    className="hidden"
+                                    checked={checked}
+                                    onChange={() => toggleProductType(item.code)}
+                                  />
+                                  {item.label}
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
                       ))}
-                    </optgroup>
-                  ))}
-                </select>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <div className="mt-3 flex items-center gap-2">

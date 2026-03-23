@@ -66,6 +66,20 @@ function normalizeProductTypeHint(value: string) {
   return PRODUCT_TYPE_HINT_ALIASES[key] || null;
 }
 
+function normalizeSourceProductTypes(source: {
+  productTypeHint: string | null;
+  productTypes: Array<{ productType: string }>;
+}) {
+  return Array.from(
+    new Set(
+      [
+        ...source.productTypes.map((entry) => normalizeProductTypeHint(toStr(entry.productType))),
+        normalizeProductTypeHint(toStr(source.productTypeHint)),
+      ].filter((value): value is string => Boolean(value))
+    )
+  );
+}
+
 function buildSourceKey(factoryId: string | null, factoryName: string) {
   const idPart = toStr(factoryId) || "unknown";
   const namePart = toStr(factoryName) || "unknown";
@@ -232,6 +246,14 @@ export async function GET(req: NextRequest) {
 
     const list = await prisma.dqzImportSource.findMany({
       where: enabledOnly ? { enabled: true } : undefined,
+      include: {
+        productTypes: {
+          select: {
+            productType: true,
+          },
+          orderBy: [{ productType: "asc" }],
+        },
+      },
       orderBy: [{ sortOrder: "asc" }, { id: "desc" }],
     });
 
@@ -244,6 +266,7 @@ export async function GET(req: NextRequest) {
         enabled: x.enabled,
         sortOrder: x.sortOrder,
         productTypeHint: x.productTypeHint,
+        productTypes: x.productTypes.map((entry) => entry.productType),
         factoryId: x.factoryId,
         factoryName: x.factoryName,
         warehouseName: x.warehouseName,
@@ -275,6 +298,13 @@ export async function POST(req: NextRequest) {
     const where = runAll ? { enabled: true } : { id: BigInt(id), enabled: true };
     const sources = await prisma.dqzImportSource.findMany({
       where,
+      include: {
+        productTypes: {
+          select: {
+            productType: true,
+          },
+        },
+      },
       orderBy: [{ sortOrder: "asc" }, { id: "desc" }],
     });
     if (!sources.length) {
@@ -292,7 +322,7 @@ export async function POST(req: NextRequest) {
 
     for (const src of sources) {
       const sourceUrl = toStr(src.url);
-      const hintedProductType = normalizeProductTypeHint(toStr(src.productTypeHint));
+      const hintedProductTypes = normalizeSourceProductTypes(src);
       if (!sourceUrl) {
         importSummaries.push({
           sourceId: src.id.toString(),
@@ -338,7 +368,7 @@ export async function POST(req: NextRequest) {
             errors.push(`第${i + 1}行未匹配品类: ${row.dqzProductName}`);
             continue;
           }
-          if (hintedProductType && mappedProductType !== hintedProductType) {
+          if (hintedProductTypes.length && !hintedProductTypes.includes(mappedProductType)) {
             skipped += 1;
             continue;
           }

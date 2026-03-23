@@ -76,6 +76,7 @@ type SourceConfigLite = {
   factoryId: string | null;
   factoryName: string | null;
   productTypeHint: string | null;
+  productTypes: Array<{ productType: string }>;
   warehouseName: string | null;
 };
 
@@ -102,6 +103,18 @@ const PRODUCT_TYPE_HINT_ALIASES: Record<string, string> = {
 function normalizeProductTypeHint(value: string) {
   const key = toStr(value).toLowerCase();
   return PRODUCT_TYPE_HINT_ALIASES[key] || null;
+}
+
+function normalizeSourceProductTypes(source: Pick<SourceConfigLite, "productTypeHint" | "productTypes">) {
+  const productTypes = Array.from(
+    new Set(
+      [
+        ...source.productTypes.map((entry) => normalizeProductTypeHint(toStr(entry.productType))),
+        normalizeProductTypeHint(toStr(source.productTypeHint)),
+      ].filter((value): value is string => Boolean(value))
+    )
+  );
+  return productTypes;
 }
 
 function matchSourceConfig(
@@ -175,6 +188,11 @@ export async function POST(req: NextRequest) {
         factoryId: true,
         factoryName: true,
         productTypeHint: true,
+        productTypes: {
+          select: {
+            productType: true,
+          },
+        },
         warehouseName: true,
       },
       orderBy: [{ sortOrder: "asc" }, { id: "desc" }],
@@ -238,8 +256,8 @@ export async function POST(req: NextRequest) {
         factoryId,
         factoryName,
       });
-      const hintedProductType = normalizeProductTypeHint(toStr(matchedSource?.productTypeHint));
-      if (hintedProductType && mappedProductType !== hintedProductType) {
+      const hintedProductTypes = matchedSource ? normalizeSourceProductTypes(matchedSource) : [];
+      if (hintedProductTypes.length && !hintedProductTypes.includes(mappedProductType)) {
         skipped += 1;
         continue;
       }

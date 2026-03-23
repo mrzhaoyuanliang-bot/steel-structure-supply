@@ -1,4 +1,4 @@
-// src/app/api/admin/market/snapshot-manual/route.ts
+// /Users/zhaoyuanliang/www/gangxintong-frontend-server-2026-01-18 5/src/app/api/admin/market/snapshot-manual/route.ts
 // =====================================================
 // ✅ 管理员手动触发快照更新（无需secret）
 // 从 product_base_price（你后台录入的基础价）读取"最新价格"
@@ -6,8 +6,7 @@
 // =====================================================
 
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { rebuildMarketBaseSnapshotsForDate } from "@/lib/pricing/basePricePublish";
 
 export const runtime = "nodejs";
 
@@ -36,109 +35,20 @@ export async function POST(req: NextRequest) {
 
     const snapshotAt = makeDayEndSnapshotAt(dayStr);
 
-    // 从 product_base_price 取"当前最新基础价"
-    const baseRows = (await prisma.$queryRawUnsafe(`
-      SELECT
-        productType,
-        COALESCE(warehouseName, factory, '默认仓') AS warehouseName,
-        basePrice,
-        sourceType,
-        COALESCE(sourceKey, factory) AS sourceKey,
-        COALESCE(sourceName, factory) AS sourceName,
-        factory
-      FROM product_base_price
-      WHERE productType IN ('strip_hot','strip_galvanized','coil_galvanized','coil_color')
-      ORDER BY productType, sourceKey, warehouseName, updatedAt DESC
-    `)) as Array<{
-      productType: string;
-      warehouseName: string;
-      basePrice: number;
-      sourceType: string;
-      sourceKey: string;
-      sourceName: string;
-      factory: string | null;
-    }>;
-
-    const profileRows = (await prisma.$queryRawUnsafe(`
-      SELECT
-        productType,
-        COALESCE(warehouseName, '默认仓') AS warehouseName,
-        MIN(priceTax) AS basePrice,
-        'FACTORY' AS sourceType,
-        COALESCE(sourceKey, '默认来源') AS sourceKey,
-        COALESCE(sourceName, '默认来源') AS sourceName,
-        NULL AS factory
-      FROM product_price_flat
-      WHERE productType IN ('c_steel','z_steel')
-        AND priceTax > 0
-      GROUP BY productType, COALESCE(warehouseName, '默认仓'), COALESCE(sourceKey, '默认来源'), COALESCE(sourceName, '默认来源')
-      ORDER BY productType, sourceKey, warehouseName
-    `)) as Array<{
-      productType: string;
-      warehouseName: string;
-      basePrice: number;
-      sourceType: string;
-      sourceKey: string;
-      sourceName: string;
-      factory: string | null;
-    }>;
-
-    const mergedRows = [...baseRows, ...profileRows];
-
-    // 按品类+来源+仓库去重（取最新）
-    const uniqueMap = new Map<
-      string,
-      {
-        productType: string;
-        warehouseName: string;
-        basePrice: number;
-        sourceType: string;
-        sourceKey: string;
-        sourceName: string;
-        factory: string | null;
-      }
-    >();
-    for (const row of mergedRows) {
-      const key = `${row.productType}_${row.sourceKey || "NULL"}_${row.warehouseName}`;
-      if (!uniqueMap.has(key)) {
-        uniqueMap.set(key, row);
-      }
-    }
-
-    const uniqueRows = Array.from(uniqueMap.values());
-
-    if (uniqueRows.length === 0) {
-      return NextResponse.json({
-        ok: true,
-        message: "无基础价数据，快照未更新",
-        processed: 0,
-      });
-    }
-
-    // 写入 market_base_price_snapshot
-    await prisma.$executeRaw`
-      INSERT INTO market_base_price_snapshot (
-        snapshotAt, productType, warehouseName, basePrice,
-        sourceType, sourceKey, sourceName, includeTax, currency
-      ) VALUES ${Prisma.join(
-        uniqueRows.map(
-          (row) => Prisma.sql`(
-            ${snapshotAt}, ${row.productType}, ${row.warehouseName}, ${row.basePrice},
-            ${row.sourceType}, ${row.sourceKey}, ${row.sourceName || row.factory || "未知来源"}, 1, 'CNY'
-          )`
-        )
-      )}
-      ON DUPLICATE KEY UPDATE
-        basePrice = VALUES(basePrice),
-        sourceType = VALUES(sourceType),
-        sourceKey = VALUES(sourceKey),
-        sourceName = VALUES(sourceName)
-    `;
+    const productTypes = [
+      "strip_hot",
+      "strip_galvanized",
+      "coil_galvanized",
+      "coil_color",
+      "c_steel",
+      "z_steel",
+    ];
+    const result = await rebuildMarketBaseSnapshotsForDate(productTypes, snapshotAt);
 
     return NextResponse.json({
       ok: true,
-      message: `快照更新成功，处理了 ${uniqueRows.length} 条记录`,
-      processed: uniqueRows.length,
+      message: `快照更新成功，处理了 ${result.count} 条记录`,
+      processed: result.count,
       snapshotAt,
       day: dayStr,
     });

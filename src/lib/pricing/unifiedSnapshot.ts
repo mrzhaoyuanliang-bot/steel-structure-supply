@@ -1,4 +1,4 @@
-// src/lib/pricing/unifiedSnapshot.ts
+// /Users/zhaoyuanliang/www/gangxintong-frontend-server-2026-01-18 5/src/lib/pricing/unifiedSnapshot.ts
 // ✅ 统一“快照/矩阵”行数据结构（Base / Pipe / Steel）
 // - Base：product_base_price.specJson（已计算，前端只读）
 // - Pipe：pipe_snapshot.snapshotJson（已计算，前端只读）
@@ -730,6 +730,7 @@ export function splitUnifiedKey(key: string): {
 export function normalizeBaseMatrixRows(
   productType: string,
   baseRow: {
+    id?: unknown;
     factory?: unknown;
     warehouseName?: unknown;
     latitude?: unknown;
@@ -752,12 +753,14 @@ export function normalizeBaseMatrixRows(
   const factory = toStr(base["factory"]) || null;
   const warehouseName = toStr(base["warehouseName"]) || null;
   const updatedAt = toISO(base["updatedAt"]);
+  const basePriceId = toNum(base["id"]);
 
   // ✅ 来源字段（Base）
-  const sourceType = toStr(base["sourceType"]) || (factory ? "FACTORY" : null);
+  const sourceType = toStr(base["sourceType"]) || (basePriceId != null ? "BASE_PRICE" : factory ? "FACTORY" : null);
   const sourceName = toStr(base["sourceName"]) || factory || null;
   const sourceKey =
-    toStr(base["sourceKey"]) || (sourceName ? `FACTORY:${sourceName}` : null);
+    toStr(base["sourceKey"]) ||
+    (basePriceId != null ? `BASE_PRICE:${basePriceId}` : sourceName ? `FACTORY:${sourceName}` : null);
 
   const out: UnifiedQuoteRow[] = [];
   for (const r of rows) {

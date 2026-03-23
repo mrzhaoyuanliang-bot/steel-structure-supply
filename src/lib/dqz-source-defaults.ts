@@ -43,6 +43,20 @@ function normalizeText(value: string | null | undefined) {
   return toStr(value).replace(/\s+/g, "").toLowerCase();
 }
 
+function resolveSourceProductTypes(row: {
+  productTypeHint?: string | null;
+  productTypes?: Array<{ productType: string }>;
+}) {
+  return Array.from(
+    new Set(
+      [
+        ...(row.productTypes || []).map((entry) => toStr(entry.productType)),
+        toStr(row.productTypeHint),
+      ].filter(Boolean)
+    )
+  );
+}
+
 function toSourceDefaults(row: {
   id: bigint;
   name: string;
@@ -130,6 +144,11 @@ export async function findDqzSourceDefaults(input: DraftSourceLookupInput): Prom
       name: true,
       url: true,
       productTypeHint: true,
+      productTypes: {
+        select: {
+          productType: true,
+        },
+      },
       factoryId: true,
       factoryName: true,
       warehouseName: true,
@@ -168,7 +187,8 @@ export async function findDqzSourceDefaults(input: DraftSourceLookupInput): Prom
       ) {
         score += 10;
       }
-      if (!row.productTypeHint || row.productTypeHint === productType) score += 10;
+      const rowProductTypes = resolveSourceProductTypes(row);
+      if (!rowProductTypes.length || rowProductTypes.includes(productType)) score += 10;
       return { row, score };
     })
     .sort((a, b) => b.score - a.score || Number(b.row.id - a.row.id));

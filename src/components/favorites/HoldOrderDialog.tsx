@@ -36,7 +36,7 @@ type HoldOrderDialogProps = {
 type EditableItem = HoldOrderDialogItem & {
   selected: boolean;
   quantityTon: string;
-  quantityMeter: string;
+  quantityCase: string;
   quantityPiece: string;
 };
 
@@ -48,7 +48,7 @@ function normalizeNumberText(value: string) {
 }
 
 function buildExclusiveQuantityPatch(
-  field: "quantityTon" | "quantityMeter" | "quantityPiece",
+  field: "quantityTon" | "quantityCase" | "quantityPiece",
   rawValue: string
 ) {
   const nextValue = rawValue;
@@ -57,7 +57,7 @@ function buildExclusiveQuantityPatch(
 
   return {
     quantityTon: field === "quantityTon" ? nextValue : shouldClearOthers ? "" : undefined,
-    quantityMeter: field === "quantityMeter" ? nextValue : shouldClearOthers ? "" : undefined,
+    quantityCase: field === "quantityCase" ? nextValue : shouldClearOthers ? "" : undefined,
     quantityPiece: field === "quantityPiece" ? nextValue : shouldClearOthers ? "" : undefined,
   };
 }
@@ -84,7 +84,7 @@ export default function HoldOrderDialog({
         ...item,
         selected: false,
         quantityTon: normalizeNumberText(item.draft.tons),
-        quantityMeter: normalizeNumberText(item.draft.meters),
+        quantityCase: normalizeNumberText(item.draft.meters),
         quantityPiece: normalizeNumberText(item.draft.pieces),
       }))
     );
@@ -129,7 +129,7 @@ export default function HoldOrderDialog({
             warehouseSnapshot: item.warehouseName || null,
             packCountPerUnit: item.pack || null,
             quantityTon: item.quantityTon ? Number(item.quantityTon) : null,
-            quantityMeter: item.quantityMeter ? Number(item.quantityMeter) : null,
+            quantityCase: item.quantityCase ? Number(item.quantityCase) : null,
             quantityPiece: item.quantityPiece ? Number(item.quantityPiece) : null,
             unitPriceWithTax: item.taxPrice ?? null,
             unitPriceWithoutTax: item.netPrice ?? null,
@@ -196,9 +196,9 @@ export default function HoldOrderDialog({
                         className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
                       />
                       <input
-                        value={item.quantityMeter}
+                        value={item.quantityCase}
                         onChange={(e) =>
-                          updateRow(item.key, buildExclusiveQuantityPatch("quantityMeter", e.target.value))
+                          updateRow(item.key, buildExclusiveQuantityPatch("quantityCase", e.target.value))
                         }
                         placeholder="留货件数"
                         className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"

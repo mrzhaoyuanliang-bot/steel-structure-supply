@@ -35,8 +35,8 @@ function buildQuantityText(item: HoldOrderItemDetail) {
   if (item.quantityTon != null && item.quantityTon > 0) {
     return `留${formatNumber(item.quantityTon, 3)}吨`;
   }
-  if (item.quantityMeter != null && item.quantityMeter > 0) {
-    return `留${formatNumber(item.quantityMeter, 3)}件`;
+  if (item.quantityCase != null && item.quantityCase > 0) {
+    return `留${formatNumber(item.quantityCase, 3)}件`;
   }
   return "留货数量未填写";
 }
@@ -52,13 +52,13 @@ export function buildHoldOrderItemLine(item: HoldOrderItemDetail) {
 }
 
 function buildAlignedHoldOrderItemLines(items: HoldOrderItemDetail[]) {
-  return items.flatMap((item) => {
+  return items.flatMap((item, index) => {
     const name = String(item.productNameSnapshot || "").trim() || "未命名商品";
     const spec = String(item.specSnapshot || "").trim() || "—";
     const pack = String(item.packCountPerUnit || "").trim();
     const quantity = buildQuantityText(item);
-    const firstLine = `${name}：${spec}`;
-    const secondLine = pack ? `${pack}，${quantity}` : quantity;
+    const firstLine = `${index + 1}. ${name} ${spec}`;
+    const secondLine = pack ? `   ${pack}，${quantity}` : `   ${quantity}`;
     return [firstLine, secondLine];
   });
 }
@@ -71,9 +71,8 @@ export function buildHoldOrderCopyText(order: HoldOrderDetail) {
     "",
     "——————————",
     `共${formatNumber(order.itemCount, 0)}项`,
-    buildHoldOrderFactoryLine(order.factoryName),
+    `留货厂家：${order.factoryName}`,
+    `生成时间：${formatHoldOrderDateTime(order.createdAt)}`,
   ];
-
-  lines.push(`生成时间：${formatHoldOrderDateTime(order.createdAt)}`);
   return lines.join("\n");
 }

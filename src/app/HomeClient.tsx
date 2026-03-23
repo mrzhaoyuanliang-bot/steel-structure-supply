@@ -37,6 +37,7 @@ import {
   BASE_PRICE_PRODUCTS,
   PRODUCT_CATALOG,
   getProductBrowseCategories,
+  getProductBrowseCategory,
   getProductCategory,
 } from "@/lib/productCatalog";
 
@@ -92,6 +93,22 @@ type PublishedProductLite = {
   name?: string | null;
   productType?: string | null;
 };
+
+function buildProductsPageHref(productType?: string | null) {
+  const code = String(productType || "").trim();
+  if (!code) return "/products";
+
+  const catalogItem = PRODUCT_CATALOG.find((item) => String(item.code || "").trim() === code);
+  const category = catalogItem
+    ? getProductBrowseCategory({ code: catalogItem.code, category: catalogItem.category })
+    : null;
+
+  const params = new URLSearchParams();
+  if (category) params.set("category", category);
+  params.set("type", code);
+
+  return `/products?${params.toString()}`;
+}
 
 /**
  * ✅ 首页快照行（兼容两套字段）：
@@ -1109,7 +1126,7 @@ export default function HomeClient({
                       <button
                         key={`${x.type}-${x.label}`}
                         type="button"
-                        onClick={() => router.push(`/products?type=${encodeURIComponent(x.type)}`)}
+                        onClick={() => router.push(buildProductsPageHref(x.type))}
                         className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-[12px] font-semibold text-gray-700 hover:bg-gray-100 transition"
                       >
                         {x.label}

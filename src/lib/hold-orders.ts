@@ -35,7 +35,7 @@ type HoldOrderItemSqlRow = {
   warehouseSnapshot: string | null;
   packCountPerUnit: string | null;
   quantityTon: string | number | null;
-  quantityMeter: string | number | null;
+  quantityCase: string | number | null;
   quantityPiece: number | null;
   unitPriceWithTax: string | number | null;
   unitPriceWithoutTax: string | number | null;
@@ -96,7 +96,7 @@ function mapOrderItemRow(row: HoldOrderItemSqlRow): HoldOrderItemDetail {
     warehouseSnapshot: toNullableString(row.warehouseSnapshot),
     packCountPerUnit: toNullableString(row.packCountPerUnit),
     quantityTon: normalizePositiveNumber(row.quantityTon),
-    quantityMeter: normalizePositiveNumber(row.quantityMeter),
+    quantityCase: normalizePositiveNumber(row.quantityCase),
     quantityPiece: toNullableInt(row.quantityPiece),
     unitPriceWithTax: toNullableNumber(row.unitPriceWithTax),
     unitPriceWithoutTax: toNullableNumber(row.unitPriceWithoutTax),
@@ -114,7 +114,7 @@ function normalizeCreateItems(items: HoldOrderCreatePayload["items"]) {
       warehouseSnapshot: toNullableString(item.warehouseSnapshot),
       packCountPerUnit: toNullableString(item.packCountPerUnit),
       quantityTon: normalizePositiveNumber(item.quantityTon),
-      quantityMeter: normalizePositiveNumber(item.quantityMeter),
+      quantityCase: normalizePositiveNumber(item.quantityCase),
       quantityPiece: toNullableInt(item.quantityPiece),
       unitPriceWithTax: toNullableNumber(item.unitPriceWithTax),
       unitPriceWithoutTax: toNullableNumber(item.unitPriceWithoutTax),
@@ -122,7 +122,7 @@ function normalizeCreateItems(items: HoldOrderCreatePayload["items"]) {
     .filter(
       (item) =>
         item.key &&
-        (item.quantityTon != null || item.quantityMeter != null || item.quantityPiece != null)
+        (item.quantityTon != null || item.quantityCase != null || item.quantityPiece != null)
     );
 }
 
@@ -131,13 +131,13 @@ function normalizeUpdateItems(items: HoldOrderItemQuantityInput[]) {
     .map((item) => ({
       key: String(item.key || "").trim(),
       quantityTon: normalizePositiveNumber(item.quantityTon),
-      quantityMeter: normalizePositiveNumber(item.quantityMeter),
+      quantityCase: normalizePositiveNumber(item.quantityCase),
       quantityPiece: toNullableInt(item.quantityPiece),
     }))
     .filter(
       (item) =>
         item.key &&
-        (item.quantityTon != null || item.quantityMeter != null || item.quantityPiece != null)
+        (item.quantityTon != null || item.quantityCase != null || item.quantityPiece != null)
     );
 }
 
@@ -178,7 +178,7 @@ export async function getHoldOrderDetailById(userId: number, holdOrderId: number
     `
       SELECT
         id, holdOrderId, productId, \`key\`, productNameSnapshot, specSnapshot, warehouseSnapshot,
-        packCountPerUnit, quantityTon, quantityMeter, quantityPiece, unitPriceWithTax,
+        packCountPerUnit, quantityTon, quantityCase, quantityPiece, unitPriceWithTax,
         unitPriceWithoutTax, createdAt, updatedAt
       FROM hold_order_items
       WHERE holdOrderId = ?
@@ -259,7 +259,7 @@ export async function createHoldOrder(userId: number, payload: HoldOrderCreatePa
           INSERT INTO hold_order_items
             (
               holdOrderId, productId, \`key\`, productNameSnapshot, specSnapshot, warehouseSnapshot,
-              packCountPerUnit, quantityTon, quantityMeter, quantityPiece, unitPriceWithTax,
+              packCountPerUnit, quantityTon, quantityCase, quantityPiece, unitPriceWithTax,
               unitPriceWithoutTax, createdAt, updatedAt
             )
           VALUES
@@ -273,7 +273,7 @@ export async function createHoldOrder(userId: number, payload: HoldOrderCreatePa
         item.warehouseSnapshot,
         item.packCountPerUnit,
         item.quantityTon,
-        item.quantityMeter,
+        item.quantityCase,
         item.quantityPiece,
         item.unitPriceWithTax,
         item.unitPriceWithoutTax
@@ -329,12 +329,12 @@ export async function updateHoldOrder(userId: number, holdOrderId: number, paylo
         await tx.$executeRawUnsafe(
           `
             UPDATE hold_order_items
-            SET quantityTon = ?, quantityMeter = ?, quantityPiece = ?, updatedAt = NOW()
+            SET quantityTon = ?, quantityCase = ?, quantityPiece = ?, updatedAt = NOW()
             WHERE holdOrderId = ?
               AND \`key\` = ?
           `,
           item.quantityTon,
-          item.quantityMeter,
+          item.quantityCase,
           item.quantityPiece,
           holdOrderId,
           item.key

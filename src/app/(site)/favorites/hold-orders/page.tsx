@@ -18,6 +18,7 @@ export default function HoldOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [needLogin, setNeedLogin] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [openingLoadingId, setOpeningLoadingId] = useState<number | null>(null);
 
   const loadRows = useCallback(async () => {
     try {
@@ -68,6 +69,36 @@ export default function HoldOrdersPage() {
       toast.error(error instanceof Error ? error.message : "删除失败");
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleOpenLoadingOrder = async (holdOrderId: number) => {
+    if (openingLoadingId === holdOrderId) return;
+
+    try {
+      setOpeningLoadingId(holdOrderId);
+      const res = await fetch(`/api/loading-orders/from-hold-order/${holdOrderId}`, {
+        method: "POST",
+      });
+      if (res.status === 401) {
+        router.push("/favorites");
+        return;
+      }
+      if (res.status === 403) {
+        toast.error("当前账号未开通留货清单");
+        return;
+      }
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false || !json?.order?.id) {
+        throw new Error(json?.msg || "打开装车单失败");
+      }
+
+      router.push(`/favorites/loading-orders/${json.order.id}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "打开装车单失败");
+    } finally {
+      setOpeningLoadingId(null);
     }
   };
 
@@ -159,6 +190,14 @@ export default function HoldOrdersPage() {
                         </Button>
                         <Button asChild variant="outline" className="h-9 rounded-full px-4 text-sm font-semibold">
                           <Link href={`/favorites/hold-orders/${row.id}`}>编辑</Link>
+                        </Button>
+                        <Button
+                          variant="outline"
+                          onClick={() => void handleOpenLoadingOrder(row.id)}
+                          disabled={openingLoadingId === row.id}
+                          className="h-9 rounded-full px-4 text-sm font-semibold"
+                        >
+                          {openingLoadingId === row.id ? "打开中..." : "装车单"}
                         </Button>
                         <Button
                           variant="outline"

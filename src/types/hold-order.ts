@@ -3,7 +3,7 @@
 export type HoldOrderItemQuantityInput = {
   key: string;
   quantityTon?: number | null;
-  quantityMeter?: number | null;
+  quantityCase?: number | null;
   quantityPiece?: number | null;
 };
 
@@ -51,7 +51,7 @@ export type HoldOrderItemDetail = {
   warehouseSnapshot: string | null;
   packCountPerUnit: string | null;
   quantityTon: number | null;
-  quantityMeter: number | null;
+  quantityCase: number | null;
   quantityPiece: number | null;
   unitPriceWithTax: number | null;
   unitPriceWithoutTax: number | null;

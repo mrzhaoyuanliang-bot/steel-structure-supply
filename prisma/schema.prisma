@@ -322,6 +322,7 @@ model User {
   favoriteDrafts FavoriteQuantityDraft[]
   favoriteLists FavoriteList[]
   holdOrders  HoldOrder[]
+  loadingOrders LoadingOrder[]
   permissions UserFeaturePermission[]
 }
 
@@ -406,6 +407,7 @@ model HoldOrder {
 
   user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   list  FavoriteList? @relation(fields: [listId], references: [id], onDelete: SetNull)
+  loadingOrder LoadingOrder?
   items HoldOrderItem[]
 
   @@index([userId, createdAt], map: "idx_hold_orders_user_created")
@@ -424,7 +426,7 @@ model HoldOrderItem {
   warehouseSnapshot   String?   @db.VarChar(100)
   packCountPerUnit    String?   @db.VarChar(50)
   quantityTon         Decimal?  @db.Decimal(10, 3)
-  quantityMeter       Decimal?  @db.Decimal(10, 3)
+  quantityCase        Decimal?  @db.Decimal(10, 3)
   quantityPiece       Int?
   unitPriceWithTax    Decimal?  @db.Decimal(10, 2)
   unitPriceWithoutTax Decimal?  @db.Decimal(10, 2)
@@ -437,6 +439,59 @@ model HoldOrderItem {
   @@index([productId], map: "idx_hold_order_items_product")
   @@index([key], map: "idx_hold_order_items_key")
   @@map("hold_order_items")
+}
+
+model LoadingOrder {
+  id               Int                @id @default(autoincrement())
+  userId           Int
+  holdOrderId      Int                @unique(map: "uq_loading_orders_hold_order")
+  listId           Int?
+  listNameSnapshot String?            @db.VarChar(100)
+  factoryName      String             @db.VarChar(100)
+  companyName      String?            @db.VarChar(100)
+  pickupPerson     String?            @db.VarChar(50)
+  truckPlate       String?            @db.VarChar(50)
+  itemCount        Int                @default(0)
+  totalWeightKg    Decimal?           @db.Decimal(12, 3)
+  totalWeightTon   Decimal?           @db.Decimal(12, 3)
+  remark           String?            @db.VarChar(255)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  holdOrder HoldOrder          @relation(fields: [holdOrderId], references: [id], onDelete: Cascade)
+  items     LoadingOrderItem[]
+
+  @@index([userId, createdAt], map: "idx_loading_orders_user_created")
+  @@index([listId], map: "idx_loading_orders_list")
+  @@index([factoryName], map: "idx_loading_orders_factory")
+  @@map("loading_orders")
+}
+
+model LoadingOrderItem {
+  id                  Int       @id @default(autoincrement())
+  loadingOrderId      Int
+  productId           Int?
+  key                 String    @db.VarChar(255)
+  productNameSnapshot String    @db.VarChar(191)
+  specSnapshot        String?   @db.VarChar(255)
+  warehouseSnapshot   String?   @db.VarChar(100)
+  packCountPerUnit    String?   @db.VarChar(50)
+  quantityTon         Decimal?  @db.Decimal(10, 3)
+  quantityCase        Decimal?  @db.Decimal(10, 3)
+  quantityPiece       Int?
+  weightPerPieceKg    Decimal?  @db.Decimal(12, 3)
+  lineWeightKg        Decimal?  @db.Decimal(12, 3)
+  lineWeightTon       Decimal?  @db.Decimal(12, 3)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  loadingOrder LoadingOrder @relation(fields: [loadingOrderId], references: [id], onDelete: Cascade)
+
+  @@index([loadingOrderId], map: "idx_loading_order_items_order")
+  @@index([productId], map: "idx_loading_order_items_product")
+  @@index([key], map: "idx_loading_order_items_key")
+  @@map("loading_order_items")
 }
 
 model aichatlog {

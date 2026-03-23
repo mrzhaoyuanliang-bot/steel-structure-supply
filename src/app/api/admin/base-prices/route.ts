@@ -1,9 +1,13 @@
-// src/app/api/admin/base-prices/route.ts
+// /Users/zhaoyuanliang/www/gangxintong-frontend-server-2026-01-18 5/src/app/api/admin/base-prices/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { Prisma } from "@prisma/client";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
 import { publishNewsFromBasket } from "@/lib/newsBasketAutoNews";
+import {
+  getStableBasePriceSourceFields,
+  rebuildFlatPricesForProduct,
+  rebuildMarketBaseSnapshotsForDate,
+} from "@/lib/pricing/basePricePublish";
 
 export const runtime = "nodejs";
 
@@ -25,6 +29,14 @@ function toStr(v: unknown) {
 
 function now() {
   return new Date();
+}
+
+function makeCurrentDaySnapshotAt() {
+  const current = new Date();
+  const y = current.getFullYear();
+  const m = String(current.getMonth() + 1).padStart(2, "0");
+  const d = String(current.getDate()).padStart(2, "0");
+  return new Date(`${y}-${m}-${d}T18:00:00`);
 }
 
 function noStoreJson(data: unknown, init?: number | ResponseInit) {
@@ -50,43 +62,6 @@ function normalizeProductType(input: unknown) {
 
   // 兜底：返回原值
   return raw;
-}
-
-/**
- * 写入快照（不依赖 Prisma model，直接写表）
- * 表：market_base_price_snapshot
- * 字段：snapshotAt, productType, sourceType, sourceKey, sourceName, warehouseName, basePrice, includeTax, currency
- */
-async function insertSnapshot(
-  tx: Prisma.TransactionClient,
-  input: {
-    productType: string;
-    warehouseName: string;
-    basePrice: number;
-    snapshotAt: Date;
-    sourceType?: string;
-    sourceKey?: string;
-    sourceName?: string;
-    includeTax?: boolean;
-  }
-) {
-  await tx.$executeRaw`
-    INSERT INTO market_base_price_snapshot (
-      snapshotAt, productType, sourceType, sourceKey, sourceName, 
-      warehouseName, basePrice, includeTax, currency
-    )
-    VALUES (
-      ${input.snapshotAt}, 
-      ${input.productType}, 
-      ${input.sourceType || "FACTORY"}, 
-      ${input.sourceKey || null}, 
-      ${input.sourceName || null},
-      ${input.warehouseName}, 
-      ${input.basePrice}, 
-      ${input.includeTax !== false ? 1 : 0}, 
-      'CNY'
-    )
-  `;
 }
 
 // =========================================================================
@@ -119,10 +94,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const snapshotAt = now();
-    const snapshotWarehouse = warehouseName || factory;
-
     const result = await prisma.$transaction(async (tx) => {
+      const createdAt = now();
       const newRecord = await tx.productbaseprice.create({
         data: {
           productType,
@@ -135,23 +108,25 @@ export async function POST(req: NextRequest) {
           longitude: Number.isFinite(longitude) ? longitude : null,
           profitWithTax,
           profitWithoutTax,
-          updatedAt: snapshotAt,
+          updatedAt: createdAt,
         },
       });
 
-      await insertSnapshot(tx, {
-        snapshotAt,
-        productType,
-        warehouseName: snapshotWarehouse,
-        basePrice,
-        sourceType: "FACTORY",
-        sourceKey: factory,
-        sourceName: factory,
-        includeTax: !!includeTax,
+      const sourceFields = getStableBasePriceSourceFields({
+        id: newRecord.id,
+        factory,
       });
 
-      return newRecord;
+      await tx.productbaseprice.update({
+        where: { id: newRecord.id },
+        data: sourceFields,
+      });
+
+      return { ...newRecord, ...sourceFields };
     });
+
+    await rebuildFlatPricesForProduct(productType);
+    await rebuildMarketBaseSnapshotsForDate([productType], makeCurrentDaySnapshotAt());
 
     setTimeout(() => {
       void publishNewsFromBasket({
@@ -206,8 +181,6 @@ export async function PATCH(req: NextRequest) {
     const profitWithoutTax =
       body.profitWithoutTax !== undefined ? toNum(body.profitWithoutTax, 0) : undefined;
 
-    const snapshotAt = now();
-
     const updated = await prisma.$transaction(async (tx) => {
       const old = await tx.productbaseprice.findUnique({
         where: { id },
@@ -218,6 +191,9 @@ export async function PATCH(req: NextRequest) {
           basePrice: true,
           includeTax: true,
           warehouseName: true,
+          sourceType: true,
+          sourceKey: true,
+          sourceName: true,
         },
       });
       if (!old) throw new Error("未找到基础价记录");
@@ -226,9 +202,14 @@ export async function PATCH(req: NextRequest) {
       const nextWarehouse =
         warehouseName !== undefined ? warehouseName.trim() : String(old.warehouseName || "").trim();
       const nextBasePrice = basePrice !== undefined ? basePrice : old.basePrice;
-      const nextIncludeTax = includeTax !== undefined ? includeTax : Boolean(old.includeTax);
-
       if (!Number.isFinite(nextBasePrice)) throw new Error("basePrice 无效");
+      const sourceFields = getStableBasePriceSourceFields({
+        id: old.id,
+        factory: nextFactory || old.factory,
+        sourceType: old.sourceType,
+        sourceKey: old.sourceKey,
+        sourceName: nextFactory || old.sourceName,
+      });
 
       const row = await tx.productbaseprice.update({
         where: { id },
@@ -244,23 +225,18 @@ export async function PATCH(req: NextRequest) {
             longitude !== undefined ? (Number.isFinite(longitude) ? longitude : null) : undefined,
           profitWithTax,
           profitWithoutTax,
-          updatedAt: snapshotAt,
+          updatedAt: now(),
+          sourceType: sourceFields.sourceType,
+          sourceKey: sourceFields.sourceKey,
+          sourceName: sourceFields.sourceName,
         },
       });
 
-      await insertSnapshot(tx, {
-        snapshotAt,
-        productType: old.productType,
-        warehouseName: nextWarehouse || nextFactory,
-        basePrice: nextBasePrice,
-        sourceType: "FACTORY",
-        sourceKey: nextFactory || "",
-        sourceName: nextFactory || "",
-        includeTax: nextIncludeTax,
-      });
-
-      return row;
+      return { ...row, sourceFields };
     });
+
+    await rebuildFlatPricesForProduct(updated.productType);
+    await rebuildMarketBaseSnapshotsForDate([updated.productType], makeCurrentDaySnapshotAt());
 
     setTimeout(() => {
       void publishNewsFromBasket({
@@ -399,7 +375,22 @@ export async function DELETE(req: NextRequest) {
       return noStoreJson({ ok: false, error: "缺少或无效 ID" }, { status: 400 });
     }
 
-    await prisma.productbaseprice.delete({ where: { id } });
+    const deleted = await prisma.$transaction(async (tx) => {
+      const found = await tx.productbaseprice.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          productType: true,
+        },
+      });
+      if (!found) throw new Error("未找到基础价记录");
+
+      await tx.productbaseprice.delete({ where: { id } });
+      return found;
+    });
+
+    await rebuildFlatPricesForProduct(deleted.productType);
+    await rebuildMarketBaseSnapshotsForDate([deleted.productType], makeCurrentDaySnapshotAt());
     return noStoreJson({ ok: true });
   } catch (err) {
     console.error("删除失败:", err);

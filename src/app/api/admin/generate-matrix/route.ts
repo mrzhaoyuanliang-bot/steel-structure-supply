@@ -1,4 +1,4 @@
-// src/app/api/admin/generate-matrix/route.ts
+// /Users/zhaoyuanliang/www/gangxintong-frontend-server-2026-01-18 5/src/app/api/admin/generate-matrix/route.ts
 // =====================================================
 // 🔥 通用矩阵生成 API（含税率公式修正版）
 // - ✅ 米重（kg/m）公式：thickness(mm)*宽度(mm)*7.85/1000
@@ -18,8 +18,7 @@ import { loadMatrixModule } from "@/lib/matrix";
 import { applyPriceRules } from "@/lib/pricing/priceRules";
 import { prisma } from "@/lib/prisma";
 import { syncSpecIndexFromBasePrice } from "@/lib/pricing/syncSpecIndex";
-import { normalizeBaseMatrixRows } from "@/lib/pricing/unifiedSnapshot";
-import { scheduleFlatPriceUpsert } from "@/lib/pricing/flatPrice";
+import { rebuildFlatPricesForProduct } from "@/lib/pricing/basePricePublish";
 import { PriceRuleData, SafeInput, safeToString } from "@/types/common";
 import { Prisma } from "@prisma/client";
 
@@ -556,12 +555,9 @@ export async function POST(req: Request) {
         const rRecord = asRecord(r);
         specIndexUpserts = typeof rRecord?.upserts === "number" ? rRecord.upserts : 0;
       }
-      // ✅ 异步同步扁平表（仅更新当前 basePriceId 对应来源）
+      // ✅ 扁平表改为按品种全量重建，避免旧仓库名/旧来源残留
       if (base2?.specJson) {
-        const flatRows = normalizeBaseMatrixRows(productTypeStr, base2, {
-          dropInvalidPrice: true,
-        });
-        scheduleFlatPriceUpsert(productTypeStr, flatRows);
+        await rebuildFlatPricesForProduct(productTypeStr);
       }
     } catch (e) {
       console.error(

@@ -1,4 +1,4 @@
-// src/lib/pricing/snapshotReader.ts
+// /Users/zhaoyuanliang/www/gangxintong-frontend-server-2026-01-18 5/src/lib/pricing/snapshotReader.ts
 // ✅ 统一读取“已计算快照/矩阵”，并提供统一的“最佳报价”选择器
 // - Base：prisma.productbaseprice（specJson）
 // - Pipe：prisma.pipeSnapshot（snapshotJson）
@@ -186,6 +186,7 @@ export async function readUnifiedSnapshotRows(
       orderBy: { updatedAt: "desc" },
       take: o.takeRaw,
       select: {
+        id: true,
         factory: true,
         warehouseName: true,
         latitude: true,

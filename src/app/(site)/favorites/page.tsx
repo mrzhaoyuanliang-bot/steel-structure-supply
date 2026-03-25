@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { ChevronLeft, ChevronRight, Copy, Download, FolderOpen, Heart, Lock, Plus, Save, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Download, FileText, FolderOpen, Heart, Lock, Plus, Save, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-hot-toast";
 import HoldOrderDialog, { type HoldOrderDialogItem } from "@/components/favorites/HoldOrderDialog";
@@ -1389,7 +1389,8 @@ export default function FavoritesPage() {
 
   const canCopyWechat = permissionMap["favorites.copy_wechat"] === true;
   const canExportPdf = permissionMap["favorites.export_pdf"] === true;
-  const pageTitle = currentList ? currentList.name : "我的收藏";
+  const pageTitle = currentList ? "收藏清单" : "我的收藏";
+  const pageSubtitle = currentList ? `此清单：${currentList.name}` : null;
   const pageDesc = currentList
     ? "当前清单使用收藏页相同界面，价格始终读取最新报价。"
     : "用列表查看当前收藏的仓库、规格和最新报价。";
@@ -1402,6 +1403,7 @@ export default function FavoritesPage() {
             <div className="rounded-[28px] border border-gray-100 bg-gradient-to-b from-white to-gray-50/80 px-5 py-6 shadow-sm">
               <div className="text-center">
                 <h1 className="text-[32px] font-extrabold tracking-tight text-gray-900">{pageTitle}</h1>
+                {pageSubtitle ? <p className="mt-2 text-sm text-gray-500">{pageSubtitle}</p> : null}
                 {!currentList && <p className="mt-3 text-base leading-7 text-gray-500">{pageDesc}</p>}
               </div>
 
@@ -1461,6 +1463,18 @@ export default function FavoritesPage() {
                     留货
                   </Button>
                 )}
+                {canManageQuoteLists && currentList && (
+                  <Button
+                    onClick={() => router.push(`/favorites/contracts/create?listId=${currentList.id}`)}
+                    disabled={!rows.length}
+                    className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                    aria-label="签合同"
+                    title="签合同"
+                  >
+                    <FileText className="mr-1.5 h-4 w-4" />
+                    签合同
+                  </Button>
+                )}
                 {canCopyWechat && (
                   <Button
                     onClick={handleCopyPurchaseList}
@@ -1510,6 +1524,7 @@ export default function FavoritesPage() {
           <div className="hidden md:flex md:flex-row md:items-end md:justify-between">
             <div className="text-left">
               <h1 className="text-3xl font-extrabold text-gray-900">{pageTitle}</h1>
+              {pageSubtitle ? <p className="mt-2 text-sm text-gray-500">{pageSubtitle}</p> : null}
               {!currentList && <p className="mt-2 text-sm text-gray-500">{pageDesc}</p>}
             </div>
 
@@ -1569,6 +1584,18 @@ export default function FavoritesPage() {
                 >
                   <span className="hidden sm:inline">留货</span>
                   <span className="sm:hidden">留货</span>
+                </Button>
+              )}
+              {canManageQuoteLists && currentList && (
+                <Button
+                  onClick={() => router.push(`/favorites/contracts/create?listId=${currentList.id}`)}
+                  disabled={!rows.length}
+                  className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 sm:px-3.5"
+                  aria-label="签合同"
+                  title="签合同"
+                >
+                  <FileText className="h-3 w-3 sm:mr-1.5" />
+                  <span className="hidden sm:inline">签合同</span>
                 </Button>
               )}
               {canCopyWechat && (
@@ -1795,15 +1822,13 @@ export default function FavoritesPage() {
                           />
                         </div>
                       )}
-                      {!currentList && (
-                        <button
-                          onClick={() => removeFavorite(row.item.productId, row.item.key)}
-                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100"
-                          title="删除收藏"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
+                      <button
+                        onClick={() => removeFavorite(row.item.productId, row.item.key)}
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100"
+                        title="删除收藏"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     </div>
 
                     {computedWeightTons > 0 && (

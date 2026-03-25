@@ -71,6 +71,18 @@ function normalizePositiveNumber(value: unknown) {
   return num != null && num > 0 ? num : null;
 }
 
+function translateHoldOrderDeleteError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error || "");
+  if (
+    message.includes("delivery_order_loading_orders") ||
+    message.includes("fk_delivery_loading_loading_order") ||
+    message.includes("Cannot delete or update a parent row")
+  ) {
+    return "该留货清单下的装车单已被发货单引用，请先删除相关发货单后再删除留货清单";
+  }
+  return null;
+}
+
 function mapOrderRow(row: HoldOrderSqlRow): HoldOrderListRow {
   return {
     id: Number(row.id),
@@ -352,15 +364,23 @@ export async function deleteHoldOrder(userId: number, holdOrderId: number) {
     throw new Error("留货单不存在");
   }
 
-  await prisma.$executeRawUnsafe(
-    `
-      DELETE FROM hold_orders
-      WHERE id = ?
-        AND userId = ?
-    `,
-    holdOrderId,
-    userId
-  );
+  try {
+    await prisma.$executeRawUnsafe(
+      `
+        DELETE FROM hold_orders
+        WHERE id = ?
+          AND userId = ?
+      `,
+      holdOrderId,
+      userId
+    );
+  } catch (error) {
+    const translatedMessage = translateHoldOrderDeleteError(error);
+    if (translatedMessage) {
+      throw new Error(translatedMessage);
+    }
+    throw error;
+  }
 
   return { id: holdOrderId };
 }

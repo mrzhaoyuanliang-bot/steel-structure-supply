@@ -1,5 +1,7 @@
 // src/types/loading-order.ts
 
+import type { MeasurementMode } from "@/lib/measurement-mode";
+
 export type LoadingOrderItemQuantityInput = {
   key: string;
   quantityTon?: number | null;
@@ -21,6 +23,8 @@ export type LoadingOrderItemDetail = {
   productId: number | null;
   key: string;
   productNameSnapshot: string;
+  productType: string | null;
+  measurementMode: MeasurementMode | null;
   specSnapshot: string | null;
   warehouseSnapshot: string | null;
   packCountPerUnit: string | null;

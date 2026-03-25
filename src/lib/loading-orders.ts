@@ -1,6 +1,7 @@
 // src/lib/loading-orders.ts
 
 import { prisma } from "@/lib/prisma";
+import { getMeasurementMode } from "@/lib/measurement-mode";
 import { getHoldOrderDetailById } from "@/lib/hold-orders";
 import {
   calculateLoadingOrderItemWeight,
@@ -42,6 +43,8 @@ type LoadingOrderItemSqlRow = {
   productId: number | null;
   key: string;
   productNameSnapshot: string;
+  productType: string | null;
+  measurementMode: string | null;
   specSnapshot: string | null;
   warehouseSnapshot: string | null;
   packCountPerUnit: string | null;
@@ -182,6 +185,12 @@ function mapOrderItemRow(row: LoadingOrderItemSqlRow): LoadingOrderItemDetail {
     productId: row.productId == null ? null : Number(row.productId),
     key: String(row.key || "").trim(),
     productNameSnapshot: String(row.productNameSnapshot || "").trim(),
+    productType: toNullableString(row.productType),
+    measurementMode: getMeasurementMode({
+      measurementMode: row.measurementMode,
+      productType: row.productType,
+      productName: row.productNameSnapshot,
+    }),
     specSnapshot: toNullableString(row.specSnapshot),
     warehouseSnapshot: toNullableString(row.warehouseSnapshot),
     packCountPerUnit: toNullableString(row.packCountPerUnit),
@@ -355,12 +364,28 @@ export async function getLoadingOrderDetailById(userId: number, loadingOrderId: 
   const itemRows = (await prisma.$queryRawUnsafe(
     `
       SELECT
-        id, loadingOrderId, productId, \`key\`, productNameSnapshot, specSnapshot, warehouseSnapshot,
-        packCountPerUnit, quantityTon, quantityCase, quantityPiece, weightPerPieceKg,
-        lineWeightKg, lineWeightTon, createdAt, updatedAt
-      FROM loading_order_items
+        loi.id,
+        loi.loadingOrderId,
+        loi.productId,
+        loi.\`key\`,
+        loi.productNameSnapshot,
+        p.productType AS productType,
+        p.measurement_mode AS measurementMode,
+        loi.specSnapshot,
+        loi.warehouseSnapshot,
+        loi.packCountPerUnit,
+        loi.quantityTon,
+        loi.quantityCase,
+        loi.quantityPiece,
+        loi.weightPerPieceKg,
+        loi.lineWeightKg,
+        loi.lineWeightTon,
+        loi.createdAt,
+        loi.updatedAt
+      FROM loading_order_items loi
+      LEFT JOIN product p ON p.id = loi.productId
       WHERE loadingOrderId = ?
-      ORDER BY id ASC
+      ORDER BY loi.id ASC
     `,
     loadingOrderId
   )) as LoadingOrderItemSqlRow[];

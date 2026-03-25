@@ -19,6 +19,8 @@ export default function HoldOrdersPage() {
   const [needLogin, setNeedLogin] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [openingLoadingId, setOpeningLoadingId] = useState<number | null>(null);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [creatingDelivery, setCreatingDelivery] = useState(false);
 
   const loadRows = useCallback(async () => {
     try {
@@ -50,6 +52,10 @@ export default function HoldOrdersPage() {
   useEffect(() => {
     void loadRows();
   }, [loadRows]);
+
+  useEffect(() => {
+    setSelectedIds((prev) => prev.filter((id) => rows.some((row) => row.id === id)));
+  }, [rows]);
 
   const handleDelete = async (id: number) => {
     if (deletingId === id) return;
@@ -102,6 +108,42 @@ export default function HoldOrdersPage() {
     }
   };
 
+  const toggleSelected = (holdOrderId: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(holdOrderId) ? prev.filter((id) => id !== holdOrderId) : [...prev, holdOrderId]
+    );
+  };
+
+  const handleCreateDeliveryOrder = async () => {
+    if (creatingDelivery) return;
+    if (selectedIds.length === 0) {
+      toast.error("请先勾选至少一张留货单");
+      return;
+    }
+
+    try {
+      setCreatingDelivery(true);
+      const loadingOrderIds: number[] = [];
+
+      for (const holdOrderId of selectedIds) {
+        const res = await fetch(`/api/loading-orders/from-hold-order/${holdOrderId}`, {
+          method: "POST",
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || json?.ok === false || !json?.order?.id) {
+          throw new Error(json?.msg || "生成装车来源失败");
+        }
+        loadingOrderIds.push(Number(json.order.id));
+      }
+
+      router.push(`/favorites/delivery-orders/create?loadingOrderIds=${loadingOrderIds.join(",")}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "生成发货单失败");
+    } finally {
+      setCreatingDelivery(false);
+    }
+  };
+
   if (needLogin) {
     return (
       <main className="min-h-screen bg-gray-50 px-4 py-12">
@@ -147,6 +189,13 @@ export default function HoldOrdersPage() {
                 共 <span className="font-extrabold text-gray-900">{rows.length}</span> 张
               </div>
               <Button
+                onClick={() => void handleCreateDeliveryOrder()}
+                disabled={creatingDelivery}
+                className="h-8 rounded-full px-3 text-xs font-semibold"
+              >
+                {creatingDelivery ? "生成中..." : `生成发货单${selectedIds.length ? `（${selectedIds.length}）` : ""}`}
+              </Button>
+              <Button
                 variant="outline"
                 onClick={() => router.push("/favorites")}
                 className="h-8 rounded-full px-3 text-xs font-semibold"
@@ -176,12 +225,22 @@ export default function HoldOrdersPage() {
                 {rows.map((row) => (
                   <div key={row.id} className="rounded-2xl border border-gray-200 p-4">
                     <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                      <div className="min-w-0">
-                        <div className="text-base font-bold text-gray-900">{row.factoryName}</div>
-                        <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
-                          <span>来源清单：{row.listNameSnapshot || "—"}</span>
-                          <span>商品项数：{row.itemCount}</span>
-                          <span>创建时间：{formatHoldOrderDateTime(row.createdAt)}</span>
+                      <div className="flex min-w-0 gap-3">
+                        <label className="mt-1 inline-flex shrink-0 items-center">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(row.id)}
+                            onChange={() => toggleSelected(row.id)}
+                            className="h-4 w-4 rounded border-gray-300"
+                          />
+                        </label>
+                        <div className="min-w-0">
+                          <div className="text-base font-bold text-gray-900">{row.factoryName}</div>
+                          <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
+                            <span>来源清单：{row.listNameSnapshot || "—"}</span>
+                            <span>商品项数：{row.itemCount}</span>
+                            <span>创建时间：{formatHoldOrderDateTime(row.createdAt)}</span>
+                          </div>
                         </div>
                       </div>
                       <div className="flex flex-wrap gap-3">

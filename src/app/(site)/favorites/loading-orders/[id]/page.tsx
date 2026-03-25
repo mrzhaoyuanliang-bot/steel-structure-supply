@@ -229,6 +229,13 @@ export default function LoadingOrderDetailPage() {
                 </Button>
                 <Button
                   variant="outline"
+                  onClick={() => router.push(order ? `/favorites/delivery-orders/create?loadingOrderIds=${order.id}` : "/favorites/delivery-orders")}
+                  className="h-8 shrink-0 rounded-full px-3 text-xs font-semibold sm:h-9 sm:px-4 sm:text-sm"
+                >
+                  生成发货单
+                </Button>
+                <Button
+                  variant="outline"
                   onClick={handleDelete}
                   disabled={deleting}
                   className="h-8 shrink-0 rounded-full border-red-200 px-3 text-xs font-semibold text-red-600 hover:bg-red-50 sm:h-9 sm:px-4 sm:text-sm"

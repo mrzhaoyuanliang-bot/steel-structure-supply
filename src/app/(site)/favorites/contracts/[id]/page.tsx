@@ -6,6 +6,7 @@ import { ChevronLeft, Loader2 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import ContractEditor from "@/components/favorites/ContractEditor";
+import DocumentFlowSection from "@/components/pipeline/DocumentFlowSection";
 import { Button } from "@/components/ui/button";
 import type { ContractDetail } from "@/types/contract";
 
@@ -51,8 +52,8 @@ export default function ContractDetailPage() {
           <div className="hidden items-center justify-between gap-3 md:flex">
             <h1 className="text-3xl font-extrabold text-gray-900">合同详情</h1>
             <Button variant="outline" onClick={() => router.push("/favorites/contracts")} className="h-8 rounded-full px-3 text-xs font-semibold">
-              <ChevronLeft className="mr-1 h-3 w-3" />
-              返回合同列表
+                <ChevronLeft className="mr-1 h-3 w-3" />
+                返回合同列表
             </Button>
           </div>
         </div>
@@ -69,7 +70,10 @@ export default function ContractDetailPage() {
             未找到该合同。
           </div>
         ) : (
-          <ContractEditor initialOrder={order} onSaved={setOrder} />
+          <div className="space-y-5">
+            <DocumentFlowSection docType="contract" docId={order.id} />
+            <ContractEditor initialOrder={order} onSaved={setOrder} />
+          </div>
         )}
       </div>
     </main>

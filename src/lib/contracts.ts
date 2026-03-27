@@ -424,13 +424,23 @@ async function assertFavoriteListOwnedByUser(userId: number, listId: number | nu
 
 export async function listContractsByUser(
   userId: number,
-  params: { page?: number | null; pageSize?: number | null; keyword?: string | null; status?: string | null }
+  params: {
+    page?: number | null;
+    pageSize?: number | null;
+    keyword?: string | null;
+    status?: string | null;
+    sourceFavoriteListId?: number | null;
+  }
 ): Promise<ContractListResult> {
   const page = Math.max(1, Number(params.page || 1));
   const pageSize = Math.min(100, Math.max(1, Number(params.pageSize || 20)));
   const offset = (page - 1) * pageSize;
   const keyword = toNullableString(params.keyword);
   const status = params.status === "CONFIRMED" || params.status === "DRAFT" ? params.status : null;
+  const sourceFavoriteListId =
+    params.sourceFavoriteListId != null && Number(params.sourceFavoriteListId) > 0
+      ? Number(params.sourceFavoriteListId)
+      : null;
 
   const where: string[] = ["user_id = ?"];
   const values: Array<string | number> = [userId];
@@ -441,6 +451,10 @@ export async function listContractsByUser(
   if (status) {
     where.push("status = ?");
     values.push(status);
+  }
+  if (sourceFavoriteListId) {
+    where.push("source_favorite_list_id = ?");
+    values.push(sourceFavoriteListId);
   }
   const whereSql = where.join(" AND ");
 
@@ -619,7 +633,7 @@ export async function createContract(userId: number, payload: CreateContractPayl
           terms_extra,
           created_at,
           updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
       `,
       contractNo,
       userId,
@@ -681,7 +695,7 @@ export async function createContract(userId: number, payload: CreateContractPayl
             sort_order,
             created_at,
             updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         `,
         createdId,
         item.sourceType,
@@ -834,7 +848,7 @@ export async function updateContract(userId: number, contractId: number, payload
               sort_order,
               created_at,
               updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
           `,
           contractId,
           item.sourceType,

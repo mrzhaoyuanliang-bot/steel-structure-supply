@@ -39,7 +39,14 @@ export async function GET(req: NextRequest) {
     const pageSize = parsePositiveInt(req.nextUrl.searchParams.get("pageSize"), 20);
     const keyword = req.nextUrl.searchParams.get("keyword");
     const status = req.nextUrl.searchParams.get("status");
-    const result = await listSettlementOrdersByUser(user.id, { page, pageSize, keyword, status });
+    const deliveryOrderId = parsePositiveInt(req.nextUrl.searchParams.get("deliveryOrderId"), 0) || null;
+    const result = await listSettlementOrdersByUser(user.id, {
+      page,
+      pageSize,
+      keyword,
+      status,
+      deliveryOrderId,
+    });
 
     return NextResponse.json({
       ok: true,

@@ -3,8 +3,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import {
+  acceptSettlementShortfall,
   deleteSettlementOrder,
   getSettlementOrderDetailById,
+  syncSettlementItemsFromDelivery,
   updateSettlementOrder,
 } from "@/lib/settlement-orders";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
@@ -105,6 +107,45 @@ export async function DELETE(_req: NextRequest, context: { params: Promise<{ id:
   } catch (error) {
     const message = error instanceof Error ? error.message : "删除结算单失败";
     console.error("删除结算单失败:", error);
+    return NextResponse.json({ ok: false, msg: message }, { status: 400 });
+  }
+}
+
+export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getUserFromRequest();
+    if (!user?.id) {
+      return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    }
+
+    const denied = await assertHoldOrderPermission(user.id);
+    if (denied) return denied;
+
+    const params = await context.params;
+    const settlementOrderId = parseSettlementOrderId(params.id);
+    if (!settlementOrderId) {
+      return NextResponse.json({ ok: false, msg: "结算单ID无效" }, { status: 400 });
+    }
+
+    const action = req.nextUrl.searchParams.get("action");
+    if (action === "sync-from-delivery") {
+      const order = await syncSettlementItemsFromDelivery(user.id, settlementOrderId);
+      return NextResponse.json({ ok: true, msg: "已按发货单同步", order });
+    }
+
+    if (action === "accept-shortfall") {
+      const body = (await req.json().catch(() => null)) as { remark?: string | null } | null;
+      const order = await acceptSettlementShortfall(user.id, settlementOrderId, body?.remark);
+      return NextResponse.json({ ok: true, msg: "已接受抹零并完结", order });
+    }
+
+    if (!action) {
+      return NextResponse.json({ ok: false, msg: "不支持的操作" }, { status: 400 });
+    }
+    return NextResponse.json({ ok: false, msg: "不支持的操作" }, { status: 400 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "同步结算单失败";
+    console.error("同步结算单失败:", error);
     return NextResponse.json({ ok: false, msg: message }, { status: 400 });
   }
 }

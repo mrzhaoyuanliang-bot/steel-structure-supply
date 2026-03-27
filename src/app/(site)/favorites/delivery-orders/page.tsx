@@ -83,11 +83,11 @@ export default function DeliveryOrdersPage() {
               </Button>
               <Button
                 variant="outline"
-                onClick={() => router.push("/favorites")}
+                onClick={() => router.push("/me/sales-documents")}
                 className="h-8 rounded-full px-3 text-xs font-semibold"
               >
                 <ChevronLeft className="mr-1 h-3 w-3" />
-                返回我的收藏
+                返回销售单据
               </Button>
             </div>
           </div>
@@ -104,6 +104,14 @@ export default function DeliveryOrdersPage() {
                   className="h-11 rounded-full px-5 text-base font-semibold shadow-sm"
                 >
                   选择装车来源
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => router.push("/me/sales-documents")}
+                  className="h-11 rounded-full px-5 text-base font-semibold shadow-sm"
+                >
+                  <ChevronLeft className="mr-1.5 h-4 w-4" />
+                  返回销售单据
                 </Button>
               </div>
             </div>

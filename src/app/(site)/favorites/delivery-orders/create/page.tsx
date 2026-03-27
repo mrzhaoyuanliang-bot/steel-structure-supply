@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Loader2, Plus, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-hot-toast";
+import DocumentFlowSection from "@/components/pipeline/DocumentFlowSection";
 import { Button } from "@/components/ui/button";
 import {
   formatPackCountPerUnit,
@@ -17,6 +18,7 @@ import {
   isWeightOnlyMode,
   type MeasurementMode,
 } from "@/lib/measurement-mode";
+import type { ContractDetail } from "@/types/contract";
 import type { LoadingOrderDetail } from "@/types/loading-order";
 
 type DraftItem = {
@@ -114,12 +116,49 @@ function createManualItem(index: number): DraftItem {
   };
 }
 
+function inferMeasurementModeFromContractQuantity(quantityText?: string | null): MeasurementMode {
+  const text = String(quantityText || "").trim();
+  if (!text) return "WEIGHT_ONLY";
+  if (text.includes("支/件") || text.includes("支")) return "PIECE_SPLIT";
+  if (text.includes("件")) return "CASE_AND_WEIGHT";
+  return "WEIGHT_ONLY";
+}
+
+function buildDraftItemsFromContract(contract: ContractDetail): DraftItem[] {
+  return contract.items.map((item, index) => {
+    const quantityText = String(item.quantityText || "").trim();
+    const measurementMode = inferMeasurementModeFromContractQuantity(quantityText);
+    const pieceMatch = quantityText.match(/共\s*(\d+)\s*支/);
+    const caseMatch = quantityText.match(/(\d+)\s*件(?!\s*\+)/);
+
+    return {
+      id: `contract-${item.id || index + 1}`,
+      sourceLoadingOrderItemId: null,
+      productId: item.productId,
+      key: String(item.key || (item.id ? `contract-item-${item.id}` : `contract-${contract.id}-${index + 1}`)),
+      productNameSnapshot: item.productName,
+      productType: null,
+      measurementMode,
+      specSnapshot: item.specDisplay || item.spec || "",
+      warehouseSnapshot: "",
+      packCountPerUnit: measurementMode === "PIECE_SPLIT" ? quantityText.split("，")[0]?.trim() || null : null,
+      packCountInput: measurementMode === "CASE_AND_WEIGHT" ? String(caseMatch?.[1] || "") : "",
+      quantityPiece: measurementMode === "PIECE_SPLIT" ? String(pieceMatch?.[1] || "") : "",
+      weightPerPieceKg: null,
+      lineWeightTon: item.weight != null ? String(item.weight) : "",
+      remark: item.remark || "",
+      isManual: false,
+    };
+  });
+}
+
 export default function CreateDeliveryOrderPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [sourceOrders, setSourceOrders] = useState<LoadingOrderDetail[]>([]);
+  const [sourceContract, setSourceContract] = useState<ContractDetail | null>(null);
   const [customerNameSnapshot, setCustomerNameSnapshot] = useState("");
   const [consigneeName, setConsigneeName] = useState("");
   const [consigneePhone, setConsigneePhone] = useState("");
@@ -142,39 +181,66 @@ export default function CreateDeliveryOrderPage() {
     );
   }, [searchParams]);
 
+  const contractId = useMemo(() => {
+    const raw = Number(searchParams.get("contractId") || 0);
+    return Number.isInteger(raw) && raw > 0 ? raw : null;
+  }, [searchParams]);
+
+  const holdOrderId = useMemo(() => {
+    const raw = Number(searchParams.get("holdOrderId") || 0);
+    return Number.isInteger(raw) && raw > 0 ? raw : null;
+  }, [searchParams]);
+
   useEffect(() => {
     const loadSourceOrders = async () => {
-      if (loadingOrderIds.length === 0) {
-        setLoading(false);
-        setSourceOrders([]);
-        setItems([]);
-        return;
-      }
-
       try {
         setLoading(true);
-        const rows = await Promise.all(
-          loadingOrderIds.map(async (id) => {
-            const res = await fetch(`/api/loading-orders/${id}`, { cache: "no-store" });
-            const json = await res.json().catch(() => ({}));
-            if (!res.ok || json?.ok === false || !json?.order) {
-              throw new Error(json?.msg || "装车单加载失败");
-            }
-            return json.order as LoadingOrderDetail;
-          })
-        );
+        if (loadingOrderIds.length > 0) {
+          const rows = await Promise.all(
+            loadingOrderIds.map(async (id) => {
+              const res = await fetch(`/api/loading-orders/${id}`, { cache: "no-store" });
+              const json = await res.json().catch(() => ({}));
+              if (!res.ok || json?.ok === false || !json?.order) {
+                throw new Error(json?.msg || "装车单加载失败");
+              }
+              return json.order as LoadingOrderDetail;
+            })
+          );
 
-        setSourceOrders(rows);
-        setItems(mergeLoadingOrders(rows));
+          setSourceOrders(rows);
+          setSourceContract(null);
+          setItems(mergeLoadingOrders(rows));
+          return;
+        }
+
+        if (contractId) {
+          const res = await fetch(`/api/contracts/${contractId}`, { cache: "no-store" });
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || json?.ok === false || !json?.order) {
+            throw new Error(json?.msg || "合同加载失败");
+          }
+          const contract = json.order as ContractDetail;
+          setSourceOrders([]);
+          setSourceContract(contract);
+          setCustomerNameSnapshot(contract.customerName || contract.buyerName || "");
+          setConsigneeName(contract.buyerName || contract.customerName || "");
+          setConsigneePhone(contract.customerPhone || "");
+          setItems(buildDraftItemsFromContract(contract));
+          return;
+        }
+
+        setSourceOrders([]);
+        setSourceContract(null);
+        setItems([]);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "装车单加载失败");
+        toast.error(error instanceof Error ? error.message : "来源数据加载失败");
       } finally {
         setLoading(false);
       }
     };
 
     void loadSourceOrders();
-  }, [loadingOrderIds]);
+  }, [contractId, loadingOrderIds]);
 
   const updateItem = (id: string, patch: Partial<DraftItem>) => {
     setItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
@@ -198,10 +264,17 @@ export default function CreateDeliveryOrderPage() {
     };
   }, [items]);
 
+  const resolvedContractId =
+    contractId || (sourceOrders.length > 0 ? sourceOrders[0]?.contractOrderId || null : null);
+
   const handleSubmit = async () => {
     if (saving) return;
-    if (loadingOrderIds.length === 0) {
-      toast.error("请先选择装车单");
+    if (loadingOrderIds.length === 0 && !contractId) {
+      toast.error("请先选择来源合同或装车单");
+      return;
+    }
+    if (!resolvedContractId) {
+      toast.error("当前来源未关联合同，无法生成发货单");
       return;
     }
 
@@ -211,7 +284,15 @@ export default function CreateDeliveryOrderPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          contractId: resolvedContractId,
+          holdOrderId,
           loadingOrderIds,
+          contractNoSnapshot:
+            sourceContract?.contractNo || (sourceOrders.length > 0 ? sourceOrders[0]?.contractNoSnapshot || null : null),
+          buyerNameSnapshot:
+            sourceContract?.buyerName ||
+            sourceContract?.customerName ||
+            (sourceOrders.length > 0 ? sourceOrders[0]?.buyerNameSnapshot || null : null),
           customerNameSnapshot: customerNameSnapshot.trim() || null,
           consigneeName: consigneeName.trim(),
           consigneePhone: consigneePhone.trim(),
@@ -269,11 +350,19 @@ export default function CreateDeliveryOrderPage() {
             <h1 className="text-3xl font-extrabold text-gray-900">生成发货单</h1>
             <Button
               variant="outline"
-              onClick={() => router.push("/favorites/hold-orders")}
+              onClick={() =>
+                router.push(
+                  contractId
+                    ? `/favorites/contracts/${contractId}`
+                    : loadingOrderIds.length > 0
+                      ? "/favorites/loading-orders"
+                      : "/favorites/delivery-orders"
+                )
+              }
               className="h-8 rounded-full px-3 text-xs font-semibold"
             >
               <ChevronLeft className="mr-1 h-3 w-3" />
-              返回留货单
+              返回上一步
             </Button>
           </div>
         </div>
@@ -283,14 +372,21 @@ export default function CreateDeliveryOrderPage() {
         {loading ? (
           <div className="flex items-center justify-center gap-3 rounded-3xl border border-gray-200 bg-white py-16 text-sm text-gray-500 shadow-sm">
             <Loader2 className="h-4 w-4 animate-spin" />
-            正在加载装车单...
+            正在加载来源数据...
           </div>
-        ) : loadingOrderIds.length === 0 ? (
+        ) : loadingOrderIds.length === 0 && !contractId ? (
           <div className="rounded-3xl border border-dashed border-gray-200 bg-white px-4 py-16 text-center text-sm text-gray-400 shadow-sm">
-            请先从留货单或装车单入口选择来源。
+            请先从合同、留货单或装车单入口选择来源。
           </div>
         ) : (
           <div className="space-y-5">
+            {resolvedContractId ? (
+              <DocumentFlowSection
+                docType="contract"
+                docId={resolvedContractId}
+                previewTarget="delivery"
+              />
+            ) : null}
             <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
               <div className="text-base font-bold text-gray-900">发货抬头信息</div>
               <div className="mt-4 space-y-4">
@@ -298,7 +394,11 @@ export default function CreateDeliveryOrderPage() {
                   <div className="text-base font-semibold text-gray-900">基础信息</div>
                   <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div className="rounded-2xl bg-white px-4 py-3 text-sm text-gray-700">发货单位：天津市钢信通</div>
-                    <div className="rounded-2xl bg-white px-4 py-3 text-sm text-gray-700">来源装车单：{sourceOrders.length} 张</div>
+                    <div className="rounded-2xl bg-white px-4 py-3 text-sm text-gray-700">
+                      {sourceOrders.length > 0
+                        ? `来源装车单：${sourceOrders.length} 张`
+                        : `来源合同：${sourceContract?.contractNo || "—"}`}
+                    </div>
                     <div className="rounded-2xl bg-white px-4 py-3 text-sm text-gray-700 md:col-span-2">
                       发货时间：系统默认按创建时刻生成
                     </div>

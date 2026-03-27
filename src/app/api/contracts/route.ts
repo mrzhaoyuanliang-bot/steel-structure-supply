@@ -22,6 +22,11 @@ function parsePositiveInt(value: string | null, fallback: number) {
   return Number.isInteger(num) && num > 0 ? num : fallback;
 }
 
+function parseOptionalPositiveInt(value: string | null) {
+  const num = Number(value);
+  return Number.isInteger(num) && num > 0 ? num : null;
+}
+
 export async function GET(req: NextRequest) {
   try {
     const user = await getUserFromRequest();
@@ -36,7 +41,16 @@ export async function GET(req: NextRequest) {
     const pageSize = parsePositiveInt(req.nextUrl.searchParams.get("pageSize"), 20);
     const keyword = req.nextUrl.searchParams.get("keyword");
     const status = req.nextUrl.searchParams.get("status");
-    const result = await listContractsByUser(user.id, { page, pageSize, keyword, status });
+    const sourceFavoriteListId = parseOptionalPositiveInt(
+      req.nextUrl.searchParams.get("sourceFavoriteListId")
+    );
+    const result = await listContractsByUser(user.id, {
+      page,
+      pageSize,
+      keyword,
+      status,
+      sourceFavoriteListId,
+    });
 
     return NextResponse.json({
       ok: true,

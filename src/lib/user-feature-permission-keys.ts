@@ -1,4 +1,5 @@
 export const USER_FEATURE_KEYS = [
+  "sales.documents",
   "favorites.copy_wechat",
   "favorites.export_pdf",
   "favorites.hold_order",
@@ -8,6 +9,7 @@ export const USER_FEATURE_KEYS = [
 export type UserFeatureKey = (typeof USER_FEATURE_KEYS)[number];
 
 export const USER_FEATURE_LABELS: Record<UserFeatureKey, string> = {
+  "sales.documents": "销售单据模块",
   "favorites.copy_wechat": "复制微信版",
   "favorites.export_pdf": "生产采购清单",
   "favorites.hold_order": "留货清单",
@@ -22,6 +24,7 @@ export function isSupportedUserFeatureKey(value: string): value is UserFeatureKe
 
 export function createDefaultPermissionMap(): Record<UserFeatureKey, boolean> {
   return {
+    "sales.documents": false,
     "favorites.copy_wechat": false,
     "favorites.export_pdf": false,
     "favorites.hold_order": false,

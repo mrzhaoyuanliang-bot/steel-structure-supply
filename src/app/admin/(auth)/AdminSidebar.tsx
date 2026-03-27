@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import {
+  ArrowRightLeft,
   LayoutDashboard,
   Settings,
   Package,
@@ -64,7 +65,7 @@ export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }
 
   const menuItems = useMemo(
     () => [
-      { href: "/admin", label: "仪表盘", icon: LayoutDashboard },
+      { href: "/admin/pipeline", label: "交易看板", icon: ArrowRightLeft },
       { href: "/admin/settings", label: "网站设置", icon: Settings },
       { href: "/admin/products", label: "产品管理", icon: Package },
       { href: "/admin/prices", label: "价格管理", icon: DollarSign },
@@ -93,8 +94,8 @@ export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }
   const safePath = pathname ?? "";
 
   const isActiveHref = (href: string) => {
-    if (href === "/admin") {
-      return safePath === "/admin" || safePath.startsWith("/admin/dashboard");
+    if (href === "/admin/pipeline") {
+      return safePath === "/admin" || safePath === "/admin/pipeline";
     }
     return safePath === href || safePath.startsWith(href + "/");
   };

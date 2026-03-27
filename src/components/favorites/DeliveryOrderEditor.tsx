@@ -25,6 +25,8 @@ type DeliveryOrderEditorProps = {
 
 type RowState = {
   id: number;
+  productNameSnapshot: string;
+  specSnapshot: string;
   packCountInput: string;
   quantityPiece: string;
   lineWeightTon: string;
@@ -81,6 +83,8 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
     setRows(
       order.items.map((item) => ({
         id: item.id,
+        productNameSnapshot: item.productNameSnapshot || "",
+        specSnapshot: item.specSnapshot || "",
         packCountInput: isCaseAndWeightMode(item)
           ? toText(item.quantityCase)
           : isWeightOnlyMode(item)
@@ -123,7 +127,8 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
           status,
           remark: remark.trim() || null,
           items: rows.map((row, index) => ({
-            productNameSnapshot: findItemMeta(row.id)?.productNameSnapshot || "",
+            productNameSnapshot: row.productNameSnapshot.trim() || findItemMeta(row.id)?.productNameSnapshot || "",
+            specSnapshot: row.specSnapshot.trim() || null,
             id: row.id,
             packCountPerUnit: isPieceSplitMode(findItemMeta(row.id))
               ? formatPackCountPerUnit(toPositiveInt(row.packCountInput))
@@ -328,8 +333,22 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
           });
           return (
             <div key={item.id} className="rounded-2xl border border-gray-200 p-4">
-              <div className="text-sm font-semibold text-gray-900">{item.productNameSnapshot}</div>
-              <div className="mt-1 text-sm text-gray-600">{item.specSnapshot || "—"}</div>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <input
+                  value={value?.productNameSnapshot || ""}
+                  onChange={(e) => updateRow(item.id, { productNameSnapshot: e.target.value })}
+                  disabled={!editing}
+                  placeholder="品名"
+                  className="h-10 rounded-2xl border border-gray-200 px-3 text-sm font-semibold text-gray-900 outline-none focus:border-gray-900 disabled:bg-gray-50"
+                />
+                <input
+                  value={value?.specSnapshot || ""}
+                  onChange={(e) => updateRow(item.id, { specSnapshot: e.target.value })}
+                  disabled={!editing}
+                  placeholder="规格"
+                  className="h-10 rounded-2xl border border-gray-200 px-3 text-sm text-gray-700 outline-none focus:border-gray-900 disabled:bg-gray-50"
+                />
+              </div>
               <div className="mt-1 text-xs text-gray-500">{item.warehouseSnapshot || "—"}</div>
               <div
                 className={`mt-3 grid grid-cols-1 gap-3 ${

@@ -526,7 +526,9 @@ export default function AdminProductsPage() {
         return;
       }
 
-      router.push(`/admin/spec-preview/${basePriceId}`);
+      router.push(
+        `/admin/spec-preview/${basePriceId}?from=${encodeURIComponent("/admin/products")}`
+      );
     } catch (e) {
       console.error("[openMatrix] failed:", e);
       alert("查询基础价失败，请稍后重试");

@@ -8,6 +8,7 @@ import autoTable from "jspdf-autotable";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import LoadingOrderEditor from "@/components/favorites/LoadingOrderEditor";
+import DocumentFlowSection from "@/components/pipeline/DocumentFlowSection";
 import { Button } from "@/components/ui/button";
 import {
   buildLoadingOrderCopyText,
@@ -84,16 +85,18 @@ export default function LoadingOrderDetailPage() {
       doc.setFontSize(16);
       doc.text("天津市钢信通装车单", 14, 18);
       doc.setFontSize(10);
-      doc.text(`装货厂家：${order.factoryName}`, 14, 26);
-      doc.text(`公司名称：${order.companyName || "—"}`, 92, 26);
-      doc.text(`提货人：${order.pickupPerson || "—"}`, 14, 32);
-      doc.text(`车号：${order.truckPlate || "—"}`, 92, 32);
-      doc.text(`来源清单：${order.listNameSnapshot || "—"}`, 14, 38);
-      doc.text(`来源留货单：#${order.holdOrderId}`, 92, 38);
-      doc.text(`生成时间：${formatLoadingOrderDateTime(order.createdAt)}`, 14, 44);
+      doc.text(`合同号：${order.contractNoSnapshot || "—"}`, 14, 26);
+      doc.text(`需方：${order.buyerNameSnapshot || "—"}`, 92, 26);
+      doc.text(`装货厂家：${order.factoryName}`, 14, 32);
+      doc.text(`公司名称：${order.companyName || "—"}`, 92, 32);
+      doc.text(`提货人：${order.pickupPerson || "—"}`, 14, 38);
+      doc.text(`车号：${order.truckPlate || "—"}`, 92, 38);
+      doc.text(`来源清单：${order.listNameSnapshot || "—"}`, 14, 44);
+      doc.text(`来源留货单：${order.holdOrderId ? `#${order.holdOrderId}` : "合同直达"}`, 92, 44);
+      doc.text(`生成时间：${formatLoadingOrderDateTime(order.createdAt)}`, 14, 50);
 
       autoTable(doc, {
-        startY: 50,
+        startY: 56,
         head: [["序号", "商品", "规格", "件支信息", "装车数量", "重量"]],
         body: order.items.map((item, index) => [
           String(index + 1),
@@ -147,7 +150,7 @@ export default function LoadingOrderDetailPage() {
       }
 
       toast.success("装车单已删除");
-      router.push(`/favorites/hold-orders/${order.holdOrderId}`);
+      router.push(order.holdOrderId ? `/favorites/hold-orders/${order.holdOrderId}` : "/favorites/loading-orders");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "删除失败");
     } finally {
@@ -172,11 +175,11 @@ export default function LoadingOrderDetailPage() {
               <div className="mt-5 flex justify-center">
                 <Button
                   variant="outline"
-                  onClick={() => router.push(order ? `/favorites/hold-orders/${order.holdOrderId}` : "/favorites/hold-orders")}
+                  onClick={() => router.push("/favorites/loading-orders")}
                   className="h-11 rounded-full px-5 text-base font-semibold shadow-sm"
                 >
                   <ChevronLeft className="mr-1.5 h-4 w-4" />
-                  返回留货单
+                  返回装车列表
                 </Button>
               </div>
             </div>
@@ -186,11 +189,11 @@ export default function LoadingOrderDetailPage() {
             <h1 className="text-3xl font-extrabold text-gray-900">装车单详情</h1>
             <Button
               variant="outline"
-              onClick={() => router.push(order ? `/favorites/hold-orders/${order.holdOrderId}` : "/favorites/hold-orders")}
+              onClick={() => router.push("/favorites/loading-orders")}
               className="h-8 rounded-full px-3 text-xs font-semibold"
             >
               <ChevronLeft className="mr-1 h-3 w-3" />
-              返回留货单
+              返回装车列表
             </Button>
           </div>
         </div>
@@ -208,7 +211,138 @@ export default function LoadingOrderDetailPage() {
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+            <DocumentFlowSection docType="loading" docId={order.id} />
+            <div className="grid gap-4 md:hidden">
+              <section className="rounded-[28px] border border-gray-200 bg-white p-5 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-[0.24em] text-gray-400">
+                      Loading Order
+                    </div>
+                    <div className="mt-2 text-2xl font-black tracking-tight text-gray-900">装车单</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-500">
+                      {order.contractNoSnapshot || "未关联合同"}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-emerald-50 px-3 py-2 text-right">
+                    <div className="text-[11px] font-medium text-emerald-600">总重量</div>
+                    <div className="mt-1 text-lg font-black text-emerald-700">
+                      {formatWeight(order.totalWeightTon, "吨")}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-gray-50 px-4 py-3">
+                    <div className="text-[11px] text-gray-500">需方</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {order.buyerNameSnapshot || "—"}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-gray-50 px-4 py-3">
+                    <div className="text-[11px] text-gray-500">装货厂家</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">{order.factoryName}</div>
+                  </div>
+                  <div className="rounded-2xl bg-gray-50 px-4 py-3">
+                    <div className="text-[11px] text-gray-500">留货来源</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {order.holdOrderId ? `#${order.holdOrderId}` : "合同直达"}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-gray-50 px-4 py-3">
+                    <div className="text-[11px] text-gray-500">条目数量</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">{order.itemCount} 项</div>
+                  </div>
+                </div>
+              </section>
+
+              <section className="rounded-[28px] border border-gray-200 bg-white p-4 shadow-sm">
+                <div className="grid grid-cols-2 gap-3">
+                  <Button
+                    onClick={handleCopy}
+                    disabled={copying}
+                    className="h-11 rounded-2xl bg-gray-900 text-sm font-semibold text-white hover:bg-black disabled:bg-gray-300"
+                  >
+                    <Copy className="mr-1.5 h-4 w-4" />
+                    {copying ? "复制中..." : "复制内容"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleExportPdf}
+                    disabled={exporting}
+                    className="h-11 rounded-2xl text-sm font-semibold"
+                  >
+                    <Download className="mr-1.5 h-4 w-4" />
+                    {exporting ? "导出中..." : "下载 PDF"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      router.push(
+                        order
+                          ? `/favorites/delivery-orders/create?loadingOrderIds=${order.id}`
+                          : "/favorites/delivery-orders"
+                      )
+                    }
+                    className="col-span-2 h-11 rounded-2xl text-sm font-semibold"
+                  >
+                    生成发货单
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => router.push("/favorites/loading-orders")}
+                    className="h-11 rounded-2xl text-sm font-semibold"
+                  >
+                    装车列表
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleDelete}
+                    disabled={deleting}
+                    className="h-11 rounded-2xl border-red-200 text-sm font-semibold text-red-600 hover:bg-red-50"
+                  >
+                    <Trash2 className="mr-1.5 h-4 w-4" />
+                    {deleting ? "删除中..." : "删除"}
+                  </Button>
+                </div>
+              </section>
+
+              <section className="rounded-[28px] border border-gray-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-base font-bold text-gray-900">装车内容</div>
+                    <div className="mt-1 text-sm text-gray-500">
+                      生成时间：{formatLoadingOrderDateTime(order.createdAt)}
+                    </div>
+                  </div>
+                  <div className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600">
+                    {order.listNameSnapshot || "手录链路"}
+                  </div>
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  {order.items.map((item) => (
+                    <div key={item.id} className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4">
+                      <div className="text-base font-semibold text-gray-900">{item.productNameSnapshot}</div>
+                      <div className="mt-1 text-sm text-gray-600">规格：{item.specSnapshot || "—"}</div>
+                      <div className="mt-1 text-sm text-gray-500">
+                        件支信息：{item.packCountPerUnit || item.warehouseSnapshot || "—"}
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <span className="inline-flex rounded-full bg-red-50 px-3 py-1 text-sm font-semibold text-red-600">
+                          {buildLoadingOrderQuantityText(item)}
+                        </span>
+                        <span className="inline-flex rounded-full bg-gray-900 px-3 py-1 text-sm font-semibold text-white">
+                          {buildLoadingOrderWeightText(item)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+
+            <div className="hidden rounded-3xl border border-gray-200 bg-white p-5 shadow-sm md:block">
               <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1">
                 <Button
                   onClick={handleCopy}
@@ -236,6 +370,13 @@ export default function LoadingOrderDetailPage() {
                 </Button>
                 <Button
                   variant="outline"
+                  onClick={() => router.push("/favorites/loading-orders")}
+                  className="h-8 shrink-0 rounded-full px-3 text-xs font-semibold sm:h-9 sm:px-4 sm:text-sm"
+                >
+                  装车列表
+                </Button>
+                <Button
+                  variant="outline"
                   onClick={handleDelete}
                   disabled={deleting}
                   className="h-8 shrink-0 rounded-full border-red-200 px-3 text-xs font-semibold text-red-600 hover:bg-red-50 sm:h-9 sm:px-4 sm:text-sm"
@@ -248,7 +389,11 @@ export default function LoadingOrderDetailPage() {
               <div className="mt-5 border-t border-gray-100 pt-5">
                 <div className="text-2xl font-bold text-gray-900">天津市钢信通装车单</div>
                 <div className="mt-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
-                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700">来源留货单：#{order.holdOrderId}</div>
+                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700">合同号：{order.contractNoSnapshot || "—"}</div>
+                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700">需方：{order.buyerNameSnapshot || "—"}</div>
+                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700">
+                    来源留货单：{order.holdOrderId ? `#${order.holdOrderId}` : "合同直达"}
+                  </div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700">来源清单：{order.listNameSnapshot || "—"}</div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700">生成时间：{formatLoadingOrderDateTime(order.createdAt)}</div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700">装货厂家：{order.factoryName}</div>

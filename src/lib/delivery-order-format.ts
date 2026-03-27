@@ -155,6 +155,19 @@ export function buildDeliveryOrderQuantityText(item: DeliveryOrderItemDetail) {
   });
 }
 
+export function buildDeliveryOrderDetailedQuantityText(item: DeliveryOrderItemDetail) {
+  return formatShipmentQuantity({
+    measurementMode: item.measurementMode,
+    productType: item.productType,
+    productName: item.productNameSnapshot,
+    packCountPerUnit: item.packCountPerUnit,
+    quantityPiece: item.quantityPiece,
+    quantityCase: item.quantityCase,
+    quantityTon: item.quantityTon ?? item.lineWeightTon,
+    showTotalPiece: true,
+  });
+}
+
 export function buildDeliveryOrderWeightText(item: DeliveryOrderItemDetail) {
   return formatWeightTon(item.lineWeightTon);
 }
@@ -210,9 +223,9 @@ export function buildDeliveryOrderItemLine(item: DeliveryOrderItemDetail) {
     packCountPerUnit: item.packCountPerUnit,
     quantityPiece: item.quantityPiece,
     quantityCase: item.quantityCase,
-    quantityTon: item.quantityTon,
+    quantityTon: item.quantityTon ?? item.lineWeightTon,
     lineWeightTon: item.lineWeightTon,
-    showTotalPiece: false,
+    showTotalPiece: true,
   })}`;
 }
 
@@ -271,7 +284,7 @@ export function buildDeliveryOrderCopyText(order: DeliveryOrderDetail) {
       packCountPerUnit: item.packCountPerUnit,
       quantityPiece: item.quantityPiece,
       quantityCase: item.quantityCase,
-      quantityTon: item.quantityTon,
+      quantityTon: item.quantityTon ?? item.lineWeightTon,
       lineWeightTon: item.lineWeightTon,
       showTotalPiece: true,
     });

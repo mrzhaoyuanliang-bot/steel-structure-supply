@@ -2,26 +2,35 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, Copy, Loader2, Trash2 } from "lucide-react";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
+import { ChevronLeft, Copy, FileDown, Loader2, Trash2 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import DeliveryOrderEditor from "@/components/favorites/DeliveryOrderEditor";
+import DocumentFlowSection from "@/components/pipeline/DocumentFlowSection";
 import { Button } from "@/components/ui/button";
 import {
+  buildDeliveryOrderDetailedQuantityText,
   buildDeliveryOrderCopyText,
   formatDeliveryOrderDateTime,
   formatShipmentLine,
   formatWeightTon,
 } from "@/lib/delivery-order-format";
 import type { DeliveryOrderDetail } from "@/types/delivery-order";
+import { applyChineseFont } from "@/utils/jspdf-chinese-font";
+
+const HIDDEN_DELIVERY_REMARKS = new Set(["以实际过磅重量为准"]);
 
 export default function DeliveryOrderDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const [order, setOrder] = useState<DeliveryOrderDetail | null>(null);
+  const [settlementOrderId, setSettlementOrderId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
   const [copying, setCopying] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [creatingSettlement, setCreatingSettlement] = useState(false);
   const hasDriverName = Boolean(String(order?.driverName || "").trim());
   const hasDriverPhone = Boolean(String(order?.driverPhone || "").trim());
@@ -66,6 +75,22 @@ export default function DeliveryOrderDetailPage() {
     void loadOrder();
   }, [params.id, router]);
 
+  useEffect(() => {
+    if (!order?.id) return;
+    const loadSettlementRef = async () => {
+      try {
+        const res = await fetch(`/api/settlement-orders?deliveryOrderId=${order.id}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json().catch(() => ({}));
+        const row = Array.isArray(json?.items) ? json.items[0] : null;
+        setSettlementOrderId(row?.id ? Number(row.id) : null);
+      } catch {
+        setSettlementOrderId(null);
+      }
+    };
+    void loadSettlementRef();
+  }, [order?.id]);
+
   const handleCopy = async () => {
     if (!order || copying) return;
     try {
@@ -100,8 +125,133 @@ export default function DeliveryOrderDetailPage() {
     }
   };
 
+  const handleExportPdf = async () => {
+    if (!order || exporting) return;
+
+    try {
+      setExporting(true);
+      const doc = new jsPDF({ unit: "mm", format: "a4" });
+      await applyChineseFont(doc);
+      doc.setFont("ArialUnicodeMS", "normal");
+
+      const pageWidth = doc.internal.pageSize.getWidth();
+      let currentY = 18;
+
+      const drawField = (label: string, value: string, x: number, y: number) => {
+        doc.setFontSize(10);
+        doc.setTextColor(107, 114, 128);
+        doc.text(label, x, y);
+        doc.setTextColor(17, 24, 39);
+        doc.text(value || "—", x + 22, y);
+      };
+
+      doc.setFontSize(18);
+      doc.setTextColor(17, 24, 39);
+      doc.text("天津市钢信通发货单", pageWidth / 2, currentY, { align: "center" });
+      currentY += 10;
+
+      doc.setFontSize(11);
+      doc.text(`单号：${order.deliveryNo}`, 14, currentY);
+      currentY += 10;
+
+      drawField("发货单位", "天津市钢信通", 14, currentY);
+      drawField("发货时间", formatDeliveryOrderDateTime(order.deliveryDate), 108, currentY);
+      currentY += 8;
+      drawField("客户名称", order.customerNameSnapshot || "—", 14, currentY);
+      drawField("合同编号", order.contractNoSnapshot || "—", 108, currentY);
+      currentY += 8;
+      drawField("收货人", order.consigneeName || "—", 14, currentY);
+      if (hasDriverName) {
+        drawField("司机/车队", String(order.driverName || "").trim(), 108, currentY);
+      } else if (hasDriverPhone) {
+        drawField("司机电话", order.driverPhone || "—", 108, currentY);
+      } else if (hasTruckPlate) {
+        drawField("车号", order.truckPlate || "—", 108, currentY);
+      }
+      currentY += 8;
+      drawField("收货电话", order.consigneePhone || "—", 14, currentY);
+      if (hasDriverName && hasDriverPhone) {
+        drawField("司机电话", order.driverPhone || "—", 108, currentY);
+      } else if ((hasDriverName || hasDriverPhone) && hasTruckPlate) {
+        drawField("车号", order.truckPlate || "—", 108, currentY);
+      }
+      currentY += 8;
+      drawField("收货地址", String(order.consigneeAddress || "").trim() || "—", 14, currentY);
+      if (hasDriverName && hasDriverPhone && hasTruckPlate) {
+        drawField("车号", order.truckPlate || "—", 108, currentY);
+      }
+      currentY += 8;
+      currentY += 2;
+
+      autoTable(doc, {
+        startY: currentY,
+        theme: "grid",
+        styles: {
+          font: "ArialUnicodeMS",
+          fontStyle: "normal",
+          fontSize: 9.5,
+          textColor: [55, 65, 81],
+          lineColor: [229, 231, 235],
+          lineWidth: 0.1,
+          cellPadding: 3,
+          valign: "middle",
+        },
+        headStyles: {
+          fillColor: [31, 41, 55],
+          textColor: [255, 255, 255],
+          font: "ArialUnicodeMS",
+          fontStyle: "normal",
+        },
+        margin: { left: 14, right: 14 },
+        head: [["No.", "产品名称", "规格", "数量", "重量（吨）"]],
+        body: order.items.map((item, index) => [
+          String(index + 1),
+          item.productNameSnapshot || "—",
+          item.specSnapshot || "—",
+          buildDeliveryOrderDetailedQuantityText(item),
+          item.lineWeightTon != null ? item.lineWeightTon.toLocaleString("zh-CN", { maximumFractionDigits: 3 }) : "—",
+        ]),
+        columnStyles: {
+          0: { cellWidth: 14, halign: "center" },
+          1: { cellWidth: 36 },
+          2: { cellWidth: 34 },
+          3: { cellWidth: 76 },
+          4: { cellWidth: 24, halign: "right" },
+        },
+      });
+
+      currentY =
+        (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || currentY + 40;
+      currentY += 8;
+      doc.setFontSize(10.5);
+      doc.setTextColor(17, 24, 39);
+      doc.text(`总重量：${formatWeightTon(order.totalWeightTon)}`, 14, currentY);
+
+      const noteTextRaw = String(order.remark || "").trim();
+      const noteText = HIDDEN_DELIVERY_REMARKS.has(noteTextRaw) ? "" : noteTextRaw;
+      if (noteText) {
+        currentY += 10;
+        doc.setFontSize(9.5);
+        doc.setTextColor(107, 114, 128);
+        const noteLines = doc.splitTextToSize(`备注：${noteText}`, 176);
+        doc.text(noteLines, 14, currentY);
+      }
+
+      doc.save(`发货单-${order.deliveryNo}.pdf`);
+    } catch (error) {
+      console.error("导出发货单 PDF 失败:", error);
+      toast.error("导出 PDF 失败");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleCreateSettlement = async () => {
     if (!order || creatingSettlement) return;
+    if (settlementOrderId) {
+      router.push(`/favorites/settlement-orders/${settlementOrderId}`);
+      return;
+    }
     try {
       setCreatingSettlement(true);
       const res = await fetch("/api/settlement-orders", {
@@ -114,6 +264,7 @@ export default function DeliveryOrderDetailPage() {
         throw new Error(json?.msg || "生成结算单失败");
       }
       toast.success("结算单已生成");
+      setSettlementOrderId(Number(json.order.id));
       router.push(`/favorites/settlement-orders/${json.order.id}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "生成结算单失败");
@@ -126,6 +277,25 @@ export default function DeliveryOrderDetailPage() {
     <main className="min-h-screen bg-gray-50 pb-16">
       <div className="border-b border-gray-200 bg-white">
         <div className="gxt-container px-4 py-6 md:px-8">
+          <div className="md:hidden">
+            <div className="rounded-[28px] border border-gray-100 bg-gradient-to-b from-white to-gray-50/80 px-5 py-6 shadow-sm">
+              <div className="text-center">
+                <h1 className="text-[30px] font-extrabold tracking-tight text-gray-900">发货单详情</h1>
+                <p className="mt-2 text-sm text-gray-500">面向手机端整理发货信息、单据动作和结算入口。</p>
+              </div>
+              <div className="mt-5 flex justify-center">
+                <Button
+                  variant="outline"
+                  onClick={() => router.push("/favorites/delivery-orders")}
+                  className="h-11 rounded-full px-5 text-base font-semibold shadow-sm"
+                >
+                  <ChevronLeft className="mr-1.5 h-4 w-4" />
+                  返回发货单列表
+                </Button>
+              </div>
+            </div>
+          </div>
+
           <div className="hidden items-center justify-between gap-3 md:flex">
             <h1 className="text-3xl font-extrabold text-gray-900">发货单详情</h1>
             <Button
@@ -152,7 +322,135 @@ export default function DeliveryOrderDetailPage() {
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+            <DocumentFlowSection docType="delivery" docId={order.id} />
+            <div className="grid gap-4 md:hidden">
+              <section className="rounded-[28px] border border-gray-200 bg-white p-5 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-[0.24em] text-gray-400">
+                      Delivery Order
+                    </div>
+                    <div className="mt-2 text-2xl font-black tracking-tight text-gray-900">{order.deliveryNo}</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-500">
+                      {order.customerNameSnapshot || "未填写客户"}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-amber-50 px-3 py-2 text-right">
+                    <div className="text-[11px] font-medium text-amber-600">总重量</div>
+                    <div className="mt-1 text-lg font-black text-amber-700">
+                      {formatWeightTon(order.totalWeightTon)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-gray-50 px-4 py-3">
+                    <div className="text-[11px] text-gray-500">合同编号</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {order.contractNoSnapshot || "—"}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-gray-50 px-4 py-3">
+                    <div className="text-[11px] text-gray-500">发货时间</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {formatDeliveryOrderDateTime(order.deliveryDate)}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-gray-50 px-4 py-3">
+                    <div className="text-[11px] text-gray-500">收货人</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">{order.consigneeName}</div>
+                  </div>
+                  <div className="rounded-2xl bg-gray-50 px-4 py-3">
+                    <div className="text-[11px] text-gray-500">联系电话</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">{order.consigneePhone}</div>
+                  </div>
+                </div>
+              </section>
+
+              <section className="rounded-[28px] border border-gray-200 bg-white p-4 shadow-sm">
+                <div className="grid grid-cols-2 gap-3">
+                  <Button
+                    onClick={handleCopy}
+                    disabled={copying}
+                    className="h-11 rounded-2xl bg-gray-900 text-sm font-semibold text-white hover:bg-black disabled:bg-gray-300"
+                  >
+                    <Copy className="mr-1.5 h-4 w-4" />
+                    {copying ? "复制中..." : "复制内容"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleExportPdf}
+                    disabled={exporting}
+                    className="h-11 rounded-2xl text-sm font-semibold"
+                  >
+                    <FileDown className="mr-1.5 h-4 w-4" />
+                    {exporting ? "导出中..." : "导出 PDF"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleCreateSettlement}
+                    disabled={creatingSettlement}
+                    className="col-span-2 h-11 rounded-2xl text-sm font-semibold"
+                  >
+                    {creatingSettlement ? "处理中..." : settlementOrderId ? "查看结算单" : "生成结算单"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => router.push("/favorites/delivery-orders")}
+                    className="h-11 rounded-2xl text-sm font-semibold"
+                  >
+                    发货列表
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleDelete}
+                    disabled={deleting}
+                    className="h-11 rounded-2xl border-red-200 text-sm font-semibold text-red-600 hover:bg-red-50"
+                  >
+                    <Trash2 className="mr-1.5 h-4 w-4" />
+                    {deleting ? "删除中..." : "删除"}
+                  </Button>
+                </div>
+              </section>
+
+              <section className="rounded-[28px] border border-gray-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-base font-bold text-gray-900">发货明细</div>
+                    <div className="mt-1 text-sm text-gray-500">按手机端阅读顺序整理。</div>
+                  </div>
+                  <div className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600">
+                    {order.items.length} 项
+                  </div>
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  {order.items.map((item, index) => (
+                    <div key={item.id} className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4">
+                      <div className="text-base font-semibold text-gray-900">
+                        {index + 1}. {item.productNameSnapshot}
+                      </div>
+                      <div className="mt-1 text-sm text-gray-600">规格：{item.specSnapshot || "—"}</div>
+                      <div className="mt-3 text-sm text-gray-700">
+                        {formatShipmentLine({
+                          measurementMode: item.measurementMode,
+                          productType: item.productType,
+                          productName: item.productNameSnapshot,
+                          packCountPerUnit: item.packCountPerUnit,
+                          quantityPiece: item.quantityPiece,
+                          quantityCase: item.quantityCase,
+                          quantityTon: item.quantityTon,
+                          lineWeightTon: item.lineWeightTon,
+                          showTotalPiece: true,
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+
+            <div className="hidden rounded-3xl border border-gray-200 bg-white p-5 shadow-sm md:block">
               <div className="flex flex-wrap gap-3">
                 <Button
                   onClick={handleCopy}
@@ -164,11 +462,27 @@ export default function DeliveryOrderDetailPage() {
                 </Button>
                 <Button
                   variant="outline"
+                  onClick={handleExportPdf}
+                  disabled={exporting}
+                  className="h-9 rounded-full px-4 text-sm font-semibold"
+                >
+                  <FileDown className="mr-1.5 h-4 w-4" />
+                  {exporting ? "导出中..." : "导出 PDF"}
+                </Button>
+                <Button
+                  variant="outline"
                   onClick={handleCreateSettlement}
                   disabled={creatingSettlement}
                   className="h-9 rounded-full px-4 text-sm font-semibold"
                 >
-                  {creatingSettlement ? "生成中..." : "生成结算单"}
+                  {creatingSettlement ? "处理中..." : settlementOrderId ? "查看结算单" : "生成结算单"}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => router.push("/favorites/delivery-orders")}
+                  className="h-9 rounded-full px-4 text-sm font-semibold"
+                >
+                  发货列表
                 </Button>
                 <Button
                   variant="outline"

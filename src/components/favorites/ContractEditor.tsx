@@ -2,7 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, Loader2, Plus, RefreshCw, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { ChevronDown, Download, Loader2, Plus, RefreshCw, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useRouter } from "next/navigation";
@@ -34,6 +34,7 @@ import type {
   ContractItemDetail,
   ContractItemInput,
   ContractPriceMode,
+  ContractSourceType,
   ContractStatus,
 } from "@/types/contract";
 import { applyChineseFont } from "@/utils/jspdf-chinese-font";
@@ -42,6 +43,12 @@ type ContractEditorProps = {
   initialOrder?: ContractDetail | null;
   favoriteListId?: number | null;
   onSaved?: (order: ContractDetail) => void;
+};
+
+type FavoriteListSummary = {
+  id: number;
+  name: string;
+  itemCount: number;
 };
 
 type ContractCustomerProfile = {
@@ -434,15 +441,27 @@ function buildManualItem(sortOrder: number): ContractItemForm {
 
 export default function ContractEditor({ initialOrder, favoriteListId, onSaved }: ContractEditorProps) {
   const router = useRouter();
-  const [loading, setLoading] = useState(!initialOrder);
+  const [loading, setLoading] = useState(!initialOrder && Boolean(favoriteListId));
   const [saving, setSaving] = useState(false);
   const [refreshingPrice, setRefreshingPrice] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [deletingProfile, setDeletingProfile] = useState(false);
+  const [nextStepOpen, setNextStepOpen] = useState(false);
   const [profileLookupKey, setProfileLookupKey] = useState<string | null>(null);
   const [profile, setProfile] = useState<ContractCustomerProfile | null>(null);
   const [order, setOrder] = useState<ContractDetail | null>(initialOrder || null);
   const [sourceFavoriteListName, setSourceFavoriteListName] = useState(initialOrder?.listNameSnapshot || "");
+  const [availableLists, setAvailableLists] = useState<FavoriteListSummary[]>([]);
+  const [sourceMode, setSourceMode] = useState<ContractSourceType>(
+    initialOrder?.sourceType === "FAVORITE_LIST" || initialOrder?.sourceType === "MIXED"
+      ? "FAVORITE_LIST"
+      : favoriteListId
+        ? "FAVORITE_LIST"
+        : "MANUAL"
+  );
+  const [selectedFavoriteListId, setSelectedFavoriteListId] = useState<number | null>(
+    initialOrder?.sourceFavoriteListId || favoriteListId || null
+  );
 
   const [customerName, setCustomerName] = useState(initialOrder?.customerName || "");
   const [customerPhone, setCustomerPhone] = useState(initialOrder?.customerPhone || "");
@@ -467,11 +486,37 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
   const isConfirmed = status === "CONFIRMED" || isPriceLocked;
 
   useEffect(() => {
-    if (!initialOrder && favoriteListId) {
-      void loadFavoriteListItems(favoriteListId, priceMode);
+    if (initialOrder) return;
+
+    let alive = true;
+    const loadLists = async () => {
+      try {
+        const res = await fetch("/api/favorite-lists", { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json().catch(() => ({}));
+        if (!alive) return;
+        setAvailableLists(
+          json?.ok && Array.isArray(json?.lists)
+            ? (json.lists as FavoriteListSummary[])
+            : []
+        );
+      } catch {
+        if (alive) setAvailableLists([]);
+      }
+    };
+
+    void loadLists();
+    return () => {
+      alive = false;
+    };
+  }, [initialOrder]);
+
+  useEffect(() => {
+    if (!initialOrder && sourceMode === "FAVORITE_LIST" && selectedFavoriteListId) {
+      void loadFavoriteListItems(selectedFavoriteListId, priceMode);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialOrder, favoriteListId]);
+  }, [initialOrder, sourceMode, selectedFavoriteListId]);
 
   useEffect(() => {
     const buyer = String(buyerName || "").trim();
@@ -704,8 +749,8 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
 
   const handleChangePriceMode = async (nextMode: ContractPriceMode) => {
     setPriceMode(nextMode);
-    if (favoriteListId && !order) {
-      await loadFavoriteListItems(favoriteListId, nextMode);
+    if (sourceMode === "FAVORITE_LIST" && selectedFavoriteListId && !order) {
+      await loadFavoriteListItems(selectedFavoriteListId, nextMode);
       return;
     }
     if (!isConfirmed) {
@@ -752,8 +797,16 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
   );
 
   const buildPayload = (nextStatus: ContractStatus) => ({
-    sourceType: favoriteListId ? (items.some((item) => item.sourceType === "MANUAL") ? "MIXED" : "FAVORITE_LIST") : "MANUAL",
-    sourceFavoriteListId: favoriteListId || order?.sourceFavoriteListId || null,
+    sourceType:
+      sourceMode === "FAVORITE_LIST"
+        ? items.some((item) => item.sourceType === "MANUAL")
+          ? "MIXED"
+          : "FAVORITE_LIST"
+        : "MANUAL",
+    sourceFavoriteListId:
+      sourceMode === "FAVORITE_LIST"
+        ? selectedFavoriteListId || order?.sourceFavoriteListId || null
+        : null,
     customerName: toNullableString(customerName),
     customerPhone: toNullableString(customerPhone),
     signDate: signDate || null,
@@ -810,12 +863,37 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
     }
   };
 
+  const handleOpenNextStep = (target: "hold" | "loading" | "delivery") => {
+    const contractId = order?.id || null;
+    if (!contractId) {
+      toast.error("请先保存并确认合同");
+      return;
+    }
+    if (!(status === "CONFIRMED" || isPriceLocked)) {
+      toast.error("请先确认合同后再继续下游流程");
+      return;
+    }
+    setNextStepOpen(false);
+    const pathname =
+      target === "hold"
+        ? "/favorites/hold-orders/create"
+        : target === "loading"
+          ? "/favorites/loading-orders/create"
+          : "/favorites/delivery-orders/create";
+    router.push(`${pathname}?contractId=${contractId}`);
+  };
+
   const previewOrder = useMemo<ContractDetail>(
     () => ({
       id: order?.id || 0,
       contractNo: order?.contractNo || "未保存",
-      sourceType: order?.sourceType || (favoriteListId ? "FAVORITE_LIST" : "MANUAL"),
-      sourceFavoriteListId: favoriteListId || order?.sourceFavoriteListId || null,
+      sourceType:
+        order?.sourceType ||
+        (sourceMode === "FAVORITE_LIST" ? "FAVORITE_LIST" : "MANUAL"),
+      sourceFavoriteListId:
+        sourceMode === "FAVORITE_LIST"
+          ? selectedFavoriteListId || order?.sourceFavoriteListId || null
+          : null,
       listNameSnapshot: sourceFavoriteListName || order?.listNameSnapshot || null,
       customerName: toNullableString(customerName),
       customerPhone: toNullableString(customerPhone),
@@ -871,15 +949,16 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
       customerName,
       customerPhone,
       deliveryPlace,
-      favoriteListId,
       isPriceLocked,
       order,
       paymentMode,
       priceMode,
       remark,
+      selectedFavoriteListId,
       sellerName,
       signDate,
       signPlace,
+      sourceMode,
       sourceFavoriteListName,
       status,
       taxRate,
@@ -1137,6 +1216,34 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
     );
   }
 
+  const switchToManual = () => {
+    if (sourceMode === "MANUAL") return;
+    if (items.length > 0) {
+      const confirmed = window.confirm("切换为手工填写后，将清空当前已带入的合同明细，是否继续？");
+      if (!confirmed) return;
+    }
+    setSourceMode("MANUAL");
+    setSelectedFavoriteListId(null);
+    setSourceFavoriteListName("");
+    setItems([]);
+  };
+
+  const switchToFavoriteList = async (nextListId: number | null) => {
+    if (!nextListId) {
+      toast.error("请选择收藏清单");
+      return;
+    }
+    if (sourceMode !== "FAVORITE_LIST" || selectedFavoriteListId !== nextListId) {
+      if (items.length > 0) {
+        const confirmed = window.confirm("切换为收藏清单带入后，将覆盖当前合同明细，是否继续？");
+        if (!confirmed) return;
+      }
+    }
+    setSourceMode("FAVORITE_LIST");
+    setSelectedFavoriteListId(nextListId);
+    await loadFavoriteListItems(nextListId, priceMode);
+  };
+
   return (
     <div className="space-y-5">
       <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -1158,14 +1265,51 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
             <ShieldCheck className="mr-1.5 h-4 w-4" />
             {isConfirmed ? "合同已确认" : "确认合同"}
           </Button>
+          {order?.id && (status === "CONFIRMED" || isPriceLocked) ? (
+            <div className="relative">
+              <Button
+                variant="outline"
+                onClick={() => setNextStepOpen((prev) => !prev)}
+                className="h-9 rounded-full px-4 text-sm font-semibold"
+              >
+                下一步
+                <ChevronDown className="ml-1.5 h-4 w-4" />
+              </Button>
+              {nextStepOpen ? (
+                <div className="absolute left-0 z-20 mt-2 w-40 rounded-2xl border border-gray-200 bg-white p-2 shadow-lg">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenNextStep("hold")}
+                    className="flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                  >
+                    去留货
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenNextStep("loading")}
+                    className="mt-1 flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                  >
+                    去装车
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenNextStep("delivery")}
+                    className="mt-1 flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                  >
+                    去发货单
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <Button variant="outline" onClick={handleExportPdf} disabled={exporting} className="h-9 rounded-full px-4 text-sm font-semibold">
             <Download className="mr-1.5 h-4 w-4" />
             {exporting ? "导出中..." : "下载 PDF"}
           </Button>
-          {favoriteListId ? (
+          {sourceMode === "FAVORITE_LIST" && selectedFavoriteListId ? (
             <Button
               variant="outline"
-              onClick={() => void loadFavoriteListItems(favoriteListId, priceMode, true)}
+              onClick={() => void loadFavoriteListItems(selectedFavoriteListId, priceMode, true)}
               disabled={refreshingPrice || isConfirmed}
               className="h-9 rounded-full px-4 text-sm font-semibold"
             >
@@ -1174,6 +1318,51 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
             </Button>
           ) : null}
         </div>
+
+        {!order ? (
+          <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
+            <div className="text-sm font-semibold text-gray-900">合同来源</div>
+            <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-center">
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="radio"
+                  checked={sourceMode === "MANUAL"}
+                  onChange={switchToManual}
+                  disabled={isConfirmed}
+                />
+                手工填写
+              </label>
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="radio"
+                  checked={sourceMode === "FAVORITE_LIST"}
+                  onChange={() => {
+                    if (selectedFavoriteListId) {
+                      void switchToFavoriteList(selectedFavoriteListId);
+                    } else {
+                      setSourceMode("FAVORITE_LIST");
+                    }
+                  }}
+                  disabled={isConfirmed}
+                />
+                从收藏清单带入
+              </label>
+              <select
+                value={selectedFavoriteListId || ""}
+                onChange={(e) => void switchToFavoriteList(Number(e.target.value) || null)}
+                disabled={isConfirmed || sourceMode !== "FAVORITE_LIST"}
+                className="h-10 min-w-[240px] rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-100"
+              >
+                <option value="">选择收藏清单</option>
+                {availableLists.map((list) => (
+                  <option key={list.id} value={list.id}>
+                    {list.name}（{list.itemCount}项）
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        ) : null}
 
         <div className="mt-5 max-w-[210mm] rounded-[28px] border border-gray-100 bg-white px-6 py-7 shadow-sm">
           <div className="text-center">

@@ -11,6 +11,7 @@ import {
   formatSettlementAmount,
   formatSettlementDate,
   formatSettlementWeight,
+  getSettlementPaymentStatusLabel,
   getSettlementStatusLabel,
 } from "@/lib/settlement-order-format";
 import type { SettlementOrderListRow } from "@/types/settlement-order";
@@ -78,11 +79,11 @@ export default function SettlementOrdersPage() {
             <h1 className="text-3xl font-extrabold text-gray-900">结算单</h1>
             <Button
               variant="outline"
-              onClick={() => router.push("/favorites/delivery-orders")}
+              onClick={() => router.push("/me/sales-documents")}
               className="h-8 rounded-full px-3 text-xs font-semibold"
             >
               <ChevronLeft className="mr-1 h-3 w-3" />
-              返回发货单
+              返回销售单据
             </Button>
           </div>
         </div>
@@ -127,8 +128,11 @@ export default function SettlementOrdersPage() {
                           <span>日期：{formatSettlementDate(row.createdAt)}</span>
                           <span>来源合同：{row.contractNo || "—"}</span>
                           <span>总重量：{formatSettlementWeight(row.totalWeight)}</span>
-                          <span>总金额：{formatSettlementAmount(row.totalAmount)}</span>
+                          <span>货款：{formatSettlementAmount(row.cargoAmount)}</span>
+                          <span>费用：{formatSettlementAmount(row.totalFees)}</span>
+                          <span>应收：{formatSettlementAmount(row.totalAmount)}</span>
                           <span>状态：{getSettlementStatusLabel(row.status)}</span>
+                          <span>回款：{getSettlementPaymentStatusLabel(row.paymentStatus)}</span>
                         </div>
                       </div>
                       <div className="flex flex-wrap gap-3">

@@ -242,7 +242,7 @@ export default function AdminUserPermissionsPage() {
                   </th>
                 ))}
                 <th className="px-4 py-3 text-center font-semibold">更新时间</th>
-                <th className="px-4 py-3 text-center font-semibold">操作</th>
+                <th className="w-[132px] px-4 py-3 text-center font-semibold">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -275,11 +275,11 @@ export default function AdminUserPermissionsPage() {
                       </td>
                     ))}
                     <td className="px-4 py-3 text-center text-gray-500">{formatDateTime(row.updatedAt)}</td>
-                    <td className="px-4 py-3 text-center">
+                    <td className="w-[132px] px-4 py-3 text-center">
                       <button
                         onClick={() => void saveRow(row)}
                         disabled={savingUserId === row.userId}
-                        className="inline-flex items-center gap-2 rounded-xl bg-gray-900 px-3 py-2 font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300"
+                        className="inline-flex min-w-[88px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gray-900 px-4 py-2 font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300"
                       >
                         <Save className="h-4 w-4" />
                         {savingUserId === row.userId ? "保存中..." : "保存"}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { UploadCloud, Settings, Building2, LayoutGrid } from "lucide-react";
 import BasePriceManager from "@/components/admin/BasePriceManager";
 import PriceRuleManager from "@/components/admin/price-rules/PriceRuleManager";
@@ -10,7 +11,15 @@ import SteelProfileMatrixCard from "@/components/admin/SteelProfileMatrixCard";
 import PriceUploadSection from "@/components/admin/PriceUploadSection";
 
 export default function UploadPricePage() {
-  const [activeTab, setActiveTab] = useState<"upload" | "logic" | "pipe" | "steel">("upload");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const searchTab = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState<"upload" | "logic" | "pipe" | "steel">(() => {
+    if (searchTab === "upload" || searchTab === "logic" || searchTab === "pipe" || searchTab === "steel") {
+      return searchTab;
+    }
+    return "upload";
+  });
 
   // 矩阵生成成功提示 (保留 BasePriceManager 的回调逻辑)
   const [matrixMsg, setMatrixMsg] = useState<string | null>(null);
@@ -32,6 +41,20 @@ export default function UploadPricePage() {
     { id: "pipe", label: "管类矩阵", icon: LayoutGrid },
     { id: "steel", label: "型钢矩阵", icon: Building2 },
   ] as const;
+
+  useEffect(() => {
+    if (searchTab === "upload" || searchTab === "logic" || searchTab === "pipe" || searchTab === "steel") {
+      setActiveTab(searchTab);
+      return;
+    }
+    setActiveTab("upload");
+  }, [searchTab]);
+
+  useEffect(() => {
+    const currentTab = searchParams.get("tab");
+    if (currentTab === activeTab) return;
+    router.replace(`/admin/prices?tab=${activeTab}`);
+  }, [activeTab, router, searchParams]);
 
   return (
     <main className="min-h-screen bg-gray-50 flex flex-col items-center py-4 px-4">

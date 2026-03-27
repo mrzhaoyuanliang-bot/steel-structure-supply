@@ -19,6 +19,12 @@ type QuantityState = {
   quantityPiece: string;
 };
 
+type ContractOption = {
+  id: number;
+  contractNo: string;
+  buyerName: string | null;
+};
+
 function toText(value: number | null) {
   return value == null ? "" : String(value);
 }
@@ -48,12 +54,18 @@ function buildExclusiveQuantityPatch(
 export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [loadingContracts, setLoadingContracts] = useState(false);
+  const [contracts, setContracts] = useState<ContractOption[]>([]);
   const [factoryName, setFactoryName] = useState(order.factoryName);
+  const [contractOrderId, setContractOrderId] = useState(
+    order.contractOrderId == null ? "" : String(order.contractOrderId)
+  );
   const [remark, setRemark] = useState(order.remark || "");
   const [rows, setRows] = useState<QuantityState[]>([]);
 
   useEffect(() => {
     setFactoryName(order.factoryName);
+    setContractOrderId(order.contractOrderId == null ? "" : String(order.contractOrderId));
     setRemark(order.remark || "");
     setRows(
       order.items.map((item) => ({
@@ -65,6 +77,41 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
     );
   }, [order]);
 
+  useEffect(() => {
+    if (!order.listId) {
+      setContracts([]);
+      return;
+    }
+
+    let alive = true;
+    const run = async () => {
+      try {
+        setLoadingContracts(true);
+        const query = new URLSearchParams({
+          page: "1",
+          pageSize: "100",
+          status: "CONFIRMED",
+          sourceFavoriteListId: String(order.listId),
+        });
+        const res = await fetch(`/api/contracts?${query.toString()}`, { cache: "no-store" });
+        const json = await res.json().catch(() => ({}));
+        if (!alive) return;
+        setContracts(
+          res.ok && json?.ok && Array.isArray(json?.items) ? (json.items as ContractOption[]) : []
+        );
+      } catch {
+        if (alive) setContracts([]);
+      } finally {
+        if (alive) setLoadingContracts(false);
+      }
+    };
+
+    void run();
+    return () => {
+      alive = false;
+    };
+  }, [order.listId]);
+
   const updateRow = (key: string, patch: Partial<QuantityState>) => {
     setRows((prev) => prev.map((item) => (item.key === key ? { ...item, ...patch } : item)));
   };
@@ -75,6 +122,11 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
       toast.error("留货厂家不能为空");
       return;
     }
+    const normalizedContractOrderId = Number(contractOrderId);
+    if (!Number.isInteger(normalizedContractOrderId) || normalizedContractOrderId <= 0) {
+      toast.error("请选择合同");
+      return;
+    }
 
     setSaving(true);
     try {
@@ -82,6 +134,7 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          contractOrderId: normalizedContractOrderId,
           factoryName: factoryName.trim(),
           remark: remark.trim() || null,
           items: rows.map((item) => ({
@@ -133,6 +186,22 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+        <select
+          value={contractOrderId}
+          onChange={(e) => setContractOrderId(e.target.value)}
+          disabled={!editing}
+          className="h-11 rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+        >
+          <option value="">
+            {loadingContracts ? "正在加载合同..." : contracts.length ? "请选择合同" : "请先签合同"}
+          </option>
+          {contracts.map((contract) => (
+            <option key={contract.id} value={contract.id}>
+              {contract.contractNo}
+              {contract.buyerName ? ` | ${contract.buyerName}` : ""}
+            </option>
+          ))}
+        </select>
         <input
           value={factoryName}
           onChange={(e) => setFactoryName(e.target.value)}

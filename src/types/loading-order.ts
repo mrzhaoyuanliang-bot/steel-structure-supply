@@ -38,12 +38,15 @@ export type LoadingOrderItemDetail = {
   updatedAt: string;
 };
 
-export type LoadingOrderDetail = {
+export type LoadingOrderListRow = {
   id: number;
   userId: number;
-  holdOrderId: number;
+  holdOrderId: number | null;
   listId: number | null;
   listNameSnapshot: string | null;
+  contractOrderId: number | null;
+  contractNoSnapshot: string | null;
+  buyerNameSnapshot: string | null;
   factoryName: string;
   companyName: string | null;
   pickupPerson: string | null;
@@ -54,5 +57,8 @@ export type LoadingOrderDetail = {
   remark: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type LoadingOrderDetail = LoadingOrderListRow & {
   items: LoadingOrderItemDetail[];
 };

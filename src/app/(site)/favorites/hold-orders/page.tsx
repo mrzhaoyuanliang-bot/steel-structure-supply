@@ -121,6 +121,15 @@ export default function HoldOrdersPage() {
       return;
     }
 
+    const selectedRows = rows.filter((row) => selectedIds.includes(row.id));
+    const contractNos = Array.from(
+      new Set(selectedRows.map((row) => String(row.contractNoSnapshot || "").trim()).filter(Boolean))
+    );
+    if (contractNos.length > 1) {
+      toast.error("请选择同一合同号的留货单生成发货单");
+      return;
+    }
+
     try {
       setCreatingDelivery(true);
       const loadingOrderIds: number[] = [];
@@ -170,11 +179,11 @@ export default function HoldOrdersPage() {
                 </div>
                 <Button
                   variant="outline"
-                  onClick={() => router.push("/favorites")}
+                  onClick={() => router.push("/me/sales-documents")}
                   className="h-11 rounded-full px-5 text-base font-semibold shadow-sm"
                 >
                   <ChevronLeft className="mr-1.5 h-4 w-4" />
-                  返回我的收藏
+                  返回销售单据
                 </Button>
               </div>
             </div>
@@ -197,11 +206,11 @@ export default function HoldOrdersPage() {
               </Button>
               <Button
                 variant="outline"
-                onClick={() => router.push("/favorites")}
+                onClick={() => router.push("/me/sales-documents")}
                 className="h-8 rounded-full px-3 text-xs font-semibold"
               >
                 <ChevronLeft className="mr-1.5 h-3 w-3" />
-                返回我的收藏
+                返回销售单据
               </Button>
             </div>
           </div>
@@ -237,6 +246,8 @@ export default function HoldOrdersPage() {
                         <div className="min-w-0">
                           <div className="text-base font-bold text-gray-900">{row.factoryName}</div>
                           <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
+                            <span>合同号：{row.contractNoSnapshot || "—"}</span>
+                            <span>需方：{row.buyerNameSnapshot || "—"}</span>
                             <span>来源清单：{row.listNameSnapshot || "—"}</span>
                             <span>商品项数：{row.itemCount}</span>
                             <span>创建时间：{formatHoldOrderDateTime(row.createdAt)}</span>

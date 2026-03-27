@@ -1,6 +1,7 @@
 // src/lib/delivery-orders.ts
 
 import { prisma } from "@/lib/prisma";
+import { getContractDetailById } from "@/lib/contracts";
 import { getMeasurementMode } from "@/lib/measurement-mode";
 import type {
   DeliveryOrderCreateItemInput,
@@ -20,6 +21,10 @@ type DeliveryOrderSqlRow = {
   id: number;
   deliveryNo: string;
   userId: number;
+  contractOrderId: number | null;
+  contractNoSnapshot: string | null;
+  buyerNameSnapshot: string | null;
+  holdOrderId: number | null;
   customerId: number | null;
   customerNameSnapshot: string | null;
   shipperName: string;
@@ -42,7 +47,7 @@ type DeliveryOrderSqlRow = {
   updatedAt: SqlDateValue;
 };
 
-const DEFAULT_DELIVERY_REMARK = "以实际过磅重量为准";
+const DEFAULT_DELIVERY_REMARK = null;
 
 type DeliveryOrderItemSqlRow = {
   id: number;
@@ -79,6 +84,10 @@ type DeliveryOrderLoadingSqlRow = {
 type LoadingOrderSourceRow = {
   id: number;
   userId: number;
+  holdOrderId: number | null;
+  contractOrderId: number | null;
+  contractNoSnapshot: string | null;
+  buyerNameSnapshot: string | null;
   factoryName: string;
 };
 
@@ -178,6 +187,10 @@ function mapOrderRow(row: DeliveryOrderSqlRow): DeliveryOrderListRow & { consign
   return {
     id: Number(row.id),
     deliveryNo: String(row.deliveryNo || "").trim(),
+    contractOrderId: row.contractOrderId == null ? null : Number(row.contractOrderId),
+    contractNoSnapshot: toNullableString(row.contractNoSnapshot),
+    buyerNameSnapshot: toNullableString(row.buyerNameSnapshot),
+    holdOrderId: row.holdOrderId == null ? null : Number(row.holdOrderId),
     customerId: row.customerId == null ? null : Number(row.customerId),
     customerNameSnapshot: toNullableString(row.customerNameSnapshot),
     shipperName: String(row.shipperName || "").trim() || "天津市钢信通",
@@ -361,7 +374,7 @@ function assertDeliveryNumbersWithinRange(items: Array<{
 
 async function assertLoadingOrdersBelongToUser(userId: number, loadingOrderIds: number[]) {
   if (loadingOrderIds.length === 0) {
-    throw new Error("请至少选择一张装车单");
+    return [];
   }
 
   const uniqueIds = Array.from(new Set(loadingOrderIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)));
@@ -372,6 +385,10 @@ async function assertLoadingOrdersBelongToUser(userId: number, loadingOrderIds: 
   const rows = (await prisma.$queryRawUnsafe(
     `
       SELECT id, userId, factoryName
+        , holdOrderId
+        , contract_order_id AS contractOrderId
+        , contract_no_snapshot AS contractNoSnapshot
+        , buyer_name_snapshot AS buyerNameSnapshot
       FROM loading_orders
       WHERE userId = ?
         AND id IN (${uniqueIds.map(() => "?").join(",")})
@@ -385,6 +402,32 @@ async function assertLoadingOrdersBelongToUser(userId: number, loadingOrderIds: 
   }
 
   return rows;
+}
+
+function buildItemsFromContract(contract: NonNullable<Awaited<ReturnType<typeof getContractDetailById>>>) {
+  return contract.items
+    .map((item, index) =>
+      normalizeDeliveryItemInput(
+        {
+          sourceLoadingOrderItemId: null,
+          productId: item.productId,
+          key: String(item.key || (item.id ? `contract-item-${item.id}` : `contract-${contract.id}-${index + 1}`)),
+          productNameSnapshot: item.productName,
+          specSnapshot: item.specDisplay || item.spec,
+          warehouseSnapshot: null,
+          packCountPerUnit: null,
+          quantityTon: null,
+          quantityCase: null,
+          quantityPiece: null,
+          weightPerPieceKg: null,
+          lineWeightTon: toPositiveNumber(item.weight),
+          lineWeightKg: item.weight != null ? round3(Number(item.weight) * 1000) : null,
+          remark: item.remark,
+        },
+        index
+      )
+    )
+    .filter(Boolean) as Array<NonNullable<ReturnType<typeof normalizeDeliveryItemInput>>>;
 }
 
 async function buildMergedItemsFromLoadingOrders(userId: number, loadingOrderIds: number[]) {
@@ -513,6 +556,10 @@ export async function listDeliveryOrdersByUser(userId: number, params: {
         id,
         delivery_no AS deliveryNo,
         user_id AS userId,
+        contract_order_id AS contractOrderId,
+        contract_no_snapshot AS contractNoSnapshot,
+        buyer_name_snapshot AS buyerNameSnapshot,
+        hold_order_id AS holdOrderId,
         customer_id AS customerId,
         customer_name_snapshot AS customerNameSnapshot,
         shipper_name AS shipperName,
@@ -559,6 +606,10 @@ export async function listDeliveryOrdersByUser(userId: number, params: {
       return {
         id: mapped.id,
         deliveryNo: mapped.deliveryNo,
+        contractOrderId: mapped.contractOrderId,
+        contractNoSnapshot: mapped.contractNoSnapshot,
+        buyerNameSnapshot: mapped.buyerNameSnapshot,
+        holdOrderId: mapped.holdOrderId,
         customerId: mapped.customerId,
         customerNameSnapshot: mapped.customerNameSnapshot,
         shipperName: mapped.shipperName,
@@ -593,6 +644,10 @@ export async function getDeliveryOrderDetailById(userId: number, deliveryOrderId
         id,
         delivery_no AS deliveryNo,
         user_id AS userId,
+        contract_order_id AS contractOrderId,
+        contract_no_snapshot AS contractNoSnapshot,
+        buyer_name_snapshot AS buyerNameSnapshot,
+        hold_order_id AS holdOrderId,
         customer_id AS customerId,
         customer_name_snapshot AS customerNameSnapshot,
         shipper_name AS shipperName,
@@ -691,13 +746,40 @@ export async function createDeliveryOrder(userId: number, payload: DeliveryOrder
     throw new Error("请填写司机电话（用于收货联系）");
   }
 
+  const contractId = Number(payload.contractId);
+  if (!Number.isInteger(contractId) || contractId <= 0) {
+    throw new Error("合同参数无效");
+  }
+
+  const contract = await getContractDetailById(userId, contractId);
+  if (!contract) {
+    throw new Error("来源合同不存在");
+  }
+  if (contract.status !== "CONFIRMED" || !contract.isPriceLocked) {
+    throw new Error("请先确认合同后再生成发货单");
+  }
+
   const loadingOrderIds = Array.from(
     new Set((payload.loadingOrderIds || []).map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))
   );
   const loadingOrders = await assertLoadingOrdersBelongToUser(userId, loadingOrderIds);
+  const invalidLoadingLink = loadingOrders.find((row) => row.contractOrderId && row.contractOrderId !== contractId);
+  if (invalidLoadingLink) {
+    throw new Error("装车单合同号与当前合同不一致");
+  }
+
+  const holdOrderId =
+    payload.holdOrderId != null && Number(payload.holdOrderId) > 0
+      ? Number(payload.holdOrderId)
+      : loadingOrders.length > 0 && loadingOrders.every((row) => row.holdOrderId === loadingOrders[0]?.holdOrderId)
+        ? loadingOrders[0]?.holdOrderId ?? null
+        : null;
+
   const rawItems = Array.isArray(payload.items) && payload.items.length > 0
     ? payload.items
-    : ((await buildMergedItemsFromLoadingOrders(userId, loadingOrderIds)) as DeliveryOrderCreateItemInput[]);
+    : loadingOrderIds.length > 0
+      ? ((await buildMergedItemsFromLoadingOrders(userId, loadingOrderIds)) as DeliveryOrderCreateItemInput[])
+      : buildItemsFromContract(contract);
   const items = rawItems
     .map((item, index) => normalizeDeliveryItemInput(item, index))
     .filter(Boolean) as Array<NonNullable<ReturnType<typeof normalizeDeliveryItemInput>>>;
@@ -716,16 +798,21 @@ export async function createDeliveryOrder(userId: number, payload: DeliveryOrder
       `
         INSERT INTO delivery_orders
           (
-            delivery_no, user_id, customer_id, customer_name_snapshot, shipper_name,
+            delivery_no, user_id, contract_order_id, contract_no_snapshot, buyer_name_snapshot, hold_order_id,
+            customer_id, customer_name_snapshot, shipper_name,
             consignee_name, consignee_phone, consignee_address, driver_name, driver_phone, truck_plate, delivery_date,
             status, item_count, total_quantity_ton, total_quantity_case, total_quantity_piece,
             total_weight_kg, total_weight_ton, remark, created_at, updated_at
           )
         VALUES
-          (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+          (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
       `,
       deliveryNo,
       userId,
+      contract.id,
+      payload.contractNoSnapshot ?? contract.contractNo,
+      payload.buyerNameSnapshot ?? contract.buyerName ?? contract.customerName,
+      holdOrderId,
       payload.customerId == null ? null : Number(payload.customerId),
       toNullableString(payload.customerNameSnapshot),
       "天津市钢信通",
@@ -828,8 +915,9 @@ export async function updateDeliveryOrder(
               sourceLoadingOrderItemId: current.sourceLoadingOrderItemId,
               productId: current.productId,
               key: current.key,
-              productNameSnapshot: current.productNameSnapshot,
-              specSnapshot: current.specSnapshot,
+              productNameSnapshot:
+                item.productNameSnapshot == null ? current.productNameSnapshot : item.productNameSnapshot,
+              specSnapshot: item.specSnapshot == null ? current.specSnapshot : item.specSnapshot,
               warehouseSnapshot: current.warehouseSnapshot,
               packCountPerUnit: item.packCountPerUnit == null ? current.packCountPerUnit : item.packCountPerUnit,
               quantityTon: item.quantityTon == null ? current.quantityTon : item.quantityTon,
@@ -944,7 +1032,9 @@ export async function updateDeliveryOrder(
         await tx.$executeRawUnsafe(
           `
             UPDATE delivery_order_items
-            SET pack_count_per_unit = ?,
+            SET product_name_snapshot = ?,
+                spec_snapshot = ?,
+                pack_count_per_unit = ?,
                 quantity_ton = ?,
                 quantity_case = ?,
                 quantity_piece = ?,
@@ -956,6 +1046,8 @@ export async function updateDeliveryOrder(
             WHERE id = ?
               AND delivery_order_id = ?
           `,
+          item.productNameSnapshot,
+          item.specSnapshot,
           item.packCountPerUnit,
           item.quantityTon,
           item.quantityCase,

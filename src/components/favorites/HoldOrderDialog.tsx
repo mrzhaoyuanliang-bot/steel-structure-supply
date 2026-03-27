@@ -30,6 +30,7 @@ type HoldOrderDialogProps = {
   listId: number;
   listName: string;
   items: HoldOrderDialogItem[];
+  initialContractOrderId?: number | null;
   onClose: () => void;
 };
 
@@ -38,6 +39,13 @@ type EditableItem = HoldOrderDialogItem & {
   quantityTon: string;
   quantityCase: string;
   quantityPiece: string;
+};
+
+type ContractOption = {
+  id: number;
+  contractNo: string;
+  buyerName: string | null;
+  status: "DRAFT" | "CONFIRMED";
 };
 
 function normalizeNumberText(value: string) {
@@ -67,18 +75,23 @@ export default function HoldOrderDialog({
   listId,
   listName,
   items,
+  initialContractOrderId,
   onClose,
 }: HoldOrderDialogProps) {
   const router = useRouter();
   const [factoryName, setFactoryName] = useState("");
   const [remark, setRemark] = useState("");
   const [saving, setSaving] = useState(false);
+  const [loadingContracts, setLoadingContracts] = useState(false);
+  const [contracts, setContracts] = useState<ContractOption[]>([]);
+  const [contractOrderId, setContractOrderId] = useState("");
   const [rows, setRows] = useState<EditableItem[]>([]);
 
   useEffect(() => {
     if (!open) return;
     setFactoryName("");
     setRemark("");
+    setContractOrderId(initialContractOrderId ? String(initialContractOrderId) : "");
     setRows(
       items.map((item) => ({
         ...item,
@@ -88,7 +101,44 @@ export default function HoldOrderDialog({
         quantityPiece: normalizeNumberText(item.draft.pieces),
       }))
     );
-  }, [items, open]);
+  }, [initialContractOrderId, items, open]);
+
+  useEffect(() => {
+    if (!open || !listId) return;
+
+    let alive = true;
+    const run = async () => {
+      try {
+        setLoadingContracts(true);
+        const query = new URLSearchParams({
+          page: "1",
+          pageSize: "100",
+          status: "CONFIRMED",
+          sourceFavoriteListId: String(listId),
+        });
+        const res = await fetch(`/api/contracts?${query.toString()}`, { cache: "no-store" });
+        const json = await res.json().catch(() => ({}));
+        if (!alive) return;
+        const nextItems =
+          res.ok && json?.ok && Array.isArray(json?.items) ? (json.items as ContractOption[]) : [];
+        setContracts(nextItems);
+        if (initialContractOrderId && nextItems.some((item) => item.id === initialContractOrderId)) {
+          setContractOrderId(String(initialContractOrderId));
+        } else if (nextItems.length === 1) {
+          setContractOrderId(String(nextItems[0].id));
+        }
+      } catch {
+        if (alive) setContracts([]);
+      } finally {
+        if (alive) setLoadingContracts(false);
+      }
+    };
+
+    void run();
+    return () => {
+      alive = false;
+    };
+  }, [initialContractOrderId, listId, open]);
 
   const selectedCount = useMemo(() => rows.filter((item) => item.selected).length, [rows]);
 
@@ -113,6 +163,12 @@ export default function HoldOrderDialog({
       return;
     }
 
+    const normalizedContractOrderId = Number(contractOrderId);
+    if (!Number.isInteger(normalizedContractOrderId) || normalizedContractOrderId <= 0) {
+      toast.error("请选择合同");
+      return;
+    }
+
     setSaving(true);
     try {
       const res = await fetch("/api/hold-orders", {
@@ -120,6 +176,7 @@ export default function HoldOrderDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           listId,
+          contractOrderId: normalizedContractOrderId,
           factoryName: normalizedFactoryName,
           remark: remark.trim() || null,
           items: selectedItems.map((item) => ({
@@ -224,6 +281,21 @@ export default function HoldOrderDialog({
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <select
+            value={contractOrderId}
+            onChange={(e) => setContractOrderId(e.target.value)}
+            className="h-11 rounded-2xl border border-gray-200 px-4 text-sm text-gray-900 outline-none focus:border-gray-900"
+          >
+            <option value="">
+              {loadingContracts ? "正在加载合同..." : contracts.length ? "请选择合同" : "请先签合同"}
+            </option>
+            {contracts.map((contract) => (
+              <option key={contract.id} value={contract.id}>
+                {contract.contractNo}
+                {contract.buyerName ? ` | ${contract.buyerName}` : ""}
+              </option>
+            ))}
+          </select>
           <input
             value={factoryName}
             onChange={(e) => setFactoryName(e.target.value)}
@@ -236,6 +308,14 @@ export default function HoldOrderDialog({
             placeholder="备注，可不填"
             className="h-11 rounded-2xl border border-gray-200 px-4 text-sm text-gray-900 outline-none focus:border-gray-900"
           />
+        </div>
+
+        <div className="mt-3 text-xs text-gray-500">
+          {contracts.length
+            ? "留货单会使用所选合同号贯穿到装车单。"
+            : loadingContracts
+              ? "正在加载当前清单下的合同..."
+              : "当前清单下暂无已确认合同，请先签合同。"}
         </div>
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">

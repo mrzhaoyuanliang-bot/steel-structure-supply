@@ -1,7 +1,7 @@
 // src/components/admin/ProductMatrixButton.tsx
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
 
 interface ProductMatrixButtonProps {
@@ -10,6 +10,8 @@ interface ProductMatrixButtonProps {
 
 export function ProductMatrixButton({ productType }: ProductMatrixButtonProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   // 从产品字典里查这个品类，确认是否支持矩阵
   const catalogItem = PRODUCT_CATALOG.find((p) => p.code === productType);
@@ -17,8 +19,11 @@ export function ProductMatrixButton({ productType }: ProductMatrixButtonProps) {
 
   const handleClick = () => {
     if (!productType || !enableMatrix) return;
-
-    router.push(`/admin/spec-preview?productType=${encodeURIComponent(productType)}`);
+    const currentSearch = searchParams.toString();
+    const from = `${pathname}${currentSearch ? `?${currentSearch}` : ""}`;
+    router.push(
+      `/admin/spec-preview?productType=${encodeURIComponent(productType)}&from=${encodeURIComponent(from)}`
+    );
   };
 
   // 如果没匹配到品类，给一个灰色的不可用状态

@@ -24,8 +24,12 @@ export type DeliveryOrderCreateItemInput = {
 };
 
 export type DeliveryOrderCreatePayload = {
-  loadingOrderIds: number[];
+  contractId: number;
+  holdOrderId?: number | null;
+  loadingOrderIds?: number[];
   customerId?: number | null;
+  contractNoSnapshot?: string | null;
+  buyerNameSnapshot?: string | null;
   customerNameSnapshot?: string | null;
   consigneeName: string;
   consigneePhone: string;
@@ -40,6 +44,8 @@ export type DeliveryOrderCreatePayload = {
 
 export type DeliveryOrderUpdateItemInput = {
   id: number;
+  productNameSnapshot?: string;
+  specSnapshot?: string | null;
   packCountPerUnit?: string | null;
   quantityTon?: number | null;
   quantityCase?: number | null;
@@ -68,6 +74,10 @@ export type DeliveryOrderUpdatePayload = {
 export type DeliveryOrderListRow = {
   id: number;
   deliveryNo: string;
+  contractOrderId: number | null;
+  contractNoSnapshot: string | null;
+  buyerNameSnapshot: string | null;
+  holdOrderId: number | null;
   customerId: number | null;
   customerNameSnapshot: string | null;
   shipperName: string;

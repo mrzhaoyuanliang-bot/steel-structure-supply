@@ -505,6 +505,8 @@ export default function FavoritesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeListId = Number(searchParams.get("listId") || 0) || null;
+  const holdOpenFromContract = searchParams.get("openHoldOrder") === "1";
+  const holdContractOrderId = Number(searchParams.get("contractOrderId") || 0) || null;
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
   const [quoteByKey, setQuoteByKey] = useState<Record<string, QuoteByKey>>({});
   const [weightFallbackByKey, setWeightFallbackByKey] = useState<Record<string, WeightFallback>>({});
@@ -1136,6 +1138,11 @@ export default function FavoritesPage() {
   useEffect(() => {
     void fetchFavorites(activeListId);
   }, [activeListId, fetchFavorites]);
+
+  useEffect(() => {
+    if (!holdOpenFromContract || !currentList || !canUseHoldOrders) return;
+    setHoldOrderDialogOpen(true);
+  }, [canUseHoldOrders, currentList, holdOpenFromContract]);
 
   useEffect(() => {
     if (needLogin) {
@@ -2147,6 +2154,7 @@ export default function FavoritesPage() {
           listId={currentList.id}
           listName={currentList.name}
           items={holdOrderItems}
+          initialContractOrderId={holdContractOrderId}
           onClose={() => setHoldOrderDialogOpen(false)}
         />
       )}

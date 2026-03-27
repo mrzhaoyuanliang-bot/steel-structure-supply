@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 interface BasePriceMatrixButtonProps {
   basePriceId: number | string;
@@ -8,10 +8,14 @@ interface BasePriceMatrixButtonProps {
 
 export function BasePriceMatrixButton({ basePriceId }: BasePriceMatrixButtonProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   const handleClick = () => {
     if (!basePriceId) return;
-    router.push(`/admin/spec-preview/${basePriceId}`);
+    const currentSearch = searchParams.toString();
+    const from = `${pathname}${currentSearch ? `?${currentSearch}` : ""}`;
+    router.push(`/admin/spec-preview/${basePriceId}?from=${encodeURIComponent(from)}`);
   };
 
   return (

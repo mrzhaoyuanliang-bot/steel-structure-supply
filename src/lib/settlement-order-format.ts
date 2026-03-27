@@ -1,14 +1,19 @@
 // src/lib/settlement-order-format.ts
 
 import type {
+  SettlementOrderPaymentSummary,
+  SettlementFeeType,
   SettlementOrderDetail,
+  SettlementOrderFeeDetail,
   SettlementOrderItemDetail,
   SettlementOrderStatus,
+  SettlementPaymentStatus,
 } from "@/types/settlement-order";
+import type { PaymentMethod, PaymentRecordStatus } from "@/types/payment-record";
 
 function formatNumber(value: number, digits: number) {
   return value.toLocaleString("zh-CN", {
-    minimumFractionDigits: 0,
+    minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
 }
@@ -20,22 +25,23 @@ function toPositiveNumber(value: unknown) {
 
 export function formatSettlementWeight(value?: number | null) {
   const num = toPositiveNumber(value);
-  return num != null ? `${formatNumber(num, 3)} 吨` : "重量待确认";
+  return num != null ? `${formatNumber(num, 3)} 吨` : "—";
 }
 
 export function formatSettlementAmount(value?: number | null) {
   const num = Number(value);
-  if (!Number.isFinite(num)) return "金额待确认";
+  if (!Number.isFinite(num)) return "—";
   return `${formatNumber(num, 2)} 元`;
 }
 
-export function formatSettlementPrice(value?: number | null) {
+export function formatSettlementMoney(value?: number | null) {
   const num = Number(value);
-  if (!Number.isFinite(num)) return "待确认";
+  if (!Number.isFinite(num)) return "—";
   return formatNumber(num, 2);
 }
 
-export function formatSettlementDate(value: string) {
+export function formatSettlementDate(value?: string | null) {
+  if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   const pad = (num: number) => String(num).padStart(2, "0");
@@ -43,55 +49,129 @@ export function formatSettlementDate(value: string) {
 }
 
 export function getSettlementStatusLabel(status: SettlementOrderStatus) {
-  if (status === "PAID") return "已付款";
-  if (status === "RELEASED") return "已放车";
-  return "未付款";
+  if (status === "PENDING_CONFIRMATION") return "待确认";
+  if (status === "SETTLED") return "结算完成";
+  if (status === "ARCHIVED") return "已归档";
+  return "草稿";
+}
+
+export function getSettlementStatusTone(status: SettlementOrderStatus) {
+  if (status === "PENDING_CONFIRMATION") return "bg-amber-50 text-amber-700 border-amber-200";
+  if (status === "SETTLED") return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  if (status === "ARCHIVED") return "bg-slate-100 text-slate-700 border-slate-200";
+  return "bg-blue-50 text-blue-700 border-blue-200";
+}
+
+export function getSettlementPaymentStatusLabel(status: SettlementPaymentStatus) {
+  if (status === "PARTIAL") return "部分回款";
+  if (status === "PAID") return "已回款";
+  return "未回款";
+}
+
+export function getSettlementPaymentStatusTone(status: SettlementPaymentStatus) {
+  if (status === "PARTIAL") return "bg-amber-50 text-amber-700 border-amber-200";
+  if (status === "PAID") return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  return "bg-rose-50 text-rose-700 border-rose-200";
+}
+
+export function getPaymentMethodLabel(method: PaymentMethod | string) {
+  if (method === "BANK_TRANSFER") return "银行转账";
+  if (method === "WECHAT") return "微信";
+  if (method === "ALIPAY") return "支付宝";
+  if (method === "CASH") return "现金";
+  return "其他";
+}
+
+export function getPaymentRecordStatusLabel(status: PaymentRecordStatus | string) {
+  return status === "DRAFT" ? "草稿" : "已入账";
+}
+
+export function getPaymentRecordStatusTone(status: PaymentRecordStatus | string) {
+  return status === "DRAFT"
+    ? "bg-slate-100 text-slate-700 border-slate-200"
+    : "bg-emerald-50 text-emerald-700 border-emerald-200";
+}
+
+export function getSettlementPaymentWarningText(summary: SettlementOrderPaymentSummary) {
+  if (!summary.isOverpaid) return null;
+  return `超额回款 ${formatSettlementAmount(summary.overpaidAmount)}`;
+}
+
+export function getSettlementPaymentCompletionText(summary: SettlementOrderPaymentSummary) {
+  if (summary.isShortfallAccepted) return "抹零完结";
+  if (summary.paymentStatus === "PAID") return "正常完结";
+  return null;
+}
+
+export function formatSettlementPaymentProgress(summary: SettlementOrderPaymentSummary) {
+  return `${Number(summary.paymentProgress || 0).toLocaleString("zh-CN", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}%`;
+}
+
+export function getSettlementFeeTypeLabel(type: SettlementFeeType) {
+  if (type === "FREIGHT") return "运费";
+  if (type === "UNPACKING") return "拆包费";
+  if (type === "HOISTING") return "吊装费";
+  if (type === "WEIGHING") return "过磅费";
+  if (type === "PACKAGING") return "包装费";
+  return "其他";
 }
 
 export function buildSettlementItemText(item: SettlementOrderItemDetail) {
-  const segments: string[] = [];
-  if (item.quantityText) {
-    segments.push(item.quantityText);
-  }
-  if (item.weight != null) {
-    segments.push(`重量 ${formatSettlementWeight(item.weight)}`);
-  }
-  if (item.finalPrice != null) {
-    segments.push(`单价 ${formatSettlementPrice(item.finalPrice)}`);
-  }
-  if (item.amount != null) {
-    segments.push(`金额 ${formatSettlementAmount(item.amount)}`);
-  }
+  const segments = [
+    item.quantity ? `数量 ${item.quantity}` : null,
+    item.weight != null ? `重量 ${formatSettlementWeight(item.weight)}` : null,
+    item.unitPrice != null ? `单价 ${formatSettlementMoney(item.unitPrice)}` : null,
+    item.amount != null ? `金额 ${formatSettlementAmount(item.amount)}` : null,
+  ].filter(Boolean);
   return segments.join("，");
+}
+
+export function buildSettlementFeeText(fee: SettlementOrderFeeDetail) {
+  return `${getSettlementFeeTypeLabel(fee.feeType)}：${formatSettlementAmount(fee.amount)}${
+    fee.remark ? `（${fee.remark}）` : ""
+  }`;
 }
 
 export function buildSettlementOrderCopyText(order: SettlementOrderDetail) {
   const lines = [
     "天津市钢信通结算单",
     `单号：${order.settlementNo}`,
-    `来源合同：${order.contractNo || "未关联"}`,
-    `日期：${formatSettlementDate(order.createdAt)}`,
+    `合同号：${order.contractNo || "—"}`,
+    `发货单号：${order.deliveryNo || "—"}`,
+    `客户名称：${order.customerName || "—"}`,
+    `结算日期：${formatSettlementDate(order.settlementDate || order.createdAt)}`,
+    `业务员：${order.salesperson || "—"}`,
     "",
-    "客户信息",
+    "结算明细",
     "--------------------------------",
-    `客户名称：${order.customerName || ""}`,
-    `联系电话：${order.customerPhone || ""}`,
-    "",
-    "--------------------------------",
-    "",
   ];
 
   order.items.forEach((item, index) => {
-    lines.push(`${index + 1}. ${item.productName} ${item.spec || ""}`.trim());
+    lines.push(`${index + 1}. ${item.productName} ${item.specification || ""}`.trim());
     lines.push(`   ${buildSettlementItemText(item)}`);
-    lines.push("");
   });
 
-  lines.push("--------------------------------");
-  lines.push(`合计重量：${formatSettlementWeight(order.totalWeight)}`);
-  lines.push(`合计金额：${formatSettlementAmount(order.totalAmount)}`);
+  if (order.fees.length > 0) {
+    lines.push("");
+    lines.push("费用项目");
+    lines.push("--------------------------------");
+    order.fees.forEach((fee, index) => {
+      lines.push(`${index + 1}. ${buildSettlementFeeText(fee)}`);
+    });
+  }
+
   lines.push("");
   lines.push("--------------------------------");
-  lines.push("联系电话：18222370216");
+  lines.push(`货款金额：${formatSettlementAmount(order.cargoAmount)}`);
+  lines.push(`费用合计：${formatSettlementAmount(order.totalFees)}`);
+  lines.push(`应收总额：${formatSettlementAmount(order.totalAmount)}`);
+  lines.push(`已回款：${formatSettlementAmount(order.paidAmount)}`);
+  lines.push(`未回款：${formatSettlementAmount(order.unpaidAmount)}`);
+  lines.push(`结算状态：${getSettlementStatusLabel(order.status)}`);
+  lines.push(`回款状态：${getSettlementPaymentStatusLabel(order.paymentStatus)}`);
+
   return lines.join("\n");
 }

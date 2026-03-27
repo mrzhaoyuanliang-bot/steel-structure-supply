@@ -8,11 +8,13 @@ export type HoldOrderItemQuantityInput = {
 };
 
 export type HoldOrderCreatePayload = {
-  listId: number;
+  listId?: number | null;
+  contractOrderId: number;
   factoryName: string;
   remark?: string | null;
   items: Array<
     HoldOrderItemQuantityInput & {
+      productId?: number | null;
       productNameSnapshot?: string | null;
       specSnapshot?: string | null;
       warehouseSnapshot?: string | null;
@@ -24,6 +26,7 @@ export type HoldOrderCreatePayload = {
 };
 
 export type HoldOrderUpdatePayload = {
+  contractOrderId?: number | null;
   factoryName?: string;
   remark?: string | null;
   items?: HoldOrderItemQuantityInput[];
@@ -34,6 +37,9 @@ export type HoldOrderListRow = {
   userId: number;
   listId: number | null;
   listNameSnapshot: string | null;
+  contractOrderId: number | null;
+  contractNoSnapshot: string | null;
+  buyerNameSnapshot: string | null;
   factoryName: string;
   itemCount: number;
   remark: string | null;

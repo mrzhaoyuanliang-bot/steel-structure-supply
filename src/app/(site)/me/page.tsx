@@ -3,14 +3,17 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { User2, Heart, FileText, History, Settings, LogOut, Sparkles } from "lucide-react";
+import { User2, Heart, FileText, History, Settings, LogOut, Sparkles, FolderKanban } from "lucide-react";
 import PwaInstallCard from "@/components/site/PwaInstallCard";
+import type { UserFeatureKey } from "@/lib/user-feature-permission-keys";
 
 interface UserInfo {
   id: number;
   phone: string;
   role: string;
 }
+
+type PermissionMap = Record<UserFeatureKey, boolean>;
 
 interface FeatureCardProps {
   icon: ReactNode;
@@ -84,6 +87,7 @@ function FavoriteCard() {
 export default function MePage() {
   const [user, setUser] = useState<UserInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [permissions, setPermissions] = useState<PermissionMap | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -107,6 +111,17 @@ export default function MePage() {
         // ✅ 统一用 loggedIn 判断（避免 ok 字段不一致）
         if (data?.loggedIn && data?.user) {
           setUser(data.user);
+          const permissionsRes = await fetch("/api/auth/feature-permissions", {
+            method: "GET",
+            credentials: "include",
+            cache: "no-store",
+          });
+          const permissionsData = await permissionsRes.json().catch(() => ({}));
+          if (alive && permissionsRes.ok && permissionsData?.ok && permissionsData?.permissions) {
+            setPermissions(permissionsData.permissions as PermissionMap);
+          } else if (alive) {
+            setPermissions(null);
+          }
         } else {
           window.location.href = "/login?next=" + encodeURIComponent("/me");
         }
@@ -155,6 +170,8 @@ export default function MePage() {
 
   if (!user) return null;
 
+  const canAccessSalesDocuments = permissions?.["sales.documents"] === true;
+
   return (
     <main className="min-h-screen bg-gradient-to-b from-gray-50 to-green-50 flex flex-col items-center py-10 px-4">
       {/* 顶部欢迎卡片 */}
@@ -198,6 +215,15 @@ export default function MePage() {
               desc="快速进入基础价格类理论重量计算页面。"
               href="/weights/universal?mode=base"
             />
+
+            {canAccessSalesDocuments ? (
+              <FeatureCard
+                icon={<FolderKanban size={18} />}
+                label="销售单据"
+                desc="集中查看合同、留货、装车、发货、结算和回款列表。"
+                href="/me/sales-documents"
+              />
+            ) : null}
 
             <FeatureCard
               icon={<History size={18} />}

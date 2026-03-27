@@ -3,11 +3,13 @@
 
 import { ReactNode, useEffect, useState } from "react";
 import AdminSidebar from "./AdminSidebar";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { ArrowLeft, Menu, X } from "lucide-react";
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const showBackToPipeline = pathname !== "/admin" && pathname !== "/admin/pipeline";
 
   // ✅ 手机侧边栏开关
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -85,6 +87,17 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
         {/* ✅ 主内容区域 */}
         <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 md:p-8">
+          {showBackToPipeline ? (
+            <div className="mb-4 flex">
+              <Link
+                href="/admin/pipeline"
+                className="inline-flex items-center gap-2 rounded-2xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                返回交易看板
+              </Link>
+            </div>
+          ) : null}
           {children}
         </main>
       </div>

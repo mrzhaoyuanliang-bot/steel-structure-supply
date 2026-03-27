@@ -1,5 +1,7 @@
 // src/types/loading-order.ts
 
+import type { MeasurementMode } from "@/lib/measurement-mode";
+
 export type LoadingOrderItemQuantityInput = {
   key: string;
   quantityTon?: number | null;
@@ -21,6 +23,8 @@ export type LoadingOrderItemDetail = {
   productId: number | null;
   key: string;
   productNameSnapshot: string;
+  productType: string | null;
+  measurementMode: MeasurementMode | null;
   specSnapshot: string | null;
   warehouseSnapshot: string | null;
   packCountPerUnit: string | null;
@@ -34,12 +38,15 @@ export type LoadingOrderItemDetail = {
   updatedAt: string;
 };
 
-export type LoadingOrderDetail = {
+export type LoadingOrderListRow = {
   id: number;
   userId: number;
-  holdOrderId: number;
+  holdOrderId: number | null;
   listId: number | null;
   listNameSnapshot: string | null;
+  contractOrderId: number | null;
+  contractNoSnapshot: string | null;
+  buyerNameSnapshot: string | null;
   factoryName: string;
   companyName: string | null;
   pickupPerson: string | null;
@@ -50,5 +57,8 @@ export type LoadingOrderDetail = {
   remark: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type LoadingOrderDetail = LoadingOrderListRow & {
   items: LoadingOrderItemDetail[];
 };

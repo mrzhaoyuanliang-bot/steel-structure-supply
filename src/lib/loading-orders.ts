@@ -1,6 +1,8 @@
 // src/lib/loading-orders.ts
 
 import { prisma } from "@/lib/prisma";
+import { getContractDetailById } from "@/lib/contracts";
+import { getMeasurementMode } from "@/lib/measurement-mode";
 import { getHoldOrderDetailById } from "@/lib/hold-orders";
 import {
   calculateLoadingOrderItemWeight,
@@ -13,6 +15,7 @@ import type {
   LoadingOrderDetail,
   LoadingOrderItemDetail,
   LoadingOrderItemQuantityInput,
+  LoadingOrderListRow,
   LoadingOrderUpdatePayload,
 } from "@/types/loading-order";
 
@@ -21,9 +24,12 @@ type SqlDateValue = Date | string;
 type LoadingOrderSqlRow = {
   id: number;
   userId: number;
-  holdOrderId: number;
+  holdOrderId: number | null;
   listId: number | null;
   listNameSnapshot: string | null;
+  contractOrderId: number | null;
+  contractNoSnapshot: string | null;
+  buyerNameSnapshot: string | null;
   factoryName: string;
   companyName: string | null;
   pickupPerson: string | null;
@@ -42,6 +48,8 @@ type LoadingOrderItemSqlRow = {
   productId: number | null;
   key: string;
   productNameSnapshot: string;
+  productType: string | null;
+  measurementMode: string | null;
   specSnapshot: string | null;
   warehouseSnapshot: string | null;
   packCountPerUnit: string | null;
@@ -96,6 +104,18 @@ function toNullableInt(value: unknown) {
 function normalizePositiveNumber(value: unknown) {
   const num = toNullableNumber(value);
   return num != null && num > 0 ? num : null;
+}
+
+function translateLoadingOrderDeleteError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error || "");
+  if (
+    message.includes("delivery_order_loading_orders") ||
+    message.includes("fk_delivery_loading_loading_order") ||
+    message.includes("Cannot delete or update a parent row")
+  ) {
+    return "该装车单已被发货单引用，请先删除相关发货单后再删除装车单";
+  }
+  return null;
 }
 
 function buildCalcSpec(spec?: string | null, thickness?: string | null) {
@@ -159,9 +179,12 @@ function mapOrderRow(row: LoadingOrderSqlRow) {
   return {
     id: Number(row.id),
     userId: Number(row.userId),
-    holdOrderId: Number(row.holdOrderId),
+    holdOrderId: row.holdOrderId == null ? null : Number(row.holdOrderId),
     listId: row.listId == null ? null : Number(row.listId),
     listNameSnapshot: toNullableString(row.listNameSnapshot),
+    contractOrderId: row.contractOrderId == null ? null : Number(row.contractOrderId),
+    contractNoSnapshot: toNullableString(row.contractNoSnapshot),
+    buyerNameSnapshot: toNullableString(row.buyerNameSnapshot),
     factoryName: String(row.factoryName || "").trim(),
     companyName: toNullableString(row.companyName),
     pickupPerson: toNullableString(row.pickupPerson),
@@ -172,7 +195,7 @@ function mapOrderRow(row: LoadingOrderSqlRow) {
     remark: toNullableString(row.remark),
     createdAt: toIsoString(row.createdAt),
     updatedAt: toIsoString(row.updatedAt),
-  };
+  } satisfies LoadingOrderListRow;
 }
 
 function mapOrderItemRow(row: LoadingOrderItemSqlRow): LoadingOrderItemDetail {
@@ -182,6 +205,12 @@ function mapOrderItemRow(row: LoadingOrderItemSqlRow): LoadingOrderItemDetail {
     productId: row.productId == null ? null : Number(row.productId),
     key: String(row.key || "").trim(),
     productNameSnapshot: String(row.productNameSnapshot || "").trim(),
+    productType: toNullableString(row.productType),
+    measurementMode: getMeasurementMode({
+      measurementMode: row.measurementMode,
+      productType: row.productType,
+      productName: row.productNameSnapshot,
+    }),
     specSnapshot: toNullableString(row.specSnapshot),
     warehouseSnapshot: toNullableString(row.warehouseSnapshot),
     packCountPerUnit: toNullableString(row.packCountPerUnit),
@@ -224,7 +253,11 @@ async function getLoadingOrderRowByHoldOrderId(userId: number, holdOrderId: numb
   const rows = (await prisma.$queryRawUnsafe(
     `
       SELECT
-        id, userId, holdOrderId, listId, listNameSnapshot, factoryName, companyName,
+        id, userId, holdOrderId, listId, listNameSnapshot,
+        contract_order_id AS contractOrderId,
+        contract_no_snapshot AS contractNoSnapshot,
+        buyer_name_snapshot AS buyerNameSnapshot,
+        factoryName, companyName,
         pickupPerson, truckPlate, itemCount, totalWeightKg, totalWeightTon, remark,
         createdAt, updatedAt
       FROM loading_orders
@@ -233,6 +266,30 @@ async function getLoadingOrderRowByHoldOrderId(userId: number, holdOrderId: numb
       LIMIT 1
     `,
     holdOrderId,
+    userId
+  )) as LoadingOrderSqlRow[];
+
+  return rows[0] || null;
+}
+
+async function getLoadingOrderRowByContractId(userId: number, contractOrderId: number) {
+  const rows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        id, userId, holdOrderId, listId, listNameSnapshot,
+        contract_order_id AS contractOrderId,
+        contract_no_snapshot AS contractNoSnapshot,
+        buyer_name_snapshot AS buyerNameSnapshot,
+        factoryName, companyName,
+        pickupPerson, truckPlate, itemCount, totalWeightKg, totalWeightTon, remark,
+        createdAt, updatedAt
+      FROM loading_orders
+      WHERE contract_order_id = ?
+        AND userId = ?
+        AND holdOrderId IS NULL
+      LIMIT 1
+    `,
+    contractOrderId,
     userId
   )) as LoadingOrderSqlRow[];
 
@@ -302,6 +359,50 @@ async function buildInitialLoadingItems(userId: number, holdOrderId: number) {
   return { holdOrder, items };
 }
 
+async function buildInitialLoadingItemsFromContract(userId: number, contractOrderId: number) {
+  const contract = await getContractDetailById(userId, contractOrderId);
+  if (!contract) {
+    throw new Error("来源合同不存在");
+  }
+  if (contract.status !== "CONFIRMED" || !contract.isPriceLocked) {
+    throw new Error("请先确认合同后再生成装车单");
+  }
+  if (!contract.items.length) {
+    throw new Error("合同明细不能为空");
+  }
+
+  const items: NormalizedLoadingItem[] = contract.items.map((item) => {
+    const quantityText = String(item.quantityText || "").trim();
+    const pieceMatch = quantityText.match(/共\s*(\d+)\s*支/);
+    const caseMatch = quantityText.match(/(\d+)\s*件(?!\s*\+)/);
+    const directCaseMatch = quantityText.match(/^(\d+)\s*件$/);
+    const quantityPiece = pieceMatch ? Number(pieceMatch[1]) : null;
+    const quantityCase = directCaseMatch ? Number(directCaseMatch[1]) : caseMatch ? Number(caseMatch[1]) : null;
+    const lineWeightTon = normalizePositiveNumber(item.weight);
+
+    return {
+      key: String(item.key || `contract-${contract.id}-${item.id}`),
+      productId: item.productId,
+      productNameSnapshot: item.productName,
+      specSnapshot: item.specDisplay || item.spec,
+      warehouseSnapshot: null,
+      packCountPerUnit: quantityText.includes("支/件")
+        ? String(quantityText.split("，")[0]).trim()
+        : quantityCase != null
+          ? `${quantityCase}件`
+          : null,
+      quantityTon: quantityCase == null && quantityPiece == null ? lineWeightTon : null,
+      quantityCase: quantityCase != null ? quantityCase : null,
+      quantityPiece: quantityPiece != null ? quantityPiece : null,
+      weightPerPieceKg: null,
+      lineWeightKg: lineWeightTon != null ? Math.round(lineWeightTon * 1000 * 1000) / 1000 : null,
+      lineWeightTon,
+    };
+  });
+
+  return { contract, items };
+}
+
 function recalculateExistingItems(
   existingItems: LoadingOrderItemDetail[],
   updates: Array<{ key: string; quantityTon: number | null; quantityCase: number | null; quantityPiece: number | null }>
@@ -337,7 +438,11 @@ export async function getLoadingOrderDetailById(userId: number, loadingOrderId: 
   const orderRows = (await prisma.$queryRawUnsafe(
     `
       SELECT
-        id, userId, holdOrderId, listId, listNameSnapshot, factoryName, companyName,
+        id, userId, holdOrderId, listId, listNameSnapshot,
+        contract_order_id AS contractOrderId,
+        contract_no_snapshot AS contractNoSnapshot,
+        buyer_name_snapshot AS buyerNameSnapshot,
+        factoryName, companyName,
         pickupPerson, truckPlate, itemCount, totalWeightKg, totalWeightTon, remark,
         createdAt, updatedAt
       FROM loading_orders
@@ -355,12 +460,28 @@ export async function getLoadingOrderDetailById(userId: number, loadingOrderId: 
   const itemRows = (await prisma.$queryRawUnsafe(
     `
       SELECT
-        id, loadingOrderId, productId, \`key\`, productNameSnapshot, specSnapshot, warehouseSnapshot,
-        packCountPerUnit, quantityTon, quantityCase, quantityPiece, weightPerPieceKg,
-        lineWeightKg, lineWeightTon, createdAt, updatedAt
-      FROM loading_order_items
+        loi.id,
+        loi.loadingOrderId,
+        loi.productId,
+        loi.\`key\`,
+        loi.productNameSnapshot,
+        p.productType AS productType,
+        p.measurement_mode AS measurementMode,
+        loi.specSnapshot,
+        loi.warehouseSnapshot,
+        loi.packCountPerUnit,
+        loi.quantityTon,
+        loi.quantityCase,
+        loi.quantityPiece,
+        loi.weightPerPieceKg,
+        loi.lineWeightKg,
+        loi.lineWeightTon,
+        loi.createdAt,
+        loi.updatedAt
+      FROM loading_order_items loi
+      LEFT JOIN product p ON p.id = loi.productId
       WHERE loadingOrderId = ?
-      ORDER BY id ASC
+      ORDER BY loi.id ASC
     `,
     loadingOrderId
   )) as LoadingOrderItemSqlRow[];
@@ -377,6 +498,27 @@ export async function getLoadingOrderDetailById(userId: number, loadingOrderId: 
   } satisfies LoadingOrderDetail;
 }
 
+export async function listLoadingOrdersByUser(userId: number) {
+  const rows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        id, userId, holdOrderId, listId, listNameSnapshot,
+        contract_order_id AS contractOrderId,
+        contract_no_snapshot AS contractNoSnapshot,
+        buyer_name_snapshot AS buyerNameSnapshot,
+        factoryName, companyName,
+        pickupPerson, truckPlate, itemCount, totalWeightKg, totalWeightTon, remark,
+        createdAt, updatedAt
+      FROM loading_orders
+      WHERE userId = ?
+      ORDER BY createdAt DESC, id DESC
+    `,
+    userId
+  )) as LoadingOrderSqlRow[];
+
+  return rows.map(mapOrderRow);
+}
+
 export async function createOrGetLoadingOrderFromHoldOrder(userId: number, holdOrderId: number) {
   const existing = await getLoadingOrderRowByHoldOrderId(userId, holdOrderId);
   if (existing) {
@@ -391,22 +533,102 @@ export async function createOrGetLoadingOrderFromHoldOrder(userId: number, holdO
       `
         INSERT INTO loading_orders
           (
-            userId, holdOrderId, listId, listNameSnapshot, factoryName,
+            userId, holdOrderId, listId, listNameSnapshot, contract_order_id, contract_no_snapshot,
+            buyer_name_snapshot, factoryName,
             companyName, pickupPerson, truckPlate, itemCount,
             totalWeightKg, totalWeightTon, remark, createdAt, updatedAt
           )
         VALUES
-          (?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?, NOW(), NOW())
+          (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?, NOW(), NOW())
       `,
       userId,
       holdOrder.id,
       holdOrder.listId,
       holdOrder.listNameSnapshot,
+      holdOrder.contractOrderId,
+      holdOrder.contractNoSnapshot,
+      holdOrder.buyerNameSnapshot,
       holdOrder.factoryName,
       items.length,
       totals.totalWeightKg,
       totals.totalWeightTon,
       holdOrder.remark
+    );
+
+    const insertedRows = (await tx.$queryRawUnsafe(`SELECT LAST_INSERT_ID() AS id`)) as Array<{ id: number }>;
+    const createdId = Number(insertedRows[0]?.id || 0);
+    if (!createdId) {
+      throw new Error("创建装车单失败");
+    }
+
+    for (const item of items) {
+      await tx.$executeRawUnsafe(
+        `
+          INSERT INTO loading_order_items
+            (
+              loadingOrderId, productId, \`key\`, productNameSnapshot, specSnapshot, warehouseSnapshot,
+              packCountPerUnit, quantityTon, quantityCase, quantityPiece, weightPerPieceKg,
+              lineWeightKg, lineWeightTon, createdAt, updatedAt
+            )
+          VALUES
+            (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        `,
+        createdId,
+        item.productId,
+        item.key,
+        item.productNameSnapshot,
+        item.specSnapshot,
+        item.warehouseSnapshot,
+        item.packCountPerUnit,
+        item.quantityTon,
+        item.quantityCase,
+        item.quantityPiece,
+        item.weightPerPieceKg,
+        item.lineWeightKg,
+        item.lineWeightTon
+      );
+    }
+
+    return createdId;
+  });
+
+  return getLoadingOrderDetailById(userId, loadingOrderId);
+}
+
+export async function createOrGetLoadingOrderFromContract(userId: number, contractOrderId: number) {
+  const existing = await getLoadingOrderRowByContractId(userId, contractOrderId);
+  if (existing) {
+    return getLoadingOrderDetailById(userId, Number(existing.id));
+  }
+
+  const { contract, items } = await buildInitialLoadingItemsFromContract(userId, contractOrderId);
+  const totals = calculateLoadingOrderTotals(items);
+  const factoryName = String(contract.sellerName || "").trim() || "待填写";
+
+  const loadingOrderId = await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(
+      `
+        INSERT INTO loading_orders
+          (
+            userId, holdOrderId, listId, listNameSnapshot, contract_order_id, contract_no_snapshot,
+            buyer_name_snapshot, factoryName,
+            companyName, pickupPerson, truckPlate, itemCount,
+            totalWeightKg, totalWeightTon, remark, createdAt, updatedAt
+          )
+        VALUES
+          (?, NULL, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?, NOW(), NOW())
+      `,
+      userId,
+      contract.sourceFavoriteListId,
+      contract.listNameSnapshot,
+      contract.id,
+      contract.contractNo,
+      contract.buyerName || contract.customerName,
+      factoryName,
+      items.length,
+      totals.totalWeightKg,
+      totals.totalWeightTon,
+      contract.remark
     );
 
     const insertedRows = (await tx.$queryRawUnsafe(`SELECT LAST_INSERT_ID() AS id`)) as Array<{ id: number }>;
@@ -525,15 +747,23 @@ export async function deleteLoadingOrder(userId: number, loadingOrderId: number)
     throw new Error("装车单不存在");
   }
 
-  await prisma.$executeRawUnsafe(
-    `
-      DELETE FROM loading_orders
-      WHERE id = ?
-        AND userId = ?
-    `,
-    loadingOrderId,
-    userId
-  );
+  try {
+    await prisma.$executeRawUnsafe(
+      `
+        DELETE FROM loading_orders
+        WHERE id = ?
+          AND userId = ?
+      `,
+      loadingOrderId,
+      userId
+    );
+  } catch (error) {
+    const translatedMessage = translateLoadingOrderDeleteError(error);
+    if (translatedMessage) {
+      throw new Error(translatedMessage);
+    }
+    throw error;
+  }
 
   return {
     id: loadingOrderId,

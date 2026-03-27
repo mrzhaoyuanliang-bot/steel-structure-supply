@@ -18,11 +18,22 @@ type HoldOrderSqlRow = {
   userId: number;
   listId: number | null;
   listNameSnapshot: string | null;
+  contractOrderId: number | null;
+  contractNoSnapshot: string | null;
+  buyerNameSnapshot: string | null;
   factoryName: string;
   itemCount: number;
   remark: string | null;
   createdAt: SqlDateValue;
   updatedAt: SqlDateValue;
+};
+
+type ContractMatchRow = {
+  id: number;
+  contractNo: string;
+  buyerName: string | null;
+  sourceFavoriteListId: number | null;
+  status: string;
 };
 
 type HoldOrderItemSqlRow = {
@@ -71,12 +82,27 @@ function normalizePositiveNumber(value: unknown) {
   return num != null && num > 0 ? num : null;
 }
 
+function translateHoldOrderDeleteError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error || "");
+  if (
+    message.includes("delivery_order_loading_orders") ||
+    message.includes("fk_delivery_loading_loading_order") ||
+    message.includes("Cannot delete or update a parent row")
+  ) {
+    return "该留货清单下的装车单已被发货单引用，请先删除相关发货单后再删除留货清单";
+  }
+  return null;
+}
+
 function mapOrderRow(row: HoldOrderSqlRow): HoldOrderListRow {
   return {
     id: Number(row.id),
     userId: Number(row.userId),
     listId: row.listId == null ? null : Number(row.listId),
     listNameSnapshot: toNullableString(row.listNameSnapshot),
+    contractOrderId: row.contractOrderId == null ? null : Number(row.contractOrderId),
+    contractNoSnapshot: toNullableString(row.contractNoSnapshot),
+    buyerNameSnapshot: toNullableString(row.buyerNameSnapshot),
     factoryName: String(row.factoryName || "").trim(),
     itemCount: Number(row.itemCount || 0),
     remark: toNullableString(row.remark),
@@ -109,6 +135,7 @@ function normalizeCreateItems(items: HoldOrderCreatePayload["items"]) {
   return items
     .map((item) => ({
       key: String(item.key || "").trim(),
+      productId: toNullableInt(item.productId),
       productNameSnapshot: toNullableString(item.productNameSnapshot),
       specSnapshot: toNullableString(item.specSnapshot),
       warehouseSnapshot: toNullableString(item.warehouseSnapshot),
@@ -141,10 +168,43 @@ function normalizeUpdateItems(items: HoldOrderItemQuantityInput[]) {
     );
 }
 
+async function getContractMatchById(userId: number, contractOrderId: number) {
+  const rows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        id,
+        contract_no AS contractNo,
+        buyer_name AS buyerName,
+        source_favorite_list_id AS sourceFavoriteListId,
+        status
+      FROM contract_orders
+      WHERE id = ?
+        AND user_id = ?
+      LIMIT 1
+    `,
+    contractOrderId,
+    userId
+  )) as ContractMatchRow[];
+
+  return rows[0] || null;
+}
+
 export async function listHoldOrdersByUser(userId: number, listId?: number | null) {
   const rows = (await prisma.$queryRawUnsafe(
     `
-      SELECT id, userId, listId, listNameSnapshot, factoryName, itemCount, remark, createdAt, updatedAt
+      SELECT
+        id,
+        userId,
+        listId,
+        listNameSnapshot,
+        contract_order_id AS contractOrderId,
+        contract_no_snapshot AS contractNoSnapshot,
+        buyer_name_snapshot AS buyerNameSnapshot,
+        factoryName,
+        itemCount,
+        remark,
+        createdAt,
+        updatedAt
       FROM hold_orders
       WHERE userId = ?
         AND (? IS NULL OR listId = ?)
@@ -161,7 +221,19 @@ export async function listHoldOrdersByUser(userId: number, listId?: number | nul
 export async function getHoldOrderDetailById(userId: number, holdOrderId: number) {
   const orderRows = (await prisma.$queryRawUnsafe(
     `
-      SELECT id, userId, listId, listNameSnapshot, factoryName, itemCount, remark, createdAt, updatedAt
+      SELECT
+        id,
+        userId,
+        listId,
+        listNameSnapshot,
+        contract_order_id AS contractOrderId,
+        contract_no_snapshot AS contractNoSnapshot,
+        buyer_name_snapshot AS buyerNameSnapshot,
+        factoryName,
+        itemCount,
+        remark,
+        createdAt,
+        updatedAt
       FROM hold_orders
       WHERE id = ?
         AND userId = ?
@@ -194,9 +266,14 @@ export async function getHoldOrderDetailById(userId: number, holdOrderId: number
 }
 
 export async function createHoldOrder(userId: number, payload: HoldOrderCreatePayload) {
-  const listId = Number(payload.listId);
-  if (!Number.isInteger(listId) || listId <= 0) {
-    throw new Error("客户清单无效");
+  const listId =
+    payload.listId != null && Number.isInteger(Number(payload.listId)) && Number(payload.listId) > 0
+      ? Number(payload.listId)
+      : null;
+
+  const contractOrderId = Number(payload.contractOrderId);
+  if (!Number.isInteger(contractOrderId) || contractOrderId <= 0) {
+    throw new Error("请选择合同");
   }
 
   const factoryName = String(payload.factoryName || "").trim();
@@ -204,22 +281,48 @@ export async function createHoldOrder(userId: number, payload: HoldOrderCreatePa
     throw new Error("留货厂家不能为空");
   }
 
-  const list = await findFavoriteListById(userId, listId);
-  if (!list) {
-    throw new Error("客户清单不存在");
+  const contract = await getContractMatchById(userId, contractOrderId);
+  if (!contract) {
+    throw new Error("合同不存在");
   }
-
-  const listResult = await listFavoriteListItems(userId, listId);
-  const itemMap = new Map(listResult.items.map((item) => [item.key, item]));
+  if (contract.status !== "CONFIRMED") {
+    throw new Error("请先确认合同后再生成留货单");
+  }
+  if (
+    listId != null &&
+    contract.sourceFavoriteListId != null &&
+    Number(contract.sourceFavoriteListId) > 0 &&
+    Number(contract.sourceFavoriteListId) !== listId
+  ) {
+    throw new Error("所选合同与当前收藏清单不匹配");
+  }
   const normalizedItems = normalizeCreateItems(payload.items || []);
 
   if (!normalizedItems.length) {
     throw new Error("请至少选择一项商品");
   }
+  const list = listId != null ? await findFavoriteListById(userId, listId) : null;
+  if (listId != null && !list) {
+    throw new Error("客户清单不存在");
+  }
 
-  for (const item of normalizedItems) {
-    if (!itemMap.has(item.key)) {
-      throw new Error("留货商品与当前清单不匹配");
+  const itemMap =
+    listId != null
+      ? new Map((await listFavoriteListItems(userId, listId)).items.map((item) => [item.key, item]))
+      : new Map<
+          string,
+          {
+            productId: number | null;
+            productName?: string | null;
+            specification?: string | null;
+          }
+        >();
+
+  if (listId != null) {
+    for (const item of normalizedItems) {
+      if (!itemMap.has(item.key)) {
+        throw new Error("留货商品与当前清单不匹配");
+      }
     }
   }
 
@@ -227,13 +330,19 @@ export async function createHoldOrder(userId: number, payload: HoldOrderCreatePa
     await tx.$executeRawUnsafe(
       `
         INSERT INTO hold_orders
-          (userId, listId, listNameSnapshot, factoryName, itemCount, remark, createdAt, updatedAt)
+          (
+            userId, listId, listNameSnapshot, contract_order_id, contract_no_snapshot, buyer_name_snapshot,
+            factoryName, itemCount, remark, createdAt, updatedAt
+          )
         VALUES
-          (?, ?, ?, ?, ?, ?, NOW(), NOW())
+          (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
       `,
       userId,
       listId,
-      list.name,
+      list?.name || (contract.sourceFavoriteListId ? "来源合同" : "手录合同"),
+      contractOrderId,
+      contract.contractNo,
+      toNullableString(contract.buyerName),
       factoryName,
       normalizedItems.length,
       toNullableString(payload.remark)
@@ -252,7 +361,6 @@ export async function createHoldOrder(userId: number, payload: HoldOrderCreatePa
 
     for (const item of normalizedItems) {
       const source = itemMap.get(item.key);
-      if (!source) continue;
 
       await tx.$executeRawUnsafe(
         `
@@ -266,10 +374,10 @@ export async function createHoldOrder(userId: number, payload: HoldOrderCreatePa
             (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         `,
         createdId,
-        source.productId,
+        source?.productId ?? item.productId ?? null,
         item.key,
-        item.productNameSnapshot || source.productName || "未命名商品",
-        item.specSnapshot || source.specification,
+        item.productNameSnapshot || source?.productName || "未命名商品",
+        item.specSnapshot || source?.specification,
         item.warehouseSnapshot,
         item.packCountPerUnit,
         item.quantityTon,
@@ -303,14 +411,50 @@ export async function updateHoldOrder(userId: number, holdOrderId: number, paylo
     throw new Error("请至少保留一项商品");
   }
 
+  const nextContractOrderId =
+    payload.contractOrderId === undefined
+      ? existing.contractOrderId
+      : payload.contractOrderId
+        ? Number(payload.contractOrderId)
+        : null;
+
+  let contractNoSnapshot = existing.contractNoSnapshot;
+  let buyerNameSnapshot = existing.buyerNameSnapshot;
+  if (nextContractOrderId != null) {
+    const contract = await getContractMatchById(userId, nextContractOrderId);
+    if (!contract) {
+      throw new Error("合同不存在");
+    }
+    if (contract.status !== "CONFIRMED") {
+      throw new Error("请先确认合同后再关联留货单");
+    }
+    if (
+      existing.listId != null &&
+      contract.sourceFavoriteListId != null &&
+      Number(contract.sourceFavoriteListId) > 0 &&
+      Number(contract.sourceFavoriteListId) !== Number(existing.listId)
+    ) {
+      throw new Error("所选合同与当前收藏清单不匹配");
+    }
+    contractNoSnapshot = contract.contractNo;
+    buyerNameSnapshot = toNullableString(contract.buyerName);
+  } else if (payload.contractOrderId !== undefined) {
+    contractNoSnapshot = null;
+    buyerNameSnapshot = null;
+  }
+
   await prisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe(
       `
         UPDATE hold_orders
-        SET factoryName = ?, remark = ?, updatedAt = NOW()
+        SET contract_order_id = ?, contract_no_snapshot = ?, buyer_name_snapshot = ?,
+            factoryName = ?, remark = ?, updatedAt = NOW()
         WHERE id = ?
           AND userId = ?
       `,
+      nextContractOrderId,
+      contractNoSnapshot,
+      buyerNameSnapshot,
       nextFactoryName,
       payload.remark == null ? existing.remark : toNullableString(payload.remark),
       holdOrderId,
@@ -352,15 +496,23 @@ export async function deleteHoldOrder(userId: number, holdOrderId: number) {
     throw new Error("留货单不存在");
   }
 
-  await prisma.$executeRawUnsafe(
-    `
-      DELETE FROM hold_orders
-      WHERE id = ?
-        AND userId = ?
-    `,
-    holdOrderId,
-    userId
-  );
+  try {
+    await prisma.$executeRawUnsafe(
+      `
+        DELETE FROM hold_orders
+        WHERE id = ?
+          AND userId = ?
+      `,
+      holdOrderId,
+      userId
+    );
+  } catch (error) {
+    const translatedMessage = translateHoldOrderDeleteError(error);
+    if (translatedMessage) {
+      throw new Error(translatedMessage);
+    }
+    throw error;
+  }
 
   return { id: holdOrderId };
 }

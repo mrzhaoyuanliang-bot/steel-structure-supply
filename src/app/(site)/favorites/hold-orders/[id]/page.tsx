@@ -2,12 +2,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, Copy, Download, Loader2, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, Copy, Download, Loader2, Trash2 } from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import HoldOrderEditor from "@/components/favorites/HoldOrderEditor";
+import DocumentFlowSection from "@/components/pipeline/DocumentFlowSection";
 import { Button } from "@/components/ui/button";
 import {
   buildHoldOrderCopyText,
@@ -30,6 +31,8 @@ export default function HoldOrderDetailPage() {
   const [deleting, setDeleting] = useState(false);
   const [copying, setCopying] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [openingLoading, setOpeningLoading] = useState(false);
+  const [nextStepOpen, setNextStepOpen] = useState(false);
 
   useEffect(() => {
     const loadOrder = async () => {
@@ -86,12 +89,14 @@ export default function HoldOrderDetailPage() {
       doc.setFontSize(16);
       doc.text("天津市钢信通留货单", 14, 18);
       doc.setFontSize(10);
-      doc.text(`来源清单：${order.listNameSnapshot || "—"}`, 14, 26);
-      doc.text(`留货厂家：${order.factoryName}`, 120, 26);
-      doc.text(`生成时间：${formatHoldOrderDateTime(order.createdAt)}`, 14, 32);
+      doc.text(`合同号：${order.contractNoSnapshot || "—"}`, 14, 26);
+      doc.text(`需方：${order.buyerNameSnapshot || "—"}`, 120, 26);
+      doc.text(`来源清单：${order.listNameSnapshot || "—"}`, 14, 32);
+      doc.text(`留货厂家：${order.factoryName}`, 120, 32);
+      doc.text(`生成时间：${formatHoldOrderDateTime(order.createdAt)}`, 14, 38);
 
       autoTable(doc, {
-        startY: 38,
+        startY: 44,
         head: [["序号", "商品", "规格", "件支信息", "留货数量"]],
         body: order.items.map((item, index) => [
           String(index + 1),
@@ -154,6 +159,38 @@ export default function HoldOrderDetailPage() {
     }
   };
 
+  const handleOpenLoadingOrder = async () => {
+    if (!order || openingLoading) return;
+    try {
+      setNextStepOpen(false);
+      setOpeningLoading(true);
+      const res = await fetch(`/api/loading-orders/from-hold-order/${order.id}`, {
+        method: "POST",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false || !json?.order?.id) {
+        throw new Error(json?.msg || "打开装车单失败");
+      }
+      router.push(`/favorites/loading-orders/${json.order.id}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "打开装车单失败");
+    } finally {
+      setOpeningLoading(false);
+    }
+  };
+
+  const handleOpenDeliveryOrder = () => {
+    if (!order?.contractOrderId) {
+      toast.error("当前留货单未关联合同，无法直接发货");
+      return;
+    }
+
+    setNextStepOpen(false);
+    router.push(`/favorites/delivery-orders/create?contractId=${order.contractOrderId}&holdOrderId=${order.id}`);
+  };
+
+  const nextStepButtonText = openingLoading ? "打开中..." : "下一步";
+
   return (
     <main className="min-h-screen bg-gray-50 pb-16">
       <div className="border-b border-gray-200 bg-white">
@@ -164,30 +201,58 @@ export default function HoldOrderDetailPage() {
                 <h1 className="text-[30px] font-extrabold tracking-tight text-gray-900">留货单详情</h1>
               </div>
               <div className="mt-5 flex justify-center">
-                <Button
-                  variant="outline"
-                  onClick={() => router.push("/favorites/hold-orders")}
-                  className="h-11 rounded-full px-5 text-base font-semibold shadow-sm"
-                >
-                  <ChevronLeft className="mr-1.5 h-4 w-4" />
-                  返回留货列表
-                </Button>
+                <div className="flex flex-wrap justify-center gap-3">
+                  <div className="relative">
+                    <Button
+                      onClick={() => setNextStepOpen((prev) => !prev)}
+                      disabled={openingLoading}
+                      className="h-11 rounded-full px-5 text-base font-semibold shadow-sm"
+                    >
+                      {nextStepButtonText}
+                      <ChevronDown className="ml-1.5 h-4 w-4" />
+                    </Button>
+                    {nextStepOpen ? (
+                      <div className="absolute left-0 z-20 mt-2 w-40 rounded-2xl border border-gray-200 bg-white p-2 shadow-lg">
+                        <button
+                          type="button"
+                          onClick={() => void handleOpenLoadingOrder()}
+                          className="flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                        >
+                          去装车
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleOpenDeliveryOrder}
+                          className="mt-1 flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                        >
+                          去发货
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                  <Button
+                    variant="outline"
+                    onClick={() => router.push("/favorites/hold-orders")}
+                    className="h-11 rounded-full px-5 text-base font-semibold shadow-sm"
+                  >
+                    <ChevronLeft className="mr-1.5 h-4 w-4" />
+                    返回留货列表
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
 
           <div className="hidden items-center justify-between gap-3 md:flex">
             <h1 className="text-3xl font-extrabold text-gray-900">留货单详情</h1>
-            <div className="flex shrink-0">
-              <Button
-                variant="outline"
-                onClick={() => router.push("/favorites/hold-orders")}
-                className="h-8 rounded-full px-3 text-xs font-semibold"
-              >
-                <ChevronLeft className="mr-1 h-3 w-3" />
-                返回留货列表
-              </Button>
-            </div>
+            <Button
+              variant="outline"
+              onClick={() => router.push("/favorites/hold-orders")}
+              className="h-8 rounded-full px-3 text-xs font-semibold"
+            >
+              <ChevronLeft className="mr-1 h-3 w-3" />
+              返回留货列表
+            </Button>
           </div>
         </div>
       </div>
@@ -204,6 +269,7 @@ export default function HoldOrderDetailPage() {
           </div>
         ) : (
           <div className="space-y-5">
+            <DocumentFlowSection docType="hold" docId={order.id} />
             <div className="space-y-4 md:hidden">
               <div className="rounded-[28px] border border-gray-200 bg-white p-4 shadow-sm">
                 <div className="grid grid-cols-3 gap-2">
@@ -215,18 +281,46 @@ export default function HoldOrderDetailPage() {
                     <Copy className="mr-1 h-4 w-4" />
                     {copying ? "复制中" : "复制内容"}
                   </Button>
+                <Button
+                  variant="outline"
+                  onClick={handleExportPdf}
+                  disabled={exporting}
+                  className="h-11 rounded-2xl px-2 text-sm font-semibold"
+                >
+                  <Download className="mr-1 h-4 w-4" />
+                  {exporting ? "导出中" : "下载PDF"}
+                </Button>
+                <div className="relative">
                   <Button
-                    variant="outline"
-                    onClick={handleExportPdf}
-                    disabled={exporting}
+                    onClick={() => setNextStepOpen((prev) => !prev)}
+                    disabled={openingLoading}
                     className="h-11 rounded-2xl px-2 text-sm font-semibold"
                   >
-                    <Download className="mr-1 h-4 w-4" />
-                    {exporting ? "导出中" : "下载PDF"}
+                    {nextStepButtonText}
+                    <ChevronDown className="ml-1 h-4 w-4" />
                   </Button>
-                  <Button
-                    variant="outline"
-                    onClick={handleDelete}
+                  {nextStepOpen ? (
+                    <div className="absolute left-0 z-20 mt-2 w-40 rounded-2xl border border-gray-200 bg-white p-2 shadow-lg">
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenLoadingOrder()}
+                        className="flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                      >
+                        去装车
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleOpenDeliveryOrder}
+                        className="mt-1 flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                      >
+                        去发货
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+                <Button
+                  variant="outline"
+                  onClick={handleDelete}
                     disabled={deleting}
                     className="h-11 rounded-2xl border-red-200 px-2 text-sm font-semibold text-red-600 hover:bg-red-50"
                   >
@@ -242,6 +336,18 @@ export default function HoldOrderDetailPage() {
                     天津市钢信通留货单
                   </div>
                   <div className="mt-5 space-y-3 text-sm">
+                    <div className="rounded-2xl bg-white/80 px-4 py-3">
+                      <div className="text-xs font-medium tracking-wide text-gray-400">合同号</div>
+                      <div className="mt-1 text-base font-semibold text-gray-800">
+                        {order.contractNoSnapshot || "—"}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-white/80 px-4 py-3">
+                      <div className="text-xs font-medium tracking-wide text-gray-400">需方</div>
+                      <div className="mt-1 text-base font-semibold text-gray-800">
+                        {order.buyerNameSnapshot || "—"}
+                      </div>
+                    </div>
                     <div className="rounded-2xl bg-white/80 px-4 py-3">
                       <div className="text-xs font-medium tracking-wide text-gray-400">来源清单</div>
                       <div className="mt-1 text-base font-semibold text-gray-800">
@@ -288,7 +394,7 @@ export default function HoldOrderDetailPage() {
             </div>
 
             <div className="hidden rounded-3xl border border-gray-200 bg-white p-5 shadow-sm md:block">
-              <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1">
+              <div className="flex flex-wrap items-center gap-2 overflow-visible pb-1">
                 <Button
                   onClick={handleCopy}
                   disabled={copying}
@@ -297,6 +403,35 @@ export default function HoldOrderDetailPage() {
                   <Copy className="mr-1 h-3.5 w-3.5 sm:mr-1.5 sm:h-4 sm:w-4" />
                   {copying ? "复制中..." : "复制内容"}
                 </Button>
+                <div className="relative shrink-0">
+                  <Button
+                    variant="outline"
+                    onClick={() => setNextStepOpen((prev) => !prev)}
+                    disabled={openingLoading}
+                    className="h-8 shrink-0 rounded-full px-3 text-xs font-semibold sm:h-9 sm:px-4 sm:text-sm"
+                  >
+                    {nextStepButtonText}
+                    <ChevronDown className="ml-1 h-3.5 w-3.5 sm:ml-1.5 sm:h-4 sm:w-4" />
+                  </Button>
+                  {nextStepOpen ? (
+                    <div className="absolute left-0 z-20 mt-2 w-40 rounded-2xl border border-gray-200 bg-white p-2 shadow-lg">
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenLoadingOrder()}
+                        className="flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                      >
+                        去装车
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleOpenDeliveryOrder}
+                        className="mt-1 flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                      >
+                        去发货
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
                 <Button
                   variant="outline"
                   onClick={handleExportPdf}
@@ -320,6 +455,8 @@ export default function HoldOrderDetailPage() {
               <div className="mt-5 border-t border-gray-100 pt-5">
                 <div className="text-2xl font-bold text-gray-900">天津市钢信通留货单</div>
                 <div className="mt-3 flex flex-wrap gap-4 text-sm text-gray-500">
+                  <span>合同号：{order.contractNoSnapshot || "—"}</span>
+                  <span>需方：{order.buyerNameSnapshot || "—"}</span>
                   <span>来源清单：{order.listNameSnapshot || "—"}</span>
                   <span>生成时间：{formatHoldOrderDateTime(order.createdAt)}</span>
                   <span>留货厂家：{order.factoryName}</span>

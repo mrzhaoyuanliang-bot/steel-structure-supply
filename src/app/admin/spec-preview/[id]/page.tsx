@@ -2,7 +2,7 @@
 "use client";
 
 import { use, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import {
   Filter,
@@ -16,6 +16,7 @@ import {
   LayoutList,
   Calculator,
   ChevronDown,
+  ChevronLeft,
 } from "lucide-react";
 
 import { getProductLabel, PRODUCT_CATALOG } from "@/lib/productCatalog";
@@ -115,6 +116,7 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
   const initialId = resolvedParams.id;
 
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [currentBasePriceId, setCurrentBasePriceId] = useState<string>(initialId);
   const [data, setData] = useState<MatrixData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -127,6 +129,12 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
     const idNum = Number(currentBasePriceId);
     return suppliersAll.find((s) => s.id === idNum) || null;
   }, [suppliersAll, currentBasePriceId]);
+
+  const backHref = useMemo(() => {
+    const from = String(searchParams.get("from") || "").trim();
+    if (from.startsWith("/admin/")) return from;
+    return "/admin/prices?tab=logic";
+  }, [searchParams]);
 
   const isNumericId = useMemo(() => /^\d+$/.test(String(currentBasePriceId || "").trim()), [
     currentBasePriceId,
@@ -398,6 +406,14 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
       {/* 顶部栏 */}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white p-4 rounded-xl shadow-sm border border-gray-100">
         <div>
+          <button
+            type="button"
+            onClick={() => router.push(backHref)}
+            className="mb-3 inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            返回上一页
+          </button>
           <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
             <Database className="text-blue-600" /> 规格矩阵透视
           </h1>

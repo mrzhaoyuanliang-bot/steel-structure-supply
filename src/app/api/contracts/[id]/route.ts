@@ -1,0 +1,106 @@
+// src/app/api/contracts/[id]/route.ts
+
+import { NextRequest, NextResponse } from "next/server";
+import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
+import { deleteContract, getContractDetailById, updateContract } from "@/lib/contracts";
+import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
+import type { UpdateContractPayload } from "@/types/contract";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+async function assertContractPermission(userId: number) {
+  const allowed = await userHasFeaturePermission(userId, "customer_quote_list");
+  if (!allowed) {
+    return NextResponse.json({ ok: false, msg: "当前账号未开通客户报价清单" }, { status: 403 });
+  }
+  return null;
+}
+
+function parseContractId(rawId: string) {
+  const id = Number(rawId);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+export async function GET(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getUserFromRequest();
+    if (!user?.id) {
+      return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    }
+
+    const denied = await assertContractPermission(user.id);
+    if (denied) return denied;
+
+    const { id: rawId } = await context.params;
+    const contractId = parseContractId(rawId);
+    if (!contractId) {
+      return NextResponse.json({ ok: false, msg: "合同编号无效" }, { status: 400 });
+    }
+
+    const order = await getContractDetailById(user.id, contractId);
+    if (!order) {
+      return NextResponse.json({ ok: false, msg: "合同不存在" }, { status: 404 });
+    }
+
+    return NextResponse.json({ ok: true, order });
+  } catch (error) {
+    console.error("获取合同详情失败:", error);
+    return NextResponse.json({ ok: false, msg: "获取合同详情失败" }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getUserFromRequest();
+    if (!user?.id) {
+      return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    }
+
+    const denied = await assertContractPermission(user.id);
+    if (denied) return denied;
+
+    const { id: rawId } = await context.params;
+    const contractId = parseContractId(rawId);
+    if (!contractId) {
+      return NextResponse.json({ ok: false, msg: "合同编号无效" }, { status: 400 });
+    }
+
+    const body = (await req.json().catch(() => null)) as UpdateContractPayload | null;
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ ok: false, msg: "请求参数无效" }, { status: 400 });
+    }
+
+    const order = await updateContract(user.id, contractId, body);
+    return NextResponse.json({ ok: true, msg: "合同已更新", order });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "更新合同失败";
+    console.error("更新合同失败:", error);
+    return NextResponse.json({ ok: false, msg: message }, { status: 400 });
+  }
+}
+
+export async function DELETE(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getUserFromRequest();
+    if (!user?.id) {
+      return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    }
+
+    const denied = await assertContractPermission(user.id);
+    if (denied) return denied;
+
+    const { id: rawId } = await context.params;
+    const contractId = parseContractId(rawId);
+    if (!contractId) {
+      return NextResponse.json({ ok: false, msg: "合同编号无效" }, { status: 400 });
+    }
+
+    await deleteContract(user.id, contractId);
+    return NextResponse.json({ ok: true, msg: "合同已删除" });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "删除合同失败";
+    console.error("删除合同失败:", error);
+    return NextResponse.json({ ok: false, msg: message }, { status: 400 });
+  }
+}

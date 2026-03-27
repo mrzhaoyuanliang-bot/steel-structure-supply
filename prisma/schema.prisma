@@ -324,6 +324,11 @@ model User {
   favoriteLists FavoriteList[]
   holdOrders  HoldOrder[]
   loadingOrders LoadingOrder[]
+  deliveryOrders DeliveryOrder[]
+  contractOrders ContractOrder[]
+  contractCustomerProfiles ContractCustomerProfile[]
+  settlementOrders SettlementOrder[]
+  paymentRecords PaymentRecord[]
   permissions UserFeaturePermission[]
 }
 
@@ -400,6 +405,9 @@ model HoldOrder {
   userId           Int
   listId           Int?
   listNameSnapshot String?         @db.VarChar(100)
+  contractOrderId  Int?            @map("contract_order_id")
+  contractNoSnapshot String?       @map("contract_no_snapshot") @db.VarChar(50)
+  buyerNameSnapshot String?        @map("buyer_name_snapshot") @db.VarChar(100)
   factoryName      String          @db.VarChar(100)
   itemCount        Int             @default(0)
   remark           String?         @db.VarChar(255)
@@ -413,6 +421,7 @@ model HoldOrder {
 
   @@index([userId, createdAt], map: "idx_hold_orders_user_created")
   @@index([userId, listId], map: "idx_hold_orders_user_list")
+  @@index([contractOrderId], map: "idx_hold_orders_contract")
   @@index([factoryName], map: "idx_hold_orders_factory")
   @@map("hold_orders")
 }
@@ -445,9 +454,12 @@ model HoldOrderItem {
 model LoadingOrder {
   id               Int                @id @default(autoincrement())
   userId           Int
-  holdOrderId      Int                @unique(map: "uq_loading_orders_hold_order")
+  holdOrderId      Int?               @unique(map: "uq_loading_orders_hold_order")
   listId           Int?
   listNameSnapshot String?            @db.VarChar(100)
+  contractOrderId  Int?               @map("contract_order_id")
+  contractNoSnapshot String?          @map("contract_no_snapshot") @db.VarChar(50)
+  buyerNameSnapshot String?           @map("buyer_name_snapshot") @db.VarChar(100)
   factoryName      String             @db.VarChar(100)
   companyName      String?            @db.VarChar(100)
   pickupPerson     String?            @db.VarChar(50)
@@ -460,13 +472,303 @@ model LoadingOrder {
   updatedAt        DateTime           @updatedAt
 
   user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  holdOrder HoldOrder          @relation(fields: [holdOrderId], references: [id], onDelete: Cascade)
+  holdOrder HoldOrder?         @relation(fields: [holdOrderId], references: [id], onDelete: Cascade)
   items     LoadingOrderItem[]
+  deliveryRefs DeliveryOrderLoadingOrder[]
 
   @@index([userId, createdAt], map: "idx_loading_orders_user_created")
   @@index([listId], map: "idx_loading_orders_list")
+  @@index([contractOrderId], map: "idx_loading_orders_contract")
   @@index([factoryName], map: "idx_loading_orders_factory")
   @@map("loading_orders")
+}
+
+model DeliveryOrder {
+  id                   Int                         @id @default(autoincrement())
+  deliveryNo           String                      @map("delivery_no") @db.VarChar(50)
+  userId               Int                         @map("user_id")
+  contractOrderId      Int?                        @map("contract_order_id")
+  contractNoSnapshot   String?                     @map("contract_no_snapshot") @db.VarChar(50)
+  buyerNameSnapshot    String?                     @map("buyer_name_snapshot") @db.VarChar(100)
+  holdOrderId          Int?                        @map("hold_order_id")
+  customerId           Int?                        @map("customer_id")
+  customerNameSnapshot String?                     @map("customer_name_snapshot") @db.VarChar(100)
+  shipperName          String                      @default("天津市钢信通") @map("shipper_name") @db.VarChar(100)
+  consigneeName        String                      @map("consignee_name") @db.VarChar(100)
+  consigneePhone       String                      @map("consignee_phone") @db.VarChar(50)
+  consigneeAddress     String?                     @map("consignee_address") @db.VarChar(255)
+  driverName           String?                     @map("driver_name") @db.VarChar(50)
+  driverPhone          String                      @default("") @map("driver_phone") @db.VarChar(50)
+  truckPlate           String                      @map("truck_plate") @db.VarChar(50)
+  deliveryDate         DateTime                    @default(now()) @map("delivery_date")
+  status               String                      @default("draft") @db.VarChar(20)
+  itemCount            Int                         @default(0) @map("item_count")
+  totalQuantityTon     Decimal?                    @map("total_quantity_ton") @db.Decimal(10, 3)
+  totalQuantityCase    Decimal?                    @map("total_quantity_case") @db.Decimal(10, 3)
+  totalQuantityPiece   Int?                        @map("total_quantity_piece")
+  totalWeightKg        Decimal?                    @map("total_weight_kg") @db.Decimal(12, 3)
+  totalWeightTon       Decimal?                    @map("total_weight_ton") @db.Decimal(12, 3)
+  remark               String?                     @db.VarChar(255)
+  createdAt            DateTime                    @default(now()) @map("created_at")
+  updatedAt            DateTime                    @updatedAt @map("updated_at")
+
+  user                 User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items                DeliveryOrderItem[]
+  loadingOrders        DeliveryOrderLoadingOrder[]
+  settlementOrder      SettlementOrder?
+
+  @@unique([deliveryNo], map: "uq_delivery_orders_no")
+  @@index([userId, createdAt], map: "idx_delivery_orders_user_created")
+  @@index([customerId], map: "idx_delivery_orders_customer")
+  @@index([status], map: "idx_delivery_orders_status")
+  @@map("delivery_orders")
+}
+
+model DeliveryOrderItem {
+  id                      Int             @id @default(autoincrement())
+  deliveryOrderId         Int             @map("delivery_order_id")
+  sourceLoadingOrderItemId Int?           @map("source_loading_order_item_id")
+  productId               Int?            @map("product_id")
+  key                     String          @db.VarChar(255)
+  productNameSnapshot     String          @map("product_name_snapshot") @db.VarChar(191)
+  specSnapshot            String?         @map("spec_snapshot") @db.VarChar(255)
+  warehouseSnapshot       String?         @map("warehouse_snapshot") @db.VarChar(100)
+  packCountPerUnit        String?         @map("pack_count_per_unit") @db.VarChar(50)
+  quantityTon             Decimal?        @map("quantity_ton") @db.Decimal(10, 3)
+  quantityCase            Decimal?        @map("quantity_case") @db.Decimal(10, 3)
+  quantityPiece           Int?            @map("quantity_piece")
+  weightPerPieceKg        Decimal?        @map("weight_per_piece_kg") @db.Decimal(12, 3)
+  lineWeightKg            Decimal?        @map("line_weight_kg") @db.Decimal(12, 3)
+  lineWeightTon           Decimal?        @map("line_weight_ton") @db.Decimal(12, 3)
+  sortOrder               Int             @default(0) @map("sort_order")
+  remark                  String?         @db.VarChar(255)
+  createdAt               DateTime        @default(now()) @map("created_at")
+  updatedAt               DateTime        @updatedAt @map("updated_at")
+
+  deliveryOrder DeliveryOrder @relation(fields: [deliveryOrderId], references: [id], onDelete: Cascade)
+
+  @@index([deliveryOrderId], map: "idx_delivery_order_items_order")
+  @@index([productId], map: "idx_delivery_order_items_product")
+  @@index([key], map: "idx_delivery_order_items_key")
+  @@index([sourceLoadingOrderItemId], map: "idx_delivery_order_items_source_loading_item")
+  @@map("delivery_order_items")
+}
+
+model DeliveryOrderLoadingOrder {
+  id                     Int           @id @default(autoincrement())
+  deliveryOrderId        Int           @map("delivery_order_id")
+  loadingOrderId         Int           @map("loading_order_id")
+  loadingOrderNoSnapshot String?       @map("loading_order_no_snapshot") @db.VarChar(50)
+  factoryNameSnapshot    String?       @map("factory_name_snapshot") @db.VarChar(100)
+  createdAt              DateTime      @default(now()) @map("created_at")
+
+  deliveryOrder DeliveryOrder @relation(fields: [deliveryOrderId], references: [id], onDelete: Cascade)
+  loadingOrder  LoadingOrder  @relation(fields: [loadingOrderId], references: [id], onDelete: Restrict)
+
+  @@unique([deliveryOrderId, loadingOrderId], map: "uq_delivery_loading_order")
+  @@index([loadingOrderId], map: "idx_delivery_loading_loading_order")
+  @@index([deliveryOrderId], map: "idx_delivery_loading_delivery_order")
+  @@map("delivery_order_loading_orders")
+}
+
+model SettlementOrder {
+  id                Int              @id @default(autoincrement())
+  settlementNo      String           @map("settlement_no") @db.VarChar(50)
+  contractId        Int?             @map("contract_id")
+  deliveryOrderId   Int              @unique(map: "uq_settlement_orders_delivery_order") @map("delivery_order_id")
+  userId            Int              @map("user_id")
+  customerId        Int?             @map("customer_id")
+  customerName      String?          @map("customer_name") @db.VarChar(100)
+  customerPhone     String?          @map("customer_phone") @db.VarChar(50)
+  settlementDate    DateTime?        @map("settlement_date")
+  salesperson       String?          @db.VarChar(100)
+  priceMode         String?          @map("price_mode") @db.VarChar(20)
+  taxRate           Decimal?         @map("tax_rate") @db.Decimal(6, 4)
+  totalWeight       Decimal?         @map("total_weight") @db.Decimal(12, 3)
+  cargoAmount       Decimal?         @map("cargo_amount") @db.Decimal(12, 2)
+  totalFees         Decimal?         @map("total_fees") @db.Decimal(12, 2)
+  totalAmount       Decimal?         @map("total_amount") @db.Decimal(12, 2)
+  paidAmount        Decimal?         @map("paid_amount") @db.Decimal(12, 2)
+  unpaidAmount      Decimal?         @map("unpaid_amount") @db.Decimal(12, 2)
+  acceptedShortfallAmount Decimal?   @map("accepted_shortfall_amount") @db.Decimal(12, 2)
+  shortfallRemark   String?          @map("shortfall_remark") @db.VarChar(255)
+  shortfallClosedAt DateTime?        @map("shortfall_closed_at")
+  paymentStatus     String           @default("UNPAID") @map("payment_status") @db.VarChar(20)
+  status            String           @default("DRAFT") @db.VarChar(20)
+  remark            String?          @db.VarChar(255)
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveryOrder     DeliveryOrder    @relation(fields: [deliveryOrderId], references: [id], onDelete: Restrict)
+  items             SettlementItem[]
+  fees              SettlementFee[]
+  paymentRecords    PaymentRecord[]
+
+  @@unique([settlementNo], map: "uq_settlement_orders_no")
+  @@index([userId, createdAt], map: "idx_settlement_orders_user_created")
+  @@index([customerId], map: "idx_settlement_orders_customer")
+  @@index([status], map: "idx_settlement_orders_status")
+  @@map("settlement_orders")
+}
+
+model PaymentRecord {
+  id                Int              @id @default(autoincrement())
+  paymentNo         String           @map("payment_no") @db.VarChar(50)
+  settlementOrderId Int              @map("settlement_order_id")
+  contractId        Int?             @map("contract_id")
+  userId            Int              @map("user_id")
+  customerName      String?          @map("customer_name") @db.VarChar(100)
+  paymentDate       DateTime         @map("payment_date")
+  paymentMethod     String           @map("payment_method") @db.VarChar(30)
+  amount            Decimal          @db.Decimal(12, 2)
+  accountName       String?          @map("account_name") @db.VarChar(100)
+  accountNo         String?          @map("account_no") @db.VarChar(100)
+  remark            String?          @db.VarChar(255)
+  status            String           @default("POSTED") @db.VarChar(20)
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  settlementOrder   SettlementOrder  @relation(fields: [settlementOrderId], references: [id], onDelete: Cascade)
+
+  @@unique([paymentNo], map: "uq_payment_records_no")
+  @@index([userId, createdAt], map: "idx_payment_records_user_created")
+  @@index([settlementOrderId], map: "idx_payment_records_settlement")
+  @@index([contractId], map: "idx_payment_records_contract")
+  @@map("payment_records")
+}
+
+model SettlementItem {
+  id                 Int             @id @default(autoincrement())
+  settlementOrderId  Int             @map("settlement_order_id")
+  deliveryOrderItemId Int?           @map("delivery_order_item_id")
+  productId          Int?            @map("product_id")
+  key                String          @db.VarChar(255)
+  productName        String          @map("product_name") @db.VarChar(191)
+  spec               String?         @db.VarChar(255)
+  quantityText       String?         @map("quantity_text") @db.VarChar(255)
+  weight             Decimal?        @db.Decimal(12, 3)
+  contractPrice      Decimal?        @map("contract_price") @db.Decimal(12, 2)
+  finalPrice         Decimal?        @map("final_price") @db.Decimal(12, 2)
+  priceDiff          Decimal?        @map("price_diff") @db.Decimal(12, 2)
+  priceMode          String?         @map("price_mode") @db.VarChar(20)
+  taxRate            Decimal?        @map("tax_rate") @db.Decimal(6, 4)
+  amount             Decimal?        @db.Decimal(12, 2)
+  measurementMode    String?         @map("measurement_mode") @db.VarChar(30)
+  sortOrder          Int             @default(0) @map("sort_order")
+  remark             String?         @db.VarChar(255)
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
+
+  settlementOrder    SettlementOrder @relation(fields: [settlementOrderId], references: [id], onDelete: Cascade)
+
+  @@index([settlementOrderId], map: "idx_settlement_items_order")
+  @@index([deliveryOrderItemId], map: "idx_settlement_items_delivery_item")
+  @@index([productId], map: "idx_settlement_items_product")
+  @@index([key], map: "idx_settlement_items_key")
+  @@map("settlement_items")
+}
+
+model SettlementFee {
+  id                Int             @id @default(autoincrement())
+  settlementOrderId Int             @map("settlement_order_id")
+  feeType           String          @map("fee_type") @db.VarChar(30)
+  amount            Decimal?        @db.Decimal(12, 2)
+  remark            String?         @db.VarChar(255)
+  sortOrder         Int             @default(0) @map("sort_order")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  settlementOrder   SettlementOrder @relation(fields: [settlementOrderId], references: [id], onDelete: Cascade)
+
+  @@index([settlementOrderId], map: "idx_settlement_fees_order")
+  @@index([feeType], map: "idx_settlement_fees_type")
+  @@map("settlement_fees")
+}
+
+model ContractOrder {
+  id                    Int            @id @default(autoincrement())
+  contractNo            String         @map("contract_no") @db.VarChar(50)
+  userId                Int            @map("user_id")
+  sourceType            String?        @map("source_type") @db.VarChar(20)
+  sourceFavoriteListId  Int?           @map("source_favorite_list_id")
+  customerName          String?        @map("customer_name") @db.VarChar(100)
+  customerPhone         String?        @map("customer_phone") @db.VarChar(50)
+  signDate              DateTime?      @map("sign_date")
+  signPlace             String?        @map("sign_place") @db.VarChar(100)
+  deliveryPlace         String?        @map("delivery_place") @db.VarChar(100)
+  sellerName            String?        @map("seller_name") @db.VarChar(100)
+  buyerName             String?        @map("buyer_name") @db.VarChar(100)
+  contactPerson         String?        @map("contact_person") @db.VarChar(50)
+  contactPhone          String?        @map("contact_phone") @db.VarChar(50)
+  priceMode             String?        @map("price_mode") @db.VarChar(20)
+  taxRate               Decimal?       @map("tax_rate") @db.Decimal(6, 4)
+  paymentMode           String?        @map("payment_mode") @db.VarChar(100)
+  isPriceLocked         Boolean        @default(false) @map("is_price_locked")
+  status                String         @default("DRAFT") @db.VarChar(20)
+  totalWeight           Decimal?       @map("total_weight") @db.Decimal(12, 3)
+  totalAmount           Decimal?       @map("total_amount") @db.Decimal(12, 2)
+  remark                String?        @db.VarChar(255)
+  termsExtra            String?        @map("terms_extra") @db.Text
+  createdAt             DateTime       @default(now()) @map("created_at")
+  updatedAt             DateTime       @updatedAt @map("updated_at")
+
+  user                  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items                 ContractItem[]
+
+  @@unique([contractNo], map: "uq_contract_orders_no")
+  @@index([userId, createdAt], map: "idx_contract_orders_user_created")
+  @@index([sourceFavoriteListId], map: "idx_contract_orders_favorite_list")
+  @@index([status], map: "idx_contract_orders_status")
+  @@map("contract_orders")
+}
+
+model ContractCustomerProfile {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @map("user_id")
+  customerName String?  @map("customer_name") @db.VarChar(100)
+  customerPhone String? @map("customer_phone") @db.VarChar(50)
+  buyerName    String?  @map("buyer_name") @db.VarChar(100)
+  deliveryPlace String? @map("delivery_place") @db.VarChar(100)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, buyerName], map: "idx_contract_customer_profiles_user_buyer")
+  @@index([userId, customerName], map: "idx_contract_customer_profiles_user_customer")
+  @@map("contract_customer_profiles")
+}
+
+model ContractItem {
+  id                   Int           @id @default(autoincrement())
+  contractOrderId      Int           @map("contract_order_id")
+  sourceType           String?       @map("source_type") @db.VarChar(20)
+  sourceFavoriteItemId Int?          @map("source_favorite_item_id")
+  productId            Int?          @map("product_id")
+  key                  String?       @db.VarChar(255)
+  productName          String        @map("product_name") @db.VarChar(191)
+  spec                 String?       @db.VarChar(255)
+  thickness            String?       @db.VarChar(50)
+  specDisplay          String?       @map("spec_display") @db.VarChar(255)
+  quantityText         String?       @map("quantity_text") @db.VarChar(255)
+  weight               Decimal?      @db.Decimal(12, 3)
+  mappedPrice          Decimal?      @map("mapped_price") @db.Decimal(12, 2)
+  contractPrice        Decimal?      @map("contract_price") @db.Decimal(12, 2)
+  amount               Decimal?      @db.Decimal(12, 2)
+  remark               String?       @db.VarChar(255)
+  sortOrder            Int           @default(0) @map("sort_order")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+
+  contractOrder        ContractOrder @relation(fields: [contractOrderId], references: [id], onDelete: Cascade)
+
+  @@index([contractOrderId], map: "idx_contract_items_order")
+  @@index([sourceFavoriteItemId], map: "idx_contract_items_favorite_item")
+  @@index([productId], map: "idx_contract_items_product")
+  @@index([key], map: "idx_contract_items_key")
+  @@map("contract_items")
 }
 
 model LoadingOrderItem {
@@ -641,6 +943,7 @@ model product {
 
   slug         String?  @unique(map: "product_slug_unique") @db.VarChar(255)
   productType  String?  @db.VarChar(50)
+  measurementMode String? @map("measurement_mode") @db.VarChar(30)
   base_price_id Int?
 
   spec_json    Json?

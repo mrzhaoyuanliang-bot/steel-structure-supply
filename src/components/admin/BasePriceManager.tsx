@@ -6,7 +6,7 @@ import { Save, RefreshCw, X, MapPin, Pencil, Navigation, LayoutGrid } from "luci
 import toast from "react-hot-toast";
 import MapPicker from "@/components/common/MapPicker";
 import { BASE_PRICE_PRODUCTS } from "@/lib/productCatalog";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 type BasePriceItem = {
   id: number;
@@ -62,6 +62,9 @@ export default function BasePriceManager({
 }: {
   onMatrixGenerated?: (count: number) => void;
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [list, setList] = useState<BasePriceItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -78,7 +81,8 @@ export default function BasePriceManager({
   const [longitude, setLongitude] = useState<number | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
 
-  const router = useRouter();
+  const currentSearch = searchParams.toString();
+  const currentFrom = `${pathname}${currentSearch ? `?${currentSearch}` : ""}`;
   const [editingId, setEditingId] = useState<number | null>(null);
 
   const [form, setForm] = useState({
@@ -670,7 +674,11 @@ export default function BasePriceManager({
 
                   <div className="flex gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
                     <button
-                      onClick={() => router.push(`/admin/spec-preview/${item.id}`)}
+                      onClick={() =>
+                        router.push(
+                          `/admin/spec-preview/${item.id}?from=${encodeURIComponent(currentFrom)}`
+                        )
+                      }
                       className="p-1.5 rounded-md hover:bg-purple-50 text-purple-600"
                       title="查看规格矩阵"
                     >

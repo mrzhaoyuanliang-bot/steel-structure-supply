@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { UploadCloud, Settings, Building2, LayoutGrid } from "lucide-react";
 import BasePriceManager from "@/components/admin/BasePriceManager";
@@ -10,11 +10,13 @@ import SteelProfileMatrixCard from "@/components/admin/SteelProfileMatrixCard";
 // ⭐ 引入新组件
 import PriceUploadSection from "@/components/admin/PriceUploadSection";
 
-export default function UploadPricePage() {
+type PriceTab = "upload" | "logic" | "pipe" | "steel";
+
+function UploadPricePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const searchTab = searchParams.get("tab");
-  const [activeTab, setActiveTab] = useState<"upload" | "logic" | "pipe" | "steel">(() => {
+  const [activeTab, setActiveTab] = useState<PriceTab>(() => {
     if (searchTab === "upload" || searchTab === "logic" || searchTab === "pipe" || searchTab === "steel") {
       return searchTab;
     }
@@ -137,5 +139,23 @@ export default function UploadPricePage() {
         )}
       </div>
     </main>
+  );
+}
+
+function UploadPricePageFallback() {
+  return (
+    <main className="min-h-screen bg-gray-50 px-4 py-4">
+      <div className="mx-auto flex min-h-[40vh] w-full max-w-7xl items-center justify-center rounded-xl border bg-white text-sm text-gray-500 shadow-sm">
+        正在加载价格管理中心...
+      </div>
+    </main>
+  );
+}
+
+export default function UploadPricePage() {
+  return (
+    <Suspense fallback={<UploadPricePageFallback />}>
+      <UploadPricePageContent />
+    </Suspense>
   );
 }

@@ -12,6 +12,8 @@ import type {
 const STAGE_ORDER: PipelineStageKey[] = [
   "contract",
   "hold",
+  "inventory",
+  "purchase",
   "loading",
   "delivery",
   "settlement",
@@ -21,6 +23,8 @@ const STAGE_ORDER: PipelineStageKey[] = [
 const STAGE_LABELS: Record<PipelineStageKey, string> = {
   contract: "合同",
   hold: "留货",
+  inventory: "库存",
+  purchase: "进货单",
   loading: "装货",
   delivery: "发货",
   settlement: "结算",
@@ -49,6 +53,22 @@ type LoadingRef = {
   holdOrderId: number | null;
   contractOrderId: number | null;
   createdAt: Date;
+};
+
+type InventoryRef = {
+  id: number;
+  contractId: number | null;
+  holdOrderId: number | null;
+  createdAt: Date;
+};
+
+type PurchaseRef = {
+  id: number;
+  contractId: number | null;
+  holdOrderId: number | null;
+  inventoryId: number | null;
+  createdAt: Date;
+  updatedAt: Date;
 };
 
 type DeliveryRef = {
@@ -83,6 +103,8 @@ type FlowPreviewTarget = PipelineNextActionKey | null;
 type FlowContext = {
   contract: ContractRef | null;
   hold: HoldRef | null;
+  inventory: InventoryRef | null;
+  purchase: PurchaseRef | null;
   loading: LoadingRef | null;
   delivery: DeliveryRef | null;
   settlement: SettlementRef | null;
@@ -118,16 +140,25 @@ function routeForStage(key: PipelineStageKey, id: number | null) {
   if (!id) return null;
   if (key === "contract") return `/favorites/contracts/${id}`;
   if (key === "hold") return `/favorites/hold-orders/${id}`;
+  if (key === "inventory") return `/favorites/inventory/${id}`;
+  if (key === "purchase") return `/favorites/purchase-orders/${id}`;
   if (key === "loading") return `/favorites/loading-orders/${id}`;
   if (key === "delivery") return `/favorites/delivery-orders/${id}`;
   if (key === "settlement") return `/favorites/settlement-orders/${id}`;
   return `/favorites/payment-records/${id}`;
 }
 
-function actionHref(key: PipelineNextActionKey, contractId: number) {
-  if (key === "hold") return `/favorites/hold-orders/create?contractId=${contractId}`;
-  if (key === "loading") return `/favorites/loading-orders/create?contractId=${contractId}`;
-  return `/favorites/delivery-orders/create?contractId=${contractId}`;
+function actionHref(
+  key: PipelineNextActionKey,
+  params: { contractId: number; holdId?: number | null; inventoryId?: number | null }
+) {
+  if (key === "hold") return `/favorites/hold-orders/create?contractId=${params.contractId}`;
+  if (key === "inventory") return params.holdId ? `/favorites/hold-orders/${params.holdId}` : `/favorites/contracts/${params.contractId}`;
+  if (key === "purchase") {
+    return params.inventoryId ? `/favorites/inventory/${params.inventoryId}` : `/favorites/contracts/${params.contractId}`;
+  }
+  if (key === "loading") return `/favorites/loading-orders/create?contractId=${params.contractId}`;
+  return `/favorites/delivery-orders/create?contractId=${params.contractId}`;
 }
 
 function uniqueStageKeys(values: PipelineStageKey[]) {
@@ -201,6 +232,84 @@ async function getLoadingRef(userId: number, loadingId: number): Promise<Loading
         createdAt: row.createdAt,
       }
     : null;
+}
+
+async function getInventoryRef(userId: number, inventoryId: number): Promise<InventoryRef | null> {
+  try {
+    const rows = (await prisma.$queryRawUnsafe(
+      `
+        SELECT
+          id,
+          contract_id AS contractId,
+          hold_order_id AS holdOrderId,
+          created_at AS createdAt
+        FROM inventories
+        WHERE id = ? AND user_id = ?
+        LIMIT 1
+      `,
+      inventoryId,
+      userId
+    )) as Array<{
+      id: number;
+      contractId: number | null;
+      holdOrderId: number | null;
+      createdAt: Date;
+    }>;
+    const row = rows[0];
+    return row
+      ? {
+          id: row.id,
+          contractId: row.contractId,
+          holdOrderId: row.holdOrderId,
+          createdAt: row.createdAt,
+        }
+      : null;
+  } catch (error) {
+    if (isMissingColumnOrTable(error)) return null;
+    throw error;
+  }
+}
+
+async function getPurchaseRef(userId: number, purchaseId: number): Promise<PurchaseRef | null> {
+  try {
+    const rows = (await prisma.$queryRawUnsafe(
+      `
+        SELECT
+          id,
+          contract_id AS contractId,
+          hold_order_id AS holdOrderId,
+          inventory_id AS inventoryId,
+          created_at AS createdAt,
+          updated_at AS updatedAt
+        FROM purchase_orders
+        WHERE id = ? AND user_id = ?
+        LIMIT 1
+      `,
+      purchaseId,
+      userId
+    )) as Array<{
+      id: number;
+      contractId: number | null;
+      holdOrderId: number | null;
+      inventoryId: number | null;
+      createdAt: Date;
+      updatedAt: Date;
+    }>;
+    const row = rows[0];
+    return row
+      ? {
+          id: row.id,
+          contractId: row.contractId,
+          holdOrderId: row.holdOrderId,
+          inventoryId: row.inventoryId,
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+        }
+      : null;
+  } catch (error) {
+    if (isMissingColumnOrTable(error)) return null;
+    throw error;
+  }
 }
 
 async function getDeliveryRef(userId: number, deliveryId: number): Promise<DeliveryRef | null> {
@@ -341,76 +450,135 @@ async function getPaymentRef(userId: number, paymentId: number): Promise<Payment
 }
 
 async function getContractChainRefs(userId: number, contractId: number) {
-  const [holds, loadings, deliveries, settlements, payments] = await Promise.all([
+  const [holds, inventories, purchases, loadings, deliveries, settlements, payments] =
+    await Promise.all([
     prisma.holdOrder.findMany({
       where: { userId, contractOrderId: contractId },
       select: { id: true, contractOrderId: true, createdAt: true },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     }),
-    prisma.loadingOrder.findMany({
-      where: { userId, contractOrderId: contractId },
-      select: { id: true, holdOrderId: true, contractOrderId: true, createdAt: true },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    }),
-    prisma.deliveryOrder.findMany({
-      where: { userId, contractOrderId: contractId },
-      select: {
-        id: true,
-        deliveryNo: true,
-        holdOrderId: true,
-        contractOrderId: true,
-        updatedAt: true,
-        loadingOrders: { select: { loadingOrderId: true } },
-      },
-      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-    }),
-    prisma.settlementOrder.findMany({
-      where: {
-        userId,
-        OR: [{ contractId }, { deliveryOrder: { contractOrderId: contractId } }],
-      },
-      select: {
-        id: true,
-        deliveryOrderId: true,
-        contractId: true,
-        paymentStatus: true,
-        paidAmount: true,
-        totalAmount: true,
-        updatedAt: true,
-      },
-      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-    }),
-    (async () => {
-      try {
-        return (await prisma.$queryRawUnsafe(
-          `
-            SELECT
-              pr.id,
-              pr.settlement_order_id AS settlementOrderId,
-              pr.created_at AS createdAt,
-              pr.updated_at AS updatedAt
-            FROM payment_records pr
-            INNER JOIN settlement_orders so ON so.id = pr.settlement_order_id
-            WHERE pr.user_id = ?
-              AND (pr.contract_id = ? OR so.contract_id = ?)
-            ORDER BY pr.payment_date DESC, pr.id DESC
-          `,
+      (async () => {
+        try {
+          return (await prisma.$queryRawUnsafe(
+            `
+              SELECT
+                id,
+                contract_id AS contractId,
+                hold_order_id AS holdOrderId,
+                created_at AS createdAt
+              FROM inventories
+              WHERE user_id = ? AND contract_id = ?
+              ORDER BY created_at DESC, id DESC
+            `,
+            userId,
+            contractId
+          )) as InventoryRef[];
+        } catch (error) {
+          if (isMissingColumnOrTable(error)) return [];
+          throw error;
+        }
+      })(),
+      (async () => {
+        try {
+          return (await prisma.$queryRawUnsafe(
+            `
+              SELECT
+                id,
+                contract_id AS contractId,
+                hold_order_id AS holdOrderId,
+                inventory_id AS inventoryId,
+                created_at AS createdAt,
+                updated_at AS updatedAt
+              FROM purchase_orders
+              WHERE user_id = ? AND contract_id = ?
+              ORDER BY updated_at DESC, id DESC
+            `,
+            userId,
+            contractId
+          )) as PurchaseRef[];
+        } catch (error) {
+          if (isMissingColumnOrTable(error)) return [];
+          throw error;
+        }
+      })(),
+      prisma.loadingOrder.findMany({
+        where: { userId, contractOrderId: contractId },
+        select: { id: true, holdOrderId: true, contractOrderId: true, createdAt: true },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      }),
+      prisma.deliveryOrder.findMany({
+        where: { userId, contractOrderId: contractId },
+        select: {
+          id: true,
+          deliveryNo: true,
+          holdOrderId: true,
+          contractOrderId: true,
+          updatedAt: true,
+          loadingOrders: { select: { loadingOrderId: true } },
+        },
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      }),
+      prisma.settlementOrder.findMany({
+        where: {
           userId,
-          contractId,
-          contractId
-        )) as Array<{ id: number; settlementOrderId: number; createdAt: Date; updatedAt: Date }>;
-      } catch (error) {
-        if (isMissingColumnOrTable(error)) return [];
-        throw error;
-      }
-    })(),
-  ]);
+          OR: [{ contractId }, { deliveryOrder: { contractOrderId: contractId } }],
+        },
+        select: {
+          id: true,
+          deliveryOrderId: true,
+          contractId: true,
+          paymentStatus: true,
+          paidAmount: true,
+          totalAmount: true,
+          updatedAt: true,
+        },
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      }),
+      (async () => {
+        try {
+          return (await prisma.$queryRawUnsafe(
+            `
+              SELECT
+                pr.id,
+                pr.settlement_order_id AS settlementOrderId,
+                pr.created_at AS createdAt,
+                pr.updated_at AS updatedAt
+              FROM payment_records pr
+              INNER JOIN settlement_orders so ON so.id = pr.settlement_order_id
+              WHERE pr.user_id = ?
+                AND (pr.contract_id = ? OR so.contract_id = ?)
+              ORDER BY pr.payment_date DESC, pr.id DESC
+            `,
+            userId,
+            contractId,
+            contractId
+          )) as Array<{ id: number; settlementOrderId: number; createdAt: Date; updatedAt: Date }>;
+        } catch (error) {
+          if (isMissingColumnOrTable(error)) return [];
+          throw error;
+        }
+      })(),
+    ]);
 
   return {
     holds: holds.map((row) => ({
       id: row.id,
       contractOrderId: row.contractOrderId,
       createdAt: row.createdAt,
+    })),
+    inventories: inventories.map((row) => ({
+      id: row.id,
+      contractId: row.contractId,
+      holdOrderId: row.holdOrderId,
+      createdAt: row.createdAt,
+    })),
+    purchases: purchases.map((row) => ({
+      id: row.id,
+      contractId: row.contractId,
+      holdOrderId: row.holdOrderId,
+      inventoryId: row.inventoryId,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
     })),
     loadings: loadings.map((row) => ({
       id: row.id,
@@ -461,6 +629,12 @@ async function buildFlowContext({
       settlement != null
         ? latestByDate(refs.payments.filter((item) => item.settlementOrderId === settlement.id))
         : latestByDate(refs.payments);
+    const purchase =
+      settlement || payment ? latestByDate(refs.purchases) : latestByDate(refs.purchases);
+    const inventory =
+      purchase?.inventoryId != null
+        ? refs.inventories.find((item) => item.id === purchase.inventoryId) || null
+        : latestByDate(refs.inventories);
     const delivery =
       settlement != null
         ? refs.deliveries.find((item) => item.id === settlement.deliveryOrderId) || null
@@ -481,6 +655,8 @@ async function buildFlowContext({
     return {
       contract,
       hold,
+      inventory,
+      purchase,
       loading,
       delivery,
       settlement,
@@ -496,6 +672,13 @@ async function buildFlowContext({
     const contract = await getContractRef(userId, hold.contractOrderId);
     if (!contract) return null;
     const refs = await getContractChainRefs(userId, contract.id);
+    const inventory =
+      latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold.id)) ||
+      latestByDate(refs.inventories);
+    const purchase =
+      inventory != null
+        ? latestByDate(refs.purchases.filter((item) => item.inventoryId === inventory.id))
+        : latestByDate(refs.purchases.filter((item) => item.holdOrderId === hold.id));
     const loading =
       latestByDate(refs.loadings.filter((item) => item.holdOrderId === hold.id)) ||
       latestByDate(refs.loadings);
@@ -516,6 +699,8 @@ async function buildFlowContext({
     return {
       contract,
       hold,
+      inventory,
+      purchase,
       loading,
       delivery,
       settlement,
@@ -550,6 +735,8 @@ async function buildFlowContext({
     return {
       contract,
       hold,
+      inventory: latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold?.id)) || null,
+      purchase: latestByDate(refs.purchases) || null,
       loading,
       delivery,
       settlement,
@@ -585,11 +772,101 @@ async function buildFlowContext({
     return {
       contract,
       hold,
+      inventory: latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold?.id)) || null,
+      purchase: latestByDate(refs.purchases) || null,
       loading,
       delivery,
       settlement,
       payment,
       currentStageKey: "delivery",
+      previewTarget,
+    };
+  }
+
+  if (docType === "inventory") {
+    const inventory = await getInventoryRef(userId, docId);
+    if (!inventory || !inventory.contractId) return null;
+    const contract = await getContractRef(userId, inventory.contractId);
+    if (!contract) return null;
+    const refs = await getContractChainRefs(userId, contract.id);
+    const hold =
+      inventory.holdOrderId != null
+        ? refs.holds.find((item) => item.id === inventory.holdOrderId) || null
+        : null;
+    const purchase =
+      latestByDate(refs.purchases.filter((item) => item.inventoryId === inventory.id)) || null;
+    const loading =
+      hold != null
+        ? latestByDate(refs.loadings.filter((item) => item.holdOrderId === hold.id))
+        : latestByDate(refs.loadings);
+    const delivery =
+      loading != null
+        ? latestByDate(refs.deliveries.filter((item) => item.loadingOrderIds.includes(loading.id)))
+        : null;
+    const settlement =
+      delivery != null
+        ? refs.settlements.find((item) => item.deliveryOrderId === delivery.id) || null
+        : null;
+    const payment =
+      settlement != null
+        ? latestByDate(refs.payments.filter((item) => item.settlementOrderId === settlement.id))
+        : null;
+
+    return {
+      contract,
+      hold,
+      inventory,
+      purchase,
+      loading,
+      delivery,
+      settlement,
+      payment,
+      currentStageKey: "inventory",
+      previewTarget,
+    };
+  }
+
+  if (docType === "purchase") {
+    const purchase = await getPurchaseRef(userId, docId);
+    if (!purchase || !purchase.contractId) return null;
+    const contract = await getContractRef(userId, purchase.contractId);
+    if (!contract) return null;
+    const refs = await getContractChainRefs(userId, contract.id);
+    const hold =
+      purchase.holdOrderId != null
+        ? refs.holds.find((item) => item.id === purchase.holdOrderId) || null
+        : null;
+    const inventory =
+      purchase.inventoryId != null
+        ? refs.inventories.find((item) => item.id === purchase.inventoryId) || null
+        : latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold?.id));
+    const loading =
+      hold != null
+        ? latestByDate(refs.loadings.filter((item) => item.holdOrderId === hold.id))
+        : latestByDate(refs.loadings);
+    const delivery =
+      loading != null
+        ? latestByDate(refs.deliveries.filter((item) => item.loadingOrderIds.includes(loading.id)))
+        : null;
+    const settlement =
+      delivery != null
+        ? refs.settlements.find((item) => item.deliveryOrderId === delivery.id) || null
+        : null;
+    const payment =
+      settlement != null
+        ? latestByDate(refs.payments.filter((item) => item.settlementOrderId === settlement.id))
+        : null;
+
+    return {
+      contract,
+      hold,
+      inventory,
+      purchase,
+      loading,
+      delivery,
+      settlement,
+      payment,
+      currentStageKey: "purchase",
       previewTarget,
     };
   }
@@ -621,6 +898,8 @@ async function buildFlowContext({
   return {
     contract,
     hold,
+    inventory: latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold?.id)) || null,
+    purchase: latestByDate(refs.purchases) || null,
     loading,
     delivery,
     settlement,
@@ -635,6 +914,8 @@ async function buildFlowContext({
 function buildActualPathKeys(ctx: FlowContext) {
   const keys: PipelineStageKey[] = ["contract"];
   if (ctx.hold) keys.push("hold");
+  if (ctx.inventory) keys.push("inventory");
+  if (ctx.purchase) keys.push("purchase");
   if (ctx.loading) keys.push("loading");
   if (ctx.delivery) keys.push("delivery");
   if (ctx.settlement) keys.push("settlement");
@@ -649,11 +930,17 @@ function buildSummaryPathKeys(ctx: FlowContext, actualPathKeys: PipelineStageKey
   if (previewTarget === "hold") {
     return ["contract", "hold"] satisfies PipelineStageKey[];
   }
+  if (previewTarget === "inventory") {
+    return ["contract", "hold", "inventory"] satisfies PipelineStageKey[];
+  }
+  if (previewTarget === "purchase") {
+    return ["contract", "hold", "inventory", "purchase"] satisfies PipelineStageKey[];
+  }
   if (previewTarget === "loading") {
-    return ["contract", "loading", "delivery", "settlement", "payment"] satisfies PipelineStageKey[];
+    return ["contract", "hold", "inventory", "purchase", "loading", "delivery", "settlement", "payment"] satisfies PipelineStageKey[];
   }
   if (previewTarget === "delivery") {
-    return ["contract", "delivery", "settlement", "payment"] satisfies PipelineStageKey[];
+    return ["contract", "hold", "inventory", "purchase", "delivery", "settlement", "payment"] satisfies PipelineStageKey[];
   }
 
   if (ctx.settlement) {
@@ -665,6 +952,15 @@ function buildSummaryPathKeys(ctx: FlowContext, actualPathKeys: PipelineStageKey
   if (ctx.loading) {
     return uniqueStageKeys([...actualPathKeys, "delivery", "settlement", "payment"]);
   }
+  if (ctx.purchase) {
+    return uniqueStageKeys([...actualPathKeys, "loading", "delivery", "settlement", "payment"]);
+  }
+  if (ctx.inventory) {
+    return uniqueStageKeys([...actualPathKeys, "purchase", "loading", "delivery", "settlement", "payment"]);
+  }
+  if (ctx.hold) {
+    return uniqueStageKeys([...actualPathKeys, "inventory", "purchase", "loading", "delivery", "settlement", "payment"]);
+  }
   return actualPathKeys;
 }
 
@@ -673,8 +969,14 @@ function buildNextActions(ctx: FlowContext): PipelineNextAction[] {
   if (!contractId) return [];
 
   const keys: PipelineNextActionKey[] = [];
-  if (!ctx.hold && !ctx.loading && !ctx.delivery) {
-    keys.push("hold", "loading", "delivery");
+  if (!ctx.hold && !ctx.inventory && !ctx.purchase && !ctx.loading && !ctx.delivery) {
+    keys.push("hold");
+  } else if (ctx.hold && !ctx.inventory && !ctx.purchase) {
+    keys.push("inventory");
+  } else if (ctx.inventory && !ctx.purchase) {
+    keys.push("purchase");
+  } else if (ctx.purchase && !ctx.loading && !ctx.delivery) {
+    keys.push("loading", "delivery");
   } else if (ctx.hold && !ctx.loading && !ctx.delivery) {
     keys.push("loading", "delivery");
   } else if (ctx.loading && !ctx.delivery) {
@@ -683,8 +985,21 @@ function buildNextActions(ctx: FlowContext): PipelineNextAction[] {
 
   return keys.map((key) => ({
     key,
-    label: key === "hold" ? "进入留货" : key === "loading" ? "进入装货" : "进入发货",
-    href: actionHref(key, contractId),
+    label:
+      key === "hold"
+        ? "进入留货"
+        : key === "inventory"
+          ? "进入库存"
+          : key === "purchase"
+            ? "进入进货单"
+            : key === "loading"
+              ? "进入装货"
+              : "进入发货",
+    href: actionHref(key, {
+      contractId,
+      holdId: ctx.hold?.id || null,
+      inventoryId: ctx.inventory?.id || null,
+    }),
   }));
 }
 
@@ -701,7 +1016,7 @@ function buildNodeState(params: {
   const currentIndex = STAGE_ORDER.indexOf(ctx.currentStageKey);
   const keyIndex = STAGE_ORDER.indexOf(key);
   const hasLaterActual = actualPathKeys.some((item) => STAGE_ORDER.indexOf(item) > keyIndex);
-  const isOptionalStage = key === "hold" || key === "loading";
+  const isOptionalStage = key === "hold" || key === "inventory" || key === "purchase" || key === "loading";
 
   if (isOptionalStage && hasLaterActual) {
     return "skipped" satisfies PipelineNodeState;
@@ -723,6 +1038,8 @@ function buildNodes(ctx: FlowContext, actualPathKeys: PipelineStageKey[], summar
   const stageIds: Record<PipelineStageKey, number | null> = {
     contract: ctx.contract?.id || null,
     hold: ctx.hold?.id || null,
+    inventory: ctx.inventory?.id || null,
+    purchase: ctx.purchase?.id || null,
     loading: ctx.loading?.id || null,
     delivery: ctx.delivery?.id || null,
     settlement: ctx.settlement?.id || null,
@@ -736,7 +1053,7 @@ function buildNodes(ctx: FlowContext, actualPathKeys: PipelineStageKey[], summar
     const hint =
       href || key === "contract"
         ? null
-        : key === "hold" || key === "loading"
+        : key === "hold" || key === "inventory" || key === "purchase" || key === "loading"
           ? "该可选环节未使用"
           : "该环节尚未生成";
 

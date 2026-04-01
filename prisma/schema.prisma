@@ -432,7 +432,10 @@ model HoldOrderItem {
   productId           Int?
   key                 String    @db.VarChar(255)
   productNameSnapshot String    @db.VarChar(191)
+  productCategorySnapshot String? @map("product_category_snapshot") @db.VarChar(100)
+  originalSpecSnapshot String? @map("original_spec_snapshot") @db.VarChar(255)
   specSnapshot        String?   @db.VarChar(255)
+  thicknessSnapshot   String?   @map("thickness_snapshot") @db.VarChar(100)
   warehouseSnapshot   String?   @db.VarChar(100)
   packCountPerUnit    String?   @db.VarChar(50)
   quantityTon         Decimal?  @db.Decimal(10, 3)
@@ -449,6 +452,69 @@ model HoldOrderItem {
   @@index([productId], map: "idx_hold_order_items_product")
   @@index([key], map: "idx_hold_order_items_key")
   @@map("hold_order_items")
+}
+
+model Inventory {
+  id              Int      @id @default(autoincrement())
+  userId          Int      @map("user_id")
+  contractId      Int?     @map("contract_id")
+  holdOrderId     Int?     @map("hold_order_id")
+  sourceType      String   @map("source_type") @db.VarChar(40)
+  sourceId        Int?     @map("source_id")
+  productName     String   @map("product_name") @db.VarChar(191)
+  productCategory String?  @map("product_category") @db.VarChar(100)
+  originalSpec    String?  @map("original_spec") @db.VarChar(255)
+  currentSpec     String?  @map("current_spec") @db.VarChar(255)
+  thickness       String?  @db.VarChar(100)
+  quantity        Decimal  @db.Decimal(14, 3)
+  unit            String   @db.VarChar(20)
+  weight          Decimal? @db.Decimal(14, 3)
+  pieceCount      Int?     @map("piece_count")
+  isConverted     Boolean  @default(false) @map("is_converted")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([userId, contractId], map: "idx_inventory_user_contract")
+  @@index([holdOrderId], map: "idx_inventory_hold_order")
+  @@index([sourceType, sourceId], map: "idx_inventory_source")
+  @@map("inventories")
+}
+
+model InventoryConversion {
+  id              Int      @id @default(autoincrement())
+  fromInventoryId Int      @map("from_inventory_id")
+  toInventoryId   Int      @map("to_inventory_id")
+  sourceSpec      String?  @map("source_spec") @db.VarChar(255)
+  targetSpec      String?  @map("target_spec") @db.VarChar(255)
+  convertQuantity Decimal  @map("convert_quantity") @db.Decimal(14, 3)
+  lossQuantity    Decimal  @map("loss_quantity") @db.Decimal(14, 3)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([fromInventoryId], map: "idx_inventory_conversions_from")
+  @@index([toInventoryId], map: "idx_inventory_conversions_to")
+  @@map("inventory_conversions")
+}
+
+model PurchaseOrder {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @map("user_id")
+  contractId  Int?     @map("contract_id")
+  holdOrderId Int?     @map("hold_order_id")
+  inventoryId Int?     @map("inventory_id")
+  productName String   @map("product_name") @db.VarChar(191)
+  spec        String?  @db.VarChar(255)
+  quantity    Decimal  @db.Decimal(14, 3)
+  unit        String   @db.VarChar(20)
+  supplier    String?  @db.VarChar(100)
+  unitPrice   Decimal? @map("unit_price") @db.Decimal(12, 2)
+  totalAmount Decimal? @map("total_amount") @db.Decimal(14, 2)
+  status      String   @default("draft") @db.VarChar(20)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([userId, contractId], map: "idx_purchase_orders_user_contract")
+  @@index([inventoryId], map: "idx_purchase_orders_inventory")
+  @@map("purchase_orders")
 }
 
 model LoadingOrder {

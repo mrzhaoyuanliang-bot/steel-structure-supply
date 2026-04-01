@@ -863,7 +863,7 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
     }
   };
 
-  const handleOpenNextStep = (target: "hold" | "loading" | "delivery") => {
+  const handleOpenNextStep = async (target: "hold" | "loading" | "delivery") => {
     const contractId = order?.id || null;
     if (!contractId) {
       toast.error("请先保存并确认合同");
@@ -874,12 +874,26 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
       return;
     }
     setNextStepOpen(false);
+    if (target === "hold") {
+      try {
+        const res = await fetch(`/api/hold-orders/from-contract/${contractId}`, {
+          method: "POST",
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || json?.ok === false || !json?.order?.id) {
+          throw new Error(json?.msg || "打开留货单失败");
+        }
+        router.push(`/favorites/hold-orders/${json.order.id}`);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "打开留货单失败");
+      }
+      return;
+    }
+
     const pathname =
-      target === "hold"
-        ? "/favorites/hold-orders/create"
-        : target === "loading"
-          ? "/favorites/loading-orders/create"
-          : "/favorites/delivery-orders/create";
+      target === "loading"
+        ? "/favorites/loading-orders/create"
+        : "/favorites/delivery-orders/create";
     router.push(`${pathname}?contractId=${contractId}`);
   };
 
@@ -1283,20 +1297,6 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
                     className="flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
                   >
                     去留货
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenNextStep("loading")}
-                    className="mt-1 flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-                  >
-                    去装车
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenNextStep("delivery")}
-                    className="mt-1 flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-                  >
-                    去发货单
                   </button>
                 </div>
               ) : null}

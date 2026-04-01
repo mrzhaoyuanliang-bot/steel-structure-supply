@@ -1,6 +1,8 @@
 export type PipelineStageKey =
   | "contract"
   | "hold"
+  | "inventory"
+  | "purchase"
   | "loading"
   | "delivery"
   | "settlement"
@@ -16,7 +18,7 @@ export type PipelineNodeState =
   | "optional"
   | "warning";
 
-export type PipelineNextActionKey = "hold" | "loading" | "delivery";
+export type PipelineNextActionKey = "hold" | "inventory" | "purchase" | "loading" | "delivery";
 
 export type PipelineNode = {
   key: PipelineStageKey;

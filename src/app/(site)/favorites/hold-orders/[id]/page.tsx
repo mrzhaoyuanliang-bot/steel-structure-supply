@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronLeft, Copy, Download, Loader2, Trash2 } from "lucide-react";
+import { ChevronLeft, Copy, Download, Loader2, Trash2 } from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useParams, useRouter } from "next/navigation";
@@ -31,8 +31,7 @@ export default function HoldOrderDetailPage() {
   const [deleting, setDeleting] = useState(false);
   const [copying, setCopying] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [openingLoading, setOpeningLoading] = useState(false);
-  const [nextStepOpen, setNextStepOpen] = useState(false);
+  const [creatingInventory, setCreatingInventory] = useState(false);
 
   useEffect(() => {
     const loadOrder = async () => {
@@ -159,37 +158,24 @@ export default function HoldOrderDetailPage() {
     }
   };
 
-  const handleOpenLoadingOrder = async () => {
-    if (!order || openingLoading) return;
+  const handleCreateInventory = async () => {
+    if (!order || creatingInventory) return;
     try {
-      setNextStepOpen(false);
-      setOpeningLoading(true);
-      const res = await fetch(`/api/loading-orders/from-hold-order/${order.id}`, {
+      setCreatingInventory(true);
+      const res = await fetch(`/api/hold-orders/${order.id}/create-inventory`, {
         method: "POST",
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || json?.ok === false || !json?.order?.id) {
-        throw new Error(json?.msg || "打开装车单失败");
+      if (!res.ok || json?.ok === false || !json?.inventory?.id) {
+        throw new Error(json?.msg || "建立库存失败");
       }
-      router.push(`/favorites/loading-orders/${json.order.id}`);
+      router.push(`/favorites/inventory/${json.inventory.id}`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "打开装车单失败");
+      toast.error(error instanceof Error ? error.message : "建立库存失败");
     } finally {
-      setOpeningLoading(false);
+      setCreatingInventory(false);
     }
   };
-
-  const handleOpenDeliveryOrder = () => {
-    if (!order?.contractOrderId) {
-      toast.error("当前留货单未关联合同，无法直接发货");
-      return;
-    }
-
-    setNextStepOpen(false);
-    router.push(`/favorites/delivery-orders/create?contractId=${order.contractOrderId}&holdOrderId=${order.id}`);
-  };
-
-  const nextStepButtonText = openingLoading ? "打开中..." : "下一步";
 
   return (
     <main className="min-h-screen bg-gray-50 pb-16">
@@ -202,34 +188,13 @@ export default function HoldOrderDetailPage() {
               </div>
               <div className="mt-5 flex justify-center">
                 <div className="flex flex-wrap justify-center gap-3">
-                  <div className="relative">
-                    <Button
-                      onClick={() => setNextStepOpen((prev) => !prev)}
-                      disabled={openingLoading}
-                      className="h-11 rounded-full px-5 text-base font-semibold shadow-sm"
-                    >
-                      {nextStepButtonText}
-                      <ChevronDown className="ml-1.5 h-4 w-4" />
-                    </Button>
-                    {nextStepOpen ? (
-                      <div className="absolute left-0 z-20 mt-2 w-40 rounded-2xl border border-gray-200 bg-white p-2 shadow-lg">
-                        <button
-                          type="button"
-                          onClick={() => void handleOpenLoadingOrder()}
-                          className="flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-                        >
-                          去装车
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleOpenDeliveryOrder}
-                          className="mt-1 flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-                        >
-                          去发货
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
+                  <Button
+                    onClick={() => void handleCreateInventory()}
+                    disabled={creatingInventory}
+                    className="h-11 rounded-full px-5 text-base font-semibold shadow-sm"
+                  >
+                    {creatingInventory ? "入库中..." : "入库 / 建立库存"}
+                  </Button>
                   <Button
                     variant="outline"
                     onClick={() => router.push("/favorites/hold-orders")}
@@ -290,34 +255,14 @@ export default function HoldOrderDetailPage() {
                   <Download className="mr-1 h-4 w-4" />
                   {exporting ? "导出中" : "下载PDF"}
                 </Button>
-                <div className="relative">
-                  <Button
-                    onClick={() => setNextStepOpen((prev) => !prev)}
-                    disabled={openingLoading}
-                    className="h-11 rounded-2xl px-2 text-sm font-semibold"
-                  >
-                    {nextStepButtonText}
-                    <ChevronDown className="ml-1 h-4 w-4" />
-                  </Button>
-                  {nextStepOpen ? (
-                    <div className="absolute left-0 z-20 mt-2 w-40 rounded-2xl border border-gray-200 bg-white p-2 shadow-lg">
-                      <button
-                        type="button"
-                        onClick={() => void handleOpenLoadingOrder()}
-                        className="flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-                      >
-                        去装车
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleOpenDeliveryOrder}
-                        className="mt-1 flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-                      >
-                        去发货
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
+                <Button
+                  variant="outline"
+                  onClick={() => void handleCreateInventory()}
+                  disabled={creatingInventory}
+                  className="h-11 rounded-2xl px-2 text-sm font-semibold"
+                >
+                  {creatingInventory ? "入库中" : "入库"}
+                </Button>
                 <Button
                   variant="outline"
                   onClick={handleDelete}
@@ -403,35 +348,13 @@ export default function HoldOrderDetailPage() {
                   <Copy className="mr-1 h-3.5 w-3.5 sm:mr-1.5 sm:h-4 sm:w-4" />
                   {copying ? "复制中..." : "复制内容"}
                 </Button>
-                <div className="relative shrink-0">
-                  <Button
-                    variant="outline"
-                    onClick={() => setNextStepOpen((prev) => !prev)}
-                    disabled={openingLoading}
-                    className="h-8 shrink-0 rounded-full px-3 text-xs font-semibold sm:h-9 sm:px-4 sm:text-sm"
-                  >
-                    {nextStepButtonText}
-                    <ChevronDown className="ml-1 h-3.5 w-3.5 sm:ml-1.5 sm:h-4 sm:w-4" />
-                  </Button>
-                  {nextStepOpen ? (
-                    <div className="absolute left-0 z-20 mt-2 w-40 rounded-2xl border border-gray-200 bg-white p-2 shadow-lg">
-                      <button
-                        type="button"
-                        onClick={() => void handleOpenLoadingOrder()}
-                        className="flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-                      >
-                        去装车
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleOpenDeliveryOrder}
-                        className="mt-1 flex w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-                      >
-                        去发货
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
+                <Button
+                  onClick={() => void handleCreateInventory()}
+                  disabled={creatingInventory}
+                  className="h-8 shrink-0 rounded-full px-3 text-xs font-semibold sm:h-9 sm:px-4 sm:text-sm"
+                >
+                  {creatingInventory ? "入库中..." : "入库 / 建立库存"}
+                </Button>
                 <Button
                   variant="outline"
                   onClick={handleExportPdf}

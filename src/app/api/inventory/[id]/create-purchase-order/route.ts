@@ -1,0 +1,41 @@
+// src/app/api/inventory/[id]/create-purchase-order/route.ts
+
+import { NextRequest, NextResponse } from "next/server";
+import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
+import { createPurchaseOrderFromInventory } from "@/lib/purchase-orders";
+import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function parseId(value: string) {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+export async function POST(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getUserFromRequest();
+    if (!user?.id) {
+      return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    }
+    const allowed = await userHasFeaturePermission(user.id, "favorites.hold_order");
+    if (!allowed) {
+      return NextResponse.json({ ok: false, msg: "当前账号未开通库存链路" }, { status: 403 });
+    }
+
+    const { id: rawId } = await context.params;
+    const inventoryId = parseId(rawId);
+    if (!inventoryId) {
+      return NextResponse.json({ ok: false, msg: "库存 ID 无效" }, { status: 400 });
+    }
+
+    const order = await createPurchaseOrderFromInventory(user.id, inventoryId);
+    return NextResponse.json({ ok: true, order });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "生成进货单失败";
+    console.error("生成进货单失败:", error);
+    return NextResponse.json({ ok: false, msg: message }, { status: 400 });
+  }
+}
+

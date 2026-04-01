@@ -16,7 +16,10 @@ export type HoldOrderCreatePayload = {
     HoldOrderItemQuantityInput & {
       productId?: number | null;
       productNameSnapshot?: string | null;
+      productCategorySnapshot?: string | null;
+      originalSpecSnapshot?: string | null;
       specSnapshot?: string | null;
+      thicknessSnapshot?: string | null;
       warehouseSnapshot?: string | null;
       packCountPerUnit?: string | null;
       unitPriceWithTax?: number | null;
@@ -53,7 +56,10 @@ export type HoldOrderItemDetail = {
   productId: number | null;
   key: string;
   productNameSnapshot: string;
+  productCategorySnapshot: string | null;
+  originalSpecSnapshot: string | null;
   specSnapshot: string | null;
+  thicknessSnapshot: string | null;
   warehouseSnapshot: string | null;
   packCountPerUnit: string | null;
   quantityTon: number | null;

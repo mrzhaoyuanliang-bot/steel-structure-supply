@@ -1,0 +1,44 @@
+// src/app/api/purchase-orders/[id]/route.ts
+
+import { NextRequest, NextResponse } from "next/server";
+import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
+import { getPurchaseOrderById } from "@/lib/purchase-orders";
+import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function parseId(value: string) {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+export async function GET(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getUserFromRequest();
+    if (!user?.id) {
+      return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    }
+    const allowed = await userHasFeaturePermission(user.id, "favorites.hold_order");
+    if (!allowed) {
+      return NextResponse.json({ ok: false, msg: "当前账号未开通库存链路" }, { status: 403 });
+    }
+
+    const { id: rawId } = await context.params;
+    const purchaseOrderId = parseId(rawId);
+    if (!purchaseOrderId) {
+      return NextResponse.json({ ok: false, msg: "进货单 ID 无效" }, { status: 400 });
+    }
+
+    const order = await getPurchaseOrderById(user.id, purchaseOrderId);
+    if (!order) {
+      return NextResponse.json({ ok: false, msg: "进货单不存在" }, { status: 404 });
+    }
+
+    return NextResponse.json({ ok: true, order });
+  } catch (error) {
+    console.error("获取进货单失败:", error);
+    return NextResponse.json({ ok: false, msg: "获取进货单失败" }, { status: 500 });
+  }
+}
+

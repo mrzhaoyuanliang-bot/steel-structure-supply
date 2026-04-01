@@ -144,6 +144,27 @@ async function loadConversionRows(params: { field: "from_inventory_id" | "to_inv
   }
 }
 
+async function loadPurchaseOrderIdByInventory(userId: number, inventoryId: number) {
+  try {
+    const rows = (await prisma.$queryRawUnsafe(
+      `
+        SELECT id
+        FROM purchase_orders
+        WHERE user_id = ? AND inventory_id = ?
+        ORDER BY id DESC
+        LIMIT 1
+      `,
+      userId,
+      inventoryId
+    )) as Array<{ id: number | null }>;
+
+    return rows[0]?.id == null ? null : Number(rows[0].id);
+  } catch (error) {
+    if (!isMissingColumnOrTable(error)) throw error;
+    return null;
+  }
+}
+
 function buildWeightAndPieceCount(params: {
   unit: string;
   quantityTon: number | null;
@@ -237,14 +258,7 @@ export async function getInventoryById(userId: number, inventoryId: number): Pro
           i.updated_at AS updatedAt,
           ho.contract_no_snapshot AS contractNoSnapshot,
           ho.buyer_name_snapshot AS buyerNameSnapshot,
-          ho.factoryName AS holdFactoryName,
-          (
-            SELECT po.id
-            FROM purchase_orders po
-            WHERE po.user_id = i.user_id AND po.inventory_id = i.id
-            ORDER BY po.id DESC
-            LIMIT 1
-          ) AS purchaseOrderId
+          ho.factoryName AS holdFactoryName
         FROM inventories i
         LEFT JOIN hold_orders ho ON ho.id = i.hold_order_id
         WHERE i.id = ? AND i.user_id = ?
@@ -262,7 +276,7 @@ export async function getInventoryById(userId: number, inventoryId: number): Pro
       contractNoSnapshot: toNullableString(row.contractNoSnapshot),
       buyerNameSnapshot: toNullableString(row.buyerNameSnapshot),
       holdFactoryName: toNullableString(row.holdFactoryName),
-      purchaseOrderId: row.purchaseOrderId == null ? null : Number(row.purchaseOrderId),
+      purchaseOrderId: await loadPurchaseOrderIdByInventory(userId, inventoryId),
       conversionsFrom: await loadConversionRows({ field: "from_inventory_id", inventoryId }),
       conversionsTo: await loadConversionRows({ field: "to_inventory_id", inventoryId }),
     };

@@ -58,6 +58,17 @@ function round3(value: number) {
   return Math.round(value * 1000) / 1000;
 }
 
+function isLegacyPurchaseOrderSchema(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return (
+    message.includes("Unknown column 'po.user_id'") ||
+    message.includes("Unknown column 'user_id'") ||
+    message.includes("Unknown column 'inventory_id'") ||
+    message.includes("Unknown column 'contract_id'") ||
+    message.includes("Unknown column 'hold_order_id'")
+  );
+}
+
 function mapRow(row: PurchaseOrderSqlRow): PurchaseOrderDetail {
   return {
     id: Number(row.id),
@@ -130,7 +141,9 @@ export async function createPurchaseOrderFromInventory(userId: number, inventory
     userId,
     inventoryId
   ).catch((error) => {
-    if (isMissingColumnOrTable(error)) return [] as Array<{ id: number }>;
+    if (isMissingColumnOrTable(error) || isLegacyPurchaseOrderSchema(error)) {
+      return [] as Array<{ id: number }>;
+    }
     throw error;
   })) as Array<{ id: number }>;
 
@@ -146,37 +159,44 @@ export async function createPurchaseOrderFromInventory(userId: number, inventory
   }
 
   const createdId = await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe(
-      `
-        INSERT INTO purchase_orders (
-          user_id,
-          contract_id,
-          hold_order_id,
-          inventory_id,
-          product_name,
-          spec,
-          quantity,
-          unit,
-          supplier,
-          unit_price,
-          total_amount,
-          status,
-          created_at,
-          updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', NOW(), NOW())
-      `,
-      userId,
-      inventory.contractId,
-      inventory.holdOrderId,
-      inventory.id,
-      inventory.productName,
-      inventory.currentSpec,
-      inventory.quantity,
-      inventory.unit,
-      null,
-      null,
-      null
-    );
+    try {
+      await tx.$executeRawUnsafe(
+        `
+          INSERT INTO purchase_orders (
+            user_id,
+            contract_id,
+            hold_order_id,
+            inventory_id,
+            product_name,
+            spec,
+            quantity,
+            unit,
+            supplier,
+            unit_price,
+            total_amount,
+            status,
+            created_at,
+            updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', NOW(), NOW())
+        `,
+        userId,
+        inventory.contractId,
+        inventory.holdOrderId,
+        inventory.id,
+        inventory.productName,
+        inventory.currentSpec,
+        inventory.quantity,
+        inventory.unit,
+        null,
+        null,
+        null
+      );
+    } catch (error) {
+      if (isMissingColumnOrTable(error) || isLegacyPurchaseOrderSchema(error)) {
+        throw new Error("当前数据库中的 purchase_orders 仍是旧结构，请先补齐库存链路字段后再生成进货单");
+      }
+      throw error;
+    }
 
     const rows = (await tx.$queryRawUnsafe(`SELECT LAST_INSERT_ID() AS id`)) as Array<{
       id: bigint | number;

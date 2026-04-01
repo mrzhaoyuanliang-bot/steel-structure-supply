@@ -7,12 +7,15 @@ import type {
   HoldOrderCreatePayload,
   HoldOrderDetail,
   HoldOrderItemDetail,
-  HoldOrderItemQuantityInput,
   HoldOrderListRow,
   HoldOrderUpdatePayload,
 } from "@/types/hold-order";
 
 type SqlDateValue = Date | string;
+type SqlExecutor = {
+  $queryRawUnsafe: (query: string, ...values: unknown[]) => Promise<unknown>;
+  $executeRawUnsafe?: (query: string, ...values: unknown[]) => Promise<unknown>;
+};
 
 type HoldOrderSqlRow = {
   id: number;
@@ -22,6 +25,7 @@ type HoldOrderSqlRow = {
   contractOrderId: number | null;
   contractNoSnapshot: string | null;
   buyerNameSnapshot: string | null;
+  supplierNameSnapshot: string | null;
   factoryName: string;
   itemCount: number;
   remark: string | null;
@@ -126,6 +130,25 @@ function translateHoldOrderDeleteError(error: unknown) {
   return null;
 }
 
+let holdOrderSupplierColumnExistsCache: boolean | null = null;
+
+async function hasHoldOrderSupplierColumn(executor: SqlExecutor = prisma) {
+  if (holdOrderSupplierColumnExistsCache != null) {
+    return holdOrderSupplierColumnExistsCache;
+  }
+
+  try {
+    const rows = (await executor.$queryRawUnsafe(
+      `SHOW COLUMNS FROM hold_orders LIKE 'supplier_name_snapshot'`
+    )) as Array<{ Field?: string }>;
+    holdOrderSupplierColumnExistsCache = rows.length > 0;
+  } catch {
+    holdOrderSupplierColumnExistsCache = false;
+  }
+
+  return holdOrderSupplierColumnExistsCache;
+}
+
 function mapOrderRow(row: HoldOrderSqlRow): HoldOrderListRow {
   return {
     id: Number(row.id),
@@ -135,6 +158,7 @@ function mapOrderRow(row: HoldOrderSqlRow): HoldOrderListRow {
     contractOrderId: row.contractOrderId == null ? null : Number(row.contractOrderId),
     contractNoSnapshot: toNullableString(row.contractNoSnapshot),
     buyerNameSnapshot: toNullableString(row.buyerNameSnapshot),
+    supplierNameSnapshot: toNullableString(row.supplierNameSnapshot),
     factoryName: String(row.factoryName || "").trim(),
     itemCount: Number(row.itemCount || 0),
     remark: toNullableString(row.remark),
@@ -191,10 +215,11 @@ function normalizeCreateItems(items: HoldOrderCreatePayload["items"]) {
     );
 }
 
-function normalizeUpdateItems(items: HoldOrderItemQuantityInput[]) {
+function normalizeUpdateItems(items: NonNullable<HoldOrderUpdatePayload["items"]>) {
   return items
     .map((item) => ({
       key: String(item.key || "").trim(),
+      specSnapshot: toNullableString(item.specSnapshot),
       quantityTon: normalizePositiveNumber(item.quantityTon),
       quantityCase: normalizePositiveNumber(item.quantityCase),
       quantityPiece: toNullableInt(item.quantityPiece),
@@ -293,7 +318,8 @@ export async function createOrGetHoldOrderFromContract(userId: number, contractO
   const order = await createHoldOrder(userId, {
     listId: contract.sourceFavoriteListId,
     contractOrderId: contract.id,
-    factoryName: contract.sellerName || "待填写",
+    factoryName: "待填写",
+    supplierNameSnapshot: null,
     remark: contract.remark,
     items,
   });
@@ -305,6 +331,7 @@ export async function createOrGetHoldOrderFromContract(userId: number, contractO
 }
 
 export async function listHoldOrdersByUser(userId: number, listId?: number | null) {
+  const hasSupplierColumn = await hasHoldOrderSupplierColumn();
   const rows = (await prisma.$queryRawUnsafe(
     `
       SELECT
@@ -315,6 +342,7 @@ export async function listHoldOrdersByUser(userId: number, listId?: number | nul
         contract_order_id AS contractOrderId,
         contract_no_snapshot AS contractNoSnapshot,
         buyer_name_snapshot AS buyerNameSnapshot,
+        ${hasSupplierColumn ? "supplier_name_snapshot" : "NULL"} AS supplierNameSnapshot,
         factoryName,
         itemCount,
         remark,
@@ -334,6 +362,7 @@ export async function listHoldOrdersByUser(userId: number, listId?: number | nul
 }
 
 export async function getHoldOrderDetailById(userId: number, holdOrderId: number) {
+  const hasSupplierColumn = await hasHoldOrderSupplierColumn();
   const orderRows = (await prisma.$queryRawUnsafe(
     `
       SELECT
@@ -344,6 +373,7 @@ export async function getHoldOrderDetailById(userId: number, holdOrderId: number
         contract_order_id AS contractOrderId,
         contract_no_snapshot AS contractNoSnapshot,
         buyer_name_snapshot AS buyerNameSnapshot,
+        ${hasSupplierColumn ? "supplier_name_snapshot" : "NULL"} AS supplierNameSnapshot,
         factoryName,
         itemCount,
         remark,
@@ -398,7 +428,7 @@ export async function createHoldOrder(userId: number, payload: HoldOrderCreatePa
 
   const factoryName = String(payload.factoryName || "").trim();
   if (!factoryName) {
-    throw new Error("留货厂家不能为空");
+    throw new Error("留货地点不能为空");
   }
 
   const contract = await getContractMatchById(userId, contractOrderId);
@@ -447,26 +477,51 @@ export async function createHoldOrder(userId: number, payload: HoldOrderCreatePa
   }
 
   const holdOrderId = await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe(
-      `
-        INSERT INTO hold_orders
-          (
-            userId, listId, listNameSnapshot, contract_order_id, contract_no_snapshot, buyer_name_snapshot,
-            factoryName, itemCount, remark, createdAt, updatedAt
-          )
-        VALUES
-          (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
-      `,
-      userId,
-      listId,
-      list?.name || (contract.sourceFavoriteListId ? "来源合同" : "手录合同"),
-      contractOrderId,
-      contract.contractNo,
-      toNullableString(contract.buyerName),
-      factoryName,
-      normalizedItems.length,
-      toNullableString(payload.remark)
-    );
+    const hasSupplierColumn = await hasHoldOrderSupplierColumn(tx);
+    if (hasSupplierColumn) {
+      await tx.$executeRawUnsafe(
+        `
+          INSERT INTO hold_orders
+            (
+              userId, listId, listNameSnapshot, contract_order_id, contract_no_snapshot, buyer_name_snapshot,
+              supplier_name_snapshot, factoryName, itemCount, remark, createdAt, updatedAt
+            )
+          VALUES
+            (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        `,
+        userId,
+        listId,
+        list?.name || (contract.sourceFavoriteListId ? "来源合同" : "手录合同"),
+        contractOrderId,
+        contract.contractNo,
+        toNullableString(contract.buyerName),
+        toNullableString(payload.supplierNameSnapshot),
+        factoryName,
+        normalizedItems.length,
+        toNullableString(payload.remark)
+      );
+    } else {
+      await tx.$executeRawUnsafe(
+        `
+          INSERT INTO hold_orders
+            (
+              userId, listId, listNameSnapshot, contract_order_id, contract_no_snapshot, buyer_name_snapshot,
+              factoryName, itemCount, remark, createdAt, updatedAt
+            )
+          VALUES
+            (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        `,
+        userId,
+        listId,
+        list?.name || (contract.sourceFavoriteListId ? "来源合同" : "手录合同"),
+        contractOrderId,
+        contract.contractNo,
+        toNullableString(contract.buyerName),
+        factoryName,
+        normalizedItems.length,
+        toNullableString(payload.remark)
+      );
+    }
 
     const insertedRows = (await tx.$queryRawUnsafe(
       `
@@ -527,7 +582,7 @@ export async function updateHoldOrder(userId: number, holdOrderId: number, paylo
   const nextFactoryName =
     payload.factoryName == null ? existing.factoryName : String(payload.factoryName).trim();
   if (!nextFactoryName) {
-    throw new Error("留货厂家不能为空");
+    throw new Error("留货地点不能为空");
   }
 
   const normalizedItems = Array.isArray(payload.items) ? normalizeUpdateItems(payload.items) : null;
@@ -544,6 +599,10 @@ export async function updateHoldOrder(userId: number, holdOrderId: number, paylo
 
   let contractNoSnapshot = existing.contractNoSnapshot;
   let buyerNameSnapshot = existing.buyerNameSnapshot;
+  const supplierNameSnapshot =
+    payload.supplierNameSnapshot === undefined
+      ? existing.supplierNameSnapshot
+      : toNullableString(payload.supplierNameSnapshot);
   if (nextContractOrderId != null) {
     const contract = await getContractMatchById(userId, nextContractOrderId);
     if (!contract) {
@@ -568,22 +627,43 @@ export async function updateHoldOrder(userId: number, holdOrderId: number, paylo
   }
 
   await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe(
-      `
-        UPDATE hold_orders
-        SET contract_order_id = ?, contract_no_snapshot = ?, buyer_name_snapshot = ?,
-            factoryName = ?, remark = ?, updatedAt = NOW()
-        WHERE id = ?
-          AND userId = ?
-      `,
-      nextContractOrderId,
-      contractNoSnapshot,
-      buyerNameSnapshot,
-      nextFactoryName,
-      payload.remark == null ? existing.remark : toNullableString(payload.remark),
-      holdOrderId,
-      userId
-    );
+    const hasSupplierColumn = await hasHoldOrderSupplierColumn(tx);
+    if (hasSupplierColumn) {
+      await tx.$executeRawUnsafe(
+        `
+          UPDATE hold_orders
+          SET contract_order_id = ?, contract_no_snapshot = ?, buyer_name_snapshot = ?,
+              supplier_name_snapshot = ?, factoryName = ?, remark = ?, updatedAt = NOW()
+          WHERE id = ?
+            AND userId = ?
+        `,
+        nextContractOrderId,
+        contractNoSnapshot,
+        buyerNameSnapshot,
+        supplierNameSnapshot,
+        nextFactoryName,
+        payload.remark == null ? existing.remark : toNullableString(payload.remark),
+        holdOrderId,
+        userId
+      );
+    } else {
+      await tx.$executeRawUnsafe(
+        `
+          UPDATE hold_orders
+          SET contract_order_id = ?, contract_no_snapshot = ?, buyer_name_snapshot = ?,
+              factoryName = ?, remark = ?, updatedAt = NOW()
+          WHERE id = ?
+            AND userId = ?
+        `,
+        nextContractOrderId,
+        contractNoSnapshot,
+        buyerNameSnapshot,
+        nextFactoryName,
+        payload.remark == null ? existing.remark : toNullableString(payload.remark),
+        holdOrderId,
+        userId
+      );
+    }
 
     if (normalizedItems) {
       const existingItemKeys = new Set(existing.items.map((item) => item.key));
@@ -597,10 +677,12 @@ export async function updateHoldOrder(userId: number, holdOrderId: number, paylo
         await tx.$executeRawUnsafe(
           `
             UPDATE hold_order_items
-            SET quantityTon = ?, quantityCase = ?, quantityPiece = ?, updatedAt = NOW()
+            SET specSnapshot = ?, quantityTon = ?, quantityCase = ?, quantityPiece = ?, updatedAt = NOW()
             WHERE holdOrderId = ?
               AND \`key\` = ?
           `,
+          item.specSnapshot ??
+            existing.items.find((existingItem) => existingItem.key === item.key)?.specSnapshot,
           item.quantityTon,
           item.quantityCase,
           item.quantityPiece,

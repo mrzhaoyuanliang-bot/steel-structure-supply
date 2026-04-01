@@ -91,7 +91,8 @@ export default function HoldOrderDetailPage() {
       doc.text(`合同号：${order.contractNoSnapshot || "—"}`, 14, 26);
       doc.text(`需方：${order.buyerNameSnapshot || "—"}`, 120, 26);
       doc.text(`来源清单：${order.listNameSnapshot || "—"}`, 14, 32);
-      doc.text(`留货厂家：${order.factoryName}`, 120, 32);
+      doc.text(`留货地点：${order.factoryName}`, 120, 32);
+      doc.text(`供应商：${order.supplierNameSnapshot || "—"}`, 120, 38);
       doc.text(`生成时间：${formatHoldOrderDateTime(order.createdAt)}`, 14, 38);
 
       autoTable(doc, {
@@ -306,8 +307,14 @@ export default function HoldOrderDetailPage() {
                       </div>
                     </div>
                     <div className="rounded-2xl bg-white/80 px-4 py-3">
-                      <div className="text-xs font-medium tracking-wide text-gray-400">留货厂家</div>
+                      <div className="text-xs font-medium tracking-wide text-gray-400">留货地点</div>
                       <div className="mt-1 text-base font-semibold text-gray-800">{order.factoryName}</div>
+                    </div>
+                    <div className="rounded-2xl bg-white/80 px-4 py-3">
+                      <div className="text-xs font-medium tracking-wide text-gray-400">供应商</div>
+                      <div className="mt-1 text-base font-semibold text-gray-800">
+                        {order.supplierNameSnapshot || "—"}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -316,7 +323,8 @@ export default function HoldOrderDetailPage() {
                   {order.items.map((item) => (
                     <div key={item.id} className="rounded-3xl border border-gray-200 bg-gray-50 px-4 py-4">
                       <div className="text-lg font-semibold text-gray-900">{item.productNameSnapshot}</div>
-                      <div className="mt-2 text-sm text-gray-600">规格：{item.specSnapshot || "—"}</div>
+                      <div className="mt-2 text-sm text-gray-600">合同规格：{item.originalSpecSnapshot || "—"}</div>
+                      <div className="mt-1 text-sm text-gray-600">留货规格：{item.specSnapshot || "—"}</div>
                       <div className="mt-1 text-sm text-gray-500">
                         件支信息：{item.packCountPerUnit || item.warehouseSnapshot || "—"}
                       </div>
@@ -382,7 +390,8 @@ export default function HoldOrderDetailPage() {
                   <span>需方：{order.buyerNameSnapshot || "—"}</span>
                   <span>来源清单：{order.listNameSnapshot || "—"}</span>
                   <span>生成时间：{formatHoldOrderDateTime(order.createdAt)}</span>
-                  <span>留货厂家：{order.factoryName}</span>
+                  <span>留货地点：{order.factoryName}</span>
+                  <span>供应商：{order.supplierNameSnapshot || "—"}</span>
                 </div>
                 <div className="mt-5 space-y-3">
                   {order.items.map((item) => (

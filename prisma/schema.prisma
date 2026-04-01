@@ -408,6 +408,7 @@ model HoldOrder {
   contractOrderId  Int?            @map("contract_order_id")
   contractNoSnapshot String?       @map("contract_no_snapshot") @db.VarChar(50)
   buyerNameSnapshot String?        @map("buyer_name_snapshot") @db.VarChar(100)
+  supplierNameSnapshot String?     @map("supplier_name_snapshot") @db.VarChar(100)
   factoryName      String          @db.VarChar(100)
   itemCount        Int             @default(0)
   remark           String?         @db.VarChar(255)

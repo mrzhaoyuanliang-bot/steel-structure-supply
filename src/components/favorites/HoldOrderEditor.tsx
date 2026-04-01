@@ -14,6 +14,7 @@ type HoldOrderEditorProps = {
 
 type QuantityState = {
   key: string;
+  specSnapshot: string;
   quantityTon: string;
   quantityCase: string;
   quantityPiece: string;
@@ -57,6 +58,7 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
   const [loadingContracts, setLoadingContracts] = useState(false);
   const [contracts, setContracts] = useState<ContractOption[]>([]);
   const [factoryName, setFactoryName] = useState(order.factoryName);
+  const [supplierNameSnapshot, setSupplierNameSnapshot] = useState(order.supplierNameSnapshot || "");
   const [contractOrderId, setContractOrderId] = useState(
     order.contractOrderId == null ? "" : String(order.contractOrderId)
   );
@@ -65,11 +67,13 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
 
   useEffect(() => {
     setFactoryName(order.factoryName);
+    setSupplierNameSnapshot(order.supplierNameSnapshot || "");
     setContractOrderId(order.contractOrderId == null ? "" : String(order.contractOrderId));
     setRemark(order.remark || "");
     setRows(
       order.items.map((item) => ({
         key: item.key,
+        specSnapshot: item.specSnapshot || "",
         quantityTon: toText(item.quantityTon),
         quantityCase: toText(item.quantityCase),
         quantityPiece: toText(item.quantityPiece),
@@ -119,7 +123,7 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
   const handleSave = async () => {
     if (!editing || saving) return;
     if (!factoryName.trim()) {
-      toast.error("留货厂家不能为空");
+      toast.error("留货地点不能为空");
       return;
     }
     const normalizedContractOrderId = Number(contractOrderId);
@@ -136,9 +140,11 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
         body: JSON.stringify({
           contractOrderId: normalizedContractOrderId,
           factoryName: factoryName.trim(),
+          supplierNameSnapshot: supplierNameSnapshot.trim() || null,
           remark: remark.trim() || null,
           items: rows.map((item) => ({
             key: item.key,
+            specSnapshot: item.specSnapshot.trim() || null,
             quantityTon: item.quantityTon ? Number(item.quantityTon) : null,
             quantityCase: item.quantityCase ? Number(item.quantityCase) : null,
             quantityPiece: item.quantityPiece ? Number(item.quantityPiece) : null,
@@ -206,7 +212,14 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
           value={factoryName}
           onChange={(e) => setFactoryName(e.target.value)}
           disabled={!editing}
-          placeholder="留货厂家"
+          placeholder="留货地点，例如：宝升"
+          className="h-11 rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+        />
+        <input
+          value={supplierNameSnapshot}
+          onChange={(e) => setSupplierNameSnapshot(e.target.value)}
+          disabled={!editing}
+          placeholder="供应商，例如：福旺"
           className="h-11 rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
         />
         <input
@@ -214,7 +227,7 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
           onChange={(e) => setRemark(e.target.value)}
           disabled={!editing}
           placeholder="备注，可不填"
-          className="h-11 rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+          className="h-11 rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50 md:col-span-2"
         />
       </div>
 
@@ -224,10 +237,17 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
           return (
             <div key={item.key} className="rounded-2xl border border-gray-200 p-4">
               <div className="text-sm font-semibold text-gray-900">{item.productNameSnapshot}</div>
-              <div className="mt-1 text-sm text-gray-600">{item.specSnapshot || "—"}</div>
+              <div className="mt-1 text-xs text-gray-500">合同规格：{item.originalSpecSnapshot || "—"}</div>
               <div className="mt-1 text-xs text-gray-500">
                 {[item.packCountPerUnit, item.warehouseSnapshot].filter(Boolean).join("  ") || "—"}
               </div>
+              <input
+                value={value?.specSnapshot || ""}
+                onChange={(e) => updateRow(item.key, { specSnapshot: e.target.value })}
+                disabled={!editing}
+                placeholder="留货规格，例如：272*1.8"
+                className="mt-3 h-10 w-full rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+              />
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <input
                   value={value?.quantityTon || ""}

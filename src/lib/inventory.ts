@@ -346,7 +346,7 @@ export async function createInventoryFromHoldOrder(userId: number, holdOrderId: 
         item.productNameSnapshot,
         item.productCategorySnapshot || item.productNameSnapshot,
         item.originalSpecSnapshot || item.specSnapshot,
-        item.originalSpecSnapshot || item.specSnapshot,
+        item.specSnapshot || item.originalSpecSnapshot,
         item.thicknessSnapshot || parseThicknessFromSpec(item.originalSpecSnapshot || item.specSnapshot),
         normalized.quantity,
         unit,

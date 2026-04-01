@@ -21,6 +21,7 @@ type ManualHoldRow = {
   productId: number | null;
   key: string;
   productNameSnapshot: string;
+  originalSpecSnapshot: string;
   specSnapshot: string;
   warehouseSnapshot: string;
   packCountPerUnit: string;
@@ -72,6 +73,7 @@ export default function CreateHoldOrderPage() {
   const [redirecting, setRedirecting] = useState(false);
   const [contract, setContract] = useState<ContractSourceResponse | null>(null);
   const [factoryName, setFactoryName] = useState("");
+  const [supplierNameSnapshot, setSupplierNameSnapshot] = useState("");
   const [remark, setRemark] = useState("");
   const [rows, setRows] = useState<ManualHoldRow[]>([]);
 
@@ -111,6 +113,7 @@ export default function CreateHoldOrderPage() {
             productId: item.productId ?? null,
             key: String(item.key || `contract-item-${item.id}`),
             productNameSnapshot: item.productName || "",
+            originalSpecSnapshot: item.specDisplay || item.spec || "",
             specSnapshot: item.specDisplay || item.spec || "",
             warehouseSnapshot: "",
             packCountPerUnit: "",
@@ -153,6 +156,7 @@ export default function CreateHoldOrderPage() {
         productId: null,
         key: `manual-hold-${contractId}-${prev.length + 1}-${Date.now()}`,
         productNameSnapshot: "",
+        originalSpecSnapshot: "",
         specSnapshot: "",
         warehouseSnapshot: "",
         packCountPerUnit: "",
@@ -170,7 +174,7 @@ export default function CreateHoldOrderPage() {
   const handleSave = async () => {
     if (!contract || saving) return;
     if (!factoryName.trim()) {
-      toast.error("请填写留货厂家");
+      toast.error("请填写留货地点");
       return;
     }
 
@@ -179,6 +183,7 @@ export default function CreateHoldOrderPage() {
         key: row.key.trim() || `manual-hold-${contract.id}-${row.localId}`,
         productId: row.productId,
         productNameSnapshot: row.productNameSnapshot.trim(),
+        originalSpecSnapshot: row.originalSpecSnapshot.trim() || row.specSnapshot.trim() || null,
         specSnapshot: row.specSnapshot.trim() || null,
         warehouseSnapshot: row.warehouseSnapshot.trim() || null,
         packCountPerUnit: row.packCountPerUnit.trim() || null,
@@ -206,6 +211,7 @@ export default function CreateHoldOrderPage() {
           listId: null,
           contractOrderId: contract.id,
           factoryName: factoryName.trim(),
+          supplierNameSnapshot: supplierNameSnapshot.trim() || null,
           remark: remark.trim() || null,
           items,
         }),
@@ -271,15 +277,24 @@ export default function CreateHoldOrderPage() {
                   <div className="mt-1 text-sm font-semibold text-gray-900">{selectedCount} 项</div>
                 </div>
                 <label className="block">
-                  <div className="mb-1 text-xs text-gray-500">留货厂家</div>
+                  <div className="mb-1 text-xs text-gray-500">留货地点</div>
                   <input
                     value={factoryName}
                     onChange={(e) => setFactoryName(e.target.value)}
-                    placeholder="填写留货厂家"
+                    placeholder="填写留货地点，例如：宝升"
                     className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900"
                   />
                 </label>
-                <label className="block md:col-span-2">
+                <label className="block">
+                  <div className="mb-1 text-xs text-gray-500">供应商</div>
+                  <input
+                    value={supplierNameSnapshot}
+                    onChange={(e) => setSupplierNameSnapshot(e.target.value)}
+                    placeholder="填写供应商，例如：福旺"
+                    className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900"
+                  />
+                </label>
+                <label className="block md:col-span-1">
                   <div className="mb-1 text-xs text-gray-500">备注</div>
                   <input
                     value={remark}
@@ -324,9 +339,15 @@ export default function CreateHoldOrderPage() {
                         className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
                       />
                       <input
+                        value={row.originalSpecSnapshot}
+                        onChange={(e) => updateRow(row.localId, { originalSpecSnapshot: e.target.value })}
+                        placeholder="合同规格"
+                        className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
+                      />
+                      <input
                         value={row.specSnapshot}
                         onChange={(e) => updateRow(row.localId, { specSnapshot: e.target.value })}
-                        placeholder="规格"
+                        placeholder="留货规格 / 原料规格"
                         className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
                       />
                       <input

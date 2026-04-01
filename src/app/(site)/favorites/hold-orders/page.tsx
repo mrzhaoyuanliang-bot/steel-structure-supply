@@ -248,6 +248,7 @@ export default function HoldOrdersPage() {
                           <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
                             <span>合同号：{row.contractNoSnapshot || "—"}</span>
                             <span>需方：{row.buyerNameSnapshot || "—"}</span>
+                            <span>供应商：{row.supplierNameSnapshot || "—"}</span>
                             <span>来源清单：{row.listNameSnapshot || "—"}</span>
                             <span>商品项数：{row.itemCount}</span>
                             <span>创建时间：{formatHoldOrderDateTime(row.createdAt)}</span>

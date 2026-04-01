@@ -2,7 +2,13 @@
 
 import { getHoldOrderDetailById } from "@/lib/hold-orders";
 import { prisma } from "@/lib/prisma";
-import type { InventoryConvertPayload, InventoryConversionRow, InventoryDetail, InventoryRow } from "@/types/inventory";
+import type {
+  InventoryConvertPayload,
+  InventoryConversionRow,
+  InventoryDetail,
+  InventoryRow,
+  InventoryUpdatePayload,
+} from "@/types/inventory";
 
 type SqlDateValue = Date | string;
 
@@ -28,6 +34,7 @@ type InventorySqlRow = {
   contractNoSnapshot?: string | null;
   buyerNameSnapshot?: string | null;
   holdFactoryName?: string | null;
+  supplierNameSnapshot?: string | null;
   purchaseOrderId?: number | null;
 };
 
@@ -52,6 +59,21 @@ function isMissingColumnOrTable(error: unknown) {
     message.includes("1054") ||
     message.includes("1146")
   );
+}
+
+let holdOrderSupplierColumnExistsCache: boolean | null = null;
+
+async function hasHoldOrderSupplierColumn() {
+  if (holdOrderSupplierColumnExistsCache != null) return holdOrderSupplierColumnExistsCache;
+  try {
+    const rows = (await prisma.$queryRawUnsafe(
+      `SHOW COLUMNS FROM hold_orders LIKE 'supplier_name_snapshot'`
+    )) as Array<{ Field?: string }>;
+    holdOrderSupplierColumnExistsCache = rows.length > 0;
+  } catch {
+    holdOrderSupplierColumnExistsCache = false;
+  }
+  return holdOrderSupplierColumnExistsCache;
 }
 
 function toIsoString(value: SqlDateValue) {
@@ -165,6 +187,15 @@ async function loadPurchaseOrderIdByInventory(userId: number, inventoryId: numbe
   }
 }
 
+async function attachPurchaseOrderIds(userId: number, rows: InventoryRow[]) {
+  return Promise.all(
+    rows.map(async (row) => ({
+      ...row,
+      purchaseOrderId: await loadPurchaseOrderIdByInventory(userId, row.id),
+    }))
+  );
+}
+
 function buildWeightAndPieceCount(params: {
   unit: string;
   quantityTon: number | null;
@@ -193,7 +224,7 @@ function buildWeightAndPieceCount(params: {
   };
 }
 
-export async function listInventoriesByContractId(userId: number, contractId?: number | null) {
+export async function listInventories(userId: number, params?: { contractId?: number | null; holdOrderId?: number | null }) {
   try {
     const rows = (await prisma.$queryRawUnsafe(
       `
@@ -219,22 +250,30 @@ export async function listInventoriesByContractId(userId: number, contractId?: n
         FROM inventories
         WHERE user_id = ?
           AND (? IS NULL OR contract_id = ?)
+          AND (? IS NULL OR hold_order_id = ?)
         ORDER BY created_at DESC, id DESC
       `,
       userId,
-      contractId ?? null,
-      contractId ?? null
+      params?.contractId ?? null,
+      params?.contractId ?? null,
+      params?.holdOrderId ?? null,
+      params?.holdOrderId ?? null
     )) as InventorySqlRow[];
 
-    return rows.map(mapInventoryRow);
+    return attachPurchaseOrderIds(userId, rows.map(mapInventoryRow));
   } catch (error) {
     if (!isMissingColumnOrTable(error)) throw error;
     return [];
   }
 }
 
+export async function listInventoriesByContractId(userId: number, contractId?: number | null) {
+  return listInventories(userId, { contractId });
+}
+
 export async function getInventoryById(userId: number, inventoryId: number): Promise<InventoryDetail | null> {
   try {
+    const hasSupplierColumn = await hasHoldOrderSupplierColumn();
     const rows = (await prisma.$queryRawUnsafe(
       `
         SELECT
@@ -258,7 +297,8 @@ export async function getInventoryById(userId: number, inventoryId: number): Pro
           i.updated_at AS updatedAt,
           ho.contract_no_snapshot AS contractNoSnapshot,
           ho.buyer_name_snapshot AS buyerNameSnapshot,
-          ho.factoryName AS holdFactoryName
+          ho.factoryName AS holdFactoryName,
+          ${hasSupplierColumn ? "ho.supplier_name_snapshot" : "NULL"} AS supplierNameSnapshot
         FROM inventories i
         LEFT JOIN hold_orders ho ON ho.id = i.hold_order_id
         WHERE i.id = ? AND i.user_id = ?
@@ -276,6 +316,7 @@ export async function getInventoryById(userId: number, inventoryId: number): Pro
       contractNoSnapshot: toNullableString(row.contractNoSnapshot),
       buyerNameSnapshot: toNullableString(row.buyerNameSnapshot),
       holdFactoryName: toNullableString(row.holdFactoryName),
+      supplierNameSnapshot: toNullableString(row.supplierNameSnapshot),
       purchaseOrderId: await loadPurchaseOrderIdByInventory(userId, inventoryId),
       conversionsFrom: await loadConversionRows({ field: "from_inventory_id", inventoryId }),
       conversionsTo: await loadConversionRows({ field: "to_inventory_id", inventoryId }),
@@ -374,46 +415,69 @@ export async function createInventoryFromHoldOrder(userId: number, holdOrderId: 
 
   return {
     inventory,
+    inventoryIds: createdIds,
     createdCount: createdIds.length,
     reused: false,
   };
 }
 
 export async function listInventoriesByHoldOrder(userId: number, holdOrderId: number) {
-  try {
-    const rows = (await prisma.$queryRawUnsafe(
-      `
-        SELECT
-          id,
-          user_id AS userId,
-          contract_id AS contractId,
-          hold_order_id AS holdOrderId,
-          source_type AS sourceType,
-          source_id AS sourceId,
-          product_name AS productName,
-          product_category AS productCategory,
-          original_spec AS originalSpec,
-          current_spec AS currentSpec,
-          thickness,
-          quantity,
-          unit,
-          weight,
-          piece_count AS pieceCount,
-          is_converted AS isConverted,
-          created_at AS createdAt,
-          updated_at AS updatedAt
-        FROM inventories
-        WHERE user_id = ? AND hold_order_id = ?
-        ORDER BY id ASC
-      `,
-      userId,
-      holdOrderId
-    )) as InventorySqlRow[];
-    return rows.map(mapInventoryRow);
-  } catch (error) {
-    if (!isMissingColumnOrTable(error)) throw error;
-    return [];
+  return listInventories(userId, { holdOrderId });
+}
+
+export async function updateInventory(userId: number, inventoryId: number, payload: InventoryUpdatePayload) {
+  const existing = await getInventoryById(userId, inventoryId);
+  if (!existing) throw new Error("库存不存在");
+
+  const nextSpec =
+    payload.currentSpec === undefined
+      ? existing.currentSpec
+      : toNullableString(payload.currentSpec) || existing.currentSpec;
+  const nextQuantity =
+    payload.quantity === undefined || payload.quantity == null
+      ? existing.quantity
+      : round3(Number(payload.quantity));
+
+  if (!nextSpec) throw new Error("规格不能为空");
+  if (!Number.isFinite(nextQuantity) || nextQuantity <= 0) {
+    throw new Error("库存数量必须大于 0");
   }
+
+  const nextWeight = existing.unit === "吨" ? nextQuantity : existing.weight;
+  const nextPieceCount =
+    existing.unit === "支" ? Math.max(0, Math.round(nextQuantity)) : existing.pieceCount;
+
+  await prisma.$executeRawUnsafe(
+    `
+      UPDATE inventories
+      SET current_spec = ?, quantity = ?, weight = ?, piece_count = ?, updated_at = NOW()
+      WHERE id = ? AND user_id = ?
+    `,
+    nextSpec,
+    nextQuantity,
+    nextWeight,
+    nextPieceCount,
+    inventoryId,
+    userId
+  );
+
+  return getInventoryById(userId, inventoryId);
+}
+
+export async function deleteInventory(userId: number, inventoryId: number) {
+  const existing = await getInventoryById(userId, inventoryId);
+  if (!existing) throw new Error("库存不存在");
+
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(
+      `DELETE FROM inventory_conversions WHERE from_inventory_id = ? OR to_inventory_id = ?`,
+      inventoryId,
+      inventoryId
+    );
+    await tx.$executeRawUnsafe(`DELETE FROM inventories WHERE id = ? AND user_id = ?`, inventoryId, userId);
+  });
+
+  return { ok: true };
 }
 
 export async function convertInventory(userId: number, payload: InventoryConvertPayload) {

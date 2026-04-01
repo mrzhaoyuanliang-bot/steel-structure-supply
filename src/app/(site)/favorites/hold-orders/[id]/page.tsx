@@ -167,10 +167,13 @@ export default function HoldOrderDetailPage() {
         method: "POST",
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || json?.ok === false || !json?.inventory?.id) {
+      if (!res.ok || json?.ok === false) {
         throw new Error(json?.msg || "建立库存失败");
       }
-      router.push(`/favorites/inventory/${json.inventory.id}`);
+      const targetQuery = new URLSearchParams();
+      if (order.contractOrderId) targetQuery.set("contractId", String(order.contractOrderId));
+      targetQuery.set("holdOrderId", String(order.id));
+      router.push(`/favorites/inventory?${targetQuery.toString()}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "建立库存失败");
     } finally {

@@ -2,8 +2,9 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import { getInventoryById } from "@/lib/inventory";
+import { deleteInventory, getInventoryById, updateInventory } from "@/lib/inventory";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
+import type { InventoryUpdatePayload } from "@/types/inventory";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,3 +43,59 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ id: st
   }
 }
 
+export async function PATCH(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getUserFromRequest();
+    if (!user?.id) {
+      return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    }
+    const allowed = await userHasFeaturePermission(user.id, "favorites.hold_order");
+    if (!allowed) {
+      return NextResponse.json({ ok: false, msg: "当前账号未开通库存链路" }, { status: 403 });
+    }
+
+    const { id: rawId } = await context.params;
+    const inventoryId = parseId(rawId);
+    if (!inventoryId) {
+      return NextResponse.json({ ok: false, msg: "库存 ID 无效" }, { status: 400 });
+    }
+
+    const body = (await req.json().catch(() => null)) as InventoryUpdatePayload | null;
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ ok: false, msg: "请求参数无效" }, { status: 400 });
+    }
+
+    const inventory = await updateInventory(user.id, inventoryId, body);
+    return NextResponse.json({ ok: true, inventory });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "更新库存失败";
+    console.error("更新库存失败:", error);
+    return NextResponse.json({ ok: false, msg: message }, { status: 400 });
+  }
+}
+
+export async function DELETE(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getUserFromRequest();
+    if (!user?.id) {
+      return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    }
+    const allowed = await userHasFeaturePermission(user.id, "favorites.hold_order");
+    if (!allowed) {
+      return NextResponse.json({ ok: false, msg: "当前账号未开通库存链路" }, { status: 403 });
+    }
+
+    const { id: rawId } = await context.params;
+    const inventoryId = parseId(rawId);
+    if (!inventoryId) {
+      return NextResponse.json({ ok: false, msg: "库存 ID 无效" }, { status: 400 });
+    }
+
+    const result = await deleteInventory(user.id, inventoryId);
+    return NextResponse.json({ ok: true, data: result });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "删除库存失败";
+    console.error("删除库存失败:", error);
+    return NextResponse.json({ ok: false, msg: message }, { status: 400 });
+  }
+}

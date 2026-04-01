@@ -19,6 +19,7 @@ export type InventoryRow = {
   isConverted: boolean;
   createdAt: string;
   updatedAt: string;
+  purchaseOrderId?: number | null;
 };
 
 export type InventoryConversionRow = {
@@ -36,6 +37,7 @@ export type InventoryDetail = InventoryRow & {
   contractNoSnapshot: string | null;
   buyerNameSnapshot: string | null;
   holdFactoryName: string | null;
+  supplierNameSnapshot: string | null;
   conversionsFrom: InventoryConversionRow[];
   conversionsTo: InventoryConversionRow[];
   purchaseOrderId: number | null;
@@ -46,4 +48,9 @@ export type InventoryConvertPayload = {
   targetSpec: string;
   convertQuantity: number;
   lossQuantity?: number | null;
+};
+
+export type InventoryUpdatePayload = {
+  currentSpec?: string | null;
+  quantity?: number | null;
 };

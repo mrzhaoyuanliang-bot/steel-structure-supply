@@ -497,24 +497,45 @@ model InventoryConversion {
 }
 
 model PurchaseOrder {
-  id          Int      @id @default(autoincrement())
-  userId      Int      @map("user_id")
-  contractId  Int?     @map("contract_id")
-  holdOrderId Int?     @map("hold_order_id")
-  inventoryId Int?     @map("inventory_id")
-  productName String   @map("product_name") @db.VarChar(191)
-  spec        String?  @db.VarChar(255)
-  quantity    Decimal  @db.Decimal(14, 3)
-  unit        String   @db.VarChar(20)
-  supplier    String?  @db.VarChar(100)
-  unitPrice   Decimal? @map("unit_price") @db.Decimal(12, 2)
-  totalAmount Decimal? @map("total_amount") @db.Decimal(14, 2)
-  status      String   @default("draft") @db.VarChar(20)
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id                   Int      @id @default(autoincrement())
+  purchaseNo           String   @map("purchase_no") @db.VarChar(50)
+  supplierId           Int      @map("supplier_id")
+  sourceLoadingOrderId Int?     @map("source_loading_order_id")
+  userId               Int?     @map("user_id")
+  contractId           Int?     @map("contract_id")
+  holdOrderId          Int?     @map("hold_order_id")
+  inventoryId          Int?     @map("inventory_id")
+  supplierNameSnapshot String?  @map("supplier_name_snapshot") @db.VarChar(100)
+  productName          String   @map("product_name") @db.VarChar(191)
+  spec                 String?  @db.VarChar(255)
+  qty                  Decimal? @db.Decimal(14, 3)
+  weight               Decimal? @db.Decimal(14, 3)
+  unit                 String?  @db.VarChar(20)
+  unitPrice            Decimal? @map("unit_price") @db.Decimal(12, 2)
+  taxMode              String   @default("incl_tax") @map("tax_mode") @db.VarChar(20)
+  taxRate              Decimal? @map("tax_rate") @db.Decimal(6, 4)
+  amountInclTax        Decimal? @map("amount_incl_tax") @db.Decimal(14, 2)
+  amountExclTax        Decimal? @map("amount_excl_tax") @db.Decimal(14, 2)
+  taxAmount            Decimal? @map("tax_amount") @db.Decimal(14, 2)
+  invoiceRequired      Boolean  @default(false) @map("invoice_required")
+  invoiceReceivedAmount Decimal? @map("invoice_received_amount") @db.Decimal(14, 2)
+  invoiceStatus        String?  @map("invoice_status") @db.VarChar(30)
+  status               String   @default("DRAFT") @db.VarChar(20)
+  remark               String?  @db.VarChar(255)
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
 
-  @@index([userId, contractId], map: "idx_purchase_orders_user_contract")
-  @@index([inventoryId], map: "idx_purchase_orders_inventory")
+  supplier             Supplier? @relation(fields: [supplierId], references: [id])
+
+  @@unique([purchaseNo], map: "uq_purchase_orders_no")
+  @@index([supplierId], map: "idx_purchase_orders_supplier")
+  @@index([sourceLoadingOrderId], map: "idx_purchase_orders_source_loading")
+  @@index([invoiceStatus], map: "idx_purchase_orders_invoice_status")
+  @@index([status], map: "idx_purchase_orders_status")
+  @@index([updatedAt], map: "idx_purchase_orders_updated")
+  @@index([userId, inventoryId], map: "idx_purchase_orders_user_inventory")
+  @@index([contractId], map: "idx_purchase_orders_contract")
+  @@index([holdOrderId], map: "idx_purchase_orders_hold_order")
   @@map("purchase_orders")
 }
 
@@ -1186,6 +1207,7 @@ model Supplier {
   updatedAt     DateTime       @default(now()) @updatedAt
   
   supplierRules SupplierRule[]
+  purchaseOrders PurchaseOrder[]
   
   // 👇👇👇 必须加上这一行（反向关联）
   PipeMatrix    PipeMatrix[]

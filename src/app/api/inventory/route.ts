@@ -2,13 +2,18 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import { listInventoriesByContractId } from "@/lib/inventory";
+import { listInventories } from "@/lib/inventory";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function parseContractId(value: string | null) {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function parseHoldOrderId(value: string | null) {
   const id = Number(value);
   return Number.isInteger(id) && id > 0 ? id : null;
 }
@@ -25,11 +30,11 @@ export async function GET(req: NextRequest) {
     }
 
     const contractId = parseContractId(req.nextUrl.searchParams.get("contractId"));
-    const rows = await listInventoriesByContractId(user.id, contractId);
+    const holdOrderId = parseHoldOrderId(req.nextUrl.searchParams.get("holdOrderId"));
+    const rows = await listInventories(user.id, { contractId, holdOrderId });
     return NextResponse.json({ ok: true, rows });
   } catch (error) {
     console.error("获取库存列表失败:", error);
     return NextResponse.json({ ok: false, msg: "获取库存列表失败" }, { status: 500 });
   }
 }
-

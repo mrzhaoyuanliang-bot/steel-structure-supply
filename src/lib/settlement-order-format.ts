@@ -1,5 +1,6 @@
 // src/lib/settlement-order-format.ts
 
+import { formatDateInShanghai } from "@/lib/date";
 import type {
   SettlementOrderPaymentSummary,
   SettlementFeeType,
@@ -42,10 +43,7 @@ export function formatSettlementMoney(value?: number | null) {
 
 export function formatSettlementDate(value?: string | null) {
   if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const pad = (num: number) => String(num).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return formatDateInShanghai(value);
 }
 
 export function getSettlementStatusLabel(status: SettlementOrderStatus) {
@@ -83,13 +81,19 @@ export function getPaymentMethodLabel(method: PaymentMethod | string) {
 }
 
 export function getPaymentRecordStatusLabel(status: PaymentRecordStatus | string) {
-  return status === "DRAFT" ? "草稿" : "已入账";
+  if (status === "DRAFT") return "草稿";
+  if (status === "REVERSED") return "已冲销";
+  return "已入账";
 }
 
 export function getPaymentRecordStatusTone(status: PaymentRecordStatus | string) {
-  return status === "DRAFT"
-    ? "bg-slate-100 text-slate-700 border-slate-200"
-    : "bg-emerald-50 text-emerald-700 border-emerald-200";
+  if (status === "DRAFT") {
+    return "bg-slate-100 text-slate-700 border-slate-200";
+  }
+  if (status === "REVERSED") {
+    return "bg-rose-50 text-rose-700 border-rose-200";
+  }
+  return "bg-emerald-50 text-emerald-700 border-emerald-200";
 }
 
 export function getSettlementPaymentWarningText(summary: SettlementOrderPaymentSummary) {

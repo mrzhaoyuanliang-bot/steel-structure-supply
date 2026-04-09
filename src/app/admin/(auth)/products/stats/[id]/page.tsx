@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { motion } from "framer-motion";
+import { formatDateTimeInShanghai } from "@/lib/date";
 import {
   LineChart,
   Line,
@@ -427,7 +428,7 @@ export default function ProductStatsPage() {
                   {logs.map((l) => (
                     <tr key={l.id} className="hover:bg-gray-50">
                       <td className="border px-2 py-1 whitespace-nowrap">
-                        {new Date(l.createdAt).toLocaleString()}
+                        {formatDateTimeInShanghai(l.createdAt)}
                       </td>
                       <td className="border px-2 py-1 whitespace-nowrap">{l.behavior || "-"}</td>
                       <td className="border px-2 py-1 whitespace-nowrap">{l.page || "-"}</td>

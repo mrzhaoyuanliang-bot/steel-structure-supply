@@ -417,7 +417,7 @@ model HoldOrder {
 
   user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   list  FavoriteList? @relation(fields: [listId], references: [id], onDelete: SetNull)
-  loadingOrder LoadingOrder?
+  loadingOrders LoadingOrder[]
   items HoldOrderItem[]
 
   @@index([userId, createdAt], map: "idx_hold_orders_user_created")
@@ -526,6 +526,7 @@ model PurchaseOrder {
   updatedAt            DateTime @updatedAt @map("updated_at")
 
   supplier             Supplier? @relation(fields: [supplierId], references: [id])
+  items                PurchaseOrderItem[]
 
   @@unique([purchaseNo], map: "uq_purchase_orders_no")
   @@index([supplierId], map: "idx_purchase_orders_supplier")
@@ -539,10 +540,50 @@ model PurchaseOrder {
   @@map("purchase_orders")
 }
 
+model PurchaseOrderItem {
+  id                       Int      @id @default(autoincrement())
+  purchaseOrderId          Int      @map("purchase_order_id")
+  lineNo                   Int      @map("line_no")
+  sourceInventoryId        Int?     @map("source_inventory_id")
+  sourceHoldOrderId        Int?     @map("source_hold_order_id")
+  sourceContractId         Int?     @map("source_contract_id")
+  productName              String   @map("product_name") @db.VarChar(191)
+  productCategory          String?  @map("product_category") @db.VarChar(100)
+  spec                     String?  @db.VarChar(255)
+  thickness                String?  @db.VarChar(50)
+  width                    Decimal? @db.Decimal(14, 3)
+  length                   Decimal? @db.Decimal(14, 3)
+  quantity                 Decimal? @db.Decimal(14, 3)
+  unit                     String?  @db.VarChar(20)
+  weight                   Decimal? @db.Decimal(14, 3)
+  pieceCount               Int?     @map("piece_count")
+  unitPrice                Decimal? @map("unit_price") @db.Decimal(12, 2)
+  taxMode                  String?  @map("tax_mode") @db.VarChar(20)
+  amount                   Decimal? @db.Decimal(14, 2)
+  originalSpec             String?  @map("original_spec") @db.VarChar(255)
+  currentSpec              String?  @map("current_spec") @db.VarChar(255)
+  isConvertedFromInventory Boolean  @default(false) @map("is_converted_from_inventory")
+  conversionId             Int?     @map("conversion_id")
+  remark                   String?  @db.VarChar(255)
+  sortOrder                Int      @default(0) @map("sort_order")
+  createdAt                DateTime @default(now()) @map("created_at")
+  updatedAt                DateTime @updatedAt @map("updated_at")
+
+  purchaseOrder            PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@index([purchaseOrderId], map: "idx_purchase_order_items_order")
+  @@index([sourceInventoryId], map: "idx_purchase_order_items_inventory")
+  @@index([sourceHoldOrderId], map: "idx_purchase_order_items_hold_order")
+  @@index([sourceContractId], map: "idx_purchase_order_items_contract")
+  @@index([sortOrder], map: "idx_purchase_order_items_sort")
+  @@unique([purchaseOrderId, lineNo], map: "uq_purchase_order_items_line")
+  @@map("purchase_order_items")
+}
+
 model LoadingOrder {
   id               Int                @id @default(autoincrement())
   userId           Int
-  holdOrderId      Int?               @unique(map: "uq_loading_orders_hold_order")
+  holdOrderId      Int?
   listId           Int?
   listNameSnapshot String?            @db.VarChar(100)
   contractOrderId  Int?               @map("contract_order_id")
@@ -565,6 +606,7 @@ model LoadingOrder {
   deliveryRefs DeliveryOrderLoadingOrder[]
 
   @@index([userId, createdAt], map: "idx_loading_orders_user_created")
+  @@index([holdOrderId], map: "idx_loading_orders_hold_order")
   @@index([listId], map: "idx_loading_orders_list")
   @@index([contractOrderId], map: "idx_loading_orders_contract")
   @@index([factoryName], map: "idx_loading_orders_factory")
@@ -864,6 +906,9 @@ model LoadingOrderItem {
   loadingOrderId      Int
   productId           Int?
   key                 String    @db.VarChar(255)
+  sourceInventoryId   Int?      @map("source_inventory_id")
+  holdOrderItemId     Int?      @map("hold_order_item_id")
+  sourceItemKey       String?   @map("source_item_key") @db.VarChar(191)
   productNameSnapshot String    @db.VarChar(191)
   specSnapshot        String?   @db.VarChar(255)
   warehouseSnapshot   String?   @db.VarChar(100)
@@ -882,6 +927,9 @@ model LoadingOrderItem {
   @@index([loadingOrderId], map: "idx_loading_order_items_order")
   @@index([productId], map: "idx_loading_order_items_product")
   @@index([key], map: "idx_loading_order_items_key")
+  @@index([sourceInventoryId], map: "idx_loading_order_items_inventory")
+  @@index([holdOrderItemId], map: "idx_loading_order_items_hold_item")
+  @@index([sourceItemKey], map: "idx_loading_order_items_source_item_key")
   @@map("loading_order_items")
 }
 

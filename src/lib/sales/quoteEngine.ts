@@ -1,4 +1,5 @@
 // src/lib/sales/quoteEngine.ts
+import { toBusinessIsoString } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
 
@@ -71,7 +72,7 @@ function toOption(row: FlatRow): QuoteOption {
     priceNet: row.priceNet != null ? Number(row.priceNet) : null,
     unit: row.unit ?? "吨",
     warehouseName: row.warehouseName ?? null,
-    updatedAt: new Date(row.updatedAt).toISOString(),
+    updatedAt: toBusinessIsoString(row.updatedAt) || new Date().toISOString(),
   };
 }
 

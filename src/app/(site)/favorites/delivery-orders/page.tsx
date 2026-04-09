@@ -146,42 +146,50 @@ export default function DeliveryOrdersPage() {
                 暂无发货单。
               </div>
             ) : (
-              <div className="space-y-3">
-                {rows.map((row) => (
-                  <div key={row.id} className="rounded-2xl border border-gray-200 p-4">
-                    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div className="overflow-hidden rounded-2xl border border-gray-200">
+                <div className="hidden grid-cols-[1.1fr_1fr_150px_160px_140px_180px] bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-700 md:grid">
+                  <div>发货单号 / 客户</div>
+                  <div>收货信息</div>
+                  <div>车号</div>
+                  <div>发货时间</div>
+                  <div className="text-right">总重量</div>
+                  <div className="text-right">状态 / 操作</div>
+                </div>
+                <div className="divide-y divide-gray-100">
+                  {rows.map((row) => (
+                    <div key={row.id} className="grid gap-4 px-5 py-4 transition-colors hover:bg-slate-50/80 md:grid-cols-[1.1fr_1fr_150px_160px_140px_180px] md:items-center">
                       <div className="min-w-0">
-                        <div className="text-base font-bold text-gray-900">
-                          {row.deliveryNo} {row.customerNameSnapshot ? `· ${row.customerNameSnapshot}` : ""}
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
-                          <span>收货人：{row.consigneeName}</span>
-                          <span>电话：{row.consigneePhone}</span>
-                          <span>车号：{row.truckPlate}</span>
-                          <span>状态：{getDeliveryOrderStatusLabel(row.status)}</span>
-                          <span>发货时间：{formatDeliveryOrderDateTime(row.deliveryDate)}</span>
-                          <span>总重量：{row.totalWeightKg ? `${row.totalWeightKg}kg` : "—"}</span>
-                        </div>
+                        <div className="text-base font-bold text-gray-900">{row.deliveryNo}</div>
+                        <div className="mt-1 text-sm text-gray-600">{row.customerNameSnapshot || "—"}</div>
                       </div>
-                      <div className="flex flex-wrap gap-3">
-                        <Button asChild variant="outline" className="h-9 rounded-full px-4 text-sm font-semibold">
+                      <div className="text-sm text-gray-600">
+                        <div>{row.consigneeName || "—"}</div>
+                        <div className="mt-1 text-xs text-gray-400">{row.consigneePhone || "—"}</div>
+                      </div>
+                      <div className="text-sm text-gray-600">{row.truckPlate || "—"}</div>
+                      <div className="text-sm text-gray-600">{formatDeliveryOrderDateTime(row.deliveryDate)}</div>
+                      <div className="text-sm font-semibold tabular-nums text-gray-900 md:text-right">
+                        {row.totalWeightTon != null ? `${row.totalWeightTon}吨` : "—"}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                        <span className="inline-flex items-center rounded-full border border-gray-200 px-2.5 py-1 text-xs font-bold text-gray-700">
+                          {getDeliveryOrderStatusLabel(row.status)}
+                        </span>
+                        <Button asChild variant="outline" className="h-8 rounded-full px-3 text-xs font-semibold">
                           <Link href={`/favorites/delivery-orders/${row.id}`}>查看</Link>
-                        </Button>
-                        <Button asChild variant="outline" className="h-9 rounded-full px-4 text-sm font-semibold">
-                          <Link href={`/favorites/delivery-orders/${row.id}`}>编辑</Link>
                         </Button>
                         <Button
                           variant="outline"
                           onClick={() => void handleDelete(row.id)}
                           disabled={deletingId === row.id}
-                          className="h-9 rounded-full border-red-200 px-4 text-sm font-semibold text-red-600 hover:bg-red-50"
+                          className="h-8 rounded-full border-red-200 px-3 text-xs font-semibold text-red-600 hover:bg-red-50"
                         >
                           {deletingId === row.id ? "删除中..." : "删除"}
                         </Button>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             )}
           </div>

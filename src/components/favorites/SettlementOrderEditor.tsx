@@ -61,8 +61,6 @@ const FEE_TYPE_OPTIONS: SettlementFeeType[] = [
 ];
 
 const CUSTOMER_PDF_REMARK = "本单按实际发货重量结算，数量详见发货单";
-const SHOW_CUSTOMER_CONTACT = false;
-
 function round2(value: number) {
   return Math.round(value * 100) / 100;
 }
@@ -161,6 +159,8 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
   const paymentSummary = useMemo(() => {
     const nextPaidAmount = Number(order.paymentSummary?.paidAmount || 0);
     const nextTotalAmount = Number(summary.totalAmount || 0);
+    const acceptedShortfallAmount = Number(order.paymentSummary?.acceptedShortfallAmount || 0);
+    const effectivePaidAmount = round2(nextPaidAmount + acceptedShortfallAmount);
     const nextUnpaidAmount = round2(Math.max(0, nextTotalAmount - nextPaidAmount));
     const nextOverpaidAmount = nextPaidAmount > nextTotalAmount ? round2(nextPaidAmount - nextTotalAmount) : 0;
 
@@ -169,7 +169,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
       totalAmount: nextTotalAmount,
       paidAmount: nextPaidAmount,
       unpaidAmount: nextUnpaidAmount,
-      paymentStatus: getPaymentStatus(nextPaidAmount, nextTotalAmount),
+      paymentStatus: getPaymentStatus(effectivePaidAmount, nextTotalAmount),
       isOverpaid: nextOverpaidAmount > 0,
       overpaidAmount: nextOverpaidAmount,
     };
@@ -559,6 +559,32 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
     }
   };
 
+  const revokeShortfall = async () => {
+    if (closingShortfall) return;
+    if (!paymentSummary.isShortfallAccepted) {
+      toast.error("当前没有可撤销的抹零记录");
+      return;
+    }
+    if (!window.confirm("确认撤销这笔抹零吗？撤销后会按真实已回款重新计算未回款金额。")) return;
+
+    try {
+      setClosingShortfall(true);
+      const res = await fetch(`/api/settlement-orders/${order.id}?action=revoke-shortfall`, {
+        method: "POST",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false || !json?.order) {
+        throw new Error(json?.msg || "撤销抹零失败");
+      }
+      onSaved(json.order as SettlementOrderDetail);
+      toast.success("已撤销抹零");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "撤销抹零失败");
+    } finally {
+      setClosingShortfall(false);
+    }
+  };
+
   return (
     <>
       <style jsx global>{`
@@ -642,20 +668,6 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
             >
               <FileDown className="mr-1.5 h-4 w-4" />
               {exporting ? "导出中..." : "导出 PDF"}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={createPaymentRecord}
-              className="h-9 rounded-full px-4 text-sm font-semibold"
-            >
-              新增回款
-            </Button>
-            <Button
-              variant="outline"
-              onClick={openReceivable}
-              className="h-9 rounded-full px-4 text-sm font-semibold"
-            >
-              查看回款记录
             </Button>
             <Button
               onClick={() => void handleSave()}
@@ -768,73 +780,81 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
           <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
             <div className="space-y-6">
               <section className="print-card rounded-3xl border border-gray-200 bg-white p-5">
-                <div className="text-base font-bold text-gray-900">基础信息</div>
-                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div className="rounded-2xl bg-gray-100 px-4 py-3">
-                    <div className="text-xs text-gray-500">结算单号</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{order.settlementNo}</div>
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="text-base font-bold text-gray-900">基础信息</div>
+                    <div className="mt-1 text-xs text-gray-500">结算抬头以单号、客户、来源和结算日期为主。</div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={openContract}
-                    className="rounded-2xl bg-gray-100 px-4 py-3 text-left transition hover:bg-gray-200"
-                  >
-                    <div className="text-xs text-gray-500">合同编号</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{order.contractNo || "—"}</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={openDelivery}
-                    className="rounded-2xl bg-gray-100 px-4 py-3 text-left transition hover:bg-gray-200"
-                  >
-                    <div className="text-xs text-gray-500">发货单号</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{order.deliveryNo || "—"}</div>
-                  </button>
-                  <div className="rounded-2xl bg-gray-100 px-4 py-3">
-                    <div className="text-xs text-gray-500">客户名称</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{order.customerName || "—"}</div>
-                  </div>
-                  {SHOW_CUSTOMER_CONTACT ? (
-                    <div className="rounded-2xl bg-gray-100 px-4 py-3">
-                      <div className="text-xs text-gray-500">客户电话</div>
-                      <div className="mt-1 text-sm font-semibold text-gray-900">{order.customerPhone || "—"}</div>
+                  <StatusBadge status={status} />
+                </div>
+                <div className="mt-5 rounded-3xl border border-gray-200 bg-gray-50/80 p-5">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+                    <div>
+                      <div className="text-[11px] tracking-wide text-gray-400">结算单号</div>
+                      <div className="mt-1 text-sm font-semibold text-gray-900">{order.settlementNo}</div>
                     </div>
-                  ) : null}
-                  <label className="block">
-                    <div className="mb-1 text-xs text-gray-500">结算日期</div>
-                    <input
-                      value={settlementDate}
-                      onChange={(e) => setSettlementDate(e.target.value)}
-                      disabled={isLocked}
-                      type="date"
-                      className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-100"
-                    />
-                  </label>
-                  <div className="rounded-2xl bg-gray-100 px-4 py-3">
-                    <div className="text-xs text-gray-500">业务员</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{order.salesperson || "—"}</div>
-                  </div>
-                  <div className="rounded-2xl bg-gray-100 px-4 py-3">
-                    <div className="text-xs text-gray-500">创建时间</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{formatSettlementDate(order.createdAt)}</div>
-                  </div>
-                  <div className="rounded-2xl bg-gray-100 px-4 py-3">
-                    <div className="text-xs text-gray-500">回款状态</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">
-                      {getSettlementPaymentStatusLabel(paymentSummary.paymentStatus)}
+                    <button
+                      type="button"
+                      onClick={openDelivery}
+                      className="text-left transition hover:opacity-80"
+                    >
+                      <div className="text-[11px] tracking-wide text-gray-400">发货单号</div>
+                      <div className="mt-1 text-sm font-semibold text-gray-900">{order.deliveryNo || "—"}</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openContract}
+                      className="text-left transition hover:opacity-80"
+                    >
+                      <div className="text-[11px] tracking-wide text-gray-400">合同编号</div>
+                      <div className="mt-1 text-sm font-semibold text-gray-900">{order.contractNo || "—"}</div>
+                    </button>
+                    <div>
+                      <div className="text-[11px] tracking-wide text-gray-400">客户名称</div>
+                      <div className="mt-1 text-sm font-semibold text-gray-900">{order.customerName || "—"}</div>
                     </div>
                   </div>
-                  <label className="block md:col-span-2">
-                    <div className="mb-1 text-xs text-gray-500">备注</div>
-                    <textarea
-                      value={remark}
-                      onChange={(e) => setRemark(e.target.value)}
-                      disabled={isLocked}
-                      rows={3}
-                      className="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-100"
-                      placeholder="填写结算备注"
-                    />
-                  </label>
+                  <div className="mt-4 grid grid-cols-1 gap-4 border-t border-gray-200 pt-4 md:grid-cols-4">
+                    <label className="block">
+                      <div className="mb-1 text-[11px] tracking-wide text-gray-400">结算日期</div>
+                      <input
+                        value={settlementDate}
+                        onChange={(e) => setSettlementDate(e.target.value)}
+                        disabled={isLocked}
+                        type="date"
+                        className="h-10 w-full rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-100"
+                      />
+                    </label>
+                    <div>
+                      <div className="text-[11px] tracking-wide text-gray-400">业务员</div>
+                      <div className="mt-2 text-sm font-semibold text-gray-900">{order.salesperson || "—"}</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] tracking-wide text-gray-400">回款状态</div>
+                      <div className="mt-2 text-sm font-semibold text-gray-900">
+                        {getSettlementPaymentStatusLabel(paymentSummary.paymentStatus)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] tracking-wide text-gray-400">创建时间</div>
+                      <div className="mt-2 text-sm font-semibold text-gray-900">
+                        {formatSettlementDate(order.createdAt)}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-4 border-t border-gray-200 pt-4">
+                    <label className="block">
+                      <div className="mb-1 text-[11px] tracking-wide text-gray-400">备注</div>
+                      <textarea
+                        value={remark}
+                        onChange={(e) => setRemark(e.target.value)}
+                        disabled={isLocked}
+                        rows={2}
+                        className="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-100"
+                        placeholder="填写结算备注"
+                      />
+                    </label>
+                  </div>
                 </div>
               </section>
 
@@ -918,8 +938,18 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                 </div>
 
                 {fees.length === 0 ? (
-                  <div className="mt-4 rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-10 text-center text-sm text-gray-400">
-                    暂无费用项。
+                  <div className="mt-4 flex items-center justify-between rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-4 text-sm text-gray-500">
+                    <span>暂无费用项</span>
+                    {canEditFees ? (
+                      <Button
+                        variant="outline"
+                        onClick={addFee}
+                        className="no-print h-9 rounded-full px-4 text-sm font-semibold"
+                      >
+                        <Plus className="mr-1.5 h-4 w-4" />
+                        添加费用
+                      </Button>
+                    ) : null}
                   </div>
                 ) : (
                   <div className="mt-4 space-y-3">
@@ -1032,16 +1062,6 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
               </section>
 
               <section className="print-card rounded-3xl border border-gray-200 bg-white p-5">
-                <div className="border-t border-[#ccc] pt-[10px]">
-                  <div className="text-sm leading-[1.6] text-[#666]">备注：{CUSTOMER_PDF_REMARK}</div>
-                  <div className="mt-2 text-sm leading-[1.6] text-[#666]">
-                    <div>联系人：{sellerContactName}</div>
-                    <div>电话：{sellerContactPhone}</div>
-                  </div>
-                </div>
-              </section>
-
-              <section className="print-card rounded-3xl border border-gray-200 bg-white p-5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-base font-bold text-gray-900">回款摘要</div>
@@ -1087,10 +1107,6 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                     </div>
                   ) : null}
                   <div className="flex items-center justify-between gap-3">
-                    <span>回款状态</span>
-                    <span className="font-semibold">{getSettlementPaymentStatusLabel(paymentSummary.paymentStatus)}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
                     <span>回款笔数</span>
                     <span className="font-semibold">{paymentSummary.paymentRecordCount || 0} 笔</span>
                   </div>
@@ -1110,6 +1126,11 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                     当前还有 {formatSettlementAmount(paymentSummary.pendingAmount)} 挂账零头。收到尾款前会继续显示为“部分回款”。
                   </div>
                 ) : null}
+                <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50/80 px-4 py-3 text-sm text-gray-600">
+                  <div>备注：{CUSTOMER_PDF_REMARK}</div>
+                  <div className="mt-2">联系人：{sellerContactName}</div>
+                  <div>电话：{sellerContactPhone}</div>
+                </div>
                 {order.recentPaymentRecords.length > 0 ? (
                   <div className="mt-4 rounded-2xl border border-gray-200">
                     <div className="border-b border-gray-200 px-4 py-3 text-sm font-semibold text-gray-900">
@@ -1145,13 +1166,16 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                   </div>
                 )}
                 <div className="no-print mt-4 flex flex-col gap-3">
-                  <Button onClick={createPaymentRecord} className="h-10 rounded-full text-sm font-semibold">
-                    新增回款
-                  </Button>
-                  <Button variant="outline" onClick={openReceivable} className="h-10 rounded-full text-sm font-semibold">
-                    查看回款记录
-                  </Button>
-                  {!paymentSummary.isShortfallAccepted && paymentSummary.pendingAmount > 0 ? (
+                  {paymentSummary.isShortfallAccepted ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => void revokeShortfall()}
+                      disabled={closingShortfall}
+                      className="h-10 rounded-full border-rose-200 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+                    >
+                      {closingShortfall ? "撤销中..." : "撤销抹零"}
+                    </Button>
+                  ) : paymentSummary.pendingAmount > 0 ? (
                     <Button
                       variant="outline"
                       onClick={() => void acceptShortfallAndClose()}
@@ -1182,6 +1206,13 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
               查看合同
             </Button>
             <Button
+              onClick={() => void handleSave()}
+              disabled={saving}
+              className="h-10 rounded-full bg-gray-900 px-5 text-sm font-semibold text-white hover:bg-black"
+            >
+              保存草稿
+            </Button>
+            <Button
               variant="outline"
               onClick={createPaymentRecord}
               className="h-10 rounded-full px-5 text-sm font-semibold"
@@ -1194,13 +1225,6 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
               className="h-10 rounded-full px-5 text-sm font-semibold"
             >
               查看回款记录
-            </Button>
-            <Button
-              onClick={() => void handleSave()}
-              disabled={saving}
-              className="h-10 rounded-full bg-gray-900 px-5 text-sm font-semibold text-white hover:bg-black"
-            >
-              保存结算单
             </Button>
             <Button
               onClick={() => void handleSave("PENDING_CONFIRMATION")}

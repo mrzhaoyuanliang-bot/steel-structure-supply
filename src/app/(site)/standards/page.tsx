@@ -1,6 +1,7 @@
 // src/app/(site)/standards/page.tsx
 import type { Metadata } from "next";
 import Link from "next/link";
+import { formatDateInShanghai } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -97,7 +98,7 @@ export default async function StandardsPage() {
     const title = safeText(s.title) || "执行标准";
     const summary = safeText(s.summary);
     const category = safeText(s.category);
-    const updatedAt = s.updatedAt ? new Date(s.updatedAt).toLocaleDateString("zh-CN") : "";
+    const updatedAt = s.updatedAt ? formatDateInShanghai(s.updatedAt) : "";
     const href = `/standards/${encodeURIComponent(s.slug)}`;
     return { ...s, codeShow, title, summary, category, updatedAt, href };
   });

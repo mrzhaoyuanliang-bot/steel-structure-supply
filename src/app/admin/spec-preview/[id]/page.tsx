@@ -4,6 +4,7 @@
 import { use, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+import { formatDateInShanghai, formatTimeInShanghai } from "@/lib/date";
 import {
   Filter,
   Layers,
@@ -474,8 +475,8 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
             <StatCard
               icon={<Layers className="text-purple-500" />}
               label="生成时间"
-              value={new Date(data.updatedAt).toLocaleDateString()}
-              subValue={new Date(data.updatedAt).toLocaleTimeString()}
+              value={formatDateInShanghai(data.updatedAt)}
+              subValue={formatTimeInShanghai(data.updatedAt)}
             />
             <StatCard
               icon={<LayoutList className="text-blue-500" />}

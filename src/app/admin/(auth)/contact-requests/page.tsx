@@ -1,7 +1,9 @@
+// src/app/admin/(auth)/contact-requests/page.tsx
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
 import Image from "next/image";
+import { formatDateTimeInShanghai } from "@/lib/date";
 
 export default function ContactRequestsPage() {
   const [data, setData] = useState<
@@ -141,7 +143,7 @@ export default function ContactRequestsPage() {
 
                   {/* 时间 */}
                   <td className="p-3 text-gray-500 text-xs">
-                    {new Date(item.created_at).toLocaleString()}
+                    {formatDateTimeInShanghai(item.created_at)}
                   </td>
 
                   {/* 操作按钮 */}

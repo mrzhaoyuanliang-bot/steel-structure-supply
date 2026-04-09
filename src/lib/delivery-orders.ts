@@ -1,5 +1,6 @@
 // src/lib/delivery-orders.ts
 
+import { parseBusinessDate, toBusinessIsoString } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { getContractDetailById } from "@/lib/contracts";
 import { getMeasurementMode } from "@/lib/measurement-mode";
@@ -127,8 +128,7 @@ type DeliveryItemInput = {
 };
 
 function toIsoString(value: SqlDateValue) {
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString();
+  return toBusinessIsoString(value) || new Date().toISOString();
 }
 
 function toNullableString(value: unknown) {
@@ -158,6 +158,18 @@ function round3(value: number) {
   return Math.round(value * 1000) / 1000;
 }
 
+function translateDeliveryOrderDeleteError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error || "");
+  if (
+    message.includes("settlement_orders") ||
+    message.includes("uq_settlement_orders_delivery_order") ||
+    message.includes("Cannot delete or update a parent row")
+  ) {
+    return "该发货单已生成结算单，请先处理相关结算单后再作废发货";
+  }
+  return null;
+}
+
 function assertDecimalWithinRange(value: number | null, integerDigits: number, scale: number, label: string) {
   if (value == null) return;
   const max = Math.pow(10, integerDigits) - Math.pow(10, -scale);
@@ -171,9 +183,7 @@ function normalizeStatus(value: unknown): DeliveryOrderStatus {
 }
 
 function toDateOrNow(value?: string | null) {
-  if (!value) return new Date();
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? new Date() : date;
+  return parseBusinessDate(value) || new Date();
 }
 
 function formatDatePrefix(date: Date) {
@@ -1072,15 +1082,23 @@ export async function deleteDeliveryOrder(userId: number, deliveryOrderId: numbe
     throw new Error("发货单不存在");
   }
 
-  await prisma.$executeRawUnsafe(
-    `
-      DELETE FROM delivery_orders
-      WHERE id = ?
-        AND user_id = ?
-    `,
-    deliveryOrderId,
-    userId
-  );
+  try {
+    await prisma.$executeRawUnsafe(
+      `
+        DELETE FROM delivery_orders
+        WHERE id = ?
+          AND user_id = ?
+      `,
+      deliveryOrderId,
+      userId
+    );
+  } catch (error) {
+    const translatedMessage = translateDeliveryOrderDeleteError(error);
+    if (translatedMessage) {
+      throw new Error(translatedMessage);
+    }
+    throw error;
+  }
 
   return { id: deliveryOrderId };
 }

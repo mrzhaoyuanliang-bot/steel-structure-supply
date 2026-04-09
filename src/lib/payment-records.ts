@@ -1,3 +1,6 @@
+// src/lib/payment-records.ts
+
+import { parseBusinessDate, toBusinessIsoString } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import {
   getSettlementOrderDetailById,
@@ -35,8 +38,7 @@ type PaymentRecordSqlRow = {
 };
 
 function toIsoString(value: SqlDateValue) {
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString();
+  return toBusinessIsoString(value) || new Date().toISOString();
 }
 
 function toNullableString(value: unknown) {
@@ -52,6 +54,14 @@ function toNullableNumber(value: unknown) {
 
 function round2(value: number) {
   return Math.round(value * 100) / 100;
+}
+
+function appendActionReason(baseRemark: string | null | undefined, label: string, reason: string) {
+  const nextReason = String(reason || "").trim();
+  if (!nextReason) return toNullableString(baseRemark);
+  const current = String(baseRemark || "").trim();
+  const note = `[${label}] ${nextReason}`;
+  return current ? `${current}\n${note}` : note;
 }
 
 function formatDatePrefix(date: Date) {
@@ -74,7 +84,9 @@ function normalizePaymentMethod(value: unknown): PaymentMethod {
 }
 
 function normalizePaymentStatus(value: unknown): PaymentRecordStatus {
-  return value === "DRAFT" ? "DRAFT" : "POSTED";
+  if (value === "DRAFT") return "DRAFT";
+  if (value === "REVERSED") return "REVERSED";
+  return "POSTED";
 }
 
 function mapPaymentRecordRow(row: PaymentRecordSqlRow): PaymentRecordListRow {
@@ -129,8 +141,8 @@ function parsePaymentDate(value: unknown) {
   if (!text) {
     throw new Error("回款日期不能为空");
   }
-  const date = new Date(text);
-  if (Number.isNaN(date.getTime())) {
+  const date = parseBusinessDate(text);
+  if (!date) {
     throw new Error("回款日期格式不正确");
   }
   return date;
@@ -265,7 +277,26 @@ export async function getPaymentRecordDetailById(
   if (!row) return null;
 
   const base = mapPaymentRecordRow(row);
-  const settlement = await assertSettlementOrder(userId, base.settlementOrderId);
+  const settlement = await getSettlementOrderDetailById(userId, base.settlementOrderId);
+
+  if (!settlement) {
+    return {
+      ...base,
+      settlementTotalAmount: 0,
+      settlementPaidAmount: 0,
+      settlementUnpaidAmount: 0,
+      settlementPaymentStatus: "UNPAID",
+      settlementPaymentProgress: 0,
+      settlementPendingAmount: 0,
+      acceptedShortfallAmount: 0,
+      isShortfallAccepted: false,
+      shortfallRemark: null,
+      isOverpaid: false,
+      overpaidAmount: 0,
+      contractCustomerName: null,
+      isSettlementMissing: true,
+    };
+  }
 
   return {
     ...base,
@@ -281,6 +312,7 @@ export async function getPaymentRecordDetailById(
     isOverpaid: settlement.paymentSummary.isOverpaid,
     overpaidAmount: settlement.paymentSummary.overpaidAmount,
     contractCustomerName: settlement.customerName,
+    isSettlementMissing: false,
   };
 }
 
@@ -419,6 +451,108 @@ export async function updatePaymentRecord(
   const updated = await getPaymentRecordDetailById(userId, paymentRecordId);
   if (!updated) {
     throw new Error("回款单更新失败");
+  }
+  return updated;
+}
+
+export async function deletePaymentRecord(userId: number, paymentRecordId: number) {
+  const rows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        id,
+        settlement_order_id AS settlementOrderId
+      FROM payment_records
+      WHERE id = ? AND user_id = ?
+      LIMIT 1
+    `,
+    paymentRecordId,
+    userId
+  )) as Array<{ id: number; settlementOrderId: number }>;
+
+  const existing = rows[0];
+  if (!existing) {
+    throw new Error("回款单不存在");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(
+      `
+        DELETE FROM payment_records
+        WHERE id = ? AND user_id = ?
+      `,
+      paymentRecordId,
+      userId
+    );
+
+    const settlementRows = (await tx.$queryRawUnsafe(
+      `
+        SELECT id
+        FROM settlement_orders
+        WHERE id = ? AND user_id = ?
+        LIMIT 1
+      `,
+      existing.settlementOrderId,
+      userId
+    )) as Array<{ id: number }>;
+
+    if (settlementRows[0]?.id) {
+      await reconcileSettlementPayments(userId, existing.settlementOrderId, tx);
+    }
+  });
+
+  return { id: paymentRecordId, settlementOrderId: existing.settlementOrderId };
+}
+
+export async function reversePaymentRecord(userId: number, paymentRecordId: number, reason?: string | null) {
+  const existing = await getPaymentRecordDetailById(userId, paymentRecordId);
+  if (!existing) {
+    throw new Error("回款单不存在");
+  }
+  if (existing.status === "DRAFT") {
+    throw new Error("草稿回款单请直接删除，无需冲销");
+  }
+  if (existing.status === "REVERSED") {
+    throw new Error("该回款单已冲销");
+  }
+  const actionReason = String(reason || "").trim();
+  if (!actionReason) {
+    throw new Error("冲销原因不能为空");
+  }
+  const nextRemark = appendActionReason(existing.remark, "冲销原因", actionReason);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(
+      `
+        UPDATE payment_records
+        SET status = 'REVERSED',
+            remark = ?,
+            updated_at = NOW()
+        WHERE id = ? AND user_id = ?
+      `,
+      nextRemark,
+      paymentRecordId,
+      userId
+    );
+
+    const settlementRows = (await tx.$queryRawUnsafe(
+      `
+        SELECT id
+        FROM settlement_orders
+        WHERE id = ? AND user_id = ?
+        LIMIT 1
+      `,
+      existing.settlementOrderId,
+      userId
+    )) as Array<{ id: number }>;
+
+    if (settlementRows[0]?.id) {
+      await reconcileSettlementPayments(userId, existing.settlementOrderId, tx);
+    }
+  });
+
+  const updated = await getPaymentRecordDetailById(userId, paymentRecordId);
+  if (!updated) {
+    throw new Error("回款单冲销失败");
   }
   return updated;
 }

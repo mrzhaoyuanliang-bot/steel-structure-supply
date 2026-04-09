@@ -14,6 +14,8 @@ function parseDocType(value: string | null) {
   if (
     value === "contract" ||
     value === "hold" ||
+    value === "inventory" ||
+    value === "purchase" ||
     value === "loading" ||
     value === "delivery" ||
     value === "settlement" ||
@@ -25,7 +27,13 @@ function parseDocType(value: string | null) {
 }
 
 function parsePreviewTarget(value: string | null) {
-  if (value === "hold" || value === "loading" || value === "delivery") {
+  if (
+    value === "hold" ||
+    value === "inventory" ||
+    value === "purchase" ||
+    value === "loading" ||
+    value === "delivery"
+  ) {
     return value;
   }
   return null;

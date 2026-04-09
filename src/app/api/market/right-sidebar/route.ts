@@ -1,5 +1,6 @@
 // src/app/api/market/right-sidebar/route.ts
 import { NextResponse } from "next/server";
+import { parseBusinessDate, toBusinessIsoString } from "@/lib/date";
 import { getDB } from "@/lib/db";
 import { BASE_PRICE_PRODUCTS } from "@/lib/productCatalog";
 
@@ -14,10 +15,7 @@ function safeNum(v: unknown, fallback = 0) {
 }
 
 function fmtDT(d: unknown): string | null {
-  if (!d) return null;
-  const t = new Date(d as string | number | Date).getTime();
-  if (!Number.isFinite(t) || t <= 0) return null;
-  return new Date(t).toISOString();
+  return toBusinessIsoString(d);
 }
 
 function trendFromDelta(delta: number) {
@@ -126,9 +124,7 @@ export async function GET() {
       .map((r) => (r as AnyRow)?.latestAt)
       .map((d) => {
         if (!d) return 0;
-        if (d instanceof Date) return d.getTime();
-        if (typeof d === "string" || typeof d === "number") return new Date(d).getTime();
-        return 0;
+        return parseBusinessDate(d)?.getTime() || 0;
       })
       .filter((t) => Number.isFinite(t) && t > 0);
     const latestAt = latestAtMs.length ? new Date(Math.max(...latestAtMs)) : null;
@@ -184,7 +180,7 @@ export async function GET() {
       const wh = String(r.warehouseName || "").trim();
       const whKey = normalizeWarehouseKey(wh);
       const prevPrice = safeNum(r.prevPrice, 0);
-      const prevAt = r.prevAt ? new Date(r.prevAt as string | number | Date) : null;
+      const prevAt = parseBusinessDate(r.prevAt);
       if (pt && whKey) prevMap.set(`${pt}__${whKey}`, { prevPrice, prevAt });
       if (prevAt && (!latestPrevAt || prevAt > latestPrevAt)) latestPrevAt = prevAt;
     }

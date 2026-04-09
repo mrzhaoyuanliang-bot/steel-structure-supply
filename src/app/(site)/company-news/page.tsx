@@ -1,3 +1,5 @@
+// src/app/(site)/company-news/page.tsx
+import { formatDateInShanghai } from "@/lib/date";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 
@@ -23,7 +25,7 @@ export default async function CompanyNewsList() {
                 {n.title}
               </Link>
               <p className="text-gray-500 text-sm mt-1">
-                {n.category || "未分类"} · {new Date(n.createdAt).toLocaleDateString("zh-CN")}
+                {n.category || "未分类"} · {formatDateInShanghai(n.createdAt)}
               </p>
               <p className="text-gray-700 mt-2 line-clamp-2">
                 {n.description || "点击查看详情..."}

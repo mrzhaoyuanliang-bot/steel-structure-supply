@@ -1,7 +1,9 @@
+// src/components/admin/PipeMatrixConfig.tsx
 "use client";
 
 import React, { useState, useEffect } from "react";
 import { Edit, Trash2, RefreshCw, Plus, X, Calculator } from "lucide-react";
+import { formatDateInShanghai } from "@/lib/date";
 
 // === 1. 常量定义 (建议后续提取到单独文件) ===
 const PRODUCT_CATALOG = [
@@ -565,7 +567,7 @@ export default function PipeMatrixConfig() {
                       含税利润: <b className="text-gray-700">{item.profitWithTax ?? "-"}</b>
                     </span>
                     <span className="text-xs text-gray-400">
-                      ({new Date(item.updatedAt).toLocaleDateString()})
+                      ({formatDateInShanghai(item.updatedAt)})
                     </span>
                   </div>
                 </div>

@@ -45,6 +45,7 @@ import {
 import RightSidebarMarketPanel from "@/components/market/RightSidebarMarketPanel";
 import type { PriceDeltaGroup } from "@/components/market/PriceDeltaPanel";
 import type { SxtIndexData } from "@/components/market/SxtIndexPanel";
+import { formatDateInShanghai } from "@/lib/date";
 
 /* ============================================================
 🧠 动态路径解析与类型定义
@@ -353,13 +354,7 @@ function NewsSectionLazy() {
               className="group rounded-2xl border border-gray-200 bg-white p-5 shadow-sm hover:shadow-md transition"
             >
               <div className="text-xs text-gray-500">
-                {item.date
-                  ? new Date(item.date).toLocaleDateString("zh-CN", {
-                      year: "numeric",
-                      month: "2-digit",
-                      day: "2-digit",
-                    })
-                  : "—"}
+                {item.date ? formatDateInShanghai(item.date) : "—"}
               </div>
               <h3 className="mt-2 text-base font-extrabold text-gray-900 group-hover:text-blue-700 transition line-clamp-2">
                 {item.title}

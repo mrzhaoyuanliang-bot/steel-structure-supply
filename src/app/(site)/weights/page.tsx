@@ -1,5 +1,6 @@
 // src/app/(site)/weights/page.tsx
 import Link from "next/link";
+import { formatDateInShanghai } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -20,10 +21,9 @@ function safeText(v: unknown) {
 
 function fmtDateCN(v: unknown) {
   try {
-    const d =
-      v instanceof Date ? v : new Date(typeof v === "string" || typeof v === "number" ? v : "");
-    if (Number.isNaN(d.getTime())) return "";
-    return d.toLocaleDateString("zh-CN");
+    return formatDateInShanghai(
+      v instanceof Date || typeof v === "string" || typeof v === "number" ? v : ""
+    );
   } catch {
     return "";
   }

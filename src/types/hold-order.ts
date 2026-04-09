@@ -1,5 +1,7 @@
 // src/types/hold-order.ts
 
+export type HoldOrderStatus = "ACTIVE" | "VOID";
+
 export type HoldOrderItemQuantityInput = {
   key: string;
   quantityTon?: number | null;
@@ -10,6 +12,8 @@ export type HoldOrderItemQuantityInput = {
 export type HoldOrderCreatePayload = {
   listId?: number | null;
   contractOrderId: number;
+  sourceHoldOrderId?: number | null;
+  isSupplement?: boolean;
   factoryName: string;
   supplierNameSnapshot?: string | null;
   remark?: string | null;
@@ -36,7 +40,15 @@ export type HoldOrderUpdatePayload = {
   remark?: string | null;
   items?: Array<
     HoldOrderItemQuantityInput & {
+      id?: number | null;
+      productId?: number | null;
+      productNameSnapshot?: string | null;
+      productCategorySnapshot?: string | null;
+      originalSpecSnapshot?: string | null;
       specSnapshot?: string | null;
+      thicknessSnapshot?: string | null;
+      warehouseSnapshot?: string | null;
+      packCountPerUnit?: string | null;
     }
   >;
 };
@@ -51,6 +63,7 @@ export type HoldOrderListRow = {
   buyerNameSnapshot: string | null;
   supplierNameSnapshot: string | null;
   factoryName: string;
+  status: HoldOrderStatus;
   itemCount: number;
   remark: string | null;
   createdAt: string;

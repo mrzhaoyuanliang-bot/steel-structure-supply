@@ -1,8 +1,10 @@
+// src/app/admin/(auth)/ai/summary/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Loader2, BookOpen, RefreshCw } from "lucide-react";
+import { formatDateTimeInShanghai } from "@/lib/date";
 
 export default function AiSummaryPage() {
   const [summaries, setSummaries] = useState<
@@ -70,7 +72,7 @@ export default function AiSummaryPage() {
             <Card key={s.id} className="border border-gray-200">
               <CardHeader className="pb-1">
                 <div className="flex justify-between text-sm text-gray-500">
-                  <span>{new Date(s.created_at).toLocaleString()}</span>
+                  <span>{formatDateTimeInShanghai(s.created_at)}</span>
                   <span>重要度：{s.importance}</span>
                 </div>
               </CardHeader>

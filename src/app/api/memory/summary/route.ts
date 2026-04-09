@@ -1,5 +1,7 @@
+// src/app/api/memory/summary/route.ts
 import { NextResponse } from "next/server";
 import { PrismaClient } from "@prisma/client";
+import { formatDateInShanghai, formatDateTimeInShanghai } from "@/lib/date";
 
 const prisma = new PrismaClient();
 
@@ -17,10 +19,10 @@ export async function POST() {
 
     // 🧩 聚合内容
     const summary = memories
-      .map((m) => `• [${new Date(m.created_at).toLocaleString()}] ${m.content || "（无内容）"}`)
+      .map((m) => `• [${formatDateTimeInShanghai(m.created_at)}] ${m.content || "（无内容）"}`)
       .join("\n");
 
-    const aiSummaryText = `📅 ${new Date().toLocaleDateString()} 记忆自动总结：\n\n${summary}`;
+    const aiSummaryText = `📅 ${formatDateInShanghai(new Date())} 记忆自动总结：\n\n${summary}`;
 
     // ✅ 写入数据库
     await prisma.aiMemory.create({

@@ -10,6 +10,12 @@ import { Button } from "@/components/ui/button";
 import { formatHoldOrderDateTime } from "@/lib/hold-order-format";
 import type { HoldOrderListRow } from "@/types/hold-order";
 
+function buildInventoryHref(row: HoldOrderListRow) {
+  const query = new URLSearchParams();
+  if (row.contractOrderId) query.set("contractId", String(row.contractOrderId));
+  return `/favorites/inventory?${query.toString()}`;
+}
+
 export default function HoldOrdersPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -18,9 +24,6 @@ export default function HoldOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [needLogin, setNeedLogin] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
-  const [openingLoadingId, setOpeningLoadingId] = useState<number | null>(null);
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [creatingDelivery, setCreatingDelivery] = useState(false);
 
   const loadRows = useCallback(async () => {
     try {
@@ -53,10 +56,6 @@ export default function HoldOrdersPage() {
     void loadRows();
   }, [loadRows]);
 
-  useEffect(() => {
-    setSelectedIds((prev) => prev.filter((id) => rows.some((row) => row.id === id)));
-  }, [rows]);
-
   const handleDelete = async (id: number) => {
     if (deletingId === id) return;
     if (!window.confirm("确认删除这张留货单吗？删除后不可恢复。")) return;
@@ -75,81 +74,6 @@ export default function HoldOrdersPage() {
       toast.error(error instanceof Error ? error.message : "删除失败");
     } finally {
       setDeletingId(null);
-    }
-  };
-
-  const handleOpenLoadingOrder = async (holdOrderId: number) => {
-    if (openingLoadingId === holdOrderId) return;
-
-    try {
-      setOpeningLoadingId(holdOrderId);
-      const res = await fetch(`/api/loading-orders/from-hold-order/${holdOrderId}`, {
-        method: "POST",
-      });
-      if (res.status === 401) {
-        router.push("/favorites");
-        return;
-      }
-      if (res.status === 403) {
-        toast.error("当前账号未开通留货清单");
-        return;
-      }
-
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || json?.ok === false || !json?.order?.id) {
-        throw new Error(json?.msg || "打开装车单失败");
-      }
-
-      router.push(`/favorites/loading-orders/${json.order.id}`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "打开装车单失败");
-    } finally {
-      setOpeningLoadingId(null);
-    }
-  };
-
-  const toggleSelected = (holdOrderId: number) => {
-    setSelectedIds((prev) =>
-      prev.includes(holdOrderId) ? prev.filter((id) => id !== holdOrderId) : [...prev, holdOrderId]
-    );
-  };
-
-  const handleCreateDeliveryOrder = async () => {
-    if (creatingDelivery) return;
-    if (selectedIds.length === 0) {
-      toast.error("请先勾选至少一张留货单");
-      return;
-    }
-
-    const selectedRows = rows.filter((row) => selectedIds.includes(row.id));
-    const contractNos = Array.from(
-      new Set(selectedRows.map((row) => String(row.contractNoSnapshot || "").trim()).filter(Boolean))
-    );
-    if (contractNos.length > 1) {
-      toast.error("请选择同一合同号的留货单生成发货单");
-      return;
-    }
-
-    try {
-      setCreatingDelivery(true);
-      const loadingOrderIds: number[] = [];
-
-      for (const holdOrderId of selectedIds) {
-        const res = await fetch(`/api/loading-orders/from-hold-order/${holdOrderId}`, {
-          method: "POST",
-        });
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok || json?.ok === false || !json?.order?.id) {
-          throw new Error(json?.msg || "生成装车来源失败");
-        }
-        loadingOrderIds.push(Number(json.order.id));
-      }
-
-      router.push(`/favorites/delivery-orders/create?loadingOrderIds=${loadingOrderIds.join(",")}`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "生成发货单失败");
-    } finally {
-      setCreatingDelivery(false);
     }
   };
 
@@ -198,13 +122,6 @@ export default function HoldOrdersPage() {
                 共 <span className="font-extrabold text-gray-900">{rows.length}</span> 张
               </div>
               <Button
-                onClick={() => void handleCreateDeliveryOrder()}
-                disabled={creatingDelivery}
-                className="h-8 rounded-full px-3 text-xs font-semibold"
-              >
-                {creatingDelivery ? "生成中..." : `生成发货单${selectedIds.length ? `（${selectedIds.length}）` : ""}`}
-              </Button>
-              <Button
                 variant="outline"
                 onClick={() => router.push("/me/sales-documents")}
                 className="h-8 rounded-full px-3 text-xs font-semibold"
@@ -230,59 +147,105 @@ export default function HoldOrdersPage() {
                 暂无留货单。
               </div>
             ) : (
-              <div className="space-y-3">
-                {rows.map((row) => (
-                  <div key={row.id} className="rounded-2xl border border-gray-200 p-4">
-                    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                      <div className="flex min-w-0 gap-3">
-                        <label className="mt-1 inline-flex shrink-0 items-center">
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.includes(row.id)}
-                            onChange={() => toggleSelected(row.id)}
-                            className="h-4 w-4 rounded border-gray-300"
-                          />
-                        </label>
-                        <div className="min-w-0">
-                          <div className="text-base font-bold text-gray-900">{row.factoryName}</div>
-                          <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
-                            <span>合同号：{row.contractNoSnapshot || "—"}</span>
-                            <span>需方：{row.buyerNameSnapshot || "—"}</span>
-                            <span>供应商：{row.supplierNameSnapshot || "—"}</span>
-                            <span>来源清单：{row.listNameSnapshot || "—"}</span>
-                            <span>商品项数：{row.itemCount}</span>
-                            <span>创建时间：{formatHoldOrderDateTime(row.createdAt)}</span>
+              <div className="overflow-x-auto rounded-2xl border border-gray-200">
+                <table className="min-w-[1040px] table-fixed border-collapse text-sm text-gray-700">
+                  <colgroup>
+                    <col style={{ width: "320px" }} />
+                    <col style={{ width: "260px" }} />
+                    <col style={{ width: "220px" }} />
+                    <col style={{ width: "100px" }} />
+                    <col style={{ width: "240px" }} />
+                  </colgroup>
+                  <thead className="bg-slate-100 text-sm font-semibold text-slate-700">
+                    <tr className="border-b border-slate-200">
+                      <th className="h-12 px-4 text-left">钢厂 / 供应商</th>
+                      <th className="h-12 px-4 text-left">需方 / 合同</th>
+                      <th className="h-12 px-4 text-left">来源清单 / 时间</th>
+                      <th className="h-12 px-4 text-right">商品项数</th>
+                      <th className="h-12 px-4 text-center">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => (
+                      <tr
+                        key={row.id}
+                        className="h-20 border-b border-slate-200 last:border-b-0 transition-colors hover:bg-slate-50"
+                      >
+                        <td className="px-4 align-middle">
+                          <div className="truncate text-base font-bold text-gray-900" title={row.factoryName}>
+                            {row.factoryName}
                           </div>
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap gap-3">
-                        <Button asChild variant="outline" className="h-9 rounded-full px-4 text-sm font-semibold">
-                          <Link href={`/favorites/hold-orders/${row.id}`}>查看</Link>
-                        </Button>
-                        <Button asChild variant="outline" className="h-9 rounded-full px-4 text-sm font-semibold">
-                          <Link href={`/favorites/hold-orders/${row.id}`}>编辑</Link>
-                        </Button>
-                        <Button
-                          variant="outline"
-                          onClick={() => void handleOpenLoadingOrder(row.id)}
-                          disabled={openingLoadingId === row.id}
-                          className="h-9 rounded-full px-4 text-sm font-semibold"
-                        >
-                          {openingLoadingId === row.id ? "打开中..." : "装车单"}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          onClick={() => void handleDelete(row.id)}
-                          disabled={deletingId === row.id}
-                          className="h-9 rounded-full border-red-200 px-4 text-sm font-semibold text-red-600 hover:bg-red-50"
-                        >
-                          <Trash2 className="mr-1.5 h-4 w-4" />
-                          {deletingId === row.id ? "删除中..." : "删除"}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                          <div
+                            className="mt-1 truncate text-sm text-gray-600"
+                            title={row.supplierNameSnapshot || "—"}
+                          >
+                            {row.supplierNameSnapshot || "—"}
+                          </div>
+                        </td>
+                        <td className="px-4 align-middle">
+                          <div
+                            className="truncate text-sm font-medium text-gray-700"
+                            title={row.buyerNameSnapshot || "—"}
+                          >
+                            {row.buyerNameSnapshot || "—"}
+                          </div>
+                          <div
+                            className="mt-1 truncate text-xs text-gray-400"
+                            title={`合同：${row.contractNoSnapshot || "—"}`}
+                          >
+                            合同：{row.contractNoSnapshot || "—"}
+                          </div>
+                        </td>
+                        <td className="px-4 align-middle">
+                          <div
+                            className="truncate text-sm font-medium text-gray-700"
+                            title={row.listNameSnapshot || "—"}
+                          >
+                            {row.listNameSnapshot || "—"}
+                          </div>
+                          <div
+                            className="mt-1 truncate text-xs text-gray-400"
+                            title={formatHoldOrderDateTime(row.createdAt)}
+                          >
+                            {formatHoldOrderDateTime(row.createdAt)}
+                          </div>
+                        </td>
+                        <td className="px-4 text-right align-middle">
+                          <div className="truncate text-sm tabular-nums text-gray-900" title={String(row.itemCount)}>
+                            {row.itemCount}
+                          </div>
+                        </td>
+                        <td className="px-4 align-middle">
+                          <div className="flex items-center justify-center gap-2 whitespace-nowrap">
+                            <Button
+                              asChild
+                              variant="outline"
+                              className="h-8 rounded-full px-3 text-xs font-semibold"
+                            >
+                              <Link href={`/favorites/hold-orders/${row.id}`}>查看</Link>
+                            </Button>
+                            <Button
+                              asChild
+                              variant="outline"
+                              className="h-8 rounded-full px-3 text-xs font-semibold"
+                            >
+                              <Link href={buildInventoryHref(row)}>进入库存</Link>
+                            </Button>
+                            <Button
+                              variant="outline"
+                              onClick={() => void handleDelete(row.id)}
+                              disabled={deletingId === row.id}
+                              className="h-8 rounded-full border-red-200 px-3 text-xs font-semibold text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                              {deletingId === row.id ? "删除中..." : "删除"}
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>

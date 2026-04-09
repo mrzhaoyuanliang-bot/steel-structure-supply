@@ -194,36 +194,112 @@ export default function ContractsPage() {
                 暂无合同单。
               </div>
             ) : (
-              <div className="space-y-3">
-                {rows.map((row) => (
-                  <div key={row.id} className="rounded-2xl border border-gray-200 p-4">
-                    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                      <div className="min-w-0">
-                        <div className="text-base font-bold text-gray-900">{row.contractNo}</div>
-                        <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
-                          <span>客户：{row.customerName || row.buyerName || "—"}</span>
-                          <span>日期：{formatContractDate(row.signDate)}</span>
-                          <span>总重量：{formatContractWeight(row.totalWeight) || "—"}</span>
-                          <span>总金额：{formatContractAmount(row.totalAmount) || "—"}</span>
-                          <span>状态：{getContractStatusLabel(row.status)}</span>
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap gap-3">
-                        <Button asChild variant="outline" className="h-9 rounded-full px-4 text-sm font-semibold">
-                          <Link href={`/favorites/contracts/${row.id}`}>查看</Link>
-                        </Button>
-                        <Button
-                          variant="outline"
-                          onClick={() => void handleDelete(row.id)}
-                          disabled={deletingId === row.id}
-                          className="h-9 rounded-full border-red-200 px-4 text-sm font-semibold text-red-600 hover:bg-red-50"
+              <div className="overflow-x-auto rounded-2xl border border-gray-200">
+                <table className="min-w-[1160px] table-fixed border-collapse text-sm text-gray-700">
+                  <colgroup>
+                    <col style={{ width: "180px" }} />
+                    <col style={{ width: "140px" }} />
+                    <col style={{ width: "120px" }} />
+                    <col style={{ width: "220px" }} />
+                    <col style={{ width: "120px" }} />
+                    <col style={{ width: "160px" }} />
+                    <col style={{ width: "100px" }} />
+                    <col style={{ width: "120px" }} />
+                  </colgroup>
+                  <thead className="bg-slate-100 text-sm font-semibold text-slate-700">
+                    <tr className="border-b border-slate-200">
+                      <th className="h-12 px-4 text-left">合同编号</th>
+                      <th className="h-12 px-4 text-left">客户</th>
+                      <th className="h-12 px-4 text-left">签订日期</th>
+                      <th className="h-12 px-4 text-left">需方</th>
+                      <th className="h-12 px-4 text-right">总重量</th>
+                      <th className="h-12 px-4 text-right">总金额</th>
+                      <th className="h-12 px-4 text-center">状态</th>
+                      <th className="h-12 px-4 text-center">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => {
+                      const customerName = row.customerName || row.buyerName || "—";
+                      const buyerName = row.buyerName || "—";
+                      const signDate = formatContractDate(row.signDate);
+                      const totalWeight = formatContractWeight(row.totalWeight) || "—";
+                      const totalAmount = formatContractAmount(row.totalAmount) || "—";
+                      const statusLabel = getContractStatusLabel(row.status);
+
+                      return (
+                        <tr
+                          key={row.id}
+                          className="h-16 border-b border-slate-200 last:border-b-0 transition-colors hover:bg-slate-50"
                         >
-                          {deletingId === row.id ? "删除中..." : "删除"}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                          <td className="px-4 align-middle">
+                            <div
+                              className="truncate text-base font-bold text-gray-900"
+                              title={row.contractNo}
+                            >
+                              {row.contractNo}
+                            </div>
+                          </td>
+                          <td className="px-4 align-middle">
+                            <div className="truncate text-gray-600" title={customerName}>
+                              {customerName}
+                            </div>
+                          </td>
+                          <td className="px-4 align-middle text-left">
+                            <div className="truncate whitespace-nowrap text-gray-600" title={signDate}>
+                              {signDate}
+                            </div>
+                          </td>
+                          <td className="px-4 align-middle">
+                            <div className="truncate text-gray-600" title={buyerName}>
+                              {buyerName}
+                            </div>
+                          </td>
+                          <td className="px-4 text-right align-middle">
+                            <div className="truncate whitespace-nowrap tabular-nums" title={totalWeight}>
+                              {totalWeight}
+                            </div>
+                          </td>
+                          <td className="px-4 text-right align-middle">
+                            <div
+                              className="truncate whitespace-nowrap font-semibold tabular-nums text-gray-900"
+                              title={totalAmount}
+                            >
+                              {totalAmount}
+                            </div>
+                          </td>
+                          <td className="px-4 text-center align-middle">
+                            <span
+                              className="inline-flex max-w-full items-center justify-center truncate rounded-full border border-gray-200 px-2.5 py-1 text-xs font-bold text-gray-700"
+                              title={statusLabel}
+                            >
+                              {statusLabel}
+                            </span>
+                          </td>
+                          <td className="px-4 align-middle">
+                            <div className="flex items-center justify-center gap-2 whitespace-nowrap">
+                              <Button
+                                asChild
+                                variant="outline"
+                                className="h-8 shrink-0 rounded-full px-3 text-xs font-semibold"
+                              >
+                                <Link href={`/favorites/contracts/${row.id}`}>查看</Link>
+                              </Button>
+                              <Button
+                                variant="outline"
+                                onClick={() => void handleDelete(row.id)}
+                                disabled={deletingId === row.id}
+                                className="h-8 shrink-0 rounded-full border-red-200 px-3 text-xs font-semibold text-red-600 hover:bg-red-50"
+                              >
+                                {deletingId === row.id ? "删除中..." : "删除"}
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>

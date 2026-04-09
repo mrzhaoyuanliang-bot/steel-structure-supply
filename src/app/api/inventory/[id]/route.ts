@@ -2,7 +2,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import { deleteInventory, getInventoryById, updateInventory } from "@/lib/inventory";
+import { deleteInventory, getInventoryById, revertInventoryConversion, updateInventory } from "@/lib/inventory";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
 import type { InventoryUpdatePayload } from "@/types/inventory";
 
@@ -96,6 +96,43 @@ export async function DELETE(_req: NextRequest, context: { params: Promise<{ id:
   } catch (error) {
     const message = error instanceof Error ? error.message : "删除库存失败";
     console.error("删除库存失败:", error);
+    return NextResponse.json({ ok: false, msg: message }, { status: 400 });
+  }
+}
+
+export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getUserFromRequest();
+    if (!user?.id) {
+      return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    }
+    const allowed = await userHasFeaturePermission(user.id, "favorites.hold_order");
+    if (!allowed) {
+      return NextResponse.json({ ok: false, msg: "当前账号未开通库存链路" }, { status: 403 });
+    }
+
+    const { id: rawId } = await context.params;
+    const inventoryId = parseId(rawId);
+    if (!inventoryId) {
+      return NextResponse.json({ ok: false, msg: "库存 ID 无效" }, { status: 400 });
+    }
+
+    const action = req.nextUrl.searchParams.get("action");
+    if (action !== "revert-conversion") {
+      return NextResponse.json({ ok: false, msg: "不支持的操作" }, { status: 400 });
+    }
+
+    const body = (await req.json().catch(() => null)) as { conversionId?: number } | null;
+    const conversionId = Number(body?.conversionId || 0);
+    if (!Number.isInteger(conversionId) || conversionId <= 0) {
+      return NextResponse.json({ ok: false, msg: "转换记录 ID 无效" }, { status: 400 });
+    }
+
+    const inventory = await revertInventoryConversion(user.id, inventoryId, conversionId);
+    return NextResponse.json({ ok: true, msg: "规格转换已撤销", inventory });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "撤销规格转换失败";
+    console.error("撤销规格转换失败:", error);
     return NextResponse.json({ ok: false, msg: message }, { status: 400 });
   }
 }

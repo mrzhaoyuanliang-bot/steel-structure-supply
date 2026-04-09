@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import MarketTrendChart from "@/components/market/MarketTrendChart";
+import { formatTimeInShanghai } from "@/lib/date";
 import type {
   MarketCommodityItem,
   MarketCommodityKey,
@@ -84,11 +85,9 @@ function formatDelta(item: MarketCommodityItem) {
 
 function formatTimeCN(iso?: string | null) {
   if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  return `今天 ${hh}:${mm}`;
+  const time = formatTimeInShanghai(iso);
+  if (!time || time === "—") return "—";
+  return `今天 ${String(time).slice(0, 5)}`;
 }
 
 function safeNum(v: unknown, fallback = 0) {

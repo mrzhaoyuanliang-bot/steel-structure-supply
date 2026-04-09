@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowLeft, Radar, Clock, Sparkles } from "lucide-react";
+import { formatDateTimeInShanghai } from "@/lib/date";
 
 /* ---------- 类型定义，与后端 /api/customer-radar/detail 对齐 ---------- */
 
@@ -290,13 +291,13 @@ export default function CustomerRadarDetailPage() {
         <div className="bg-white rounded-xl border shadow-sm p-4 text-sm text-gray-700">
           <p className="text-gray-500 text-xs mb-1">首次访问时间</p>
           <p className="font-semibold">
-            {summary?.firstVisit ? new Date(summary.firstVisit).toLocaleString() : "-"}
+            {summary?.firstVisit ? formatDateTimeInShanghai(summary.firstVisit) : "-"}
           </p>
         </div>
         <div className="bg-white rounded-xl border shadow-sm p-4 text-sm text-gray-700">
           <p className="text-gray-500 text-xs mb-1">最近访问时间</p>
           <p className="font-semibold">
-            {summary?.lastVisit ? new Date(summary.lastVisit).toLocaleString() : "-"}
+            {summary?.lastVisit ? formatDateTimeInShanghai(summary.lastVisit) : "-"}
           </p>
         </div>
       </div>
@@ -376,7 +377,7 @@ export default function CustomerRadarDetailPage() {
                       {formatSeconds(p.totalDuration)}
                     </td>
                     <td className="border px-2 py-2 whitespace-nowrap">
-                      {p.lastVisit ? new Date(p.lastVisit).toLocaleString() : "-"}
+                      {p.lastVisit ? formatDateTimeInShanghai(p.lastVisit) : "-"}
                     </td>
                   </tr>
                 ))}
@@ -419,7 +420,7 @@ export default function CustomerRadarDetailPage() {
                 {detail.logs.slice(0, 100).map((l) => (
                   <tr key={l.id} className="hover:bg-gray-50">
                     <td className="border px-2 py-2 whitespace-nowrap">
-                      {new Date(l.createdAt).toLocaleString()}
+                      {formatDateTimeInShanghai(l.createdAt)}
                     </td>
                     <td className="border px-2 py-2 whitespace-nowrap">{l.behavior || "-"}</td>
                     <td className="border px-2 py-2 whitespace-nowrap">{l.page || "-"}</td>

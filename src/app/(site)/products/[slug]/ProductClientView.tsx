@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { formatDateInShanghai } from "@/lib/date";
 import useWechatBehavior from "@/hooks/useWechatBehavior";
 import useCallBehavior from "@/hooks/useCallBehavior";
 import useViewTimeTracker from "@/hooks/useViewTimeTracker";
@@ -1299,7 +1300,7 @@ export default function ProductClientView({
   }, [canSeeNet, priceState.net, priceState.taxIncluded]);
 
   useEffect(() => {
-    setCurrentDate(new Date().toLocaleDateString());
+    setCurrentDate(formatDateInShanghai(new Date()));
     setIsMobile(/Mobi|Android|iPhone/i.test(navigator.userAgent));
   }, []);
 

@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { formatDateTimeInShanghai } from "@/lib/date";
 
 type Lead = {
   id: number;
@@ -182,8 +183,8 @@ export default function SalesLeadDetailPage() {
           ]}
         />
         <div className="text-xs text-gray-400 mt-6">
-          创建时间：{new Date(lead.createdAt).toLocaleString()} · 更新时间：
-          {new Date(lead.updatedAt).toLocaleString()}
+          创建时间：{formatDateTimeInShanghai(lead.createdAt)} · 更新时间：
+          {formatDateTimeInShanghai(lead.updatedAt)}
         </div>
       </div>
 
@@ -197,7 +198,7 @@ export default function SalesLeadDetailPage() {
               <div key={t.id} className="border rounded-xl p-3">
                 <div>产品：{t.productName || "—"} {t.productSpec || ""}</div>
                 <div className="text-xs text-gray-500">
-                  状态：{t.status} · 创建：{new Date(t.createdAt).toLocaleString()}
+                  状态：{t.status} · 创建：{formatDateTimeInShanghai(t.createdAt)}
                 </div>
                 {t.managerNote ? (
                   <div className="mt-1 text-gray-700">备注：{t.managerNote}</div>
@@ -279,7 +280,7 @@ export default function SalesLeadDetailPage() {
               <div key={a.id} className="border rounded-xl p-3">
                 <div>动作：{a.actionType || "—"} · 渠道：{a.channel || "—"}</div>
                 <div className="text-xs text-gray-500">
-                  时间：{new Date(a.createdAt).toLocaleString()}
+                  时间：{formatDateTimeInShanghai(a.createdAt)}
                 </div>
                 {a.result ? <div className="mt-1">结果：{a.result}</div> : null}
               </div>

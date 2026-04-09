@@ -6,6 +6,8 @@ import {
   acceptSettlementShortfall,
   deleteSettlementOrder,
   getSettlementOrderDetailById,
+  reverseSettlementOrder,
+  revokeSettlementShortfall,
   syncSettlementItemsFromDelivery,
   updateSettlementOrder,
 } from "@/lib/settlement-orders";
@@ -137,6 +139,16 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
       const body = (await req.json().catch(() => null)) as { remark?: string | null } | null;
       const order = await acceptSettlementShortfall(user.id, settlementOrderId, body?.remark);
       return NextResponse.json({ ok: true, msg: "已接受抹零并完结", order });
+    }
+
+    if (action === "revoke-shortfall") {
+      const order = await revokeSettlementShortfall(user.id, settlementOrderId);
+      return NextResponse.json({ ok: true, msg: "已撤销抹零", order });
+    }
+
+    if (action === "reverse-settlement") {
+      const result = await reverseSettlementOrder(user.id, settlementOrderId);
+      return NextResponse.json({ ok: true, msg: "结算单已反结算", data: result });
     }
 
     if (!action) {

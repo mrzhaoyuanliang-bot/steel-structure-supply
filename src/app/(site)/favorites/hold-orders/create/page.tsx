@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import type { ContractDetail } from "@/types/contract";
+import type { HoldOrderDetail } from "@/types/hold-order";
 
 type ContractSourceResponse = {
   id: number;
@@ -67,6 +68,18 @@ export default function CreateHoldOrderPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const contractId = Number(searchParams.get("contractId") || 0);
+  const supplementMode = searchParams.get("mode") === "supplement";
+  const supplementLoadingOrderId = Number(searchParams.get("loadingOrderId") || 0);
+  const sourceHoldOrderId = Number(searchParams.get("sourceHoldOrderId") || 0);
+  const supplementItemKey = String(searchParams.get("itemKey") || "").trim();
+  const supplementProductName = String(searchParams.get("productName") || "").trim();
+  const supplementSpec = String(searchParams.get("spec") || "").trim();
+  const supplementWarehouse = String(searchParams.get("warehouse") || "").trim();
+  const supplementQuantityTon = normalizeNumberText(searchParams.get("quantityTon") || "");
+  const supplementQuantityCase = normalizeNumberText(searchParams.get("quantityCase") || "");
+  const supplementQuantityPiece = normalizeNumberText(searchParams.get("quantityPiece") || "");
+  const supplementFactoryName = String(searchParams.get("factoryName") || "").trim();
+  const supplementRemark = String(searchParams.get("remark") || "").trim();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -87,16 +100,26 @@ export default function CreateHoldOrderPage() {
 
       try {
         setLoading(true);
-        const res = await fetch(`/api/contracts/${contractId}`, { cache: "no-store" });
+        const [res, sourceHoldRes] = await Promise.all([
+          fetch(`/api/contracts/${contractId}`, { cache: "no-store" }),
+          supplementMode && Number.isInteger(sourceHoldOrderId) && sourceHoldOrderId > 0
+            ? fetch(`/api/hold-orders/${sourceHoldOrderId}`, { cache: "no-store" })
+            : Promise.resolve(null),
+        ]);
         const json = await res.json().catch(() => ({}));
         if (!res.ok || json?.ok === false || !json?.order) {
           throw new Error(json?.msg || "合同加载失败");
         }
 
         const order = json.order as ContractSourceResponse;
+        const sourceHoldJson = sourceHoldRes ? await sourceHoldRes.json().catch(() => ({})) : null;
+        const sourceHoldOrder =
+          sourceHoldRes && sourceHoldRes.ok && sourceHoldJson?.ok !== false && sourceHoldJson?.order
+            ? (sourceHoldJson.order as HoldOrderDetail)
+            : null;
         setContract(order);
 
-        if (order.sourceFavoriteListId) {
+        if (order.sourceFavoriteListId && !supplementMode) {
           setRedirecting(true);
           const query = new URLSearchParams({
             listId: String(order.sourceFavoriteListId),
@@ -104,6 +127,46 @@ export default function CreateHoldOrderPage() {
             contractOrderId: String(contractId),
           });
           router.replace(`/favorites?${query.toString()}`);
+          return;
+        }
+
+        if (supplementMode) {
+          const matchedItem = (order.items || []).find(
+            (item) => String(item.key || "").trim() === supplementItemKey
+          );
+          const sourceHoldItem = sourceHoldOrder?.items.find(
+            (item) => String(item.key || "").trim() === supplementItemKey
+          );
+          setFactoryName(supplementFactoryName || sourceHoldOrder?.factoryName || "");
+          setSupplierNameSnapshot(sourceHoldOrder?.supplierNameSnapshot || "");
+          setRemark(supplementRemark);
+          setRows([
+            {
+              localId: makeLocalId(),
+              productId: sourceHoldItem?.productId ?? matchedItem?.productId ?? null,
+              key: supplementItemKey || String(matchedItem?.key || `supplement-${contractId}`),
+              productNameSnapshot:
+                sourceHoldItem?.productNameSnapshot || supplementProductName || matchedItem?.productName || "",
+              originalSpecSnapshot:
+                sourceHoldItem?.originalSpecSnapshot ||
+                sourceHoldItem?.specSnapshot ||
+                supplementSpec ||
+                matchedItem?.specDisplay ||
+                matchedItem?.spec ||
+                "",
+              specSnapshot:
+                sourceHoldItem?.specSnapshot ||
+                supplementSpec ||
+                matchedItem?.specDisplay ||
+                matchedItem?.spec ||
+                "",
+              warehouseSnapshot: sourceHoldItem?.warehouseSnapshot || supplementWarehouse,
+              packCountPerUnit: sourceHoldItem?.packCountPerUnit || "",
+              quantityTon: supplementQuantityTon,
+              quantityCase: supplementQuantityCase,
+              quantityPiece: supplementQuantityPiece,
+            },
+          ]);
           return;
         }
 
@@ -131,7 +194,21 @@ export default function CreateHoldOrderPage() {
     };
 
     void run();
-  }, [contractId, router]);
+  }, [
+    contractId,
+    router,
+    sourceHoldOrderId,
+    supplementFactoryName,
+    supplementItemKey,
+    supplementMode,
+    supplementProductName,
+    supplementQuantityCase,
+    supplementQuantityPiece,
+    supplementQuantityTon,
+    supplementRemark,
+    supplementSpec,
+    supplementWarehouse,
+  ]);
 
   const selectedCount = useMemo(
     () =>
@@ -210,6 +287,8 @@ export default function CreateHoldOrderPage() {
         body: JSON.stringify({
           listId: null,
           contractOrderId: contract.id,
+          sourceHoldOrderId: supplementMode && sourceHoldOrderId > 0 ? sourceHoldOrderId : null,
+          isSupplement: supplementMode,
           factoryName: factoryName.trim(),
           supplierNameSnapshot: supplierNameSnapshot.trim() || null,
           remark: remark.trim() || null,
@@ -220,7 +299,25 @@ export default function CreateHoldOrderPage() {
       if (!res.ok || json?.ok === false || !json?.order?.id) {
         throw new Error(json?.msg || "创建留货单失败");
       }
-      toast.success("留货单已生成");
+
+      if (supplementMode) {
+        const inventoryRes = await fetch(`/api/hold-orders/${json.order.id}/create-inventory`, {
+          method: "POST",
+        });
+        const inventoryJson = await inventoryRes.json().catch(() => ({}));
+        if (!inventoryRes.ok || inventoryJson?.ok === false) {
+          throw new Error(inventoryJson?.msg || "补差留货单已生成，但自动建库存失败");
+        }
+
+        toast.success("补差留货单已生成并自动入库");
+        if (Number.isInteger(supplementLoadingOrderId) && supplementLoadingOrderId > 0) {
+          router.push(`/favorites/loading-orders/${supplementLoadingOrderId}`);
+          return;
+        }
+      } else {
+        toast.success("留货单已生成");
+      }
+
       router.push(`/favorites/hold-orders/${json.order.id}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "创建留货单失败");
@@ -235,8 +332,14 @@ export default function CreateHoldOrderPage() {
         <div className="gxt-container px-4 py-6 md:px-8">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h1 className="text-3xl font-extrabold text-gray-900">新建留货单</h1>
-              <p className="mt-2 text-sm text-gray-500">手录合同可直接留货，留货内容由你手动填写。</p>
+              <h1 className="text-3xl font-extrabold text-gray-900">
+                {supplementMode ? "新建补差留货单" : "新建留货单"}
+              </h1>
+              <p className="mt-2 text-sm text-gray-500">
+                {supplementMode
+                  ? "本单用于补齐超留货装车所需库存，默认只生成补差行。"
+                  : "手录合同可直接留货，留货内容由你手动填写。"}
+              </p>
             </div>
             <Button
               variant="outline"

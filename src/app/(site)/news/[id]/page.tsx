@@ -1,3 +1,5 @@
+// src/app/(site)/news/[id]/page.tsx
+import { formatDateInShanghai } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -64,7 +66,7 @@ export default async function NewsDetail({ params }: NewsDetailProps) {
       <h1 className="text-3xl font-bold mb-4">{news.title}</h1>
       <p className="text-sm text-gray-500 mb-8">
         分类：{news.category || "未分类"}　发布日期：
-        {new Date(news.createdAt).toLocaleDateString("zh-CN")}
+        {formatDateInShanghai(news.createdAt)}
       </p>
 
       <article className="prose prose-gray max-w-none whitespace-pre-line">{displayContent}</article>

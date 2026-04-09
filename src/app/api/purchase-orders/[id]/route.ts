@@ -2,7 +2,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import { getPurchaseOrderById, updatePurchaseOrder } from "@/lib/purchase-orders";
+import { getPurchaseOrderDetail, updatePurchaseOrder } from "@/lib/purchase-orders";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
 import type { PurchaseOrderUpdatePayload } from "@/types/purchase-order";
 
@@ -31,19 +31,19 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ id: st
       return NextResponse.json({ ok: false, msg: "进货单 ID 无效" }, { status: 400 });
     }
 
-    const order = await getPurchaseOrderById(user.id, purchaseOrderId);
-    if (!order) {
+    const detail = await getPurchaseOrderDetail(user.id, purchaseOrderId);
+    if (!detail) {
       return NextResponse.json({ ok: false, msg: "进货单不存在" }, { status: 404 });
     }
 
-    return NextResponse.json({ ok: true, order });
+    return NextResponse.json({ ok: true, order: detail.order, items: detail.items });
   } catch (error) {
     console.error("获取进货单失败:", error);
     return NextResponse.json({ ok: false, msg: "获取进货单失败" }, { status: 500 });
   }
 }
 
-export async function PATCH(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+async function handleUpdate(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const user = await getUserFromRequest();
     if (!user?.id) {
@@ -65,11 +65,22 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
       return NextResponse.json({ ok: false, msg: "请求参数无效" }, { status: 400 });
     }
 
-    const order = await updatePurchaseOrder(user.id, purchaseOrderId, body);
-    return NextResponse.json({ ok: true, order });
+    const detail = await updatePurchaseOrder(user.id, purchaseOrderId, body);
+    if (!detail) {
+      return NextResponse.json({ ok: false, msg: "进货单不存在" }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true, order: detail.order, items: detail.items });
   } catch (error) {
     const message = error instanceof Error ? error.message : "更新进货单失败";
     console.error("更新进货单失败:", error);
     return NextResponse.json({ ok: false, msg: message }, { status: 400 });
   }
+}
+
+export async function PUT(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  return handleUpdate(req, context);
+}
+
+export async function PATCH(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  return handleUpdate(req, context);
 }

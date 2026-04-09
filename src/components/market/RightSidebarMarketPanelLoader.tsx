@@ -2,16 +2,15 @@
 import RightSidebarMarketPanel from "@/components/market/RightSidebarMarketPanel";
 import type { PriceDeltaGroup } from "@/components/market/PriceDeltaPanel";
 import type { SxtIndexData } from "@/components/market/SxtIndexPanel";
+import { formatTimeInShanghai } from "@/lib/date";
 
 export const dynamic = "force-dynamic";
 
 function fmtTimeCN(iso?: string | null) {
   if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  return `今天 ${hh}:${mm}`;
+  const time = formatTimeInShanghai(iso);
+  if (!time || time === "—") return "—";
+  return `今天 ${String(time).slice(0, 5)}`;
 }
 
 export default async function RightSidebarMarketPanelLoader({

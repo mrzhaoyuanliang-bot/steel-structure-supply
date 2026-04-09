@@ -1,7 +1,9 @@
+// src/app/admin/(auth)/news/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
 import { PlusCircle } from "lucide-react";
+import { formatDateInShanghai } from "@/lib/date";
 
 interface NewsItem {
   id: number;
@@ -189,7 +191,7 @@ export default function NewsPage() {
                   <div>
                     <div className="text-xs text-gray-400">发布日期</div>
                     <div className="mt-1 font-medium text-gray-700">
-                      {n.createdAt ? new Date(n.createdAt).toLocaleDateString() : "-"}
+                      {n.createdAt ? formatDateInShanghai(n.createdAt) : "-"}
                     </div>
                   </div>
                 </div>
@@ -249,7 +251,7 @@ export default function NewsPage() {
                   <td>{n.id}</td>
                   <td>{n.title}</td>
                   <td>{n.category}</td>
-                  <td>{n.createdAt ? new Date(n.createdAt).toLocaleDateString() : "-"}</td>
+                  <td>{n.createdAt ? formatDateInShanghai(n.createdAt) : "-"}</td>
                   <td>
                     <span className="px-2 py-1 text-xs rounded bg-green-100 text-green-700">
                       已发布

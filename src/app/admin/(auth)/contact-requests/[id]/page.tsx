@@ -1,8 +1,10 @@
+// src/app/admin/(auth)/contact-requests/[id]/page.tsx
 "use client";
 
 import Image from "next/image";
 import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
+import { formatDateTimeInShanghai } from "@/lib/date";
 
 export default function RequestDetail() {
   const params = useParams();
@@ -61,7 +63,7 @@ export default function RequestDetail() {
 
         <p>
           <strong>时间：</strong>
-          {new Date(item.created_at).toLocaleString()}
+          {formatDateTimeInShanghai(item.created_at)}
         </p>
 
         <p>

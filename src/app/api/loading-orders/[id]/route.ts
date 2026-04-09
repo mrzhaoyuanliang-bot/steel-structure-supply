@@ -3,6 +3,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import {
+  NEED_SUPPLEMENT_HOLD_CODE,
+  type LoadingOrderSupplementHoldData,
+} from "@/types/loading-order";
+import {
   deleteLoadingOrder,
   getLoadingOrderDetailById,
   updateLoadingOrder,
@@ -78,6 +82,27 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
     const order = await updateLoadingOrder(user.id, loadingOrderId, body);
     return NextResponse.json({ ok: true, msg: "装车单更新成功", order });
   } catch (error) {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error as { code?: string }).code === NEED_SUPPLEMENT_HOLD_CODE
+    ) {
+      const detail = error as Error & {
+        code: string;
+        data?: LoadingOrderSupplementHoldData;
+      };
+      console.error("更新装车单需要补差留货:", error);
+      return NextResponse.json(
+        {
+          ok: false,
+          code: detail.code,
+          msg: detail.message,
+          data: detail.data || null,
+        },
+        { status: 400 }
+      );
+    }
     const message = error instanceof Error ? error.message : "更新装车单失败";
     console.error("更新装车单失败:", error);
     return NextResponse.json({ ok: false, msg: message }, { status: 400 });

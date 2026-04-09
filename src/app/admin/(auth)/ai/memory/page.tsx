@@ -1,5 +1,7 @@
+// src/app/admin/(auth)/ai/memory/page.tsx
 "use client";
 import useSWR from "swr";
+import { formatDateTimeInShanghai } from "@/lib/date";
 
 type Memory = {
   id: number;
@@ -29,7 +31,7 @@ export default function AiMemoryPage() {
           {data.map((m) => (
             <li key={m.id} className="border-b pb-2">
               <p className="text-gray-800 whitespace-pre-wrap">{m.content ?? ""}</p>
-              <small className="text-gray-500">{new Date(m.created_at).toLocaleString()}</small>
+              <small className="text-gray-500">{formatDateTimeInShanghai(m.created_at)}</small>
             </li>
           ))}
         </ul>

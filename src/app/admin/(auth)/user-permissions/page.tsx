@@ -1,3 +1,4 @@
+// src/app/admin/(auth)/user-permissions/page.tsx
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -8,6 +9,7 @@ import {
   USER_FEATURE_LABELS,
   type UserFeatureKey,
 } from "@/lib/user-feature-permission-keys";
+import { formatDateTimeInShanghai } from "@/lib/date";
 
 type PermissionMap = Record<UserFeatureKey, boolean>;
 
@@ -20,10 +22,7 @@ type UserPermissionRow = {
 };
 
 function formatDateTime(value?: string | null) {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  return formatDateTimeInShanghai(value);
 }
 
 export default function AdminUserPermissionsPage() {

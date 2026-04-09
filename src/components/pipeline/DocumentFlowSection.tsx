@@ -1,3 +1,4 @@
+// src/components/pipeline/DocumentFlowSection.tsx
 "use client";
 
 import { useEffect, useState } from "react";
@@ -80,5 +81,6 @@ export default function DocumentFlowSection({
   }
 
   if (!flow) return null;
+
   return <FlowProgress flow={flow} className={className} />;
 }

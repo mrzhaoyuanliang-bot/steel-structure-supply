@@ -2,6 +2,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { formatDateInShanghai } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -129,7 +130,7 @@ export default async function StandardDetailPage({ params }: Props) {
   const title = safeText(std.title) || "执行标准";
   const summary = safeText(std.summary);
   const category = safeText(std.category) || "标准";
-  const updatedAt = std.updatedAt ? new Date(std.updatedAt).toLocaleDateString("zh-CN") : "";
+  const updatedAt = std.updatedAt ? formatDateInShanghai(std.updatedAt) : "";
 
   const canonical = buildCanonical(slug);
 

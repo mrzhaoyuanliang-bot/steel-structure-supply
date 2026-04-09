@@ -2,8 +2,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
+import { getHoldOrderDetailById } from "@/lib/hold-orders";
 import { createInventoryFromHoldOrder } from "@/lib/inventory";
-import { createPurchaseOrderFromInventory } from "@/lib/purchase-orders";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
 
 export const runtime = "nodejs";
@@ -31,23 +31,22 @@ export async function POST(_req: NextRequest, context: { params: Promise<{ id: s
       return NextResponse.json({ ok: false, msg: "留货单 ID 无效" }, { status: 400 });
     }
 
+    const holdOrder = await getHoldOrderDetailById(user.id, holdOrderId);
+    if (!holdOrder) {
+      return NextResponse.json({ ok: false, msg: "留货单不存在" }, { status: 404 });
+    }
+    if (holdOrder.status === "VOID") {
+      return NextResponse.json({ ok: false, msg: "已作废的留货单不能建立库存" }, { status: 400 });
+    }
+
     const result = await createInventoryFromHoldOrder(user.id, holdOrderId);
     const inventoryIds = Array.isArray((result as { inventoryIds?: number[] }).inventoryIds)
       ? (result as { inventoryIds?: number[] }).inventoryIds || []
       : result.inventory?.id
         ? [result.inventory.id]
         : [];
-    const purchaseOrderIds: number[] = [];
-    for (const inventoryId of inventoryIds) {
-      try {
-        const order = await createPurchaseOrderFromInventory(user.id, inventoryId);
-        if (order?.id) purchaseOrderIds.push(order.id);
-      } catch (error) {
-        console.warn("自动生成进货单失败:", error);
-      }
-    }
 
-    return NextResponse.json({ ok: true, ...result, inventoryIds, purchaseOrderIds });
+    return NextResponse.json({ ok: true, ...result, inventoryIds, purchaseOrderIds: [] });
   } catch (error) {
     const message = error instanceof Error ? error.message : "建立库存失败";
     console.error("建立库存失败:", error);

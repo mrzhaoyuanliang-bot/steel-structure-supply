@@ -101,11 +101,10 @@ export async function DELETE(_req: NextRequest, context: { params: Promise<{ id:
     }
 
     const result = await deleteDeliveryOrder(user.id, deliveryOrderId);
-    return NextResponse.json({ ok: true, msg: "发货单已删除", data: result });
+    return NextResponse.json({ ok: true, msg: "发货单已作废", data: result });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "删除发货单失败";
-    console.error("删除发货单失败:", error);
+    const message = error instanceof Error ? error.message : "作废发货单失败";
+    console.error("作废发货单失败:", error);
     return NextResponse.json({ ok: false, msg: message }, { status: 400 });
   }
 }
-

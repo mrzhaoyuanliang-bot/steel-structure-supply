@@ -2,16 +2,21 @@
 
 export type InventoryRow = {
   id: number;
+  inventoryBatchNo?: string | null;
   userId: number;
   contractId: number | null;
   holdOrderId: number | null;
+  holdOrderItemId?: number | null;
   sourceType: string;
   sourceId: number | null;
+  sourceItemKey?: string | null;
   productName: string;
   productCategory: string | null;
   originalSpec: string | null;
   currentSpec: string | null;
   thickness: string | null;
+  sourceQuantity?: number | null;
+  availableQuantity?: number | null;
   quantity: number;
   unit: string;
   weight: number | null;

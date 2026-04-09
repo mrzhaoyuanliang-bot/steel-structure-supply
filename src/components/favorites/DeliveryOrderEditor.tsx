@@ -197,124 +197,132 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
 
       <div className="mt-4 space-y-4">
         <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
-          <div className="text-sm font-semibold text-gray-900">客户信息</div>
-          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-            <label className="block">
-              <div className="mb-1 text-xs text-gray-500">客户名称</div>
-              <input
-                value={customerNameSnapshot}
-                onChange={(e) => setCustomerNameSnapshot(e.target.value)}
-                disabled={!editing}
-                placeholder="填写客户名称"
-                className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-              />
-            </label>
-          </div>
-        </section>
+          <div className="text-sm font-semibold text-gray-900">抬头信息</div>
+          <div className="mt-4 grid gap-4 lg:grid-cols-[1.2fr_1fr_0.9fr]">
+            <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
+              <div className="text-xs font-semibold tracking-wide text-gray-500">收货信息</div>
+              <div className="mt-3 grid grid-cols-1 gap-3">
+                <label className="block">
+                  <div className="mb-1 text-xs text-gray-500">客户名称</div>
+                  <input
+                    value={customerNameSnapshot}
+                    onChange={(e) => setCustomerNameSnapshot(e.target.value)}
+                    disabled={!editing}
+                    placeholder="填写客户名称"
+                    className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                  />
+                </label>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1">
+                  <label className="block">
+                    <div className="mb-1 text-xs text-gray-500">收货人</div>
+                    <input
+                      value={consigneeName}
+                      onChange={(e) => setConsigneeName(e.target.value)}
+                      disabled={!editing}
+                      placeholder="填写收货人"
+                      className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                    />
+                  </label>
+                  <label className="block">
+                    <div className="mb-1 text-xs text-gray-500">收货电话</div>
+                    <input
+                      value={consigneePhone}
+                      onChange={(e) => setConsigneePhone(e.target.value)}
+                      disabled={!editing}
+                      placeholder="填写收货电话"
+                      className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                    />
+                  </label>
+                </div>
+                <label className="block">
+                  <div className="mb-1 text-xs text-gray-500">收货地址</div>
+                  <input
+                    value={consigneeAddress}
+                    onChange={(e) => setConsigneeAddress(e.target.value)}
+                    disabled={!editing}
+                    placeholder="填写收货地址"
+                    className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                  />
+                </label>
+              </div>
+            </div>
 
-        <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
-          <div className="text-sm font-semibold text-gray-900">收货信息</div>
-          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-            <label className="block">
-              <div className="mb-1 text-xs text-gray-500">收货人</div>
-              <input
-                value={consigneeName}
-                onChange={(e) => setConsigneeName(e.target.value)}
-                disabled={!editing}
-                placeholder="填写收货人"
-                className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-              />
-            </label>
-            <label className="block">
-              <div className="mb-1 text-xs text-gray-500">收货电话</div>
-              <input
-                value={consigneePhone}
-                onChange={(e) => setConsigneePhone(e.target.value)}
-                disabled={!editing}
-                placeholder="填写收货电话"
-                className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-              />
-            </label>
-            <label className="block md:col-span-2">
-              <div className="mb-1 text-xs text-gray-500">收货地址</div>
-              <input
-                value={consigneeAddress}
-                onChange={(e) => setConsigneeAddress(e.target.value)}
-                disabled={!editing}
-                placeholder="填写收货地址"
-                className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-              />
-            </label>
-          </div>
-        </section>
+            <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
+              <div className="text-xs font-semibold tracking-wide text-gray-500">运输信息</div>
+              <div className="mt-3 grid grid-cols-1 gap-3">
+                <label className="block">
+                  <div className="mb-1 text-xs text-gray-500">车号</div>
+                  <input
+                    value={truckPlate}
+                    onChange={(e) => setTruckPlate(e.target.value)}
+                    disabled={!editing}
+                    placeholder="填写车号"
+                    className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                  />
+                </label>
+                <label className="block">
+                  <div className="mb-1 text-xs text-gray-500">司机电话</div>
+                  <input
+                    value={driverPhone}
+                    onChange={(e) => setDriverPhone(e.target.value)}
+                    disabled={!editing}
+                    placeholder="必填，用于司机联系"
+                    className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                  />
+                </label>
+                <label className="block">
+                  <div className="mb-1 text-xs text-gray-500">司机姓名</div>
+                  <input
+                    value={driverName}
+                    onChange={(e) => setDriverName(e.target.value)}
+                    disabled={!editing}
+                    placeholder="可不填"
+                    className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                  />
+                </label>
+              </div>
+            </div>
 
-        <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
-          <div className="text-sm font-semibold text-gray-900">运输信息</div>
-          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-            <label className="block">
-              <div className="mb-1 text-xs text-gray-500">车号</div>
-              <input
-                value={truckPlate}
-                onChange={(e) => setTruckPlate(e.target.value)}
-                disabled={!editing}
-                placeholder="填写车号"
-                className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-              />
-            </label>
-            <label className="block">
-              <div className="mb-1 text-xs text-gray-500">司机姓名</div>
-              <input
-                value={driverName}
-                onChange={(e) => setDriverName(e.target.value)}
-                disabled={!editing}
-                placeholder="可不填"
-                className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-              />
-            </label>
-            <label className="block md:col-span-2">
-              <div className="mb-1 text-xs text-gray-500">司机电话</div>
-              <input
-                value={driverPhone}
-                onChange={(e) => setDriverPhone(e.target.value)}
-                disabled={!editing}
-                placeholder="必填，用于司机联系"
-                className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-              />
-            </label>
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
-          <div className="text-sm font-semibold text-gray-900">单据信息</div>
-          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-            <label className="block">
-              <div className="mb-1 text-xs text-gray-500">状态</div>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as DeliveryOrderStatus)}
-                disabled={!editing}
-                className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-              >
-                <option value="draft">{getDeliveryOrderStatusLabel("draft")}</option>
-                <option value="confirmed">{getDeliveryOrderStatusLabel("confirmed")}</option>
-                <option value="shipped">{getDeliveryOrderStatusLabel("shipped")}</option>
-              </select>
-            </label>
-            <label className="block">
-              <div className="mb-1 text-xs text-gray-500">备注</div>
-              <input
-                value={remark}
-                onChange={(e) => setRemark(e.target.value)}
-                disabled={!editing}
-                placeholder="填写备注"
-                className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-              />
-            </label>
+            <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
+              <div className="text-xs font-semibold tracking-wide text-gray-500">单据信息</div>
+              <div className="mt-3 grid grid-cols-1 gap-3">
+                <label className="block">
+                  <div className="mb-1 text-xs text-gray-500">状态</div>
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as DeliveryOrderStatus)}
+                    disabled={!editing}
+                    className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                  >
+                    <option value="draft">{getDeliveryOrderStatusLabel("draft")}</option>
+                    <option value="confirmed">{getDeliveryOrderStatusLabel("confirmed")}</option>
+                    <option value="shipped">{getDeliveryOrderStatusLabel("shipped")}</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <div className="mb-1 text-xs text-gray-500">备注</div>
+                  <input
+                    value={remark}
+                    onChange={(e) => setRemark(e.target.value)}
+                    disabled={!editing}
+                    placeholder="填写备注"
+                    className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                  />
+                </label>
+              </div>
+            </div>
           </div>
         </section>
       </div>
 
-      <div className="mt-4 space-y-3">
+      <div className="mt-5 overflow-hidden rounded-2xl border border-gray-200">
+        <div className="grid grid-cols-[1.2fr_1fr_150px_120px_140px] bg-gray-100 px-4 py-3 text-sm font-semibold text-gray-700">
+          <div>商品</div>
+          <div>规格</div>
+          <div>件数</div>
+          <div className="text-right">支数</div>
+          <div className="text-right">重量</div>
+        </div>
         {order.items.map((item) => {
           const value = rows.find((row) => row.id === item.id);
           const isPieceSplit = isPieceSplitMode(item);
@@ -332,29 +340,29 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
             showTotalPiece: true,
           });
           return (
-            <div key={item.id} className="rounded-2xl border border-gray-200 p-4">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div
+              key={item.id}
+              className="grid grid-cols-[1.2fr_1fr_150px_120px_140px] items-start border-t border-gray-100 px-4 py-4 text-sm transition-colors hover:bg-gray-50/70"
+            >
+              <div>
                 <input
                   value={value?.productNameSnapshot || ""}
                   onChange={(e) => updateRow(item.id, { productNameSnapshot: e.target.value })}
                   disabled={!editing}
                   placeholder="品名"
-                  className="h-10 rounded-2xl border border-gray-200 px-3 text-sm font-semibold text-gray-900 outline-none focus:border-gray-900 disabled:bg-gray-50"
+                  className="h-auto w-full border-0 bg-transparent px-0 py-0 text-sm font-semibold text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
                 />
+              </div>
+              <div>
                 <input
                   value={value?.specSnapshot || ""}
                   onChange={(e) => updateRow(item.id, { specSnapshot: e.target.value })}
                   disabled={!editing}
                   placeholder="规格"
-                  className="h-10 rounded-2xl border border-gray-200 px-3 text-sm text-gray-700 outline-none focus:border-gray-900 disabled:bg-gray-50"
+                  className="h-auto w-full border-0 bg-transparent px-0 py-0 text-sm text-gray-700 outline-none focus:ring-0 disabled:text-gray-700"
                 />
               </div>
-              <div className="mt-1 text-xs text-gray-500">{item.warehouseSnapshot || "—"}</div>
-              <div
-                className={`mt-3 grid grid-cols-1 gap-3 ${
-                  isWeightOnly ? "sm:grid-cols-1" : isCaseAndWeight ? "sm:grid-cols-2" : "sm:grid-cols-3"
-                }`}
-              >
+              <div className="px-2">
                 {!isWeightOnly ? (
                   <div className="relative">
                     <input
@@ -364,13 +372,17 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
                       }
                       disabled={!editing}
                       placeholder={isCaseAndWeight ? "件数" : "每件多少支"}
-                      className="h-10 w-full rounded-2xl border border-gray-200 px-3 pr-16 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                      className="h-10 w-full rounded-xl border border-gray-200 px-3 pr-16 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
                     />
                     <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">
                       {isCaseAndWeight ? "件" : "支/件"}
                     </div>
                   </div>
-                ) : null}
+                ) : (
+                  <div className="text-sm text-gray-400">—</div>
+                )}
+              </div>
+              <div className="px-2">
                 {isPieceSplit ? (
                   <div className="relative">
                     <input
@@ -380,52 +392,64 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
                       }
                       disabled={!editing}
                       placeholder="总支数"
-                      className="h-10 w-full rounded-2xl border border-gray-200 px-3 pr-10 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                      className="h-10 w-full rounded-xl border border-gray-200 px-3 pr-10 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
                     />
                     <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">
                       支
                     </div>
                   </div>
-                ) : null}
+                ) : (
+                  <div className="text-right text-sm text-gray-400">—</div>
+                )}
+              </div>
+              <div className="px-2">
                 <div className="relative">
                   <input
                     value={value?.lineWeightTon || ""}
                     onChange={(e) => updateRow(item.id, { lineWeightTon: e.target.value })}
                     disabled={!editing}
                     placeholder="重量"
-                    className="h-10 w-full rounded-2xl border border-gray-200 px-3 pr-10 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                    className="h-10 w-full rounded-xl border border-gray-200 px-3 pr-10 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
                   />
                   <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">
                     吨
                   </div>
                 </div>
-              </div>
-              <div className="mt-2 text-xs text-gray-500">
-                {quantityPreview === "数量未填写"
-                  ? isCaseAndWeight
-                    ? "可只填写吨数，也可同时填写件数和吨数"
-                    : isWeightOnly
-                      ? "只填写吨数即可"
-                    : "输入总支数后自动拆分件+支"
-                  : quantityPreview}
-              </div>
-              <input
-                value={value?.remark || ""}
-                onChange={(e) => updateRow(item.id, { remark: e.target.value })}
-                disabled={!editing}
-                placeholder="本行备注"
-                className="mt-3 h-10 w-full rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-              />
-              <div className="mt-3 text-xs text-gray-500">
-                当前重量：{formatWeightTon(toPositiveNumber(value?.lineWeightTon || ""))}
+                {editing ? (
+                  <input
+                    value={value?.remark || ""}
+                    onChange={(e) => updateRow(item.id, { remark: e.target.value })}
+                    disabled={!editing}
+                    placeholder={
+                      quantityPreview === "数量未填写"
+                        ? isCaseAndWeight
+                          ? "可只填写吨数，也可同时填写件数和吨数"
+                          : isWeightOnly
+                            ? "只填写吨数即可"
+                            : "输入总支数后自动拆分件+支"
+                        : quantityPreview
+                    }
+                    className="mt-2 h-10 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                  />
+                ) : value?.remark ? (
+                  <div className="mt-2 text-xs text-gray-500">{value.remark}</div>
+                ) : null}
               </div>
             </div>
           );
         })}
       </div>
 
-      <div className="mt-4 rounded-2xl bg-gray-50 px-4 py-3 text-sm text-gray-700">
-        总重量：{formatWeightTon(previewTotals.totalWeightTon)}
+      <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50/70 px-4 py-4">
+        <div className="flex items-end justify-between">
+          <div className="text-sm text-gray-500">发货重量以当前明细为准</div>
+          <div className="rounded-2xl bg-white px-4 py-3 text-right shadow-sm">
+            <div className="text-xs font-medium tracking-wide text-gray-400">总重量</div>
+            <div className="mt-1 text-lg font-semibold text-gray-900">
+              {formatWeightTon(previewTotals.totalWeightTon)}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

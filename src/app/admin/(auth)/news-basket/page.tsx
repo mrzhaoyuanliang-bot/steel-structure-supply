@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PlusCircle, RefreshCw, WandSparkles } from "lucide-react";
 import toast from "react-hot-toast";
+import { formatDateTimeInShanghai } from "@/lib/date";
 import { BASE_PRICE_PRODUCTS, getCatalogItem } from "@/lib/productCatalog";
 import { normalizeSpecText } from "@/lib/news-basket";
 
@@ -602,7 +603,7 @@ export default function NewsBasketPage() {
                   <td className="px-3 py-2">{item.sourceKey || "-"}</td>
                   <td className="px-3 py-2">{item.sourceName || "-"}</td>
                   <td className="px-3 py-2">
-                    {item.updatedAt ? new Date(item.updatedAt).toLocaleString() : "-"}
+                    {item.updatedAt ? formatDateTimeInShanghai(item.updatedAt) : "-"}
                   </td>
                   <td className="px-3 py-2">
                     <div className="flex items-center justify-center gap-3">

@@ -1,5 +1,6 @@
 // src/app/api/admin/flat-price/status/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import { toBusinessIsoString } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       productType,
-      updatedAt: row?.updatedAt ? new Date(row.updatedAt).toISOString() : null,
+      updatedAt: toBusinessIsoString(row?.updatedAt),
       count,
     });
   } catch (error) {

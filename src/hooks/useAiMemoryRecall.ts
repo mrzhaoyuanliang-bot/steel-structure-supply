@@ -1,5 +1,7 @@
+// src/hooks/useAiMemoryRecall.ts
 "use client";
 import { useEffect, useState } from "react";
+import { formatDateTimeInShanghai } from "@/lib/date";
 
 /**
  * 🧠 useAiMemoryRecall
@@ -32,9 +34,7 @@ export function useAiMemoryRecall(limit: number = 10) {
 
   /** 拼接成上下文字符串（用于系统提示） */
   const summaryText = memories
-    .map(
-      (m) => `【${new Date(m.created_at).toLocaleString()}｜重要度：${m.importance}】\n${m.content}`
-    )
+    .map((m) => `【${formatDateTimeInShanghai(m.created_at)}｜重要度：${m.importance}】\n${m.content}`)
     .join("\n\n");
 
   return { loading, memories, summaryText };

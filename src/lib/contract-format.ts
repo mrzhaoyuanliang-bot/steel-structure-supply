@@ -1,5 +1,6 @@
 // src/lib/contract-format.ts
 
+import { formatDateCnInShanghai, formatDateInShanghai } from "@/lib/date";
 import type { ContractDetail, ContractItemDetail, ContractPriceMode, ContractStatus } from "@/types/contract";
 
 function formatNumber(value: number, digits: number) {
@@ -36,18 +37,12 @@ export function formatContractPriceText(value?: number | null) {
 
 export function formatContractDate(value?: string | null) {
   if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return formatDateInShanghai(value);
 }
 
 export function formatContractDateCn(value?: string | null) {
   if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}年${pad(date.getMonth() + 1)}月${pad(date.getDate())}日`;
+  return formatDateCnInShanghai(value);
 }
 
 export function formatContractTaxRate(value?: number | null) {

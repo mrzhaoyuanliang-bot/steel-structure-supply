@@ -116,41 +116,57 @@ export default function SettlementOrdersPage() {
                 暂无结算单。
               </div>
             ) : (
-              <div className="space-y-3">
-                {rows.map((row) => (
-                  <div key={row.id} className="rounded-2xl border border-gray-200 p-4">
-                    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div className="overflow-hidden rounded-2xl border border-gray-200">
+                <div className="hidden grid-cols-[1.1fr_120px_140px_140px_140px_190px] bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-700 md:grid">
+                  <div>结算单号 / 客户</div>
+                  <div>结算日期</div>
+                  <div>来源合同</div>
+                  <div className="text-right">总重量</div>
+                  <div className="text-right">应收金额</div>
+                  <div className="text-right">状态 / 操作</div>
+                </div>
+                <div className="divide-y divide-gray-100">
+                  {rows.map((row) => (
+                    <div key={row.id} className="grid gap-4 px-5 py-4 transition-colors hover:bg-slate-50/80 md:grid-cols-[1.1fr_120px_140px_140px_140px_190px] md:items-center">
                       <div className="min-w-0">
-                        <div className="text-base font-bold text-gray-900">
-                          {row.settlementNo} {row.customerName ? `· ${row.customerName}` : ""}
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
-                          <span>日期：{formatSettlementDate(row.createdAt)}</span>
-                          <span>来源合同：{row.contractNo || "—"}</span>
-                          <span>总重量：{formatSettlementWeight(row.totalWeight)}</span>
-                          <span>货款：{formatSettlementAmount(row.cargoAmount)}</span>
-                          <span>费用：{formatSettlementAmount(row.totalFees)}</span>
-                          <span>应收：{formatSettlementAmount(row.totalAmount)}</span>
-                          <span>状态：{getSettlementStatusLabel(row.status)}</span>
-                          <span>回款：{getSettlementPaymentStatusLabel(row.paymentStatus)}</span>
+                        <div className="text-base font-bold text-gray-900">{row.settlementNo}</div>
+                        <div className="mt-1 text-sm text-gray-600">{row.customerName || "—"}</div>
+                        <div className="mt-1 text-xs text-gray-400">
+                          回款：{getSettlementPaymentStatusLabel(row.paymentStatus)}
                         </div>
                       </div>
-                      <div className="flex flex-wrap gap-3">
-                        <Button asChild variant="outline" className="h-9 rounded-full px-4 text-sm font-semibold">
+                      <div className="text-sm text-gray-600">
+                        {formatSettlementDate(row.settlementDate || row.createdAt)}
+                      </div>
+                      <div className="text-sm text-gray-600">
+                        <div>{row.contractNo || "—"}</div>
+                        <div className="mt-1 text-xs text-gray-400">发货：{row.deliveryNo || "—"}</div>
+                      </div>
+                      <div className="text-sm tabular-nums text-gray-700 md:text-right">
+                        {formatSettlementWeight(row.totalWeight)}
+                      </div>
+                      <div className="text-sm font-semibold tabular-nums text-gray-900 md:text-right">
+                        {formatSettlementAmount(row.totalAmount)}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                        <span className="inline-flex items-center rounded-full border border-gray-200 px-2.5 py-1 text-xs font-bold text-gray-700">
+                          {getSettlementStatusLabel(row.status)}
+                        </span>
+                        <Button asChild variant="outline" className="h-8 rounded-full px-3 text-xs font-semibold">
                           <Link href={`/favorites/settlement-orders/${row.id}`}>查看</Link>
                         </Button>
                         <Button
                           variant="outline"
                           onClick={() => void handleDelete(row.id)}
                           disabled={deletingId === row.id}
-                          className="h-9 rounded-full border-red-200 px-4 text-sm font-semibold text-red-600 hover:bg-red-50"
+                          className="h-8 rounded-full border-red-200 px-3 text-xs font-semibold text-red-600 hover:bg-red-50"
                         >
                           {deletingId === row.id ? "删除中..." : "删除"}
                         </Button>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             )}
           </div>

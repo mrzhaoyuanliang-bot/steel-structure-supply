@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { formatDateTimeInShanghai } from "@/lib/date";
 
 type Lead = {
   id: number;
@@ -152,7 +153,7 @@ export default function SalesLeadsPage() {
                     </span>
                     <span className="text-gray-400">意向 {r.intentScore}</span>
                     <span className="text-gray-400">
-                      {new Date(r.createdAt).toLocaleString()}
+                      {formatDateTimeInShanghai(r.createdAt)}
                     </span>
                   </div>
                 </div>

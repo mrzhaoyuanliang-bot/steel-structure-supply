@@ -3,7 +3,7 @@
 import type { MeasurementMode } from "@/lib/measurement-mode";
 
 export type LoadingOrderItemQuantityInput = {
-  key: string;
+  id: number;
   quantityTon?: number | null;
   quantityCase?: number | null;
   quantityPiece?: number | null;
@@ -17,11 +17,36 @@ export type LoadingOrderUpdatePayload = {
   items?: LoadingOrderItemQuantityInput[];
 };
 
+export const NEED_SUPPLEMENT_HOLD_CODE = "NEED_SUPPLEMENT_HOLD";
+
+export type LoadingOrderSupplementHoldData = {
+  loadingOrderId: number;
+  holdOrderId: number | null;
+  contractOrderId: number | null;
+  itemId: number;
+  itemKey: string;
+  productNameSnapshot: string;
+  specSnapshot: string | null;
+  warehouseSnapshot: string | null;
+  reservedTon: number | null;
+  actualTon: number | null;
+  diffTon: number | null;
+  reservedCase: number | null;
+  actualCase: number | null;
+  diffCase: number | null;
+  reservedPiece: number | null;
+  actualPiece: number | null;
+  diffPiece: number | null;
+};
+
 export type LoadingOrderItemDetail = {
   id: number;
   loadingOrderId: number;
   productId: number | null;
   key: string;
+  sourceInventoryId: number | null;
+  holdOrderItemId: number | null;
+  sourceItemKey: string | null;
   productNameSnapshot: string;
   productType: string | null;
   measurementMode: MeasurementMode | null;
@@ -31,6 +56,9 @@ export type LoadingOrderItemDetail = {
   quantityTon: number | null;
   quantityCase: number | null;
   quantityPiece: number | null;
+  reservedQuantityTon: number | null;
+  reservedQuantityCase: number | null;
+  reservedQuantityPiece: number | null;
   weightPerPieceKg: number | null;
   lineWeightKg: number | null;
   lineWeightTon: number | null;

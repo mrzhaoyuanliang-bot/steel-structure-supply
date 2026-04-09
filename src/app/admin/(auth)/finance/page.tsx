@@ -1,7 +1,9 @@
+// src/app/admin/(auth)/finance/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
 import { Upload, Loader2, FileText, RefreshCw } from "lucide-react";
+import { formatDateInShanghai } from "@/lib/date";
 
 interface FinanceRecord {
   id: number;
@@ -142,7 +144,7 @@ export default function FinancePage() {
             <tbody>
               {records.map((r) => (
                 <tr key={r.id} className="border-b hover:bg-gray-50">
-                  <td className="px-4 py-2">{new Date(r.record_date).toLocaleDateString()}</td>
+                  <td className="px-4 py-2">{formatDateInShanghai(r.record_date)}</td>
                   <td className="px-4 py-2">{r.category}</td>
                   <td
                     className={`px-4 py-2 font-medium ${

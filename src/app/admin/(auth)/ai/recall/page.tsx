@@ -1,3 +1,4 @@
+// src/app/admin/(auth)/ai/recall/page.tsx
 "use client";
 
 import { useState } from "react";
@@ -6,6 +7,7 @@ import { useAiMemoryRecall } from "@/hooks/useAiMemoryRecall";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Loader2, Brain, CalendarDays } from "lucide-react";
+import { formatDateTimeInShanghai } from "@/lib/date";
 
 export default function AiMemoryRecallPage() {
   const [keyword, setKeyword] = useState("");
@@ -95,7 +97,7 @@ export default function AiMemoryRecallPage() {
               <Card key={m.id} className="border border-gray-200">
                 <CardHeader className="pb-1">
                   <div className="flex justify-between text-sm text-gray-500">
-                    <span>{new Date(m.created_at).toLocaleString()}</span>
+                    <span>{formatDateTimeInShanghai(m.created_at)}</span>
                     <span>重要度：{m.importance}</span>
                   </div>
                 </CardHeader>

@@ -1,13 +1,17 @@
 // src/lib/hold-orders.ts
 
+import { toBusinessIsoString } from "@/lib/date";
 import { getContractDetailById } from "@/lib/contracts";
+import { resolveProductCode } from "@/lib/productCatalog";
 import { prisma } from "@/lib/prisma";
 import { findFavoriteListById, listFavoriteListItems } from "@/lib/favorite-lists";
+import { isPipeType, isProfileType } from "@/lib/steelWeight";
 import type {
   HoldOrderCreatePayload,
   HoldOrderDetail,
   HoldOrderItemDetail,
   HoldOrderListRow,
+  HoldOrderStatus,
   HoldOrderUpdatePayload,
 } from "@/types/hold-order";
 
@@ -27,6 +31,7 @@ type HoldOrderSqlRow = {
   buyerNameSnapshot: string | null;
   supplierNameSnapshot: string | null;
   factoryName: string;
+  status: string | null;
   itemCount: number;
   remark: string | null;
   createdAt: SqlDateValue;
@@ -39,6 +44,13 @@ type ContractMatchRow = {
   buyerName: string | null;
   sourceFavoriteListId: number | null;
   status: string;
+};
+
+type HeldItemUsageRow = {
+  itemKey: string | null;
+  heldQuantityTon: string | number | null;
+  heldQuantityCase: string | number | null;
+  heldQuantityPiece: number | null;
 };
 
 type HoldOrderItemSqlRow = {
@@ -63,8 +75,7 @@ type HoldOrderItemSqlRow = {
 };
 
 function toIsoString(value: SqlDateValue) {
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString();
+  return toBusinessIsoString(value) || new Date().toISOString();
 }
 
 function toNullableString(value: unknown) {
@@ -76,6 +87,30 @@ function toNullableNumber(value: unknown) {
   if (value === null || value === undefined || value === "") return null;
   const num = Number(value);
   return Number.isFinite(num) ? num : null;
+}
+
+function appendActionReason(baseRemark: string | null | undefined, label: string, reason: string) {
+  const nextReason = String(reason || "").trim();
+  if (!nextReason) return toNullableString(baseRemark);
+  const current = String(baseRemark || "").trim();
+  const note = `[${label}] ${nextReason}`;
+  return current ? `${current}\n${note}` : note;
+}
+
+async function writeHoldOrderActionLog(userId: number, action: string, detail: string) {
+  try {
+    await prisma.$executeRawUnsafe(
+      `
+        INSERT INTO operationlog (admin, action, detail, createdAt)
+        VALUES (?, ?, ?, NOW())
+      `,
+      String(userId),
+      action,
+      detail
+    );
+  } catch {
+    // ignore logging failures
+  }
 }
 
 function toNullableInt(value: unknown) {
@@ -90,32 +125,92 @@ function normalizePositiveNumber(value: unknown) {
   return num != null && num > 0 ? num : null;
 }
 
-function parseContractItemQuantity(input: { quantityText?: string | null; weight?: number | null }) {
-  const weight = normalizePositiveNumber(input.weight);
-  if (weight != null) {
-    return { quantityTon: weight, quantityCase: null, quantityPiece: null };
+function resolveContractItemKey(input: { key?: string | null; id?: number | null }) {
+  const key = String(input.key || "").trim();
+  if (key) return key;
+  const id = Number(input.id || 0);
+  return Number.isInteger(id) && id > 0 ? `contract-item-${id}` : "";
+}
+
+type HoldQuantityMode = "TON" | "CASE" | "PIECE";
+
+function resolveHoldQuantityMode(input: { productName?: string | null; key?: string | null }) {
+  const productName = String(input.productName || "").trim();
+  const keyText = String(input.key || "").trim();
+  const keyHead = keyText.split("|")[0] || "";
+  const productCode =
+    resolveProductCode(productName) ||
+    resolveProductCode(keyHead) ||
+    resolveProductCode(keyText);
+
+  if (
+    productCode === "coil_galvanized" ||
+    productCode === "coil_color" ||
+    productName.includes("镀锌卷") ||
+    productName.includes("彩涂卷") ||
+    productName.includes("彩钢卷")
+  ) {
+    return "CASE" satisfies HoldQuantityMode;
   }
 
+  if (
+    productCode === "c_steel" ||
+    productCode === "z_steel" ||
+    productName.includes("带钢")
+  ) {
+    return "TON" satisfies HoldQuantityMode;
+  }
+
+  if (
+    isPipeType(productCode) ||
+    (isProfileType(productCode) && productCode !== "c_steel" && productCode !== "z_steel") ||
+    productName.includes("管") ||
+    productName.includes("角钢") ||
+    productName.includes("槽钢") ||
+    productName.includes("工字钢") ||
+    productName.includes("H型钢") ||
+    productName.includes("h型钢")
+  ) {
+    return "PIECE" satisfies HoldQuantityMode;
+  }
+
+  return "TON" satisfies HoldQuantityMode;
+}
+
+function parseContractItemQuantity(input: {
+  productName?: string | null;
+  key?: string | null;
+  quantityText?: string | null;
+  weight?: number | null;
+}) {
+  const mode = resolveHoldQuantityMode(input);
+  const weight = normalizePositiveNumber(input.weight);
   const text = String(input.quantityText || "").trim();
-  const caseMatch = text.match(/([\d.]+)\s*件/);
-  if (caseMatch) {
+
+  if (mode === "CASE") {
+    const caseMatch = text.match(/([\d.]+)\s*件(?!\s*\+)/);
     return {
       quantityTon: null,
-      quantityCase: normalizePositiveNumber(caseMatch[1]),
+      quantityCase: caseMatch ? normalizePositiveNumber(caseMatch[1]) : null,
       quantityPiece: null,
     };
   }
 
-  const pieceMatch = text.match(/([\d.]+)\s*支/);
-  if (pieceMatch) {
+  if (mode === "PIECE") {
+    const totalPieceMatch = text.match(/共\s*(\d+)\s*支/);
+    const pieceMatch = text.match(/([\d.]+)\s*支(?!\s*\/\s*件)/);
     return {
       quantityTon: null,
       quantityCase: null,
-      quantityPiece: toNullableInt(pieceMatch[1]),
+      quantityPiece: totalPieceMatch
+        ? toNullableInt(totalPieceMatch[1])
+        : pieceMatch
+          ? toNullableInt(pieceMatch[1])
+          : null,
     };
   }
 
-  return { quantityTon: null, quantityCase: null, quantityPiece: null };
+  return { quantityTon: weight, quantityCase: null, quantityPiece: null };
 }
 
 function translateHoldOrderDeleteError(error: unknown) {
@@ -131,6 +226,7 @@ function translateHoldOrderDeleteError(error: unknown) {
 }
 
 let holdOrderSupplierColumnExistsCache: boolean | null = null;
+let holdOrderStatusColumnExistsCache: boolean | null = null;
 
 async function hasHoldOrderSupplierColumn(executor: SqlExecutor = prisma) {
   if (holdOrderSupplierColumnExistsCache != null) {
@@ -149,6 +245,27 @@ async function hasHoldOrderSupplierColumn(executor: SqlExecutor = prisma) {
   return holdOrderSupplierColumnExistsCache;
 }
 
+async function hasHoldOrderStatusColumn(executor: SqlExecutor = prisma) {
+  if (holdOrderStatusColumnExistsCache != null) {
+    return holdOrderStatusColumnExistsCache;
+  }
+
+  try {
+    const rows = (await executor.$queryRawUnsafe(
+      `SHOW COLUMNS FROM hold_orders LIKE 'status'`
+    )) as Array<{ Field?: string }>;
+    holdOrderStatusColumnExistsCache = rows.length > 0;
+  } catch {
+    holdOrderStatusColumnExistsCache = false;
+  }
+
+  return holdOrderStatusColumnExistsCache;
+}
+
+function normalizeHoldOrderStatus(value: unknown): HoldOrderStatus {
+  return String(value || "").trim().toUpperCase() === "VOID" ? "VOID" : "ACTIVE";
+}
+
 function mapOrderRow(row: HoldOrderSqlRow): HoldOrderListRow {
   return {
     id: Number(row.id),
@@ -160,6 +277,7 @@ function mapOrderRow(row: HoldOrderSqlRow): HoldOrderListRow {
     buyerNameSnapshot: toNullableString(row.buyerNameSnapshot),
     supplierNameSnapshot: toNullableString(row.supplierNameSnapshot),
     factoryName: String(row.factoryName || "").trim(),
+    status: normalizeHoldOrderStatus(row.status),
     itemCount: Number(row.itemCount || 0),
     remark: toNullableString(row.remark),
     createdAt: toIsoString(row.createdAt),
@@ -218,15 +336,23 @@ function normalizeCreateItems(items: HoldOrderCreatePayload["items"]) {
 function normalizeUpdateItems(items: NonNullable<HoldOrderUpdatePayload["items"]>) {
   return items
     .map((item) => ({
+      id: toNullableInt(item.id),
       key: String(item.key || "").trim(),
+      productId: toNullableInt(item.productId),
+      productNameSnapshot: toNullableString(item.productNameSnapshot),
+      productCategorySnapshot: toNullableString(item.productCategorySnapshot),
+      originalSpecSnapshot: toNullableString(item.originalSpecSnapshot),
       specSnapshot: toNullableString(item.specSnapshot),
+      thicknessSnapshot: toNullableString(item.thicknessSnapshot),
+      warehouseSnapshot: toNullableString(item.warehouseSnapshot),
+      packCountPerUnit: toNullableString(item.packCountPerUnit),
       quantityTon: normalizePositiveNumber(item.quantityTon),
       quantityCase: normalizePositiveNumber(item.quantityCase),
       quantityPiece: toNullableInt(item.quantityPiece),
     }))
     .filter(
       (item) =>
-        item.key &&
+        (item.key || item.productNameSnapshot) &&
         (item.quantityTon != null || item.quantityCase != null || item.quantityPiece != null)
     );
 }
@@ -253,12 +379,14 @@ async function getContractMatchById(userId: number, contractOrderId: number) {
 }
 
 export async function getHoldOrderByContractId(userId: number, contractOrderId: number) {
+  const hasStatusColumn = await hasHoldOrderStatusColumn();
   const rows = (await prisma.$queryRawUnsafe(
     `
       SELECT id
       FROM hold_orders
       WHERE userId = ?
         AND contract_order_id = ?
+        ${hasStatusColumn ? "AND status <> 'VOID'" : ""}
       ORDER BY createdAt DESC, id DESC
       LIMIT 1
     `,
@@ -269,6 +397,60 @@ export async function getHoldOrderByContractId(userId: number, contractOrderId: 
   const holdOrderId = Number(rows[0]?.id || 0);
   if (!holdOrderId) return null;
   return getHoldOrderDetailById(userId, holdOrderId);
+}
+
+export async function listHeldItemKeysByContract(userId: number, contractOrderId: number) {
+  const hasStatusColumn = await hasHoldOrderStatusColumn();
+  const rows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT DISTINCT hoi.\`key\` AS itemKey
+      FROM hold_orders ho
+      INNER JOIN hold_order_items hoi ON hoi.holdOrderId = ho.id
+      WHERE ho.userId = ?
+        AND ho.contract_order_id = ?
+        ${hasStatusColumn ? "AND ho.status <> 'VOID'" : ""}
+        AND hoi.\`key\` IS NOT NULL
+        AND TRIM(hoi.\`key\`) <> ''
+    `,
+    userId,
+    contractOrderId
+  )) as Array<{ itemKey: string | null }>;
+
+  return rows
+    .map((row) => String(row.itemKey || "").trim())
+    .filter(Boolean);
+}
+
+export async function listHeldItemUsageByContract(userId: number, contractOrderId: number) {
+  const hasStatusColumn = await hasHoldOrderStatusColumn();
+  const rows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        hoi.\`key\` AS itemKey,
+        SUM(COALESCE(hoi.quantityTon, 0)) AS heldQuantityTon,
+        SUM(COALESCE(hoi.quantityCase, 0)) AS heldQuantityCase,
+        SUM(COALESCE(hoi.quantityPiece, 0)) AS heldQuantityPiece
+      FROM hold_orders ho
+      INNER JOIN hold_order_items hoi ON hoi.holdOrderId = ho.id
+      WHERE ho.userId = ?
+        AND ho.contract_order_id = ?
+        ${hasStatusColumn ? "AND ho.status <> 'VOID'" : ""}
+        AND hoi.\`key\` IS NOT NULL
+        AND TRIM(hoi.\`key\`) <> ''
+      GROUP BY hoi.\`key\`
+    `,
+    userId,
+    contractOrderId
+  )) as HeldItemUsageRow[];
+
+  return rows
+    .map((row) => ({
+      key: String(row.itemKey || "").trim(),
+      heldQuantityTon: normalizePositiveNumber(row.heldQuantityTon) || 0,
+      heldQuantityCase: normalizePositiveNumber(row.heldQuantityCase) || 0,
+      heldQuantityPiece: toNullableInt(row.heldQuantityPiece) || 0,
+    }))
+    .filter((row) => row.key);
 }
 
 export async function createOrGetHoldOrderFromContract(userId: number, contractOrderId: number) {
@@ -286,12 +468,14 @@ export async function createOrGetHoldOrderFromContract(userId: number, contractO
   const items = contract.items
     .map((item) => {
       const quantity = parseContractItemQuantity({
+        productName: item.productName,
+        key: resolveContractItemKey(item),
         quantityText: item.quantityText,
         weight: item.weight,
       });
 
       return {
-        key: String(item.key || `contract-item-${item.id}`),
+        key: resolveContractItemKey(item),
         productId: item.productId,
         productNameSnapshot: item.productName,
         productCategorySnapshot: item.productName,
@@ -332,6 +516,7 @@ export async function createOrGetHoldOrderFromContract(userId: number, contractO
 
 export async function listHoldOrdersByUser(userId: number, listId?: number | null) {
   const hasSupplierColumn = await hasHoldOrderSupplierColumn();
+  const hasStatusColumn = await hasHoldOrderStatusColumn();
   const rows = (await prisma.$queryRawUnsafe(
     `
       SELECT
@@ -344,6 +529,7 @@ export async function listHoldOrdersByUser(userId: number, listId?: number | nul
         buyer_name_snapshot AS buyerNameSnapshot,
         ${hasSupplierColumn ? "supplier_name_snapshot" : "NULL"} AS supplierNameSnapshot,
         factoryName,
+        ${hasStatusColumn ? "status" : "'ACTIVE'"} AS status,
         itemCount,
         remark,
         createdAt,
@@ -363,6 +549,7 @@ export async function listHoldOrdersByUser(userId: number, listId?: number | nul
 
 export async function getHoldOrderDetailById(userId: number, holdOrderId: number) {
   const hasSupplierColumn = await hasHoldOrderSupplierColumn();
+  const hasStatusColumn = await hasHoldOrderStatusColumn();
   const orderRows = (await prisma.$queryRawUnsafe(
     `
       SELECT
@@ -375,6 +562,7 @@ export async function getHoldOrderDetailById(userId: number, holdOrderId: number
         buyer_name_snapshot AS buyerNameSnapshot,
         ${hasSupplierColumn ? "supplier_name_snapshot" : "NULL"} AS supplierNameSnapshot,
         factoryName,
+        ${hasStatusColumn ? "status" : "'ACTIVE'"} AS status,
         itemCount,
         remark,
         createdAt,
@@ -416,6 +604,7 @@ export async function getHoldOrderDetailById(userId: number, holdOrderId: number
 }
 
 export async function createHoldOrder(userId: number, payload: HoldOrderCreatePayload) {
+  const isSupplement = payload.isSupplement === true;
   const listId =
     payload.listId != null && Number.isInteger(Number(payload.listId)) && Number(payload.listId) > 0
       ? Number(payload.listId)
@@ -473,6 +662,65 @@ export async function createHoldOrder(userId: number, payload: HoldOrderCreatePa
       if (!itemMap.has(item.key)) {
         throw new Error("留货商品与当前清单不匹配");
       }
+    }
+  }
+
+  const contractDetail = await getContractDetailById(userId, contractOrderId);
+  if (!contractDetail) {
+    throw new Error("合同不存在");
+  }
+
+  const heldUsage = await listHeldItemUsageByContract(userId, contractOrderId);
+  const heldUsageMap = new Map(heldUsage.map((item) => [item.key, item] as const));
+  const contractItemMap = new Map(
+    contractDetail.items.map((item) => {
+      const key = resolveContractItemKey(item);
+      const original = parseContractItemQuantity({
+        productName: item.productName,
+        key,
+        quantityText: item.quantityText,
+        weight: item.weight,
+      });
+      return [
+        key,
+        {
+          key,
+          originalQuantityTon: original.quantityTon || 0,
+          originalQuantityCase: original.quantityCase || 0,
+          originalQuantityPiece: original.quantityPiece || 0,
+        },
+      ] as const;
+    })
+  );
+
+  for (const item of normalizedItems) {
+    const contractItem = contractItemMap.get(item.key);
+    if (!contractItem) {
+      throw new Error("留货商品与合同明细不匹配");
+    }
+
+    const held = heldUsageMap.get(item.key);
+    const remainingTon = Math.max(
+      0,
+      contractItem.originalQuantityTon - Number(held?.heldQuantityTon || 0)
+    );
+    const remainingCase = Math.max(
+      0,
+      contractItem.originalQuantityCase - Number(held?.heldQuantityCase || 0)
+    );
+    const remainingPiece = Math.max(
+      0,
+      contractItem.originalQuantityPiece - Number(held?.heldQuantityPiece || 0)
+    );
+
+    if (!isSupplement && item.quantityTon != null && item.quantityTon - remainingTon > 0.0001) {
+      throw new Error(`${item.productNameSnapshot || "该商品"}留货吨数不能超过剩余可留数量`);
+    }
+    if (!isSupplement && item.quantityCase != null && item.quantityCase - remainingCase > 0.0001) {
+      throw new Error(`${item.productNameSnapshot || "该商品"}留货件数不能超过剩余可留数量`);
+    }
+    if (!isSupplement && item.quantityPiece != null && item.quantityPiece > remainingPiece) {
+      throw new Error(`${item.productNameSnapshot || "该商品"}留货支数不能超过剩余可留数量`);
     }
   }
 
@@ -570,6 +818,14 @@ export async function createHoldOrder(userId: number, payload: HoldOrderCreatePa
     return createdId;
   });
 
+  if (isSupplement || String(payload.remark || "").includes("补齐库存")) {
+    await writeHoldOrderActionLog(
+      userId,
+      "hold_order_supplement_create",
+      `留货单#${holdOrderId} 作为补差留货单创建，合同#${contractOrderId}，来源留货单#${Number(payload.sourceHoldOrderId || 0) || "—"}，备注：${toNullableString(payload.remark) || "—"}`
+    );
+  }
+
   return getHoldOrderDetailById(userId, holdOrderId);
 }
 
@@ -577,6 +833,9 @@ export async function updateHoldOrder(userId: number, holdOrderId: number, paylo
   const existing = await getHoldOrderDetailById(userId, holdOrderId);
   if (!existing) {
     throw new Error("留货单不存在");
+  }
+  if (existing.status === "VOID") {
+    throw new Error("已作废的留货单不允许编辑");
   }
 
   const nextFactoryName =
@@ -666,30 +925,125 @@ export async function updateHoldOrder(userId: number, holdOrderId: number, paylo
     }
 
     if (normalizedItems) {
-      const existingItemKeys = new Set(existing.items.map((item) => item.key));
-      for (const item of normalizedItems) {
-        if (!existingItemKeys.has(item.key)) {
-          throw new Error("留货商品不存在");
-        }
-      }
+      const existingItemMap = new Map(existing.items.map((item) => [item.id, item] as const));
+      const keepIds = new Set<number>();
 
-      for (const item of normalizedItems) {
+      for (const [index, item] of normalizedItems.entries()) {
+        const existingItem = item.id != null ? existingItemMap.get(item.id) : null;
+        const itemKey =
+          item.key ||
+          existingItem?.key ||
+          `hold-item-${holdOrderId}-${Date.now()}-${index + 1}`;
+        const productNameSnapshot =
+          item.productNameSnapshot ||
+          existingItem?.productNameSnapshot ||
+          "未命名商品";
+        const productCategorySnapshot =
+          item.productCategorySnapshot ||
+          existingItem?.productCategorySnapshot ||
+          productNameSnapshot;
+        const originalSpecSnapshot =
+          item.originalSpecSnapshot ||
+          existingItem?.originalSpecSnapshot ||
+          item.specSnapshot ||
+          existingItem?.specSnapshot;
+        const specSnapshot =
+          item.specSnapshot ??
+          existingItem?.specSnapshot ??
+          originalSpecSnapshot;
+        const thicknessSnapshot =
+          item.thicknessSnapshot ??
+          existingItem?.thicknessSnapshot;
+        const warehouseSnapshot =
+          item.warehouseSnapshot ??
+          existingItem?.warehouseSnapshot;
+        const packCountPerUnit =
+          item.packCountPerUnit ??
+          existingItem?.packCountPerUnit;
+
+        if (existingItem) {
+          keepIds.add(existingItem.id);
+          await tx.$executeRawUnsafe(
+            `
+              UPDATE hold_order_items
+              SET productId = ?, \`key\` = ?, productNameSnapshot = ?, product_category_snapshot = ?,
+                  original_spec_snapshot = ?, specSnapshot = ?, thickness_snapshot = ?, warehouseSnapshot = ?,
+                  packCountPerUnit = ?, quantityTon = ?, quantityCase = ?, quantityPiece = ?, updatedAt = NOW()
+              WHERE id = ?
+                AND holdOrderId = ?
+            `,
+            item.productId ?? existingItem.productId,
+            itemKey,
+            productNameSnapshot,
+            productCategorySnapshot,
+            originalSpecSnapshot,
+            specSnapshot,
+            thicknessSnapshot,
+            warehouseSnapshot,
+            packCountPerUnit,
+            item.quantityTon,
+            item.quantityCase,
+            item.quantityPiece,
+            existingItem.id,
+            holdOrderId
+          );
+          continue;
+        }
+
         await tx.$executeRawUnsafe(
           `
-            UPDATE hold_order_items
-            SET specSnapshot = ?, quantityTon = ?, quantityCase = ?, quantityPiece = ?, updatedAt = NOW()
-            WHERE holdOrderId = ?
-              AND \`key\` = ?
+            INSERT INTO hold_order_items
+              (
+                holdOrderId, productId, \`key\`, productNameSnapshot, product_category_snapshot,
+                original_spec_snapshot, specSnapshot, thickness_snapshot, warehouseSnapshot,
+                packCountPerUnit, quantityTon, quantityCase, quantityPiece, unitPriceWithTax,
+                unitPriceWithoutTax, createdAt, updatedAt
+              )
+            VALUES
+              (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NOW(), NOW())
           `,
-          item.specSnapshot ??
-            existing.items.find((existingItem) => existingItem.key === item.key)?.specSnapshot,
+          holdOrderId,
+          item.productId,
+          itemKey,
+          productNameSnapshot,
+          productCategorySnapshot,
+          originalSpecSnapshot,
+          specSnapshot,
+          thicknessSnapshot,
+          warehouseSnapshot,
+          packCountPerUnit,
           item.quantityTon,
           item.quantityCase,
           item.quantityPiece,
-          holdOrderId,
-          item.key
         );
       }
+
+      const deleteIds = existing.items
+        .map((item) => item.id)
+        .filter((id) => !keepIds.has(id));
+      for (const deleteId of deleteIds) {
+        await tx.$executeRawUnsafe(
+          `
+            DELETE FROM hold_order_items
+            WHERE id = ?
+              AND holdOrderId = ?
+          `,
+          deleteId,
+          holdOrderId
+        );
+      }
+
+      await tx.$executeRawUnsafe(
+        `
+          UPDATE hold_orders
+          SET itemCount = ?
+          WHERE id = ?
+            AND userId = ?
+        `,
+        normalizedItems.length,
+        holdOrderId,
+        userId
+      );
     }
   });
 
@@ -721,4 +1075,53 @@ export async function deleteHoldOrder(userId: number, holdOrderId: number) {
   }
 
   return { id: holdOrderId };
+}
+
+export async function voidHoldOrder(userId: number, holdOrderId: number, reason?: string | null) {
+  const existing = await getHoldOrderDetailById(userId, holdOrderId);
+  if (!existing) {
+    throw new Error("留货单不存在");
+  }
+  if (existing.status === "VOID") {
+    return existing;
+  }
+  const actionReason = String(reason || "").trim();
+  if (!actionReason) {
+    throw new Error("作废原因不能为空");
+  }
+
+  const hasStatusColumn = await hasHoldOrderStatusColumn();
+  if (!hasStatusColumn) {
+    throw new Error("数据库尚未增加留货单状态字段，请先执行本次提供的 SQL");
+  }
+
+  const nextRemark = appendActionReason(existing.remark, "作废原因", actionReason);
+
+  try {
+    await prisma.$executeRawUnsafe(
+      `
+        UPDATE hold_orders
+        SET status = 'VOID',
+            remark = ?,
+            updatedAt = NOW()
+        WHERE id = ?
+          AND userId = ?
+      `,
+      nextRemark,
+      holdOrderId,
+      userId
+    );
+  } catch (error) {
+    const translatedMessage = translateHoldOrderDeleteError(error);
+    if (translatedMessage) {
+      throw new Error(translatedMessage.replace("删除留货清单", "作废留货清单"));
+    }
+    throw error;
+  }
+
+  const updated = await getHoldOrderDetailById(userId, holdOrderId);
+  if (!updated) {
+    throw new Error("留货单作废失败");
+  }
+  return updated;
 }

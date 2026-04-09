@@ -7,6 +7,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
+import HoldOrderDialog, { type HoldOrderDialogItem } from "@/components/favorites/HoldOrderDialog";
 import { Button } from "@/components/ui/button";
 import { resolveProductCode } from "@/lib/productCatalog";
 import { formatShipmentQuantity } from "@/lib/delivery-order-format";
@@ -371,6 +372,44 @@ function formatContractQuantityCell(value?: string | null) {
   return text.replace(/([，,]?)\s*（共([^）]+)）$/, "\n（共$2）");
 }
 
+function resolveContractQuantityColumns(item: { quantityText?: string | null; weight?: number | null }) {
+  const quantityText = String(item.quantityText || "").trim();
+  if (quantityText) {
+    const matched = quantityText.match(/^([0-9]+(?:\.[0-9]+)?)\s*(吨|件|支|米)?$/);
+    if (matched) {
+      return {
+        quantity: matched[1],
+        unit: matched[2] || "吨",
+        rawText: quantityText,
+        useRawTextEditor: false,
+      };
+    }
+
+    return {
+      quantity: quantityText,
+      unit: "—",
+      rawText: quantityText,
+      useRawTextEditor: true,
+    };
+  }
+
+  if (item.weight != null && Number.isFinite(Number(item.weight)) && Number(item.weight) > 0) {
+    return {
+      quantity: toText(round3(Number(item.weight))),
+      unit: "吨",
+      rawText: toText(round3(Number(item.weight))),
+      useRawTextEditor: false,
+    };
+  }
+
+  return {
+    quantity: "—",
+    unit: "—",
+    rawText: "",
+    useRawTextEditor: false,
+  };
+}
+
 function buildLocalId() {
   return `row_${Math.random().toString(36).slice(2, 10)}`;
 }
@@ -445,10 +484,9 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
   const [saving, setSaving] = useState(false);
   const [refreshingPrice, setRefreshingPrice] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [deletingProfile, setDeletingProfile] = useState(false);
   const [nextStepOpen, setNextStepOpen] = useState(false);
+  const [holdOrderDialogOpen, setHoldOrderDialogOpen] = useState(false);
   const [profileLookupKey, setProfileLookupKey] = useState<string | null>(null);
-  const [profile, setProfile] = useState<ContractCustomerProfile | null>(null);
   const [order, setOrder] = useState<ContractDetail | null>(initialOrder || null);
   const [sourceFavoriteListName, setSourceFavoriteListName] = useState(initialOrder?.listNameSnapshot || "");
   const [availableLists, setAvailableLists] = useState<FavoriteListSummary[]>([]);
@@ -542,10 +580,8 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
         if (!alive) return;
         setProfileLookupKey(nextLookupKey);
         if (!nextProfile) {
-          setProfile(null);
           return;
         }
-        setProfile(nextProfile);
         if (!buyer && nextProfile.buyerName) setBuyerName(nextProfile.buyerName);
         if (!customer && nextProfile.customerName) setCustomerName(nextProfile.customerName);
         if (!customerPhone && nextProfile.customerPhone) setCustomerPhone(nextProfile.customerPhone);
@@ -875,18 +911,7 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
     }
     setNextStepOpen(false);
     if (target === "hold") {
-      try {
-        const res = await fetch(`/api/hold-orders/from-contract/${contractId}`, {
-          method: "POST",
-        });
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok || json?.ok === false || !json?.order?.id) {
-          throw new Error(json?.msg || "打开留货单失败");
-        }
-        router.push(`/favorites/hold-orders/${json.order.id}`);
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "打开留货单失败");
-      }
+      setHoldOrderDialogOpen(true);
       return;
     }
 
@@ -981,6 +1006,26 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
       totals.totalAmount,
       totals.totalWeight,
     ]
+  );
+
+  const holdOrderItems = useMemo<HoldOrderDialogItem[]>(
+    () =>
+      previewOrder.items.map((item) => ({
+        key: String(item.key || `contract-item-${item.id}`),
+        productId: item.productId || 0,
+        productName: item.productName,
+        spec: item.specDisplay || item.spec || "",
+        warehouseName: null,
+        pack: null,
+        taxPrice: item.mappedPrice ?? null,
+        netPrice: item.contractPrice ?? null,
+        draft: {
+          tons: "",
+          meters: "",
+          pieces: "",
+        },
+      })),
+    [previewOrder.items]
   );
 
   const handleExportPdf = async () => {
@@ -1187,40 +1232,6 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
     }
   };
 
-  const handleDeleteCustomerProfile = async () => {
-    if (deletingProfile) return;
-    const buyer = String(buyerName || "").trim();
-    const customer = String(customerName || "").trim();
-    if (!buyer && !customer) {
-      toast.error("当前没有可删除的客户档案");
-      return;
-    }
-    if (!window.confirm("确认删除该客户的回填档案吗？不会影响已保存的历史合同。")) {
-      return;
-    }
-
-    try {
-      setDeletingProfile(true);
-      const query = new URLSearchParams();
-      if (buyer) query.set("buyerName", buyer);
-      if (customer) query.set("customerName", customer);
-      const res = await fetch(`/api/contracts/customer-profile?${query.toString()}`, {
-        method: "DELETE",
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || json?.ok === false) {
-        throw new Error(json?.msg || "删除客户档案失败");
-      }
-      setProfile(null);
-      setProfileLookupKey(null);
-      toast.success("客户档案已删除");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "删除客户档案失败");
-    } finally {
-      setDeletingProfile(false);
-    }
-  };
-
   if (loading) {
     return (
       <div className="flex items-center justify-center gap-3 rounded-3xl border border-gray-200 bg-white py-16 text-sm text-gray-500 shadow-sm">
@@ -1364,275 +1375,392 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
           </div>
         ) : null}
 
-        <div className="mt-5 max-w-[210mm] rounded-[28px] border border-gray-100 bg-white px-6 py-7 shadow-sm">
-          <div className="text-center">
-            <div className="text-[28px] font-extrabold tracking-tight text-gray-900">天津市钢信通合同单</div>
-            <div className="mt-2 text-sm text-gray-500">合同编号：{previewOrder.contractNo}</div>
-            {sourceFavoriteListName ? <div className="mt-1 text-xs text-gray-400">来源清单：{sourceFavoriteListName}</div> : null}
-          </div>
-
-          <div className="mt-6 grid grid-cols-1 gap-4">
-            <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
-              <div className="text-sm font-semibold text-gray-900">合同抬头信息</div>
-              <div className="mt-3 space-y-4">
-                <div className="rounded-2xl border border-gray-200 bg-white p-4">
-                  <div className="mb-3 text-xs font-semibold tracking-wide text-gray-500">签约信息</div>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <label className="block">
-                      <div className="mb-1 text-xs text-gray-500">签订日期</div>
-                      <input type="date" value={signDate} onChange={(e) => setSignDate(e.target.value)} disabled={isConfirmed} className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                    </label>
-                    <label className="block">
-                      <div className="mb-1 text-xs text-gray-500">签订地点</div>
-                      <input value={signPlace} onChange={(e) => setSignPlace(e.target.value)} disabled={isConfirmed} className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                    </label>
-                    <label className="block md:col-span-2">
-                      <div className="mb-1 text-xs text-gray-500">交货地点</div>
-                      <input value={deliveryPlace} onChange={(e) => setDeliveryPlace(e.target.value)} disabled={isConfirmed} placeholder="填写交货地点" className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                    </label>
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-gray-200 bg-white p-4">
-                  <div className="mb-1 text-xs font-semibold tracking-wide text-gray-500">供方信息（我方）</div>
-                  <div className="mb-3 text-xs text-gray-400">天津市钢信通商贸有限公司一侧信息</div>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <label className="block">
-                      <div className="mb-1 text-xs text-gray-500">供方公司名称</div>
-                      <input value={sellerName} onChange={(e) => setSellerName(e.target.value)} disabled={isConfirmed} className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                    </label>
-                    <label className="block">
-                      <div className="mb-1 text-xs text-gray-500">供方联系人</div>
-                      <input value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} disabled={isConfirmed} placeholder="填写我方联系人" className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                    </label>
-                    <label className="block md:col-span-2">
-                      <div className="mb-1 text-xs text-gray-500">供方联系电话</div>
-                      <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} disabled={isConfirmed} placeholder="填写我方联系电话" className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                    </label>
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-gray-200 bg-white p-4">
-                  <div className="mb-1 text-xs font-semibold tracking-wide text-gray-500">需方信息（客户）</div>
-                  <div className="mb-3 flex items-center justify-between gap-3">
-                    <div className="text-xs text-gray-400">客户签约主体与联系信息</div>
-                    {profile ? (
-                      <Button
-                        variant="outline"
-                        onClick={() => void handleDeleteCustomerProfile()}
-                        disabled={deletingProfile || isConfirmed}
-                        className="h-7 rounded-full border-red-200 px-3 text-[11px] font-semibold text-red-600 hover:bg-red-50"
-                      >
-                        {deletingProfile ? "删除中..." : "删除客户档案"}
-                      </Button>
-                    ) : null}
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <label className="block">
-                      <div className="mb-1 text-xs text-gray-500">需方公司名称</div>
-                      <input value={buyerName} onChange={(e) => setBuyerName(e.target.value)} disabled={isConfirmed} placeholder="填写需方公司/客户名称" className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                    </label>
-                    <label className="block">
-                      <div className="mb-1 text-xs text-gray-500">客户名称</div>
-                      <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} disabled={isConfirmed} className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                    </label>
-                    <label className="block md:col-span-2">
-                      <div className="mb-1 text-xs text-gray-500">客户电话</div>
-                      <input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} disabled={isConfirmed} className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                    </label>
-                  </div>
-                </div>
+        <div className="mt-5 max-w-[240mm] rounded-[28px] border border-gray-200 bg-white px-6 py-7 shadow-sm">
+          <div className="border-b border-gray-200 pb-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="text-[28px] font-extrabold tracking-tight text-gray-900">天津市钢信通合同单</div>
+                <div className="mt-2 text-sm text-gray-500">合同编号：{previewOrder.contractNo}</div>
+                {sourceFavoriteListName ? (
+                  <div className="mt-1 text-xs text-gray-400">来源清单：{sourceFavoriteListName}</div>
+                ) : null}
               </div>
-            </section>
+              <div className="rounded-full bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700">
+                {getContractStatusLabel(status)}
+              </div>
+            </div>
 
-            <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
-              <div className="text-sm font-semibold text-gray-900">价格与结算规则区</div>
-              <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+            <section className="mt-5 rounded-2xl border border-gray-200 bg-gray-50/60 px-5 py-4">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-4">
                 <label className="block">
-                  <div className="mb-1 text-xs text-gray-500">价格口径</div>
-                  <select value={priceMode} onChange={(e) => void handleChangePriceMode(e.target.value as ContractPriceMode)} disabled={isConfirmed} className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50">
-                    <option value="INCLUDED">含税</option>
-                    <option value="EXCLUDED">不含税</option>
-                  </select>
+                  <div className="text-xs font-medium tracking-wide text-gray-500">签订日期</div>
+                  <input
+                    type="date"
+                    value={signDate}
+                    onChange={(e) => setSignDate(e.target.value)}
+                    disabled={isConfirmed}
+                    className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-sm font-semibold text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
+                  />
                 </label>
                 <label className="block">
-                  <div className="mb-1 text-xs text-gray-500">税率</div>
-                  <input value={taxRate} onChange={(e) => setTaxRate(e.target.value)} disabled={isConfirmed} className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                </label>
-                <label className="block">
-                  <div className="mb-1 text-xs text-gray-500">付款方式</div>
-                  <input value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)} disabled={isConfirmed} className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                </label>
-                <label className="block">
-                  <div className="mb-1 text-xs text-gray-500">锁价状态</div>
-                  <input value={isConfirmed ? "已锁价" : "未锁价"} disabled className="h-11 w-full rounded-2xl border border-gray-200 bg-gray-100 px-4 text-sm text-gray-500" />
+                  <div className="text-xs font-medium tracking-wide text-gray-500">签订地点</div>
+                  <input
+                    value={signPlace}
+                    onChange={(e) => setSignPlace(e.target.value)}
+                    disabled={isConfirmed}
+                    className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-sm font-semibold text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
+                  />
                 </label>
                 <label className="block md:col-span-2">
-                  <div className="mb-1 text-xs text-gray-500">备注</div>
-                  <input value={remark} onChange={(e) => setRemark(e.target.value)} disabled={isConfirmed} className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
+                  <div className="text-xs font-medium tracking-wide text-gray-500">交货地点</div>
+                  <input
+                    value={deliveryPlace}
+                    onChange={(e) => setDeliveryPlace(e.target.value)}
+                    disabled={isConfirmed}
+                    className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-sm font-semibold text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
+                  />
                 </label>
+
+                <label className="block md:col-span-2">
+                  <div className="text-xs font-medium tracking-wide text-gray-500">供方</div>
+                  <input
+                    value={sellerName}
+                    onChange={(e) => setSellerName(e.target.value)}
+                    disabled={isConfirmed}
+                    className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-sm font-medium text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
+                  />
+                </label>
+                <label className="block md:col-span-2">
+                  <div className="text-xs font-medium tracking-wide text-gray-500">需方</div>
+                  <input
+                    value={buyerName}
+                    onChange={(e) => setBuyerName(e.target.value)}
+                    disabled={isConfirmed}
+                    placeholder="填写需方公司/客户名称"
+                    className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-sm font-medium text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
+                  />
+                </label>
+
+                <div className="grid grid-cols-2 gap-x-8 gap-y-4 md:col-span-4 md:grid-cols-4">
+                  <label className="block">
+                    <div className="text-xs font-medium tracking-wide text-gray-500">价格口径</div>
+                    <select
+                      value={priceMode}
+                      onChange={(e) => void handleChangePriceMode(e.target.value as ContractPriceMode)}
+                      disabled={isConfirmed}
+                      className="mt-1 h-auto w-full appearance-none border-0 bg-transparent px-0 py-0 text-sm font-medium text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
+                    >
+                      <option value="INCLUDED">含税</option>
+                      <option value="EXCLUDED">不含税</option>
+                    </select>
+                  </label>
+                  <label className="block">
+                    <div className="text-xs font-medium tracking-wide text-gray-500">税率</div>
+                    <input
+                      value={taxRate}
+                      onChange={(e) => setTaxRate(e.target.value)}
+                      disabled={isConfirmed}
+                      className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-sm font-medium text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
+                    />
+                  </label>
+                  <label className="block">
+                    <div className="text-xs font-medium tracking-wide text-gray-500">付款方式</div>
+                    <input
+                      value={paymentMode}
+                      onChange={(e) => setPaymentMode(e.target.value)}
+                      disabled={isConfirmed}
+                      className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-sm font-medium text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
+                    />
+                  </label>
+                  <div className="block">
+                    <div className="text-xs font-medium tracking-wide text-gray-500">锁价状态</div>
+                    <div className="mt-1 text-sm font-medium text-gray-900">{isConfirmed ? "已锁价" : "未锁价"}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 border-t border-gray-200 pt-3">
+                <div className="grid grid-cols-2 gap-x-6 gap-y-2 md:grid-cols-4">
+                  <label className="block">
+                    <div className="text-[11px] tracking-wide text-gray-400">客户联系人</div>
+                    <input
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      disabled={isConfirmed}
+                      className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-xs text-gray-600 outline-none focus:ring-0 disabled:text-gray-600"
+                    />
+                  </label>
+                  <label className="block">
+                    <div className="text-[11px] tracking-wide text-gray-400">客户电话</div>
+                    <input
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      disabled={isConfirmed}
+                      className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-xs text-gray-600 outline-none focus:ring-0 disabled:text-gray-600"
+                    />
+                  </label>
+                  <label className="block">
+                    <div className="text-[11px] tracking-wide text-gray-400">供方联系人</div>
+                    <input
+                      value={contactPerson}
+                      onChange={(e) => setContactPerson(e.target.value)}
+                      disabled={isConfirmed}
+                      className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-xs text-gray-600 outline-none focus:ring-0 disabled:text-gray-600"
+                    />
+                  </label>
+                  <label className="block">
+                    <div className="text-[11px] tracking-wide text-gray-400">供方电话</div>
+                    <input
+                      value={contactPhone}
+                      onChange={(e) => setContactPhone(e.target.value)}
+                      disabled={isConfirmed}
+                      className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-xs text-gray-600 outline-none focus:ring-0 disabled:text-gray-600"
+                    />
+                  </label>
+                </div>
+                {remark ? (
+                  <label className="mt-3 block border-t border-gray-100 pt-2">
+                    <div className="text-[11px] tracking-wide text-gray-400">备注</div>
+                    <input
+                      value={remark}
+                      onChange={(e) => setRemark(e.target.value)}
+                      disabled={isConfirmed}
+                      className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-xs text-gray-600 outline-none focus:ring-0 disabled:text-gray-600"
+                    />
+                  </label>
+                ) : null}
               </div>
             </section>
+          </div>
 
-            <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
-              <div className="flex items-center justify-between gap-3">
-                <div className="text-sm font-semibold text-gray-900">商品明细区</div>
-                <Button variant="outline" onClick={addManualItem} disabled={isConfirmed} className="h-9 rounded-full px-4 text-sm font-semibold">
+          <div className="mt-6 space-y-5">
+            <section>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="text-sm font-semibold text-gray-900">商品明细</div>
+                <Button
+                  variant="outline"
+                  onClick={addManualItem}
+                  disabled={isConfirmed}
+                  className="h-9 rounded-full px-4 text-sm font-semibold"
+                >
                   <Plus className="mr-1.5 h-4 w-4" />
                   手工新增明细
                 </Button>
               </div>
-              <div className="mt-4 space-y-3">
-                {items.map((item, index) => {
-                  const amount = toAmount(item.weight, item.contractPrice);
-                  return (
-                    <div key={item.localId} className="rounded-2xl border border-gray-200 bg-white p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="text-sm font-semibold text-gray-900">明细 {index + 1}</div>
-                        <Button
-                          variant="outline"
-                          onClick={() => removeItem(item.localId)}
-                          disabled={isConfirmed}
-                          className="h-8 rounded-full border-red-200 px-3 text-xs font-semibold text-red-600 hover:bg-red-50"
-                        >
-                          <Trash2 className="mr-1 h-3.5 w-3.5" />
-                          删除
-                        </Button>
-                      </div>
-                      <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                        <label className="block">
-                          <div className="mb-1 text-xs text-gray-500">产品名称</div>
-                          <input value={item.productName} onChange={(e) => updateItem(item.localId, { productName: e.target.value })} disabled={isConfirmed} className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                        </label>
-                        <label className="block">
-                          <div className="mb-1 text-xs text-gray-500">规格</div>
-                          <input
-                            value={item.spec}
-                            onChange={(e) =>
-                              updateItem(item.localId, {
-                                spec: e.target.value,
-                                specDisplay: buildContractSpecDisplay({
-                                  spec: e.target.value,
-                                  thickness: item.thickness,
-                                }),
-                              })
-                            }
-                            disabled={isConfirmed}
-                            className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-                          />
-                        </label>
-                        <label className="block">
-                          <div className="mb-1 text-xs text-gray-500">厚度</div>
-                          <input
-                            value={item.thickness}
-                            onChange={(e) =>
-                              updateItem(item.localId, {
-                                thickness: e.target.value,
-                                specDisplay: buildContractSpecDisplay({
-                                  spec: item.spec,
-                                  thickness: e.target.value,
-                                }),
-                              })
-                            }
-                            disabled={isConfirmed}
-                            placeholder="如：2.5"
-                            className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-                          />
-                        </label>
-                        <label className="block">
-                          <div className="mb-1 text-xs text-gray-500">完整规格</div>
-                          <input
-                            value={buildContractSpecDisplay({
-                              spec: item.spec,
-                              thickness: item.thickness,
-                              specDisplay: item.specDisplay,
-                            })}
-                            disabled
-                            className="h-11 w-full rounded-2xl border border-gray-200 bg-gray-100 px-4 text-sm text-gray-500"
-                          />
-                        </label>
-                        <label className="block">
-                          <div className="mb-1 text-xs text-gray-500">数量描述</div>
-                          <input value={item.quantityText} onChange={(e) => updateItem(item.localId, { quantityText: e.target.value })} disabled={isConfirmed} placeholder="如：18支/件，20件 + 15支（共375支）" className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                        </label>
-                        <label className="block">
-                          <div className="mb-1 text-xs text-gray-500">重量（吨）</div>
-                          <input value={item.weight} onChange={(e) => updateItem(item.localId, { weight: e.target.value })} disabled={isConfirmed} className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                        </label>
-                        <label className="block">
-                          <div className="mb-1 text-xs text-gray-500">默认价格</div>
-                          <input value={item.mappedPrice} onChange={(e) => updateItem(item.localId, { mappedPrice: e.target.value })} disabled={isConfirmed} className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                        </label>
-                        <label className="block">
-                          <div className="mb-1 text-xs text-gray-500">合同价格</div>
-                          <input value={item.contractPrice} onChange={(e) => updateItem(item.localId, { contractPrice: e.target.value })} disabled={isConfirmed} className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                        </label>
-                        <label className="block">
-                          <div className="mb-1 text-xs text-gray-500">金额</div>
-                          <input value={formatContractAmount(amount)} disabled className="h-11 w-full rounded-2xl border border-gray-200 bg-gray-100 px-4 text-sm text-gray-500" />
-                        </label>
-                        <label className="block">
-                          <div className="mb-1 text-xs text-gray-500">备注</div>
-                          <input value={item.remark} onChange={(e) => updateItem(item.localId, { remark: e.target.value })} disabled={isConfirmed} className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
-                        </label>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="mt-4 rounded-2xl bg-gray-900 px-4 py-4 text-sm text-white">
-                合计重量：{formatContractWeight(totals.totalWeight) || "—"} ｜ 合计金额：{formatContractAmount(totals.totalAmount) || "—"} ｜ 状态：{getContractStatusLabel(status)}
+              <div className="overflow-x-auto rounded-2xl border border-gray-200">
+                <table className="min-w-full border-collapse text-sm">
+                  <thead className="bg-gray-100 text-gray-700">
+                    <tr>
+                      <th className="w-14 whitespace-nowrap border-b border-gray-200 px-2 py-3 text-center font-semibold">行号</th>
+                      <th className="min-w-[92px] whitespace-nowrap border-b border-gray-200 px-3 py-3 text-left font-semibold">产品名称</th>
+                      <th className="min-w-[108px] whitespace-nowrap border-b border-gray-200 px-3 py-3 text-left font-semibold">规格</th>
+                      <th className="min-w-[136px] whitespace-nowrap border-b border-gray-200 px-2 py-3 text-right font-semibold">数量</th>
+                      <th className="w-24 whitespace-nowrap border-b border-gray-200 px-2 py-3 text-right font-semibold">重量</th>
+                      <th className="w-20 whitespace-nowrap border-b border-gray-200 px-2 py-3 text-right font-semibold">单价</th>
+                      <th className="w-24 whitespace-nowrap border-b border-gray-200 px-2 py-3 text-right font-semibold">金额</th>
+                      <th className="w-16 whitespace-nowrap border-b border-gray-200 px-2 py-3 text-center font-semibold">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white">
+                    {items.map((item, index) => {
+                      const amount = toAmount(item.weight, item.contractPrice);
+                      const quantityColumns = resolveContractQuantityColumns({
+                        quantityText: item.quantityText,
+                        weight: toPositiveNumber(item.weight),
+                      });
+                      const mappedPrice = toNullableNumber(item.mappedPrice);
+                      return (
+                        <tr key={item.localId} className="transition-colors hover:bg-gray-50/80">
+                          <td className="border-b border-gray-100 px-3 py-3 text-center text-sm font-medium text-gray-500">
+                            {index + 1}
+                          </td>
+                          <td className="border-b border-gray-100 px-3 py-3 align-top">
+                            <input
+                              value={item.productName}
+                              onChange={(e) => updateItem(item.localId, { productName: e.target.value })}
+                              disabled={isConfirmed}
+                              className="w-full border-0 bg-transparent px-0 py-0 text-sm font-semibold text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
+                            />
+                          </td>
+                          <td className="border-b border-gray-100 px-3 py-3 align-top">
+                            <input
+                              value={buildContractSpecDisplay({
+                                spec: item.spec,
+                                thickness: item.thickness,
+                                specDisplay: item.specDisplay,
+                              })}
+                              onChange={(e) =>
+                                updateItem(item.localId, {
+                                  specDisplay: e.target.value,
+                                })
+                              }
+                              disabled={isConfirmed}
+                              className="w-full border-0 bg-transparent px-0 py-0 text-sm text-gray-700 outline-none focus:ring-0 disabled:text-gray-700"
+                            />
+                          </td>
+                          <td className="border-b border-gray-100 px-3 py-3 text-right align-top">
+                            {quantityColumns.useRawTextEditor ? (
+                              <textarea
+                                value={quantityColumns.rawText}
+                                onChange={(e) =>
+                                  updateItem(item.localId, {
+                                    quantityText: e.target.value.trim(),
+                                  })
+                                }
+                                disabled={isConfirmed}
+                                rows={2}
+                                className="w-full resize-none border-0 bg-transparent px-0 py-0 text-right text-sm leading-5 text-gray-700 outline-none focus:ring-0 disabled:text-gray-700"
+                              />
+                            ) : (
+                              <input
+                                value={quantityColumns.quantity === "—" ? "" : quantityColumns.quantity}
+                                onChange={(e) => {
+                                  const nextValue = e.target.value.trim();
+                                  updateItem(item.localId, {
+                                    quantityText:
+                                      nextValue && quantityColumns.unit !== "—"
+                                        ? `${nextValue}${quantityColumns.unit}`
+                                        : nextValue,
+                                  });
+                                }}
+                                disabled={isConfirmed}
+                                className="w-full border-0 bg-transparent px-0 py-0 text-right text-sm tabular-nums text-gray-700 outline-none focus:ring-0 disabled:text-gray-700"
+                              />
+                            )}
+                          </td>
+                          <td className="border-b border-gray-100 px-3 py-3 text-right align-top">
+                            <div className="relative">
+                              <input
+                                value={item.weight}
+                                onChange={(e) => updateItem(item.localId, { weight: e.target.value })}
+                                disabled={isConfirmed}
+                                className="w-full border-0 bg-transparent px-0 py-0 pr-7 text-right text-sm tabular-nums text-gray-700 outline-none focus:ring-0 disabled:text-gray-700"
+                              />
+                              <span className="pointer-events-none absolute right-0 top-0 text-sm text-gray-500">吨</span>
+                            </div>
+                          </td>
+                          <td className="border-b border-gray-100 px-3 py-3 text-right align-top">
+                            {mappedPrice != null && mappedPrice > 0 ? (
+                              <div className="whitespace-nowrap text-[11px] text-gray-400">参考 {item.mappedPrice}</div>
+                            ) : null}
+                            <input
+                              value={item.contractPrice}
+                              onChange={(e) => updateItem(item.localId, { contractPrice: e.target.value })}
+                              disabled={isConfirmed}
+                              className="w-full border-0 bg-transparent px-0 py-0 text-right text-sm font-medium tabular-nums text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
+                            />
+                            <div className="mt-0.5 whitespace-nowrap text-[11px] text-gray-400">元/吨</div>
+                          </td>
+                          <td className="border-b border-gray-100 px-3 py-3 text-right align-top text-base font-bold tabular-nums whitespace-nowrap text-gray-900">
+                            {formatContractAmount(amount) || "—"}
+                          </td>
+                          <td className="border-b border-gray-100 px-3 py-3 text-center align-top">
+                            {!isConfirmed ? (
+                              <button
+                                type="button"
+                                onClick={() => removeItem(item.localId)}
+                                className="inline-flex items-center text-xs font-medium text-red-500 hover:text-red-600"
+                              >
+                                <Trash2 className="mr-1 h-3.5 w-3.5" />
+                                删除
+                              </button>
+                            ) : (
+                              <span className="text-xs text-gray-300">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             </section>
 
-            <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
+            <section className="rounded-2xl border border-gray-200 bg-gray-50/70 px-5 py-4">
+              <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-end">
+                <div className="text-sm text-gray-500">汇总口径以合同明细重量与金额为准</div>
+                <div className="rounded-2xl bg-white px-4 py-3 text-right shadow-sm">
+                  <div className="text-xs font-medium tracking-wide text-gray-400">合计重量</div>
+                  <div className="mt-1 text-lg font-semibold text-gray-900">
+                    {formatContractWeight(totals.totalWeight) || "—"}
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white px-4 py-3 text-right shadow-sm">
+                  <div className="text-xs font-medium tracking-wide text-gray-400">合计金额</div>
+                  <div className="mt-1 text-xl font-bold text-gray-900">
+                    {formatContractAmount(totals.totalAmount) || "—"}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-gray-200 bg-white px-5 py-4">
               <div className="text-sm font-semibold text-gray-900">条款区</div>
-              <div className="mt-3 grid grid-cols-1 gap-3">
+              <div className="mt-4 space-y-4">
                 <label className="block">
-                  <div className="mb-1 text-xs text-gray-500">默认条款模板</div>
-                  <textarea value={getDefaultContractTerms()} disabled rows={5} className="w-full rounded-2xl border border-gray-200 bg-gray-100 px-4 py-3 text-sm text-gray-500" />
+                  <div className="mb-2 text-xs font-medium tracking-wide text-gray-500">默认条款模板</div>
+                  <textarea
+                    value={getDefaultContractTerms()}
+                    disabled
+                    rows={6}
+                    className="w-full resize-none rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4 text-[13px] leading-[1.6] text-gray-600"
+                  />
                 </label>
                 <label className="block">
-                  <div className="mb-1 text-xs text-gray-500">附加条款</div>
-                  <textarea value={termsExtra} onChange={(e) => setTermsExtra(e.target.value)} disabled={isConfirmed} rows={5} className="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50" />
+                  <div className="mb-2 text-xs font-medium tracking-wide text-gray-500">附加条款</div>
+                  <textarea
+                    value={termsExtra}
+                    onChange={(e) => setTermsExtra(e.target.value)}
+                    disabled={isConfirmed}
+                    rows={5}
+                    className="w-full resize-none rounded-2xl border border-gray-200 bg-white px-4 py-4 text-[13px] leading-[1.6] text-gray-700 outline-none focus:border-gray-900 disabled:bg-gray-50"
+                  />
                 </label>
               </div>
             </section>
 
-            <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
+            <section className="rounded-2xl border border-gray-200 bg-white px-5 py-4">
               <div className="text-sm font-semibold text-gray-900">签章区</div>
-              <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-4">
-                <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-4 text-sm text-gray-600">
-                  供方：{sellerName || "天津市钢信通"}
+              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="rounded-2xl border border-dashed border-gray-300 px-4 py-5 text-sm text-gray-700">
+                  <div className="font-semibold text-gray-900">供方</div>
+                  <div className="mt-2">{sellerName || "天津市钢信通商贸有限公司"}</div>
+                  <div className="mt-2">联系人：{contactPerson || "待填写"}</div>
+                  <div className="mt-1">电话：{contactPhone || "待填写"}</div>
                 </div>
-                <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-4 text-sm text-gray-600">
-                  供方联系人：{contactPerson || "待填写"}
-                  <br />
-                  供方电话：{contactPhone || "待填写"}
-                </div>
-                <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-4 text-sm text-gray-600">
-                  需方：{buyerName || customerName || "待填写"}
-                </div>
-                <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-4 text-sm text-gray-600">
-                  日期：{formatContractDate(signDate) || "待填写"}
+                <div className="rounded-2xl border border-dashed border-gray-300 px-4 py-5 text-sm text-gray-700">
+                  <div className="font-semibold text-gray-900">需方</div>
+                  <div className="mt-2">{buyerName || customerName || "待填写"}</div>
+                  <div className="mt-2">客户：{customerName || "待填写"}</div>
+                  <div className="mt-1">日期：{formatContractDate(signDate) || "待填写"}</div>
                 </div>
               </div>
-              <div className="mt-3 rounded-2xl border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-400">
-                公章位置预留
+              <div className="mt-4 rounded-2xl border border-dashed border-gray-300 px-4 py-10 text-center text-sm text-gray-400">
+                公章与签字区域
               </div>
             </section>
           </div>
         </div>
 
         {order ? (
-          <div className="rounded-3xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="rounded-3xl border border-gray-200 bg-gray-50/70 p-4 shadow-sm">
             <div className="text-sm font-semibold text-gray-900">微信复制预览</div>
-            <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-2xl bg-gray-50 p-4 text-xs leading-6 text-gray-700">
+            <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-2xl border border-gray-200 bg-white/70 p-4 text-[11px] leading-6 text-gray-600">
               {buildContractCopyText(previewOrder)}
             </pre>
           </div>
         ) : null}
       </div>
+      {order?.id ? (
+        <HoldOrderDialog
+          open={holdOrderDialogOpen}
+          listId={selectedFavoriteListId || order.sourceFavoriteListId || 0}
+          listName={sourceFavoriteListName || order.listNameSnapshot || order.contractNo || "合同留货"}
+          items={holdOrderItems}
+          initialContractOrderId={order.id}
+          onClose={() => setHoldOrderDialogOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

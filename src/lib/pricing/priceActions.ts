@@ -1,6 +1,7 @@
 // src/lib/pricing/priceActions.ts
 "use server";
 
+import { parseBusinessDate } from "@/lib/date";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
 import { getSmartRecommendation } from "./priceEngine.server";
 import type { SearchResult } from "./priceEngine.server";
@@ -57,12 +58,7 @@ function clampInt(n: unknown, fallback: number, min: number, max: number) {
 }
 
 function toDateMs(value: unknown) {
-  if (value instanceof Date) return value.getTime();
-  if (typeof value === "string" || typeof value === "number") {
-    const ms = new Date(value).getTime();
-    return Number.isFinite(ms) ? ms : 0;
-  }
-  return 0;
+  return parseBusinessDate(value)?.getTime() || 0;
 }
 
 function cmpStr(a: unknown, b: unknown) {

@@ -6,6 +6,9 @@ import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
+import { resolveProductCode } from "@/lib/productCatalog";
+import { isPipeType, isProfileType } from "@/lib/steelWeight";
+import type { ContractDetail } from "@/types/contract";
 
 type HoldOrderDraft = {
   tons: string;
@@ -18,6 +21,7 @@ export type HoldOrderDialogItem = {
   productId: number;
   productName: string;
   spec: string;
+  originalSpecSnapshot?: string | null;
   warehouseName?: string | null;
   pack?: string | null;
   taxPrice?: number | null;
@@ -36,9 +40,22 @@ type HoldOrderDialogProps = {
 
 type EditableItem = HoldOrderDialogItem & {
   selected: boolean;
+  contractSpecSnapshot: string;
+  originalSpecSnapshot: string;
   quantityTon: string;
   quantityCase: string;
   quantityPiece: string;
+  disabled: boolean;
+  originalQuantityTon: number;
+  originalQuantityCase: number;
+  originalQuantityPiece: number;
+  heldQuantityTon: number;
+  heldQuantityCase: number;
+  heldQuantityPiece: number;
+  remainingQuantityTon: number;
+  remainingQuantityCase: number;
+  remainingQuantityPiece: number;
+  holdStatus: "unheld" | "partial" | "completed";
 };
 
 type ContractOption = {
@@ -46,6 +63,19 @@ type ContractOption = {
   contractNo: string;
   buyerName: string | null;
   status: "DRAFT" | "CONFIRMED";
+};
+
+type ContractDetailResponse = {
+  ok: boolean;
+  order?: ContractDetail;
+  heldItemKeys?: string[];
+  heldItemUsages?: Array<{
+    key: string;
+    heldQuantityTon: number;
+    heldQuantityCase: number;
+    heldQuantityPiece: number;
+  }>;
+  msg?: string;
 };
 
 function normalizeNumberText(value: string) {
@@ -70,6 +100,127 @@ function buildExclusiveQuantityPatch(
   };
 }
 
+function resolveHoldQuantityMode(input: { productName?: string | null; key?: string | null }) {
+  const productName = String(input.productName || "").trim();
+  const keyText = String(input.key || "").trim();
+  const keyHead = keyText.split("|")[0] || "";
+  const productCode =
+    resolveProductCode(productName) ||
+    resolveProductCode(keyHead) ||
+    resolveProductCode(keyText);
+
+  if (
+    productCode === "coil_galvanized" ||
+    productCode === "coil_color" ||
+    productName.includes("镀锌卷") ||
+    productName.includes("彩涂卷") ||
+    productName.includes("彩钢卷")
+  ) {
+    return "CASE" as const;
+  }
+
+  if (
+    productCode === "c_steel" ||
+    productCode === "z_steel" ||
+    productName.includes("带钢")
+  ) {
+    return "TON" as const;
+  }
+
+  if (
+    isPipeType(productCode) ||
+    (isProfileType(productCode) && productCode !== "c_steel" && productCode !== "z_steel") ||
+    productName.includes("管") ||
+    productName.includes("角钢") ||
+    productName.includes("槽钢") ||
+    productName.includes("工字钢") ||
+    productName.includes("H型钢") ||
+    productName.includes("h型钢")
+  ) {
+    return "PIECE" as const;
+  }
+
+  return "TON" as const;
+}
+
+function parseContractItemDraft(input: {
+  productName?: string | null;
+  key?: string | null;
+  quantityText?: string | null;
+  weight?: number | null;
+}) {
+  const mode = resolveHoldQuantityMode(input);
+  const weightValue = Number(input.weight);
+  const text = String(input.quantityText || "").trim();
+
+  if (mode === "CASE") {
+    const caseMatch = text.match(/([\d.]+)\s*件(?!\s*\+)/);
+    return { tons: "", meters: caseMatch?.[1] || "", pieces: "" };
+  }
+
+  if (mode === "PIECE") {
+    const totalPieceMatch = text.match(/共\s*(\d+)\s*支/);
+    const pieceMatch = text.match(/([\d.]+)\s*支(?!\s*\/\s*件)/);
+    return { tons: "", meters: "", pieces: totalPieceMatch?.[1] || pieceMatch?.[1] || "" };
+  }
+
+  if (Number.isFinite(weightValue) && weightValue > 0) {
+    return { tons: String(weightValue), meters: "", pieces: "" };
+  }
+
+  return { tons: "", meters: "", pieces: "" };
+}
+
+function formatNumber(value: number) {
+  if (!Number.isFinite(value)) return "0";
+  return value.toFixed(3).replace(/\.?0+$/, "");
+}
+
+function resolveQuantityFields(item: EditableItem) {
+  const fields: Array<{
+    key: "quantityTon" | "quantityCase" | "quantityPiece";
+    label: string;
+    unit: string;
+    remaining: number;
+  }> = [];
+
+  if (item.originalQuantityTon > 0 || item.remainingQuantityTon > 0) {
+    fields.push({
+      key: "quantityTon",
+      label: "留货吨数",
+      unit: "吨",
+      remaining: item.remainingQuantityTon,
+    });
+  }
+  if (item.originalQuantityCase > 0 || item.remainingQuantityCase > 0) {
+    fields.push({
+      key: "quantityCase",
+      label: "留货件数",
+      unit: "件",
+      remaining: item.remainingQuantityCase,
+    });
+  }
+  if (item.originalQuantityPiece > 0 || item.remainingQuantityPiece > 0) {
+    fields.push({
+      key: "quantityPiece",
+      label: "留货支数",
+      unit: "支",
+      remaining: item.remainingQuantityPiece,
+    });
+  }
+
+  if (fields.length > 0) return fields;
+
+  return [
+    {
+      key: "quantityTon" as const,
+      label: "留货吨数",
+      unit: "吨",
+      remaining: item.remainingQuantityTon,
+    },
+  ];
+}
+
 export default function HoldOrderDialog({
   open,
   listId,
@@ -80,9 +231,11 @@ export default function HoldOrderDialog({
 }: HoldOrderDialogProps) {
   const router = useRouter();
   const [factoryName, setFactoryName] = useState("");
+  const [supplierNameSnapshot, setSupplierNameSnapshot] = useState("");
   const [remark, setRemark] = useState("");
   const [saving, setSaving] = useState(false);
   const [loadingContracts, setLoadingContracts] = useState(false);
+  const [loadingContractItems, setLoadingContractItems] = useState(false);
   const [contracts, setContracts] = useState<ContractOption[]>([]);
   const [contractOrderId, setContractOrderId] = useState("");
   const [rows, setRows] = useState<EditableItem[]>([]);
@@ -90,15 +243,29 @@ export default function HoldOrderDialog({
   useEffect(() => {
     if (!open) return;
     setFactoryName("");
+    setSupplierNameSnapshot("");
     setRemark("");
     setContractOrderId(initialContractOrderId ? String(initialContractOrderId) : "");
     setRows(
       items.map((item) => ({
         ...item,
+        contractSpecSnapshot: item.spec || "",
+        originalSpecSnapshot: item.originalSpecSnapshot || item.spec || "",
         selected: false,
         quantityTon: normalizeNumberText(item.draft.tons),
         quantityCase: normalizeNumberText(item.draft.meters),
         quantityPiece: normalizeNumberText(item.draft.pieces),
+        disabled: false,
+        originalQuantityTon: 0,
+        originalQuantityCase: 0,
+        originalQuantityPiece: 0,
+        heldQuantityTon: 0,
+        heldQuantityCase: 0,
+        heldQuantityPiece: 0,
+        remainingQuantityTon: 0,
+        remainingQuantityCase: 0,
+        remainingQuantityPiece: 0,
+        holdStatus: "unheld",
       }))
     );
   }, [initialContractOrderId, items, open]);
@@ -140,7 +307,114 @@ export default function HoldOrderDialog({
     };
   }, [initialContractOrderId, listId, open]);
 
-  const selectedCount = useMemo(() => rows.filter((item) => item.selected).length, [rows]);
+  useEffect(() => {
+    if (!open) return;
+
+    const normalizedContractId = Number(contractOrderId);
+    if (!Number.isInteger(normalizedContractId) || normalizedContractId <= 0) {
+      setRows([]);
+      return;
+    }
+
+    let alive = true;
+    const run = async () => {
+      try {
+        setLoadingContractItems(true);
+        const res = await fetch(`/api/contracts/${normalizedContractId}`, { cache: "no-store" });
+        const json = (await res.json().catch(() => ({}))) as ContractDetailResponse;
+        if (!alive) return;
+        if (!res.ok || json?.ok === false || !json?.order) {
+          throw new Error(json?.msg || "合同明细加载失败");
+        }
+
+        const heldItemKeySet = new Set(
+          Array.isArray(json.heldItemKeys) ? json.heldItemKeys.map((item) => String(item || "").trim()) : []
+        );
+
+        setRows(
+          json.order.items.map((item) => {
+            const itemKey = String(item.key || "").trim();
+            const draft = parseContractItemDraft({
+              productName: item.productName,
+              key: itemKey,
+              quantityText: item.quantityText,
+              weight: item.weight,
+            });
+            const heldUsage =
+              Array.isArray(json.heldItemUsages)
+                ? json.heldItemUsages.find((usage) => String(usage.key || "").trim() === itemKey)
+                : null;
+            const originalQuantityTon = Number(draft.tons || 0);
+            const originalQuantityCase = Number(draft.meters || 0);
+            const originalQuantityPiece = Number(draft.pieces || 0);
+            const heldQuantityTon = Number(heldUsage?.heldQuantityTon || 0);
+            const heldQuantityCase = Number(heldUsage?.heldQuantityCase || 0);
+            const heldQuantityPiece = Number(heldUsage?.heldQuantityPiece || 0);
+            const remainingQuantityTon = Math.max(0, originalQuantityTon - heldQuantityTon);
+            const remainingQuantityCase = Math.max(0, originalQuantityCase - heldQuantityCase);
+            const remainingQuantityPiece = Math.max(0, originalQuantityPiece - heldQuantityPiece);
+            const disabled =
+              itemKey
+                ? heldItemKeySet.has(itemKey) &&
+                  remainingQuantityTon <= 0 &&
+                  remainingQuantityCase <= 0 &&
+                  remainingQuantityPiece <= 0
+                : false;
+            const hasHeld =
+              heldQuantityTon > 0 || heldQuantityCase > 0 || heldQuantityPiece > 0;
+            const hasRemaining =
+              remainingQuantityTon > 0 || remainingQuantityCase > 0 || remainingQuantityPiece > 0;
+            const holdStatus = disabled ? "completed" : hasHeld && hasRemaining ? "partial" : "unheld";
+
+            return {
+              key: itemKey || `contract-item-${item.id}`,
+              productId: item.productId || 0,
+              productName: item.productName,
+              spec: item.specDisplay || item.spec || "",
+              contractSpecSnapshot: item.specDisplay || item.spec || "",
+              originalSpecSnapshot: item.specDisplay || item.spec || "",
+              warehouseName: null,
+              pack: null,
+              taxPrice: item.contractPrice ?? item.mappedPrice ?? null,
+              netPrice: item.contractPrice ?? null,
+              draft,
+              selected: false,
+              quantityTon: normalizeNumberText(remainingQuantityTon > 0 ? String(remainingQuantityTon) : ""),
+              quantityCase: normalizeNumberText(remainingQuantityCase > 0 ? String(remainingQuantityCase) : ""),
+              quantityPiece: normalizeNumberText(remainingQuantityPiece > 0 ? String(remainingQuantityPiece) : ""),
+              disabled,
+              originalQuantityTon,
+              originalQuantityCase,
+              originalQuantityPiece,
+              heldQuantityTon,
+              heldQuantityCase,
+              heldQuantityPiece,
+              remainingQuantityTon,
+              remainingQuantityCase,
+              remainingQuantityPiece,
+              holdStatus,
+            };
+          })
+        );
+      } catch (error) {
+        if (!alive) return;
+        setRows([]);
+        toast.error(error instanceof Error ? error.message : "合同明细加载失败");
+      } finally {
+        if (alive) setLoadingContractItems(false);
+      }
+    };
+
+    void run();
+    return () => {
+      alive = false;
+    };
+  }, [contractOrderId, open]);
+
+  const selectedCount = useMemo(
+    () => rows.filter((item) => item.selected && !item.disabled).length,
+    [rows]
+  );
 
   if (!open) return null;
 
@@ -178,11 +452,13 @@ export default function HoldOrderDialog({
           listId,
           contractOrderId: normalizedContractOrderId,
           factoryName: normalizedFactoryName,
+          supplierNameSnapshot: supplierNameSnapshot.trim() || null,
           remark: remark.trim() || null,
           items: selectedItems.map((item) => ({
             key: item.key,
             productNameSnapshot: item.productName,
-            specSnapshot: item.spec,
+            originalSpecSnapshot: item.originalSpecSnapshot.trim() || item.contractSpecSnapshot.trim() || null,
+            specSnapshot: item.contractSpecSnapshot.trim() || null,
             warehouseSnapshot: item.warehouseName || null,
             packCountPerUnit: item.pack || null,
             quantityTon: item.quantityTon ? Number(item.quantityTon) : null,
@@ -223,59 +499,131 @@ export default function HoldOrderDialog({
         </div>
 
         <div className="mt-4 max-h-[55vh] space-y-3 overflow-y-auto pr-1">
-          {rows.length ? (
+          {loadingContractItems ? (
+            <div className="flex items-center justify-center gap-3 rounded-2xl border border-gray-200 bg-gray-50 px-4 py-10 text-sm text-gray-500">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              正在加载合同明细...
+            </div>
+          ) : rows.length ? (
             rows.map((item) => (
-              <div key={item.key} className="rounded-2xl border border-gray-200 p-4">
-                <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={item.selected}
-                    onChange={(e) => updateRow(item.key, { selected: e.target.checked })}
-                    className="mt-1 h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-900"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold text-gray-900">{item.productName}</div>
-                    <div className="mt-1 text-sm text-gray-600">{item.spec || "—"}</div>
-                    <div className="mt-1 flex flex-wrap gap-3 text-xs text-gray-500">
-                      {item.pack ? <span>{item.pack}</span> : null}
-                      {item.warehouseName ? <span>{item.warehouseName}</span> : null}
-                      {item.draft.tons ? <span>默认吨数：{item.draft.tons}</span> : null}
-                      {item.draft.meters ? <span>默认件数：{item.draft.meters}</span> : null}
-                      {item.draft.pieces ? <span>默认支数：{item.draft.pieces}</span> : null}
-                    </div>
-                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              (() => {
+                const quantityFields = resolveQuantityFields(item);
+                return (
+                  <div
+                    key={item.key}
+                    className={`rounded-2xl border p-4 ${
+                      item.disabled ? "border-gray-100 bg-gray-50 text-gray-400" : "border-gray-200"
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
                       <input
-                        value={item.quantityTon}
-                        onChange={(e) =>
-                          updateRow(item.key, buildExclusiveQuantityPatch("quantityTon", e.target.value))
-                        }
-                        placeholder="留货吨数"
-                        className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
+                        type="checkbox"
+                        checked={item.selected}
+                        onChange={(e) => updateRow(item.key, { selected: e.target.checked })}
+                        disabled={item.disabled}
+                        className="mt-1 h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-900"
                       />
-                      <input
-                        value={item.quantityCase}
-                        onChange={(e) =>
-                          updateRow(item.key, buildExclusiveQuantityPatch("quantityCase", e.target.value))
-                        }
-                        placeholder="留货件数"
-                        className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
-                      />
-                      <input
-                        value={item.quantityPiece}
-                        onChange={(e) =>
-                          updateRow(item.key, buildExclusiveQuantityPatch("quantityPiece", e.target.value))
-                        }
-                        placeholder="留货支数"
-                        className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
-                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className={`text-sm font-semibold ${item.disabled ? "text-gray-400" : "text-gray-900"}`}>
+                            {item.productName}
+                          </div>
+                          {item.contractSpecSnapshot ? (
+                            <div className="rounded-full bg-gray-100 px-2.5 py-1 text-xs text-gray-600">
+                              合同规格 {item.contractSpecSnapshot}
+                            </div>
+                          ) : null}
+                          {item.holdStatus === "completed" ? (
+                            <div className="rounded-full bg-gray-200 px-2.5 py-1 text-xs font-semibold text-gray-500">
+                              已留完
+                            </div>
+                          ) : item.holdStatus === "partial" ? (
+                            <div className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                              部分留货
+                            </div>
+                          ) : (
+                            <div className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                              未留
+                            </div>
+                          )}
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-3 text-xs text-gray-500">
+                          {item.pack ? <span>{item.pack}</span> : null}
+                          {item.warehouseName ? <span>{item.warehouseName}</span> : null}
+                          {item.originalQuantityTon > 0 ? <span>原始：{formatNumber(item.originalQuantityTon)} 吨</span> : null}
+                          {item.originalQuantityCase > 0 ? <span>原始：{formatNumber(item.originalQuantityCase)} 件</span> : null}
+                          {item.originalQuantityPiece > 0 ? <span>原始：{formatNumber(item.originalQuantityPiece)} 支</span> : null}
+                          {item.heldQuantityTon > 0 ? <span>已留：{formatNumber(item.heldQuantityTon)} 吨</span> : null}
+                          {item.heldQuantityCase > 0 ? <span>已留：{formatNumber(item.heldQuantityCase)} 件</span> : null}
+                          {item.heldQuantityPiece > 0 ? <span>已留：{formatNumber(item.heldQuantityPiece)} 支</span> : null}
+                          {item.remainingQuantityTon > 0 ? <span>剩余：{formatNumber(item.remainingQuantityTon)} 吨</span> : null}
+                          {item.remainingQuantityCase > 0 ? <span>剩余：{formatNumber(item.remainingQuantityCase)} 件</span> : null}
+                          {item.remainingQuantityPiece > 0 ? <span>剩余：{formatNumber(item.remainingQuantityPiece)} 支</span> : null}
+                        </div>
+                        <div className="mt-2 text-xs font-medium text-gray-500">
+                          当前合同项按
+                          {quantityFields.map((field) => field.unit).join(" / ")}
+                          口径留货
+                        </div>
+                        <label className="mt-3 block">
+                          <div className="mb-1 text-xs font-medium text-gray-500">原始采购规格 / 留货规格</div>
+                          <input
+                            value={item.originalSpecSnapshot}
+                            onChange={(e) =>
+                              updateRow(item.key, {
+                                originalSpecSnapshot: e.target.value,
+                              })
+                            }
+                            disabled={item.disabled || !item.selected}
+                            placeholder="例如：355*1.8"
+                            className="h-10 w-full rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50 disabled:text-gray-400"
+                          />
+                          <div className="mt-1 text-xs text-gray-400">
+                            {item.selected
+                              ? "合同规格用于后续装车/发货对齐，原始采购规格用于留货/入库。"
+                              : "请先勾选该项，再填写原始采购规格。"}
+                          </div>
+                        </label>
+                        <div
+                          className={`mt-3 grid grid-cols-1 gap-3 ${
+                            quantityFields.length === 1
+                              ? ""
+                              : quantityFields.length === 2
+                                ? "sm:grid-cols-2"
+                                : "sm:grid-cols-3"
+                          }`}
+                        >
+                          {quantityFields.map((field) => (
+                            <label key={field.key} className="block">
+                              <div className="mb-1 text-xs font-medium text-gray-500">{field.label}</div>
+                              <input
+                                value={item[field.key]}
+                                onChange={(e) =>
+                                  updateRow(item.key, buildExclusiveQuantityPatch(field.key, e.target.value))
+                                }
+                                disabled={item.disabled || !item.selected}
+                                placeholder={
+                                  field.remaining > 0
+                                    ? `最多 ${formatNumber(field.remaining)} ${field.unit}`
+                                    : field.label
+                                }
+                                className="h-10 w-full rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50 disabled:text-gray-400"
+                              />
+                              <div className="mt-1 text-xs text-gray-400">
+                                剩余可留 {formatNumber(field.remaining)} {field.unit}
+                              </div>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </div>
+                );
+              })()
             ))
           ) : (
             <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
-              当前清单暂无商品。
+              {contractOrderId ? "当前合同暂无可留货明细。" : "请先选择合同。"}
             </div>
           )}
         </div>
@@ -297,9 +645,15 @@ export default function HoldOrderDialog({
             ))}
           </select>
           <input
+            value={supplierNameSnapshot}
+            onChange={(e) => setSupplierNameSnapshot(e.target.value)}
+            placeholder="供应商，例如：福旺"
+            className="h-11 rounded-2xl border border-gray-200 px-4 text-sm text-gray-900 outline-none focus:border-gray-900"
+          />
+          <input
             value={factoryName}
             onChange={(e) => setFactoryName(e.target.value)}
-            placeholder="留货厂家，例如：宝升"
+            placeholder="留货厂家 / 留货地点，例如：宝升"
             className="h-11 rounded-2xl border border-gray-200 px-4 text-sm text-gray-900 outline-none focus:border-gray-900"
           />
           <input
@@ -312,7 +666,7 @@ export default function HoldOrderDialog({
 
         <div className="mt-3 text-xs text-gray-500">
           {contracts.length
-            ? "留货单会使用所选合同号贯穿到装车单。"
+            ? "留货按合同明细生成，已留货的合同项会置灰并禁止重复选择。"
             : loadingContracts
               ? "正在加载当前清单下的合同..."
               : "当前清单下暂无已确认合同，请先签合同。"}

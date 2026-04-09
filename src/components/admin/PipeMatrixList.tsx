@@ -1,15 +1,16 @@
+// src/components/admin/PipeMatrixList.tsx
 "use client";
 
 import React, { useState, useEffect, forwardRef, useImperativeHandle, useCallback } from "react";
 import { Edit, Trash2, RefreshCw, History, X } from "lucide-react";
+import { formatDateTimeInShanghai } from "@/lib/date";
 import { resolveProductLabel } from "@/lib/productCatalog";
 
 // 格式化时间，避免 hydration 错误 (也可以用 dayjs)
 const formatDate = (dateStr: string) => {
   if (!dateStr) return "-";
-  // 简单的处理方式：只显示 YYYY-MM-DD HH:mm
-  const date = new Date(dateStr);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  const formatted = formatDateTimeInShanghai(dateStr);
+  return formatted === "—" ? "-" : String(formatted).slice(0, 16);
 };
 
 interface SavedConfigItem {

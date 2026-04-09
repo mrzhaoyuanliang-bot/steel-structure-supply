@@ -1,5 +1,6 @@
 // src/lib/contracts.ts
 
+import { parseBusinessDate, toBusinessIsoString } from "@/lib/date";
 import { findFavoriteListById } from "@/lib/favorite-lists";
 import { prisma } from "@/lib/prisma";
 import type {
@@ -67,9 +68,7 @@ type ContractItemSqlRow = {
 };
 
 function toIsoString(value: SqlDateValue | null) {
-  if (!value) return null;
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  return toBusinessIsoString(value);
 }
 
 function toNullableString(value: unknown) {
@@ -101,9 +100,7 @@ function normalizePriceMode(value: unknown): ContractPriceMode | null {
 }
 
 function toDateOrNull(value?: string | null) {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
+  return parseBusinessDate(value);
 }
 
 function formatDatePrefix(date: Date) {

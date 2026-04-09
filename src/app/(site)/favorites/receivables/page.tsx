@@ -1,8 +1,8 @@
+// src/app/(site)/favorites/receivables/page.tsx
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, Loader2, Plus } from "lucide-react";
-import Link from "next/link";
+import { ChevronLeft, Loader2, Plus, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ export default function ReceivablesPage() {
   const settlementOrderId = Number(searchParams.get("settlementOrderId") || 0);
   const [items, setItems] = useState<PaymentRecordListRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -49,6 +50,50 @@ export default function ReceivablesPage() {
 
     void load();
   }, [router, settlementOrderId]);
+
+  const handleDelete = async (item: PaymentRecordListRow) => {
+    if (deletingId || item.status === "REVERSED") return;
+    const shouldDelete = item.status === "DRAFT";
+    const confirmText = shouldDelete
+      ? `确认删除回款单 ${item.paymentNo} 吗？删除后不可恢复。`
+      : `确认冲销回款单 ${item.paymentNo} 吗？冲销后该金额不再计入已回款。`;
+    if (!window.confirm(confirmText)) return;
+    const reason = shouldDelete ? null : window.prompt("请填写冲销原因：", "");
+    if (!shouldDelete && reason === null) return;
+
+    try {
+      setDeletingId(item.id);
+      const res = await fetch(
+        shouldDelete ? `/api/payment-records/${item.id}` : `/api/payment-records/${item.id}?action=reverse`,
+        shouldDelete
+          ? { method: "DELETE" }
+          : {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ reason }),
+            }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false) {
+        throw new Error(json?.msg || (shouldDelete ? "删除回款单失败" : "冲销回款单失败"));
+      }
+      if (shouldDelete) {
+        setItems((current) => current.filter((currentItem) => currentItem.id !== item.id));
+        toast.success("回款单已删除");
+      } else {
+        setItems((current) =>
+          current.map((currentItem) =>
+            currentItem.id === item.id ? { ...currentItem, status: "REVERSED" } : currentItem
+          )
+        );
+        toast.success("回款单已冲销");
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "处理回款单失败");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   return (
     <main className="min-h-screen bg-gray-50 pb-16">
@@ -110,52 +155,78 @@ export default function ReceivablesPage() {
             ) : null}
           </div>
         ) : (
-          <div className="space-y-4">
-            {items.map((item) => (
-              <Link
-                key={item.id}
-                href={`/favorites/payment-records/${item.id}`}
-                className="block rounded-3xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <div className="text-lg font-bold text-gray-900">{item.paymentNo}</div>
-                      <span
-                        className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${getPaymentRecordStatusTone(
-                          item.status
-                        )}`}
-                      >
-                        {getPaymentRecordStatusLabel(item.status)}
-                      </span>
+          <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+            <div className="hidden grid-cols-[1.1fr_1fr_120px_140px_1fr_180px_110px] bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-700 md:grid">
+              <div>回款单号 / 客户</div>
+              <div>关联结算</div>
+              <div>回款日期</div>
+              <div>收款方式</div>
+              <div>账户 / 备注</div>
+              <div className="text-right">本次回款</div>
+              <div className="text-right">操作</div>
+            </div>
+            <div className="divide-y divide-gray-100">
+              {items.map((item) => (
+                <div
+                  key={item.id}
+                  className="grid gap-4 px-5 py-4 transition-colors hover:bg-slate-50/80 md:grid-cols-[1.1fr_1fr_120px_140px_1fr_180px_110px] md:items-center"
+                >
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/favorites/payment-records/${item.id}`)}
+                    className="contents text-left"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="text-base font-bold text-gray-900">{item.paymentNo}</div>
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold ${getPaymentRecordStatusTone(
+                            item.status
+                          )}`}
+                        >
+                          {getPaymentRecordStatusLabel(item.status)}
+                        </span>
+                      </div>
+                      <div className="mt-1 text-sm text-gray-600">{item.customerName || "—"}</div>
                     </div>
-                    <div className="mt-2 text-sm text-gray-500">
-                      结算单：{item.settlementNo || "—"} {item.contractNo ? `· 合同：${item.contractNo}` : ""}
+                    <div className="text-sm text-gray-600">
+                      <div>结算单：{item.settlementNo || "—"}</div>
+                      <div className="mt-1 text-xs text-gray-400">合同：{item.contractNo || "—"}</div>
                     </div>
-                    <div className="mt-1 text-sm text-gray-500">客户：{item.customerName || "—"}</div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-xs text-gray-500">本次回款</div>
-                    <div className="mt-1 text-2xl font-black text-gray-900">{formatSettlementAmount(item.amount)}</div>
+                    <div className="text-sm text-gray-600">{formatSettlementDate(item.paymentDate)}</div>
+                    <div className="text-sm text-gray-600">{getPaymentMethodLabel(item.paymentMethod)}</div>
+                    <div className="text-sm text-gray-600">
+                      <div>{item.accountName || "—"}</div>
+                      <div className="mt-1 text-xs text-gray-400">{item.remark || "—"}</div>
+                    </div>
+                    <div className="text-left md:text-right">
+                      <div className="text-[11px] tracking-wide text-gray-400">本次回款</div>
+                      <div className="mt-1 text-2xl font-black tabular-nums text-gray-900">
+                        {formatSettlementAmount(item.amount)}
+                      </div>
+                    </div>
+                  </button>
+                  <div className="flex items-center justify-start md:justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void handleDelete(item)}
+                      disabled={deletingId === item.id || item.status === "REVERSED"}
+                      className="h-9 rounded-full border-red-200 px-3 text-sm font-semibold text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 className="mr-1.5 h-4 w-4" />
+                      {deletingId === item.id
+                        ? "处理中..."
+                        : item.status === "DRAFT"
+                          ? "删除草稿"
+                          : item.status === "POSTED"
+                            ? "冲销回款"
+                            : "已冲销"}
+                    </Button>
                   </div>
                 </div>
-
-                <div className="mt-4 grid gap-3 md:grid-cols-4">
-                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-sm text-gray-700">
-                    回款日期：{formatSettlementDate(item.paymentDate)}
-                  </div>
-                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-sm text-gray-700">
-                    收款方式：{getPaymentMethodLabel(item.paymentMethod)}
-                  </div>
-                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-sm text-gray-700">
-                    收款账户：{item.accountName || "—"}
-                  </div>
-                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-sm text-gray-700">
-                    备注：{item.remark || "—"}
-                  </div>
-                </div>
-              </Link>
-            ))}
+              ))}
+            </div>
           </div>
         )}
       </div>

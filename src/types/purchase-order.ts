@@ -1,10 +1,42 @@
 // src/types/purchase-order.ts
 
+export type PurchaseOrderItemDetail = {
+  id: number;
+  purchaseOrderId: number;
+  lineNo: number;
+  sourceInventoryId: number | null;
+  sourceHoldOrderId: number | null;
+  sourceContractId: number | null;
+  productName: string;
+  productCategory: string | null;
+  spec: string | null;
+  thickness: string | null;
+  width: number | null;
+  length: number | null;
+  quantity: number | null;
+  settlementQuantity: number | null;
+  unit: string | null;
+  weight: number | null;
+  pieceCount: number | null;
+  unitPrice: number | null;
+  taxMode: string | null;
+  amount: number | null;
+  originalSpec: string | null;
+  currentSpec: string | null;
+  isConvertedFromInventory: boolean;
+  conversionId: number | null;
+  remark: string | null;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type PurchaseOrderDetail = {
   id: number;
   userId: number;
   contractId: number | null;
   holdOrderId: number | null;
+  sourceLoadingOrderId: number | null;
   inventoryId: number | null;
   supplierId: number | null;
   purchaseNo: string | null;
@@ -17,14 +49,44 @@ export type PurchaseOrderDetail = {
   unit: string;
   realWeight: number | null;
   unitPrice: number | null;
+  taxMode: string | null;
   taxRate: number | null;
   amountExclTax: number | null;
   taxAmount: number | null;
   amountInclTax: number | null;
   totalAmount: number | null;
+  remark: string | null;
   status: string;
   createdAt: string;
   updatedAt: string;
+};
+
+export type PurchaseOrderItemUpdatePayload = {
+  id?: number | null;
+  lineNo?: number | null;
+  sourceInventoryId?: number | null;
+  sourceHoldOrderId?: number | null;
+  sourceContractId?: number | null;
+  productName?: string | null;
+  productCategory?: string | null;
+  spec?: string | null;
+  thickness?: string | null;
+  width?: number | null;
+  length?: number | null;
+  quantity?: number | null;
+  settlementQuantity?: number | null;
+  unit?: string | null;
+  weight?: number | null;
+  pieceCount?: number | null;
+  unitPrice?: number | null;
+  taxMode?: string | null;
+  amount?: number | null;
+  originalSpec?: string | null;
+  currentSpec?: string | null;
+  isConvertedFromInventory?: boolean | null;
+  conversionId?: number | null;
+  remark?: string | null;
+  sortOrder?: number | null;
 };
 
 export type PurchaseOrderUpdatePayload = {
@@ -33,9 +95,12 @@ export type PurchaseOrderUpdatePayload = {
   unit?: string | null;
   realWeight?: number | null;
   unitPrice?: number | null;
+  taxMode?: string | null;
   taxRate?: number | null;
   amountExclTax?: number | null;
   taxAmount?: number | null;
   amountInclTax?: number | null;
+  remark?: string | null;
   status?: string | null;
+  items?: PurchaseOrderItemUpdatePayload[] | null;
 };

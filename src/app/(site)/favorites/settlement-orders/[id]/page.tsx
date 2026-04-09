@@ -16,6 +16,7 @@ export default function SettlementOrderDetailPage() {
   const [order, setOrder] = useState<SettlementOrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
+  const actionLabel = order?.status === "DRAFT" ? "删除草稿" : "反结算";
 
   useEffect(() => {
     const loadOrder = async () => {
@@ -48,19 +49,33 @@ export default function SettlementOrderDetailPage() {
 
   const handleDelete = async () => {
     if (!order || deleting) return;
-    if (!window.confirm("确认删除这张结算单吗？删除后不可恢复。")) return;
+    const isDraft = order.status === "DRAFT";
+    const confirmText = isDraft
+      ? "确认删除这张草稿结算单吗？删除后不可恢复。"
+      : "确认反结算这张结算单吗？反结算后会释放对应发货链路。";
+    if (!window.confirm(confirmText)) return;
 
     try {
       setDeleting(true);
-      const res = await fetch(`/api/settlement-orders/${order.id}`, { method: "DELETE" });
+      const res = await fetch(
+        isDraft
+          ? `/api/settlement-orders/${order.id}`
+          : `/api/settlement-orders/${order.id}?action=reverse-settlement`,
+        { method: isDraft ? "DELETE" : "POST" }
+      );
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json?.ok === false) {
-        throw new Error(json?.msg || "删除失败");
+        throw new Error(json?.msg || (isDraft ? "删除失败" : "反结算失败"));
       }
-      toast.success("结算单已删除");
+      toast.success(isDraft ? "结算草稿已删除" : "结算单已反结算");
+      const deliveryOrderId = Number(json?.data?.deliveryOrderId || 0);
+      if (!isDraft && Number.isInteger(deliveryOrderId) && deliveryOrderId > 0) {
+        router.push(`/favorites/delivery-orders/${deliveryOrderId}`);
+        return;
+      }
       router.push("/favorites/settlement-orders");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "删除失败");
+      toast.error(error instanceof Error ? error.message : `${actionLabel}失败`);
     } finally {
       setDeleting(false);
     }
@@ -88,7 +103,7 @@ export default function SettlementOrderDetailPage() {
                 className="h-9 rounded-full border-red-200 px-4 text-sm font-semibold text-red-600 hover:bg-red-50"
               >
                 <Trash2 className="mr-1.5 h-4 w-4" />
-                {deleting ? "删除中..." : "删除"}
+                {deleting ? "处理中..." : actionLabel}
               </Button>
             </div>
           </div>

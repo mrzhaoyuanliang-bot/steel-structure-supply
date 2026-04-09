@@ -1,5 +1,6 @@
 // src/lib/loading-order-format.ts
 
+import { formatDateTimeInShanghai } from "@/lib/date";
 import { calculateLoadingOrderItemWeight } from "@/lib/loading-order-weight";
 import type { LoadingOrderDetail, LoadingOrderItemDetail } from "@/types/loading-order";
 
@@ -11,10 +12,8 @@ function formatNumber(value: number, digits: number) {
 }
 
 export function formatLoadingOrderDateTime(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const pad = (num: number) => String(num).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const formatted = formatDateTimeInShanghai(value);
+  return formatted === "—" ? value : String(formatted).slice(0, 16);
 }
 
 export function buildLoadingOrderFactoryLine(factoryName: string) {

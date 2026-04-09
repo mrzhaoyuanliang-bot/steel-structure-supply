@@ -1,6 +1,7 @@
 // src/app/api/public/quotes/route.ts
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { parseBusinessDate } from "@/lib/date";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import { readUnifiedSnapshotRows, getBestQuoteMapByKeys } from "@/lib/pricing/snapshotReader";
@@ -144,8 +145,8 @@ function compareFlatRow(a: FlatRow, b: FlatRow): number {
       : Number.POSITIVE_INFINITY;
   if (aPrice !== bPrice) return aPrice < bPrice ? -1 : 1;
 
-  const aTime = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
-  const bTime = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+  const aTime = parseBusinessDate(a.updatedAt)?.getTime() || 0;
+  const bTime = parseBusinessDate(b.updatedAt)?.getTime() || 0;
   if (aTime !== bTime) return aTime > bTime ? -1 : 1;
 
   const aWh = String(a.warehouseName || "").trim();

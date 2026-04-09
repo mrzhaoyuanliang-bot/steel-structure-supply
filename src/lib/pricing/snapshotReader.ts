@@ -19,6 +19,7 @@
 //
 // ⚠️ 注意：收藏链路现在允许 key 带 W（仓库维度），因此 readFavoriteRowsByKeys 会展开仓库
 
+import { parseBusinessDate } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { PRODUCT_CATALOG, BASE_PRICE_PRODUCTS, isBasePriceProduct } from "@/lib/productCatalog";
 import {
@@ -379,8 +380,8 @@ export async function readFavoriteRowsByKeys(
         const bTax = toNum(b.priceTax) ?? 9e15;
         if (aTax !== bTax) return aTax <= bTax ? a : b;
 
-        const aTime = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
-        const bTime = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+        const aTime = parseBusinessDate(a.updatedAt)?.getTime() || 0;
+        const bTime = parseBusinessDate(b.updatedAt)?.getTime() || 0;
         if (aTime !== bTime) return aTime >= bTime ? a : b;
         return a;
       };

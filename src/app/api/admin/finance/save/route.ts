@@ -1,6 +1,7 @@
 // src/app/api/admin/finance/save/route.ts
 import { NextResponse } from "next/server";
 import { PrismaClient } from "@prisma/client";
+import { parseBusinessDate } from "@/lib/date";
 
 const prisma = new PrismaClient();
 
@@ -26,13 +27,18 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "缺少必要字段（category 或 amount）" }, { status: 400 });
     }
 
+    const recordDate = record_date ? parseBusinessDate(record_date) : new Date();
+    if (!recordDate) {
+      return NextResponse.json({ error: "record_date 格式无效" }, { status: 400 });
+    }
+
     const newRecord = await prisma.financerecord.create({
       data: {
         category: String(category),
         type: type ? String(type) : null,
         amount: parseFloat(String(amount)),
         currency: currency ? String(currency) : "CNY",
-        record_date: record_date ? new Date(String(record_date)) : new Date(),
+        record_date: recordDate,
         remark: remark ? String(remark) : null,
         file_url: file_url ? String(file_url) : null,
         source: source ? String(source) : "system",

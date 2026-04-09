@@ -1,3 +1,6 @@
+// src/lib/pipeline-flow.ts
+
+import { formatDateTimeInShanghai } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import type {
   PipelineDocumentType,
@@ -9,26 +12,35 @@ import type {
   PipelineStageKey,
 } from "@/types/pipeline-flow";
 
-const STAGE_ORDER: PipelineStageKey[] = [
-  "contract",
-  "hold",
-  "inventory",
-  "purchase",
-  "loading",
+const MAIN_STAGE_ORDER: PipelineStageKey[] = ["contract", "hold", "inventory", "loading"];
+const SALES_BRANCH_STAGE_ORDER: PipelineStageKey[] = [
   "delivery",
   "settlement",
   "payment",
+  "salesInvoice",
 ];
+const PURCHASE_BRANCH_STAGE_ORDER: PipelineStageKey[] = [
+  "purchase",
+  "payable",
+  "purchasePayment",
+  "invoice",
+];
+const PROFIT_STAGE_ORDER: PipelineStageKey[] = ["profit"];
 
 const STAGE_LABELS: Record<PipelineStageKey, string> = {
   contract: "合同",
   hold: "留货",
   inventory: "库存",
-  purchase: "进货单",
-  loading: "装货",
+  loading: "装车",
   delivery: "发货",
   settlement: "结算",
   payment: "回款",
+  salesInvoice: "应开发票",
+  purchase: "进货单",
+  payable: "应付货款",
+  purchasePayment: "付款",
+  invoice: "应收发票",
+  profit: "利润",
 };
 
 type ContractRef = {
@@ -66,6 +78,7 @@ type PurchaseRef = {
   id: number;
   contractId: number | null;
   holdOrderId: number | null;
+  sourceLoadingOrderId: number | null;
   inventoryId: number | null;
   createdAt: Date;
   updatedAt: Date;
@@ -140,12 +153,32 @@ function routeForStage(key: PipelineStageKey, id: number | null) {
   if (!id) return null;
   if (key === "contract") return `/favorites/contracts/${id}`;
   if (key === "hold") return `/favorites/hold-orders/${id}`;
-  if (key === "inventory") return `/favorites/inventory/${id}`;
+  if (key === "inventory") return `/favorites/inventory`;
   if (key === "purchase") return `/favorites/purchase-orders/${id}`;
   if (key === "loading") return `/favorites/loading-orders/${id}`;
   if (key === "delivery") return `/favorites/delivery-orders/${id}`;
   if (key === "settlement") return `/favorites/settlement-orders/${id}`;
+  if (
+    key === "payable" ||
+    key === "salesInvoice" ||
+    key === "purchasePayment" ||
+    key === "invoice" ||
+    key === "profit"
+  ) {
+    return null;
+  }
   return `/favorites/payment-records/${id}`;
+}
+
+function buildInventoryListHref(params: {
+  contractId?: number | null;
+  holdId?: number | null;
+}) {
+  const query = new URLSearchParams();
+  if (params.contractId) query.set("contractId", String(params.contractId));
+  if (params.holdId) query.set("holdOrderId", String(params.holdId));
+  const queryText = query.toString();
+  return queryText ? `/favorites/inventory?${queryText}` : "/favorites/inventory";
 }
 
 function actionHref(
@@ -153,11 +186,24 @@ function actionHref(
   params: { contractId: number; holdId?: number | null; inventoryId?: number | null }
 ) {
   if (key === "hold") return `/favorites/hold-orders/create?contractId=${params.contractId}`;
-  if (key === "inventory") return params.holdId ? `/favorites/hold-orders/${params.holdId}` : `/favorites/contracts/${params.contractId}`;
-  if (key === "purchase") {
-    return params.inventoryId ? `/favorites/inventory/${params.inventoryId}` : `/favorites/contracts/${params.contractId}`;
+  if (key === "inventory") {
+    return buildInventoryListHref({
+      contractId: params.contractId,
+      holdId: params.holdId,
+    });
   }
-  if (key === "loading") return `/favorites/loading-orders/create?contractId=${params.contractId}`;
+  if (key === "purchase") {
+    return buildInventoryListHref({
+      contractId: params.contractId,
+      holdId: params.holdId,
+    });
+  }
+  if (key === "loading") {
+    return buildInventoryListHref({
+      contractId: params.contractId,
+      holdId: params.holdId,
+    });
+  }
   return `/favorites/delivery-orders/create?contractId=${params.contractId}`;
 }
 
@@ -278,6 +324,7 @@ async function getPurchaseRef(userId: number, purchaseId: number): Promise<Purch
           id,
           contract_id AS contractId,
           hold_order_id AS holdOrderId,
+          source_loading_order_id AS sourceLoadingOrderId,
           inventory_id AS inventoryId,
           created_at AS createdAt,
           updated_at AS updatedAt
@@ -291,6 +338,7 @@ async function getPurchaseRef(userId: number, purchaseId: number): Promise<Purch
       id: number;
       contractId: number | null;
       holdOrderId: number | null;
+      sourceLoadingOrderId: number | null;
       inventoryId: number | null;
       createdAt: Date;
       updatedAt: Date;
@@ -301,6 +349,7 @@ async function getPurchaseRef(userId: number, purchaseId: number): Promise<Purch
           id: row.id,
           contractId: row.contractId,
           holdOrderId: row.holdOrderId,
+          sourceLoadingOrderId: row.sourceLoadingOrderId,
           inventoryId: row.inventoryId,
           createdAt: row.createdAt,
           updatedAt: row.updatedAt,
@@ -486,6 +535,7 @@ async function getContractChainRefs(userId: number, contractId: number) {
                 id,
                 contract_id AS contractId,
                 hold_order_id AS holdOrderId,
+                source_loading_order_id AS sourceLoadingOrderId,
                 inventory_id AS inventoryId,
                 created_at AS createdAt,
                 updated_at AS updatedAt
@@ -576,6 +626,7 @@ async function getContractChainRefs(userId: number, contractId: number) {
       id: row.id,
       contractId: row.contractId,
       holdOrderId: row.holdOrderId,
+      sourceLoadingOrderId: row.sourceLoadingOrderId,
       inventoryId: row.inventoryId,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
@@ -631,18 +682,20 @@ async function buildFlowContext({
         : latestByDate(refs.payments);
     const purchase =
       settlement || payment ? latestByDate(refs.purchases) : latestByDate(refs.purchases);
-    const inventory =
-      purchase?.inventoryId != null
-        ? refs.inventories.find((item) => item.id === purchase.inventoryId) || null
-        : latestByDate(refs.inventories);
     const delivery =
       settlement != null
         ? refs.deliveries.find((item) => item.id === settlement.deliveryOrderId) || null
         : latestByDate(refs.deliveries);
     const loading =
-      delivery && delivery.loadingOrderIds.length > 0
-        ? refs.loadings.find((item) => item.id === delivery.loadingOrderIds[0]) || null
-        : latestByDate(refs.loadings);
+      purchase?.sourceLoadingOrderId != null
+        ? refs.loadings.find((item) => item.id === purchase.sourceLoadingOrderId) || null
+        : delivery && delivery.loadingOrderIds.length > 0
+          ? refs.loadings.find((item) => item.id === delivery.loadingOrderIds[0]) || null
+          : latestByDate(refs.loadings);
+    const inventory =
+      purchase?.inventoryId != null
+        ? refs.inventories.find((item) => item.id === purchase.inventoryId) || null
+        : latestByDate(refs.inventories);
     const hold =
       delivery?.holdOrderId != null
         ? refs.holds.find((item) => item.id === delivery.holdOrderId) || null
@@ -680,7 +733,9 @@ async function buildFlowContext({
         ? latestByDate(refs.purchases.filter((item) => item.inventoryId === inventory.id))
         : latestByDate(refs.purchases.filter((item) => item.holdOrderId === hold.id));
     const loading =
-      latestByDate(refs.loadings.filter((item) => item.holdOrderId === hold.id)) ||
+      purchase?.sourceLoadingOrderId != null
+        ? refs.loadings.find((item) => item.id === purchase.sourceLoadingOrderId) || null
+        : latestByDate(refs.loadings.filter((item) => item.holdOrderId === hold.id)) ||
       latestByDate(refs.loadings);
     const delivery =
       latestByDate(refs.deliveries.filter((item) => item.holdOrderId === hold.id)) ||
@@ -736,7 +791,10 @@ async function buildFlowContext({
       contract,
       hold,
       inventory: latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold?.id)) || null,
-      purchase: latestByDate(refs.purchases) || null,
+      purchase:
+        latestByDate(refs.purchases.filter((item) => item.sourceLoadingOrderId === loading.id)) ||
+        latestByDate(refs.purchases) ||
+        null,
       loading,
       delivery,
       settlement,
@@ -773,7 +831,11 @@ async function buildFlowContext({
       contract,
       hold,
       inventory: latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold?.id)) || null,
-      purchase: latestByDate(refs.purchases) || null,
+      purchase:
+        loading != null
+          ? latestByDate(refs.purchases.filter((item) => item.sourceLoadingOrderId === loading.id)) ||
+            latestByDate(refs.purchases)
+          : latestByDate(refs.purchases) || null,
       loading,
       delivery,
       settlement,
@@ -841,9 +903,11 @@ async function buildFlowContext({
         ? refs.inventories.find((item) => item.id === purchase.inventoryId) || null
         : latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold?.id));
     const loading =
-      hold != null
-        ? latestByDate(refs.loadings.filter((item) => item.holdOrderId === hold.id))
-        : latestByDate(refs.loadings);
+      purchase.sourceLoadingOrderId != null
+        ? refs.loadings.find((item) => item.id === purchase.sourceLoadingOrderId) || null
+        : hold != null
+          ? latestByDate(refs.loadings.filter((item) => item.holdOrderId === hold.id))
+          : latestByDate(refs.loadings);
     const delivery =
       loading != null
         ? latestByDate(refs.deliveries.filter((item) => item.loadingOrderIds.includes(loading.id)))
@@ -899,7 +963,11 @@ async function buildFlowContext({
     contract,
     hold,
     inventory: latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold?.id)) || null,
-    purchase: latestByDate(refs.purchases) || null,
+    purchase:
+      loading != null
+        ? latestByDate(refs.purchases.filter((item) => item.sourceLoadingOrderId === loading.id)) ||
+          latestByDate(refs.purchases)
+        : latestByDate(refs.purchases) || null,
     loading,
     delivery,
     settlement,
@@ -915,12 +983,21 @@ function buildActualPathKeys(ctx: FlowContext) {
   const keys: PipelineStageKey[] = ["contract"];
   if (ctx.hold) keys.push("hold");
   if (ctx.inventory) keys.push("inventory");
-  if (ctx.purchase) keys.push("purchase");
   if (ctx.loading) keys.push("loading");
   if (ctx.delivery) keys.push("delivery");
   if (ctx.settlement) keys.push("settlement");
-  if (ctx.payment || (ctx.settlement && (ctx.settlement.paymentStatus !== "UNPAID" || (ctx.settlement.paidAmount || 0) > 0))) {
+  if (
+    ctx.payment ||
+    (ctx.settlement &&
+      (ctx.settlement.paymentStatus !== "UNPAID" || (ctx.settlement.paidAmount || 0) > 0))
+  ) {
     keys.push("payment");
+  }
+  if (ctx.purchase) keys.push("purchase");
+  if (ctx.settlement) keys.push("salesInvoice");
+  if (ctx.purchase) keys.push("payable", "purchasePayment", "invoice");
+  if (keys.includes("salesInvoice") && keys.includes("invoice")) {
+    keys.push("profit");
   }
   return uniqueStageKeys(keys);
 }
@@ -934,34 +1011,132 @@ function buildSummaryPathKeys(ctx: FlowContext, actualPathKeys: PipelineStageKey
     return ["contract", "hold", "inventory"] satisfies PipelineStageKey[];
   }
   if (previewTarget === "purchase") {
-    return ["contract", "hold", "inventory", "purchase"] satisfies PipelineStageKey[];
+    return ["contract", "hold", "inventory", "loading", "purchase"] satisfies PipelineStageKey[];
   }
   if (previewTarget === "loading") {
-    return ["contract", "hold", "inventory", "purchase", "loading", "delivery", "settlement", "payment"] satisfies PipelineStageKey[];
+    return [
+      "contract",
+      "hold",
+      "inventory",
+      "loading",
+      "delivery",
+      "settlement",
+      "payment",
+      "salesInvoice",
+      "purchase",
+      "payable",
+      "purchasePayment",
+      "invoice",
+      "profit",
+    ] satisfies PipelineStageKey[];
   }
   if (previewTarget === "delivery") {
-    return ["contract", "hold", "inventory", "purchase", "delivery", "settlement", "payment"] satisfies PipelineStageKey[];
+    return [
+      "contract",
+      "hold",
+      "inventory",
+      "loading",
+      "delivery",
+      "settlement",
+      "payment",
+      "salesInvoice",
+      "purchase",
+      "payable",
+      "purchasePayment",
+      "invoice",
+      "profit",
+    ] satisfies PipelineStageKey[];
   }
 
   if (ctx.settlement) {
-    return uniqueStageKeys([...actualPathKeys.filter((key) => key !== "payment"), "payment"]);
+    return uniqueStageKeys([
+      ...actualPathKeys.filter((key) => key !== "payment"),
+      "payment",
+      "salesInvoice",
+      "payable",
+      "purchasePayment",
+      "invoice",
+      "profit",
+    ]);
   }
   if (ctx.delivery) {
-    return uniqueStageKeys([...actualPathKeys, "settlement", "payment"]);
+    return uniqueStageKeys([
+      ...actualPathKeys,
+      "settlement",
+      "payment",
+      "salesInvoice",
+      "payable",
+      "purchasePayment",
+      "invoice",
+      "profit",
+    ]);
   }
   if (ctx.loading) {
-    return uniqueStageKeys([...actualPathKeys, "delivery", "settlement", "payment"]);
+    return uniqueStageKeys([
+      ...actualPathKeys,
+      "delivery",
+      "settlement",
+      "payment",
+      "salesInvoice",
+      "purchase",
+      "payable",
+      "purchasePayment",
+      "invoice",
+      "profit",
+    ]);
   }
   if (ctx.purchase) {
-    return uniqueStageKeys([...actualPathKeys, "loading", "delivery", "settlement", "payment"]);
+    return uniqueStageKeys([
+      ...actualPathKeys,
+      "delivery",
+      "settlement",
+      "payment",
+      "salesInvoice",
+      "payable",
+      "purchasePayment",
+      "invoice",
+      "profit",
+    ]);
   }
   if (ctx.inventory) {
-    return uniqueStageKeys([...actualPathKeys, "purchase", "loading", "delivery", "settlement", "payment"]);
+    return uniqueStageKeys([
+      ...actualPathKeys,
+      "loading",
+      "delivery",
+      "settlement",
+      "payment",
+      "salesInvoice",
+      "purchase",
+      "payable",
+      "purchasePayment",
+      "invoice",
+      "profit",
+    ]);
   }
   if (ctx.hold) {
-    return uniqueStageKeys([...actualPathKeys, "inventory", "purchase", "loading", "delivery", "settlement", "payment"]);
+    return uniqueStageKeys([
+      ...actualPathKeys,
+      "inventory",
+      "loading",
+      "delivery",
+      "settlement",
+      "payment",
+      "salesInvoice",
+      "purchase",
+      "payable",
+      "purchasePayment",
+      "invoice",
+      "profit",
+    ]);
   }
-  return actualPathKeys;
+  return uniqueStageKeys([
+    ...actualPathKeys,
+    "purchase",
+    "payable",
+    "purchasePayment",
+    "invoice",
+    "profit",
+  ]);
 }
 
 function buildNextActions(ctx: FlowContext): PipelineNextAction[] {
@@ -973,12 +1148,14 @@ function buildNextActions(ctx: FlowContext): PipelineNextAction[] {
     keys.push("hold");
   } else if (ctx.hold && !ctx.inventory && !ctx.purchase) {
     keys.push("inventory");
-  } else if (ctx.inventory && !ctx.purchase) {
-    keys.push("purchase");
-  } else if (ctx.purchase && !ctx.loading && !ctx.delivery) {
-    keys.push("loading", "delivery");
+  } else if (ctx.inventory && !ctx.loading && !ctx.delivery) {
+    keys.push("loading");
+  } else if (ctx.loading && !ctx.purchase && !ctx.delivery) {
+    keys.push("purchase", "delivery");
+  } else if (ctx.purchase && !ctx.delivery) {
+    keys.push("delivery");
   } else if (ctx.hold && !ctx.loading && !ctx.delivery) {
-    keys.push("loading", "delivery");
+    keys.push("loading");
   } else if (ctx.loading && !ctx.delivery) {
     keys.push("delivery");
   }
@@ -990,10 +1167,10 @@ function buildNextActions(ctx: FlowContext): PipelineNextAction[] {
         ? "进入留货"
         : key === "inventory"
           ? "进入库存"
-          : key === "purchase"
+        : key === "purchase"
             ? "进入进货单"
             : key === "loading"
-              ? "进入装货"
+              ? "进入装车"
               : "进入发货",
     href: actionHref(key, {
       contractId,
@@ -1008,21 +1185,30 @@ function buildNodeState(params: {
   ctx: FlowContext;
   actualPathKeys: PipelineStageKey[];
   summaryPathKeys: PipelineStageKey[];
+  sequence: PipelineStageKey[];
+  optionalKeys?: PipelineStageKey[];
 }) {
-  const { key, ctx, actualPathKeys, summaryPathKeys } = params;
+  const { key, ctx, actualPathKeys, summaryPathKeys, sequence, optionalKeys = [] } = params;
   if (ctx.currentStageKey === key) return "current" satisfies PipelineNodeState;
   if (actualPathKeys.includes(key)) return "completed" satisfies PipelineNodeState;
 
-  const currentIndex = STAGE_ORDER.indexOf(ctx.currentStageKey);
-  const keyIndex = STAGE_ORDER.indexOf(key);
-  const hasLaterActual = actualPathKeys.some((item) => STAGE_ORDER.indexOf(item) > keyIndex);
-  const isOptionalStage = key === "hold" || key === "inventory" || key === "purchase" || key === "loading";
+  const currentIndex = sequence.indexOf(ctx.currentStageKey);
+  const keyIndex = sequence.indexOf(key);
+  const actualIndexes = actualPathKeys
+    .map((item) => sequence.indexOf(item))
+    .filter((index) => index >= 0);
+  const lastActualIndex = actualIndexes.length > 0 ? Math.max(...actualIndexes) : -1;
+  const hasLaterActual = actualIndexes.some((index) => index > keyIndex);
+  const isOptionalStage = optionalKeys.includes(key);
 
   if (isOptionalStage && hasLaterActual) {
     return "skipped" satisfies PipelineNodeState;
   }
 
-  if (summaryPathKeys.includes(key) && keyIndex > currentIndex) {
+  if (
+    summaryPathKeys.includes(key) &&
+    (keyIndex > currentIndex || (currentIndex === -1 && keyIndex > lastActualIndex))
+  ) {
     return "upcoming" satisfies PipelineNodeState;
   }
 
@@ -1039,35 +1225,87 @@ function buildNodes(ctx: FlowContext, actualPathKeys: PipelineStageKey[], summar
     contract: ctx.contract?.id || null,
     hold: ctx.hold?.id || null,
     inventory: ctx.inventory?.id || null,
-    purchase: ctx.purchase?.id || null,
     loading: ctx.loading?.id || null,
     delivery: ctx.delivery?.id || null,
     settlement: ctx.settlement?.id || null,
     payment: paymentExists ? ctx.payment?.id || null : null,
+    salesInvoice: null,
+    purchase: ctx.purchase?.id || null,
+    payable: null,
+    purchasePayment: null,
+    invoice: null,
+    profit: null,
   };
 
-  return STAGE_ORDER.map((key) => {
-    const entityId = stageIds[key];
-    const href = routeForStage(key, entityId);
-    const state = buildNodeState({ key, ctx, actualPathKeys, summaryPathKeys });
-    const hint =
-      href || key === "contract"
-        ? null
-        : key === "hold" || key === "inventory" || key === "purchase" || key === "loading"
-          ? "该可选环节未使用"
-          : "该环节尚未生成";
+  const buildSequence = (sequence: PipelineStageKey[], optionalKeys: PipelineStageKey[] = []) =>
+    sequence.map((key) => {
+      const entityId = stageIds[key];
+      const href =
+        key === "inventory"
+          ? buildInventoryListHref({
+              contractId: ctx.contract?.id || null,
+              holdId: ctx.inventory?.holdOrderId || ctx.hold?.id || null,
+            })
+          : routeForStage(key, entityId);
+      const state = buildNodeState({
+        key,
+        ctx,
+        actualPathKeys,
+        summaryPathKeys,
+        sequence,
+        optionalKeys,
+      });
+      const hint =
+        href || key === "contract"
+          ? null
+          : key === "payable" ||
+              key === "salesInvoice" ||
+              key === "purchasePayment" ||
+              key === "invoice" ||
+              key === "profit"
+            ? "该环节暂未接入实体单据"
+            : key === "hold" || key === "inventory" || key === "purchase" || key === "loading"
+              ? "该可选环节未使用"
+              : "该环节尚未生成";
 
-    return {
-      key,
-      label: STAGE_LABELS[key],
-      state,
-      href,
-      entityId,
-      isClickable: Boolean(href),
-      isInActualPath: actualPathKeys.includes(key),
-      hint,
-    } satisfies PipelineNode;
-  });
+      return {
+        key,
+        label: STAGE_LABELS[key],
+        state,
+        href,
+        entityId,
+        isClickable: Boolean(href),
+        isInActualPath: actualPathKeys.includes(key),
+        hint,
+      } satisfies PipelineNode;
+    });
+
+  const mainNodes = buildSequence(MAIN_STAGE_ORDER, ["hold", "inventory"]);
+  const salesBranchNodes = buildSequence(SALES_BRANCH_STAGE_ORDER);
+  const purchaseBranchNodes = buildSequence(PURCHASE_BRANCH_STAGE_ORDER, [
+    "purchase",
+    "payable",
+    "purchasePayment",
+    "invoice",
+  ]);
+  const profitNode = buildSequence(PROFIT_STAGE_ORDER)[0] || null;
+
+  return {
+    nodes: [...mainNodes, ...salesBranchNodes, ...purchaseBranchNodes, ...(profitNode ? [profitNode] : [])],
+    mainNodes,
+    salesBranchNodes,
+    purchaseBranchNodes,
+    profitNode,
+  };
+}
+
+function buildSummaryText() {
+  return [
+    MAIN_STAGE_ORDER.map((key) => STAGE_LABELS[key]).join(" → "),
+    `销售链：${SALES_BRANCH_STAGE_ORDER.map((key) => STAGE_LABELS[key]).join(" → ")}`,
+    `采购链：${PURCHASE_BRANCH_STAGE_ORDER.map((key) => STAGE_LABELS[key]).join(" → ")}`,
+    `合流：${PROFIT_STAGE_ORDER.map((key) => STAGE_LABELS[key]).join(" → ")}`,
+  ].join(" ｜ ");
 }
 
 export async function resolvePipelineFlow(params: ResolvePipelineFlowParams): Promise<PipelineFlow | null> {
@@ -1076,9 +1314,13 @@ export async function resolvePipelineFlow(params: ResolvePipelineFlowParams): Pr
 
   const actualPathKeys = buildActualPathKeys(ctx);
   const summaryPathKeys = buildSummaryPathKeys(ctx, actualPathKeys);
-  const nodes = buildNodes(ctx, actualPathKeys, summaryPathKeys);
+  const { nodes, mainNodes, salesBranchNodes, purchaseBranchNodes, profitNode } = buildNodes(
+    ctx,
+    actualPathKeys,
+    summaryPathKeys
+  );
   const nextActions = buildNextActions(ctx);
-  const summaryText = summaryPathKeys.map((key) => STAGE_LABELS[key]).join(" → ");
+  const summaryText = buildSummaryText();
   const settlementTotal = Number(ctx.settlement?.totalAmount || 0);
   const acceptedShortfall = Number(ctx.settlement?.acceptedShortfallAmount || 0);
   const effectivePaid = Number(ctx.settlement?.paidAmount || 0) + acceptedShortfall;
@@ -1102,6 +1344,15 @@ export async function resolvePipelineFlow(params: ResolvePipelineFlowParams): Pr
     summaryPathKeys,
     summaryText,
     nodes,
+    mainNodes,
+    salesBranchNodes,
+    purchaseBranchNodes,
+    profitNode,
+    branches: [
+      { key: "main", label: "主链", nodes: mainNodes },
+      { key: "sales", label: "销售链", nodes: salesBranchNodes },
+      { key: "purchase", label: "采购链", nodes: purchaseBranchNodes },
+    ],
     nextActions,
     isPaymentSettled,
     paymentProgress,
@@ -1353,12 +1604,12 @@ export async function getPipelineBoardData(_viewerUserId: number) {
           unpaidAmount: settlementAggregate.unpaidAmount,
           overdueAmount: settlementAggregate.overdueAmount,
           paymentStatus: settlementAggregate.paymentStatus,
-          updatedAt: (
+          updatedAt: formatDateTimeInShanghai(
             settlementAggregate.latestSettlementUpdatedAt || contract.updatedAt
-          ).toLocaleString("zh-CN", { hour12: false }),
-          createdAt: (
+          ),
+          createdAt: formatDateTimeInShanghai(
             settlementAggregate.latestSettlementCreatedAt || contract.createdAt
-          ).toLocaleString("zh-CN", { hour12: false }),
+          ),
           sortTimestamp: (
             settlementAggregate.latestSettlementCreatedAt || contract.createdAt
           ).getTime(),
@@ -1450,9 +1701,9 @@ export async function getPipelineBoardData(_viewerUserId: number) {
           totalReceivableAmount: settlementAggregate.receivableAmount,
           paidAmount: settlementAggregate.paidAmount,
           unpaidAmount: settlementAggregate.unpaidAmount,
-          updatedAt: (
+          updatedAt: formatDateTimeInShanghai(
             settlementAggregate.latestSettlementUpdatedAt || contract.updatedAt
-          ).toLocaleString("zh-CN", { hour12: false }),
+          ),
           sortTimestamp: (
             settlementAggregate.latestSettlementCreatedAt || contract.createdAt
           ).getTime(),

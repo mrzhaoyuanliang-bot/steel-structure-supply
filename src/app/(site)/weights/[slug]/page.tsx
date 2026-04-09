@@ -2,6 +2,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { formatDateInShanghai } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -127,7 +128,7 @@ export default async function WeightPage({ params }: Props) {
   const calculatorType = safeText((page.configJson as WeightConfig | null)?.type);
   const isSteelSectionPage = calculatorType === "section_table" || slugText === "weight-steel-section";
 
-  const updatedAt = page.updatedAt ? new Date(page.updatedAt).toLocaleDateString("zh-CN") : "";
+  const updatedAt = page.updatedAt ? formatDateInShanghai(page.updatedAt) : "";
 
   const jsonLd = {
     "@context": "https://schema.org",

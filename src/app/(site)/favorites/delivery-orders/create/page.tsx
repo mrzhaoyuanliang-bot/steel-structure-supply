@@ -391,97 +391,141 @@ export default function CreateDeliveryOrderPage() {
               <div className="text-base font-bold text-gray-900">发货抬头信息</div>
               <div className="mt-4 space-y-4">
                 <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
-                  <div className="text-base font-semibold text-gray-900">基础信息</div>
-                  <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div className="rounded-2xl bg-white px-4 py-3 text-sm text-gray-700">发货单位：天津市钢信通</div>
-                    <div className="rounded-2xl bg-white px-4 py-3 text-sm text-gray-700">
-                      {sourceOrders.length > 0
-                        ? `来源装车单：${sourceOrders.length} 张`
-                        : `来源合同：${sourceContract?.contractNo || "—"}`}
+                  <div className="text-sm font-semibold text-gray-900">基础信息</div>
+                  <div className="mt-4 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+                    <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
+                      <div className="text-xs font-semibold tracking-wide text-gray-500">单据信息</div>
+                      <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                        <div className="rounded-2xl border border-gray-200 bg-white px-4 py-3">
+                          <div className="text-xs text-gray-500">发货单位</div>
+                          <div className="mt-1 text-sm font-medium text-gray-900">天津市钢信通</div>
+                        </div>
+                        <div className="rounded-2xl border border-gray-200 bg-white px-4 py-3">
+                          <div className="text-xs text-gray-500">来源单据</div>
+                          <div className="mt-1 text-sm font-medium text-gray-900">
+                            {sourceOrders.length > 0
+                              ? `装车单 ${sourceOrders.length} 张`
+                              : `合同 ${sourceContract?.contractNo || "—"}`}
+                          </div>
+                        </div>
+                        <div className="rounded-2xl border border-gray-200 bg-white px-4 py-3 md:col-span-2">
+                          <div className="text-xs text-gray-500">发货时间</div>
+                          <div className="mt-1 text-sm font-medium text-gray-900">系统默认按创建时刻生成</div>
+                        </div>
+                      </div>
                     </div>
-                    <div className="rounded-2xl bg-white px-4 py-3 text-sm text-gray-700 md:col-span-2">
-                      发货时间：系统默认按创建时刻生成
+
+                    <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
+                      <div className="text-xs font-semibold tracking-wide text-gray-500">客户信息</div>
+                      <label className="mt-3 block">
+                        <div className="mb-1 text-xs text-gray-500">客户名称</div>
+                        <input
+                          value={customerNameSnapshot}
+                          onChange={(e) => setCustomerNameSnapshot(e.target.value)}
+                          placeholder="填写客户名称"
+                          className="h-11 w-full rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900"
+                        />
+                      </label>
                     </div>
                   </div>
                 </section>
 
                 <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
-                  <div className="text-base font-semibold text-gray-900">客户信息</div>
-                  <div className="mt-3">
-                    <input
-                      value={customerNameSnapshot}
-                      onChange={(e) => setCustomerNameSnapshot(e.target.value)}
-                      placeholder="客户名称"
-                      className="h-11 w-full rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900"
-                    />
+                  <div className="text-sm font-semibold text-gray-900">收货与运输</div>
+                  <div className="mt-4 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+                    <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
+                      <div className="text-xs font-semibold tracking-wide text-gray-500">收货信息</div>
+                      <div className="mt-3 grid grid-cols-1 gap-3">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                          <label className="block">
+                            <div className="mb-1 text-xs text-gray-500">收货人</div>
+                            <input
+                              value={consigneeName}
+                              onChange={(e) => setConsigneeName(e.target.value)}
+                              placeholder="填写收货人"
+                              className="h-11 w-full rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900"
+                            />
+                          </label>
+                          <label className="block">
+                            <div className="mb-1 text-xs text-gray-500">收货电话</div>
+                            <input
+                              value={consigneePhone}
+                              onChange={(e) => setConsigneePhone(e.target.value)}
+                              placeholder="填写收货电话"
+                              className="h-11 w-full rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900"
+                            />
+                          </label>
+                        </div>
+                        <label className="block">
+                          <div className="mb-1 text-xs text-gray-500">收货地址</div>
+                          <input
+                            value={consigneeAddress}
+                            onChange={(e) => setConsigneeAddress(e.target.value)}
+                            placeholder="填写收货地址"
+                            className="h-11 w-full rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900"
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
+                      <div className="text-xs font-semibold tracking-wide text-gray-500">运输信息</div>
+                      <div className="mt-3 grid grid-cols-1 gap-3">
+                        <label className="block">
+                          <div className="mb-1 text-xs text-gray-500">车号</div>
+                          <input
+                            value={truckPlate}
+                            onChange={(e) => setTruckPlate(e.target.value)}
+                            placeholder="填写车号"
+                            className="h-11 w-full rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900"
+                          />
+                        </label>
+                        <label className="block">
+                          <div className="mb-1 text-xs text-gray-500">司机姓名</div>
+                          <input
+                            value={driverName}
+                            onChange={(e) => setDriverName(e.target.value)}
+                            placeholder="可不填"
+                            className="h-11 w-full rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900"
+                          />
+                        </label>
+                        <label className="block">
+                          <div className="mb-1 text-xs text-gray-500">司机电话</div>
+                          <input
+                            value={driverPhone}
+                            onChange={(e) => setDriverPhone(e.target.value)}
+                            placeholder="必填"
+                            className="h-11 w-full rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900"
+                          />
+                        </label>
+                      </div>
+                    </div>
                   </div>
                 </section>
 
                 <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
-                  <div className="text-base font-semibold text-gray-900">收货信息</div>
-                  <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <input
-                      value={consigneeName}
-                      onChange={(e) => setConsigneeName(e.target.value)}
-                      placeholder="收货人"
-                      className="h-11 rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900"
-                    />
-                    <input
-                      value={consigneePhone}
-                      onChange={(e) => setConsigneePhone(e.target.value)}
-                      placeholder="收货电话"
-                      className="h-11 rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900"
-                    />
-                    <input
-                      value={consigneeAddress}
-                      onChange={(e) => setConsigneeAddress(e.target.value)}
-                      placeholder="收货地址"
-                      className="h-11 rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900 md:col-span-2"
-                    />
-                  </div>
-                </section>
-
-                <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
-                  <div className="text-base font-semibold text-gray-900">运输信息</div>
-                  <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <input
-                      value={truckPlate}
-                      onChange={(e) => setTruckPlate(e.target.value)}
-                      placeholder="车号"
-                      className="h-11 rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900"
-                    />
-                    <input
-                      value={driverName}
-                      onChange={(e) => setDriverName(e.target.value)}
-                      placeholder="司机姓名，可不填"
-                      className="h-11 rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900"
-                    />
-                    <input
-                      value={driverPhone}
-                      onChange={(e) => setDriverPhone(e.target.value)}
-                      placeholder="司机电话，必填"
-                      className="h-11 rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900 md:col-span-2"
-                    />
-                  </div>
-                </section>
-
-                <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
-                  <div className="text-base font-semibold text-gray-900">备注</div>
-                  <div className="mt-3">
+                  <div className="text-sm font-semibold text-gray-900">备注</div>
+                  <label className="mt-3 block">
+                    <div className="mb-1 text-xs text-gray-500">发货备注</div>
                     <textarea
                       value={remark}
                       onChange={(e) => setRemark(e.target.value)}
-                      placeholder="备注"
+                      placeholder="填写备注"
                       rows={3}
                       className="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-gray-900"
                     />
-                  </div>
+                  </label>
                 </section>
               </div>
             </div>
 
             <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-              <div className="text-base font-bold text-gray-900">发货明细</div>
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-base font-bold text-gray-900">发货明细</div>
+                  <div className="mt-1 text-sm text-gray-500">来源装车明细可继续补行编辑，口径与详情页保持一致。</div>
+                </div>
+              </div>
               <div className="mt-4 space-y-3">
                 {items.map((item, index) => {
                   const isPieceSplit = isPieceSplitMode(item);
@@ -500,7 +544,7 @@ export default function CreateDeliveryOrderPage() {
                   });
 
                   return (
-                    <div key={item.id} className="rounded-2xl border border-gray-200 p-4">
+                    <div key={item.id} className="rounded-2xl border border-gray-200 bg-gray-50/40 p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           {item.isManual ? (
@@ -516,19 +560,19 @@ export default function CreateDeliveryOrderPage() {
                                   })
                                 }
                                 placeholder="商品名称"
-                                className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
+                                className="h-10 rounded-2xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
                               />
                               <input
                                 value={item.specSnapshot || ""}
                                 onChange={(e) => updateItem(item.id, { specSnapshot: e.target.value })}
                                 placeholder="规格"
-                                className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
+                                className="h-10 rounded-2xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
                               />
                               <input
                                 value={item.warehouseSnapshot || ""}
                                 onChange={(e) => updateItem(item.id, { warehouseSnapshot: e.target.value })}
                                 placeholder="仓库/备注来源，可空"
-                                className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900 md:col-span-2"
+                                className="h-10 rounded-2xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900 md:col-span-2"
                               />
                             </div>
                           ) : (
@@ -569,7 +613,7 @@ export default function CreateDeliveryOrderPage() {
                                 })
                               }
                               placeholder={isCaseAndWeight ? "件数" : "每件多少支"}
-                              className="h-10 w-full rounded-2xl border border-gray-200 px-3 pr-16 text-sm outline-none focus:border-gray-900"
+                              className="h-10 w-full rounded-2xl border border-gray-200 bg-white px-3 pr-16 text-sm outline-none focus:border-gray-900"
                             />
                             <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">
                               {isCaseAndWeight ? "件" : "支/件"}
@@ -586,7 +630,7 @@ export default function CreateDeliveryOrderPage() {
                                 })
                               }
                               placeholder="总支数"
-                              className="h-10 w-full rounded-2xl border border-gray-200 px-3 pr-10 text-sm outline-none focus:border-gray-900"
+                              className="h-10 w-full rounded-2xl border border-gray-200 bg-white px-3 pr-10 text-sm outline-none focus:border-gray-900"
                             />
                             <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">
                               支
@@ -598,7 +642,7 @@ export default function CreateDeliveryOrderPage() {
                             value={item.lineWeightTon}
                             onChange={(e) => updateItem(item.id, { lineWeightTon: e.target.value })}
                             placeholder="重量"
-                            className="h-10 w-full rounded-2xl border border-gray-200 px-3 pr-10 text-sm outline-none focus:border-gray-900"
+                            className="h-10 w-full rounded-2xl border border-gray-200 bg-white px-3 pr-10 text-sm outline-none focus:border-gray-900"
                           />
                           <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">
                             吨
@@ -620,7 +664,7 @@ export default function CreateDeliveryOrderPage() {
                         value={item.remark}
                         onChange={(e) => updateItem(item.id, { remark: e.target.value })}
                         placeholder="本行备注"
-                        className="mt-3 h-10 w-full rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
+                        className="mt-3 h-10 w-full rounded-2xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
                       />
                     </div>
                   );
@@ -636,11 +680,14 @@ export default function CreateDeliveryOrderPage() {
                 </Button>
               </div>
 
-              <div className="mt-4 rounded-2xl bg-gray-50 px-4 py-3 text-sm text-gray-700">
-                总重量：{totals.totalWeightTon != null ? `${totals.totalWeightTon}吨` : "—"}
+              <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3">
+                <div className="text-xs font-semibold tracking-wide text-gray-500">汇总</div>
+                <div className="mt-1 text-sm font-semibold text-gray-900">
+                  总重量：{totals.totalWeightTon != null ? `${totals.totalWeightTon}吨` : "—"}
+                </div>
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-3">
+              <div className="mt-4 flex flex-wrap gap-3 border-t border-gray-100 pt-4">
                 <Button
                   onClick={handleSubmit}
                   disabled={saving}

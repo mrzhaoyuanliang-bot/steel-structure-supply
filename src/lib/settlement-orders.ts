@@ -1,5 +1,5 @@
 // src/lib/settlement-orders.ts
-
+import { parseBusinessDate, toBusinessIsoString } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { formatShipmentQuantity } from "@/lib/delivery-order-format";
 import { getDeliveryOrderDetailById } from "@/lib/delivery-orders";
@@ -97,14 +97,12 @@ type ContractSnapshot = {
 };
 
 function toIsoString(value: SqlDateValue) {
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString();
+  return toBusinessIsoString(value) || new Date().toISOString();
 }
 
 function toNullableDate(value: unknown) {
   if (value === null || value === undefined || value === "") return null;
-  const date = value instanceof Date ? value : new Date(String(value));
-  return Number.isNaN(date.getTime()) ? null : date;
+  return parseBusinessDate(value);
 }
 
 function toNullableString(value: unknown) {
@@ -622,7 +620,12 @@ async function resolveContractSnapshot(input: {
   const customerName = toNullableString(input.customerName);
   const key = toNullableString(input.key);
   const contractItemKeyMatch = key?.match(/^contract-item-(\d+)$/);
-  const contractItemId = contractItemKeyMatch ? Number(contractItemKeyMatch[1]) : null;
+  const inventoryWrappedContractItemMatch = key?.match(/(?:^|:)contract-item-(\d+)$/);
+  const contractItemId = contractItemKeyMatch
+    ? Number(contractItemKeyMatch[1])
+    : inventoryWrappedContractItemMatch
+      ? Number(inventoryWrappedContractItemMatch[1])
+      : null;
   const legacyContractItemMatch = key?.match(/^contract-(\d+)-(\d+)$/);
   const legacyContractId = legacyContractItemMatch ? Number(legacyContractItemMatch[1]) : null;
   const legacyItemIndex = legacyContractItemMatch ? Number(legacyContractItemMatch[2]) : null;
@@ -1000,6 +1003,7 @@ export async function getSettlementPaymentAggregate(
           MAX(payment_date) AS latestPaymentDate
         FROM payment_records
         WHERE settlement_order_id = ?
+          AND status = 'POSTED'
       `,
       settlementOrderId
     )) as Array<{
@@ -1156,6 +1160,45 @@ export async function acceptSettlementShortfall(
         pendingAmount,
         shortfallRemark,
         closedAt,
+        settlementOrderId,
+        userId
+      );
+    } catch (error) {
+      if (!isMissingColumnOrTable(error)) throw error;
+      throw new Error("数据库尚未增加抹零完结字段，请先执行本次提供的 SQL");
+    }
+
+    await reconcileSettlementPayments(userId, settlementOrderId, tx);
+  });
+
+  const updated = await getSettlementOrderDetailById(userId, settlementOrderId);
+  if (!updated) {
+    throw new Error("结算单更新失败");
+  }
+  return updated;
+}
+
+export async function revokeSettlementShortfall(userId: number, settlementOrderId: number) {
+  const existing = await getSettlementOrderDetailById(userId, settlementOrderId);
+  if (!existing) {
+    throw new Error("结算单不存在");
+  }
+  if (!existing.paymentSummary.isShortfallAccepted) {
+    throw new Error("当前结算单没有已生效的抹零记录");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    try {
+      await tx.$executeRawUnsafe(
+        `
+          UPDATE settlement_orders
+          SET
+            accepted_shortfall_amount = 0,
+            shortfall_remark = NULL,
+            shortfall_closed_at = NULL,
+            updated_at = NOW()
+          WHERE id = ? AND user_id = ?
+        `,
         settlementOrderId,
         userId
       );
@@ -1409,10 +1452,10 @@ export async function getSettlementOrderDetailById(
   }
   const paymentAggregate = buildSettlementPaymentAggregate({
     totalAmount: summary.totalAmount,
+    ...(await getSettlementPaymentAggregate(settlementOrderId)),
     acceptedShortfallAmount: shortfallConfig.acceptedShortfallAmount,
     shortfallRemark: shortfallConfig.shortfallRemark,
     shortfallClosedAt: shortfallConfig.shortfallClosedAt,
-    ...(await getSettlementPaymentAggregate(settlementOrderId)),
   });
   let recentPaymentRows: Array<{
     id: number;
@@ -1444,12 +1487,45 @@ export async function getSettlementOrderDetailById(
   } catch (error) {
     if (!isMissingColumnOrTable(error)) throw error;
   }
-  const expectedItems = mappedOrder.deliveryOrderId
-    ? mapSnapshotsToSettlementItems(
+  let expectedItems: SettlementOrderItemDetail[] = [];
+  if (mappedOrder.deliveryOrderId) {
+    try {
+      expectedItems = mapSnapshotsToSettlementItems(
         settlementOrderId,
         (await buildSettlementItemSnapshotsFromDelivery(userId, mappedOrder.deliveryOrderId)).itemSnapshots
-      )
-    : [];
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error || "");
+      if (
+        isMissingColumnOrTable(error) ||
+        message.includes("发货单不存在") ||
+        message.includes("未匹配到已确认合同价格") ||
+        message.includes("缺少重量数据")
+      ) {
+        expectedItems = items;
+      } else {
+        throw error;
+      }
+    }
+  }
+
+  let flowRefs: SettlementOrderFlowRefs = {
+    contractId: mappedOrder.contractId,
+    holdOrderId: null,
+    loadingOrderIds: [],
+    deliveryOrderId: mappedOrder.deliveryOrderId,
+    settlementOrderId,
+  };
+  try {
+    flowRefs = await getFlowRefs(settlementOrderId, mappedOrder.deliveryOrderId, mappedOrder.contractId);
+  } catch (error) {
+    if (!isMissingColumnOrTable(error)) {
+      const message = error instanceof Error ? error.message : String(error || "");
+      if (!message.includes("Unknown arg") && !message.includes("Unknown field")) {
+        throw error;
+      }
+    }
+  }
 
   return {
     ...mappedOrder,
@@ -1462,7 +1538,7 @@ export async function getSettlementOrderDetailById(
     paymentStatus: paymentAggregate.paymentStatus,
     items,
     fees,
-    flowRefs: await getFlowRefs(settlementOrderId, mappedOrder.deliveryOrderId, mappedOrder.contractId),
+    flowRefs,
     paymentSummary: {
       totalAmount: summary.totalAmount,
       paidAmount: paymentAggregate.paidAmount,
@@ -1889,6 +1965,19 @@ export async function deleteSettlementOrder(userId: number, settlementOrderId: n
     throw new Error("结算单不存在");
   }
 
+  const paymentRows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT COUNT(*) AS total
+      FROM payment_records
+      WHERE settlement_order_id = ?
+    `,
+    settlementOrderId
+  )) as Array<{ total: bigint | number }>;
+
+  if (Number(paymentRows[0]?.total || 0) > 0) {
+    throw new Error("该结算单已有关联回款记录，不能反结算");
+  }
+
   await prisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe(`DELETE FROM settlement_fees WHERE settlement_order_id = ?`, settlementOrderId);
     await tx.$executeRawUnsafe(`DELETE FROM settlement_items WHERE settlement_order_id = ?`, settlementOrderId);
@@ -1899,5 +1988,20 @@ export async function deleteSettlementOrder(userId: number, settlementOrderId: n
     );
   });
 
-  return { id: settlementOrderId };
+  return {
+    id: settlementOrderId,
+    deliveryOrderId: existing.deliveryOrderId,
+  };
+}
+
+export async function reverseSettlementOrder(userId: number, settlementOrderId: number) {
+  const existing = await getSettlementOrderDetailById(userId, settlementOrderId);
+  if (!existing) {
+    throw new Error("结算单不存在");
+  }
+  if (existing.status === "DRAFT") {
+    throw new Error("草稿结算单请直接删除，无需反结算");
+  }
+
+  return deleteSettlementOrder(userId, settlementOrderId);
 }

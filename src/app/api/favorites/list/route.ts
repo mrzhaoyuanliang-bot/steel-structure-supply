@@ -1,6 +1,7 @@
 // src/app/api/favorites/list/route.ts
 
 import { NextRequest, NextResponse } from "next/server";
+import { parseBusinessDate } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import { listFavoriteListItems } from "@/lib/favorite-lists";
@@ -67,8 +68,8 @@ function compareFlatRow(a: FlatRow, b: FlatRow): number {
   const bPrice = bTax ?? bNet ?? Number.POSITIVE_INFINITY;
   if (aPrice !== bPrice) return aPrice < bPrice ? -1 : 1;
 
-  const aTime = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
-  const bTime = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+  const aTime = parseBusinessDate(a.updatedAt)?.getTime() || 0;
+  const bTime = parseBusinessDate(b.updatedAt)?.getTime() || 0;
   if (aTime !== bTime) return aTime > bTime ? -1 : 1;
 
   const aWh = String(a.warehouseName || "").trim();
@@ -109,7 +110,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
         key: item.key,
         specification: item.specification,
         thickness: item.thickness,
-        createdAt: new Date(item.createdAt),
+        createdAt: parseBusinessDate(item.createdAt) || new Date(),
         product: {
           id: item.productId,
           name: item.productName,

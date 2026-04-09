@@ -1,4 +1,6 @@
+// src/app/api/admin/user-permissions/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import { toBusinessIsoString } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import {
   createDefaultPermissionMap,
@@ -14,9 +16,7 @@ function normalizePhone(value: string | null) {
 }
 
 function toIsoOrNull(value: Date | string | null | undefined) {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  return toBusinessIsoString(value);
 }
 
 export async function GET(req: NextRequest) {

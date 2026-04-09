@@ -1,3 +1,5 @@
+// src/app/(site)/news/page.tsx
+import { formatDateInShanghai } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 
@@ -37,11 +39,7 @@ export default async function NewsPage() {
 
                 <p className="text-sm text-gray-400 mb-3 flex items-center">
                   <span className="mr-2">📅</span>
-                  {new Date(item.createdAt).toLocaleDateString("zh-CN", {
-                    year: "numeric",
-                    month: "2-digit",
-                    day: "2-digit",
-                  })}
+                  {formatDateInShanghai(item.createdAt)}
                   {item.category && (
                     <span className="ml-3 px-2 py-0.5 bg-gray-100 text-gray-500 rounded text-xs">
                       {item.category}

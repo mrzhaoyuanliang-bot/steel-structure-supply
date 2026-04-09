@@ -1,3 +1,4 @@
+// src/app/(site)/favorites/loading-orders/page.tsx
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -94,31 +95,42 @@ export default function LoadingOrdersPage() {
                 暂无装车单。
               </div>
             ) : (
-              <div className="space-y-3">
-                {rows.map((row) => (
-                  <div key={row.id} className="rounded-2xl border border-gray-200 p-4">
-                    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div className="overflow-hidden rounded-2xl border border-gray-200">
+                <div className="hidden grid-cols-[1.1fr_1fr_150px_160px_140px_120px] bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-700 md:grid">
+                  <div>装车单号 / 合同</div>
+                  <div>需方 / 来源</div>
+                  <div>装货厂家</div>
+                  <div>创建时间</div>
+                  <div className="text-right">总重量</div>
+                  <div className="text-right">操作</div>
+                </div>
+                <div className="divide-y divide-gray-100">
+                  {rows.map((row) => (
+                    <div key={row.id} className="grid gap-4 px-5 py-4 transition-colors hover:bg-slate-50/80 md:grid-cols-[1.1fr_1fr_150px_160px_140px_120px] md:items-center">
                       <div className="min-w-0">
-                        <div className="text-base font-bold text-gray-900">
-                          装车单 #{row.id} {row.contractNoSnapshot ? `· ${row.contractNoSnapshot}` : ""}
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
-                          <span>需方：{row.buyerNameSnapshot || "—"}</span>
-                          <span>来源留货单：{row.holdOrderId ? `#${row.holdOrderId}` : "合同直达"}</span>
-                          <span>来源清单：{row.listNameSnapshot || "—"}</span>
-                          <span>装货厂家：{row.factoryName}</span>
-                          <span>总重量：{row.totalWeightTon != null ? `${row.totalWeightTon}吨` : "—"}</span>
-                          <span>创建时间：{formatLoadingOrderDateTime(row.createdAt)}</span>
+                        <div className="text-base font-bold text-gray-900">装车单 #{row.id}</div>
+                        <div className="mt-1 text-sm text-gray-600">{row.contractNoSnapshot || "—"}</div>
+                      </div>
+                      <div className="text-sm text-gray-600">
+                        <div>{row.buyerNameSnapshot || "—"}</div>
+                        <div className="mt-1 text-xs text-gray-400">
+                          {row.holdOrderId ? `留货单 #${row.holdOrderId}` : "合同直达"}
+                          {row.listNameSnapshot ? ` · ${row.listNameSnapshot}` : ""}
                         </div>
                       </div>
-                      <div className="flex flex-wrap gap-3">
-                        <Button asChild variant="outline" className="h-9 rounded-full px-4 text-sm font-semibold">
+                      <div className="text-sm text-gray-600">{row.factoryName || "—"}</div>
+                      <div className="text-sm text-gray-600">{formatLoadingOrderDateTime(row.createdAt)}</div>
+                      <div className="text-sm font-semibold tabular-nums text-gray-900 md:text-right">
+                        {row.totalWeightTon != null ? `${row.totalWeightTon}吨` : "—"}
+                      </div>
+                      <div className="flex items-center md:justify-end">
+                        <Button asChild variant="outline" className="h-8 rounded-full px-3 text-xs font-semibold">
                           <Link href={`/favorites/loading-orders/${row.id}`}>查看</Link>
                         </Button>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             )}
           </div>

@@ -1,5 +1,6 @@
 // src/app/api/home/summary/route.ts
 import { NextResponse } from "next/server";
+import { toBusinessIsoString } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { BASE_PRICE_PRODUCTS } from "@/lib/productCatalog";
 
@@ -62,21 +63,7 @@ function buildSpecLabel(productType: string, spec: unknown) {
 }
 
 function safeIsoDate(x: unknown): string | null {
-  if (!x) return null;
-  try {
-    if (x instanceof Date) {
-      if (Number.isNaN(x.getTime())) return null;
-      return x.toISOString();
-    }
-    if (typeof x === "string" || typeof x === "number") {
-      const d = new Date(x);
-      if (Number.isNaN(d.getTime())) return null;
-      return d.toISOString();
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  return toBusinessIsoString(x);
 }
 
 function parseSpecJson(raw: unknown): LooseRecord[] {

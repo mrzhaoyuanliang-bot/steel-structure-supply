@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import {
+  deletePaymentRecord,
   getPaymentRecordDetailById,
+  reversePaymentRecord,
   updatePaymentRecord,
 } from "@/lib/payment-records";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
@@ -77,6 +79,62 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
   } catch (error) {
     const message = error instanceof Error ? error.message : "回款单更新失败";
     console.error("回款单更新失败:", error);
+    return NextResponse.json({ ok: false, msg: message }, { status: 400 });
+  }
+}
+
+export async function DELETE(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getUserFromRequest();
+    if (!user?.id) {
+      return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    }
+
+    const denied = await assertHoldOrderPermission(user.id);
+    if (denied) return denied;
+
+    const params = await context.params;
+    const paymentRecordId = parsePaymentRecordId(params.id);
+    if (!paymentRecordId) {
+      return NextResponse.json({ ok: false, msg: "回款单ID无效" }, { status: 400 });
+    }
+
+    const result = await deletePaymentRecord(user.id, paymentRecordId);
+    return NextResponse.json({ ok: true, msg: "回款单已删除", data: result });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "删除回款单失败";
+    console.error("删除回款单失败:", error);
+    return NextResponse.json({ ok: false, msg: message }, { status: 400 });
+  }
+}
+
+export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getUserFromRequest();
+    if (!user?.id) {
+      return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    }
+
+    const denied = await assertHoldOrderPermission(user.id);
+    if (denied) return denied;
+
+    const params = await context.params;
+    const paymentRecordId = parsePaymentRecordId(params.id);
+    if (!paymentRecordId) {
+      return NextResponse.json({ ok: false, msg: "回款单ID无效" }, { status: 400 });
+    }
+
+    const action = req.nextUrl.searchParams.get("action");
+    if (action !== "reverse") {
+      return NextResponse.json({ ok: false, msg: "不支持的操作" }, { status: 400 });
+    }
+
+    const body = (await req.json().catch(() => null)) as { reason?: string | null } | null;
+    const record = await reversePaymentRecord(user.id, paymentRecordId, body?.reason);
+    return NextResponse.json({ ok: true, msg: "回款单已冲销", record });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "冲销回款单失败";
+    console.error("冲销回款单失败:", error);
     return NextResponse.json({ ok: false, msg: message }, { status: 400 });
   }
 }

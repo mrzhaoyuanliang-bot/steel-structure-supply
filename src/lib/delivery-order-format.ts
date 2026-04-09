@@ -1,5 +1,6 @@
 // src/lib/delivery-order-format.ts
 
+import { formatDateTimeInShanghai } from "@/lib/date";
 import { getMeasurementMode, isCaseAndWeightMode, isWeightOnlyMode } from "@/lib/measurement-mode";
 import type { DeliveryOrderDetail, DeliveryOrderItemDetail } from "@/types/delivery-order";
 
@@ -16,10 +17,8 @@ export function formatWeightTon(value?: number | null) {
 }
 
 export function formatDeliveryOrderDateTime(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const pad = (num: number) => String(num).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const formatted = formatDateTimeInShanghai(value);
+  return formatted === "—" ? value : String(formatted).slice(0, 16);
 }
 
 function toPositiveNumber(value: unknown) {

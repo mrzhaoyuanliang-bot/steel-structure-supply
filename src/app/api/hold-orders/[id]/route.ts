@@ -2,7 +2,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import { deleteHoldOrder, getHoldOrderDetailById, updateHoldOrder } from "@/lib/hold-orders";
+import { deleteHoldOrder, getHoldOrderDetailById, updateHoldOrder, voidHoldOrder } from "@/lib/hold-orders";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
 import type { HoldOrderUpdatePayload } from "@/types/hold-order";
 
@@ -64,6 +64,13 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
     const holdOrderId = parseHoldOrderId(params.id);
     if (!holdOrderId) {
       return NextResponse.json({ ok: false, msg: "留货单ID无效" }, { status: 400 });
+    }
+
+    const action = req.nextUrl.searchParams.get("action");
+    if (action === "void") {
+      const body = (await req.json().catch(() => null)) as { reason?: string | null } | null;
+      const order = await voidHoldOrder(user.id, holdOrderId, body?.reason);
+      return NextResponse.json({ ok: true, msg: "留货单已作废", order });
     }
 
     const body = (await req.json().catch(() => null)) as HoldOrderUpdatePayload | null;

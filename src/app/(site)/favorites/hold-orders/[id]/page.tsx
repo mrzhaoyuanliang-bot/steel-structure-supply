@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, Copy, Download, Loader2, Trash2 } from "lucide-react";
+import { Ban, ChevronLeft, Copy, Download, Loader2, Trash2 } from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useParams, useRouter } from "next/navigation";
@@ -12,16 +12,11 @@ import DocumentFlowSection from "@/components/pipeline/DocumentFlowSection";
 import { Button } from "@/components/ui/button";
 import {
   buildHoldOrderCopyText,
-  buildHoldOrderItemLine,
   formatHoldOrderDateTime,
   splitHoldOrderFactoryLine,
 } from "@/lib/hold-order-format";
 import type { HoldOrderDetail } from "@/types/hold-order";
 import { applyChineseFont } from "@/utils/jspdf-chinese-font";
-
-function getHoldOrderItemQuantityText(item: HoldOrderDetail["items"][number]) {
-  return buildHoldOrderItemLine(item).split("  ").slice(-1)[0] || "—";
-}
 
 export default function HoldOrderDetailPage() {
   const params = useParams<{ id: string }>();
@@ -29,6 +24,7 @@ export default function HoldOrderDetailPage() {
   const [order, setOrder] = useState<HoldOrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
+  const [voiding, setVoiding] = useState(false);
   const [copying, setCopying] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [creatingInventory, setCreatingInventory] = useState(false);
@@ -97,13 +93,16 @@ export default function HoldOrderDetailPage() {
 
       autoTable(doc, {
         startY: 44,
-        head: [["序号", "商品", "规格", "件支信息", "留货数量"]],
+        head: [["序号", "品种", "合同规格", "原始采购规格", "数量", "件数", "支数", "件支信息"]],
         body: order.items.map((item, index) => [
           String(index + 1),
-          item.productNameSnapshot,
+          item.productNameSnapshot || "—",
           item.specSnapshot || "—",
+          item.originalSpecSnapshot || item.specSnapshot || "—",
+          item.quantityTon == null ? "—" : String(item.quantityTon),
+          item.quantityCase == null ? "—" : String(item.quantityCase),
+          item.quantityPiece == null ? "—" : String(item.quantityPiece),
           item.packCountPerUnit || "—",
-          buildHoldOrderItemLine(item).split("  ").slice(-1)[0] || "—",
         ]),
         styles: {
           font: "ArialUnicodeMS",
@@ -159,6 +158,33 @@ export default function HoldOrderDetailPage() {
     }
   };
 
+  const handleVoid = async () => {
+    if (!order || voiding || order.status === "VOID") return;
+    if (!window.confirm("确认作废这张留货单吗？作废后不能再编辑或建立库存。")) return;
+    const reason = window.prompt("请填写作废原因：", "");
+    if (reason === null) return;
+
+    try {
+      setVoiding(true);
+      const res = await fetch(`/api/hold-orders/${order.id}?action=void`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false || !json?.order) {
+        throw new Error(json?.msg || "作废失败");
+      }
+
+      setOrder(json.order as HoldOrderDetail);
+      toast.success("留货单已作废");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "作废失败");
+    } finally {
+      setVoiding(false);
+    }
+  };
+
   const handleCreateInventory = async () => {
     if (!order || creatingInventory) return;
     try {
@@ -172,7 +198,9 @@ export default function HoldOrderDetailPage() {
       }
       const targetQuery = new URLSearchParams();
       if (order.contractOrderId) targetQuery.set("contractId", String(order.contractOrderId));
-      targetQuery.set("holdOrderId", String(order.id));
+      if (!json?.reused) {
+        targetQuery.set("holdOrderId", String(order.id));
+      }
       router.push(`/favorites/inventory?${targetQuery.toString()}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "建立库存失败");
@@ -184,45 +212,16 @@ export default function HoldOrderDetailPage() {
   return (
     <main className="min-h-screen bg-gray-50 pb-16">
       <div className="border-b border-gray-200 bg-white">
-        <div className="gxt-container px-4 py-6 md:px-8">
-          <div className="md:hidden">
-            <div className="rounded-[28px] border border-gray-100 bg-gradient-to-b from-white to-gray-50/80 px-5 py-6 shadow-sm">
-              <div className="text-center">
-                <h1 className="text-[30px] font-extrabold tracking-tight text-gray-900">留货单详情</h1>
-              </div>
-              <div className="mt-5 flex justify-center">
-                <div className="flex flex-wrap justify-center gap-3">
-                  <Button
-                    onClick={() => void handleCreateInventory()}
-                    disabled={creatingInventory}
-                    className="h-11 rounded-full px-5 text-base font-semibold shadow-sm"
-                  >
-                    {creatingInventory ? "入库中..." : "入库 / 建立库存"}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => router.push("/favorites/hold-orders")}
-                    className="h-11 rounded-full px-5 text-base font-semibold shadow-sm"
-                  >
-                    <ChevronLeft className="mr-1.5 h-4 w-4" />
-                    返回留货列表
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="hidden items-center justify-between gap-3 md:flex">
-            <h1 className="text-3xl font-extrabold text-gray-900">留货单详情</h1>
-            <Button
-              variant="outline"
-              onClick={() => router.push("/favorites/hold-orders")}
-              className="h-8 rounded-full px-3 text-xs font-semibold"
-            >
-              <ChevronLeft className="mr-1 h-3 w-3" />
-              返回留货列表
-            </Button>
-          </div>
+        <div className="gxt-container flex items-center justify-between px-4 py-6 md:px-8">
+          <h1 className="text-3xl font-extrabold text-gray-900">留货单详情</h1>
+          <Button
+            variant="outline"
+            onClick={() => router.push("/favorites/hold-orders")}
+            className="h-8 rounded-full px-3 text-xs font-semibold"
+          >
+            <ChevronLeft className="mr-1 h-3 w-3" />
+            返回留货列表
+          </Button>
         </div>
       </div>
 
@@ -239,181 +238,144 @@ export default function HoldOrderDetailPage() {
         ) : (
           <div className="space-y-5">
             <DocumentFlowSection docType="hold" docId={order.id} />
-            <div className="space-y-4 md:hidden">
-              <div className="rounded-[28px] border border-gray-200 bg-white p-4 shadow-sm">
-                <div className="grid grid-cols-3 gap-2">
-                  <Button
-                    onClick={handleCopy}
-                    disabled={copying}
-                    className="h-11 rounded-2xl bg-gray-900 px-2 text-sm font-semibold text-white hover:bg-black disabled:bg-gray-300"
-                  >
-                    <Copy className="mr-1 h-4 w-4" />
-                    {copying ? "复制中" : "复制内容"}
-                  </Button>
-                <Button
-                  variant="outline"
-                  onClick={handleExportPdf}
-                  disabled={exporting}
-                  className="h-11 rounded-2xl px-2 text-sm font-semibold"
-                >
-                  <Download className="mr-1 h-4 w-4" />
-                  {exporting ? "导出中" : "下载PDF"}
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => void handleCreateInventory()}
-                  disabled={creatingInventory}
-                  className="h-11 rounded-2xl px-2 text-sm font-semibold"
-                >
-                  {creatingInventory ? "入库中" : "入库"}
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={handleDelete}
-                    disabled={deleting}
-                    className="h-11 rounded-2xl border-red-200 px-2 text-sm font-semibold text-red-600 hover:bg-red-50"
-                  >
-                    <Trash2 className="mr-1 h-4 w-4" />
-                    {deleting ? "删除中" : "删除"}
-                  </Button>
-                </div>
-              </div>
 
-              <div className="rounded-[28px] border border-gray-200 bg-white p-5 shadow-sm">
-                <div className="rounded-3xl bg-gradient-to-b from-white to-gray-50/80 p-4">
-                  <div className="text-center text-[28px] font-extrabold tracking-tight text-gray-900">
-                    天津市钢信通留货单
-                  </div>
-                  <div className="mt-5 space-y-3 text-sm">
-                    <div className="rounded-2xl bg-white/80 px-4 py-3">
-                      <div className="text-xs font-medium tracking-wide text-gray-400">合同号</div>
-                      <div className="mt-1 text-base font-semibold text-gray-800">
-                        {order.contractNoSnapshot || "—"}
+            {order.status === "VOID" ? (
+              <section className="rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-700 shadow-sm">
+                该留货单已作废。当前仅保留查看、复制、导出和删除能力，不允许再编辑或建立库存。
+              </section>
+            ) : null}
+
+            <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+              <div className="mb-5 flex flex-col gap-4 border-b border-gray-200 pb-5">
+                <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold tracking-[0.28em] text-slate-400">HOLD ORDER</div>
+                    <div className="mt-2 flex flex-wrap items-end gap-x-4 gap-y-2">
+                      <div className="text-3xl font-black tracking-tight text-gray-900">
+                        LH{String(order.id).padStart(6, "0")}
                       </div>
+                      <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+                        {order.status === "VOID" ? "已作废" : "留货单"}
+                      </span>
                     </div>
-                    <div className="rounded-2xl bg-white/80 px-4 py-3">
-                      <div className="text-xs font-medium tracking-wide text-gray-400">需方</div>
-                      <div className="mt-1 text-base font-semibold text-gray-800">
-                        {order.buyerNameSnapshot || "—"}
-                      </div>
-                    </div>
-                    <div className="rounded-2xl bg-white/80 px-4 py-3">
-                      <div className="text-xs font-medium tracking-wide text-gray-400">来源清单</div>
-                      <div className="mt-1 text-base font-semibold text-gray-800">
-                        {order.listNameSnapshot || "—"}
-                      </div>
-                    </div>
-                    <div className="rounded-2xl bg-white/80 px-4 py-3">
-                      <div className="text-xs font-medium tracking-wide text-gray-400">生成时间</div>
-                      <div className="mt-1 text-base font-semibold text-gray-800">
-                        {formatHoldOrderDateTime(order.createdAt)}
-                      </div>
-                    </div>
-                    <div className="rounded-2xl bg-white/80 px-4 py-3">
-                      <div className="text-xs font-medium tracking-wide text-gray-400">留货地点</div>
-                      <div className="mt-1 text-base font-semibold text-gray-800">{order.factoryName}</div>
-                    </div>
-                    <div className="rounded-2xl bg-white/80 px-4 py-3">
-                      <div className="text-xs font-medium tracking-wide text-gray-400">供应商</div>
-                      <div className="mt-1 text-base font-semibold text-gray-800">
-                        {order.supplierNameSnapshot || "—"}
-                      </div>
+                    <div className="mt-2 text-sm text-gray-500">
+                      作为库存与进货单的来源单据，明细统一在下方维护。
                     </div>
                   </div>
-                </div>
-
-                <div className="mt-5 space-y-3">
-                  {order.items.map((item) => (
-                    <div key={item.id} className="rounded-3xl border border-gray-200 bg-gray-50 px-4 py-4">
-                      <div className="text-lg font-semibold text-gray-900">{item.productNameSnapshot}</div>
-                      <div className="mt-2 text-sm text-gray-600">合同规格：{item.originalSpecSnapshot || "—"}</div>
-                      <div className="mt-1 text-sm text-gray-600">留货规格：{item.specSnapshot || "—"}</div>
-                      <div className="mt-1 text-sm text-gray-500">
-                        件支信息：{item.packCountPerUnit || item.warehouseSnapshot || "—"}
-                      </div>
-                      <div className="mt-3 inline-flex rounded-full bg-red-50 px-3 py-1 text-sm font-semibold text-red-600">
-                        {getHoldOrderItemQuantityText(item)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-5 border-t border-dashed border-gray-200 pt-4">
-                  <div className="flex items-center justify-between rounded-2xl bg-gray-50 px-4 py-3 text-sm text-gray-700">
-                    <span>共 {order.itemCount} 项</span>
-                    <span>
-                      在 <span className="font-semibold text-gray-900">{order.factoryName}</span> 留货
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="hidden rounded-3xl border border-gray-200 bg-white p-5 shadow-sm md:block">
-              <div className="flex flex-wrap items-center gap-2 overflow-visible pb-1">
-                <Button
-                  onClick={handleCopy}
-                  disabled={copying}
-                  className="h-8 shrink-0 rounded-full bg-gray-900 px-3 text-xs font-semibold text-white hover:bg-black disabled:bg-gray-300 sm:h-9 sm:px-4 sm:text-sm"
-                >
-                  <Copy className="mr-1 h-3.5 w-3.5 sm:mr-1.5 sm:h-4 sm:w-4" />
-                  {copying ? "复制中..." : "复制内容"}
-                </Button>
-                <Button
-                  onClick={() => void handleCreateInventory()}
-                  disabled={creatingInventory}
-                  className="h-8 shrink-0 rounded-full px-3 text-xs font-semibold sm:h-9 sm:px-4 sm:text-sm"
-                >
-                  {creatingInventory ? "入库中..." : "入库 / 建立库存"}
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={handleExportPdf}
-                  disabled={exporting}
-                  className="h-8 shrink-0 rounded-full px-3 text-xs font-semibold sm:h-9 sm:px-4 sm:text-sm"
-                >
-                  <Download className="mr-1 h-3.5 w-3.5 sm:mr-1.5 sm:h-4 sm:w-4" />
-                  {exporting ? "导出中..." : "下载 PDF"}
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={handleDelete}
-                  disabled={deleting}
-                  className="h-8 shrink-0 rounded-full border-red-200 px-3 text-xs font-semibold text-red-600 hover:bg-red-50 sm:h-9 sm:px-4 sm:text-sm"
-                >
-                  <Trash2 className="mr-1 h-3.5 w-3.5 sm:mr-1.5 sm:h-4 sm:w-4" />
-                  {deleting ? "删除中..." : "删除"}
-                </Button>
-              </div>
-
-              <div className="mt-5 border-t border-gray-100 pt-5">
-                <div className="text-2xl font-bold text-gray-900">天津市钢信通留货单</div>
-                <div className="mt-3 flex flex-wrap gap-4 text-sm text-gray-500">
-                  <span>合同号：{order.contractNoSnapshot || "—"}</span>
-                  <span>需方：{order.buyerNameSnapshot || "—"}</span>
-                  <span>来源清单：{order.listNameSnapshot || "—"}</span>
-                  <span>生成时间：{formatHoldOrderDateTime(order.createdAt)}</span>
-                  <span>留货地点：{order.factoryName}</span>
-                  <span>供应商：{order.supplierNameSnapshot || "—"}</span>
-                </div>
-                <div className="mt-5 space-y-3">
-                  {order.items.map((item) => (
-                    <div
-                      key={item.id}
-                      className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700"
+                  <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                    <Button
+                      onClick={() => void handleCreateInventory()}
+                      disabled={creatingInventory || order.status === "VOID"}
+                      className="h-9 rounded-full px-4 text-sm font-semibold"
                     >
-                      {buildHoldOrderItemLine(item)}
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-5 border-t border-dashed border-gray-200 pt-4 text-sm text-gray-700">
-                  <div>共{order.itemCount}项</div>
-                  <div className="mt-2">
-                    在 <span className="underline underline-offset-4">{order.factoryName}</span> 留货
+                      {creatingInventory ? "入库中..." : "入库 / 建立库存"}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={handleVoid}
+                      disabled={voiding || order.status === "VOID"}
+                      className="h-9 rounded-full border-amber-200 px-3 text-sm font-medium text-amber-700 hover:bg-amber-50"
+                    >
+                      <Ban className="mr-1.5 h-4 w-4" />
+                      {order.status === "VOID" ? "已作废" : voiding ? "作废中..." : "作废"}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={handleCopy}
+                      disabled={copying}
+                      className="h-9 rounded-full border-gray-200 px-3 text-sm font-medium text-gray-600"
+                    >
+                      <Copy className="mr-1.5 h-4 w-4" />
+                      {copying ? "复制中..." : "复制内容"}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={handleExportPdf}
+                      disabled={exporting}
+                      className="h-9 rounded-full border-gray-200 px-3 text-sm font-medium text-gray-600"
+                    >
+                      <Download className="mr-1.5 h-4 w-4" />
+                      {exporting ? "导出中..." : "下载 PDF"}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={handleDelete}
+                      disabled={deleting}
+                      className="h-9 rounded-full border-red-200 px-3 text-sm font-medium text-red-500 hover:bg-red-50"
+                    >
+                      <Trash2 className="mr-1.5 h-4 w-4" />
+                      {deleting ? "删除中..." : "删除"}
+                    </Button>
                   </div>
                 </div>
               </div>
-            </div>
+
+              <div className="px-1">
+                <div className="grid gap-x-8 gap-y-4 md:grid-cols-3">
+                  <div className="min-w-0">
+                    <div className="text-xs text-gray-500">合同号</div>
+                    <div
+                      className="mt-1 truncate text-lg font-semibold text-gray-900"
+                      title={order.contractNoSnapshot || "—"}
+                    >
+                      {order.contractNoSnapshot || "—"}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs text-gray-500">客户</div>
+                    <div
+                      className="mt-1 truncate text-lg font-semibold text-gray-900"
+                      title={order.buyerNameSnapshot || "—"}
+                    >
+                      {order.buyerNameSnapshot || "—"}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs text-gray-500">创建时间</div>
+                    <div
+                      className="mt-1 truncate text-lg font-semibold text-gray-900"
+                      title={formatHoldOrderDateTime(order.createdAt)}
+                    >
+                      {formatHoldOrderDateTime(order.createdAt)}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs text-gray-500">供应商</div>
+                    <div
+                      className="mt-1 truncate text-base font-semibold text-gray-900"
+                      title={order.supplierNameSnapshot || "—"}
+                    >
+                      {order.supplierNameSnapshot || "—"}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs text-gray-500">留货地点</div>
+                    <div className="mt-1 truncate text-base font-semibold text-gray-900" title={order.factoryName}>
+                      {order.factoryName}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs text-gray-500">来源清单</div>
+                    <div
+                      className="mt-1 truncate text-base font-semibold text-gray-900"
+                      title={order.listNameSnapshot || "—"}
+                    >
+                      {order.listNameSnapshot || "—"}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs text-gray-500">明细条数</div>
+                    <div className="mt-1 text-base font-semibold text-gray-900">{order.itemCount} 条</div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs text-gray-500">备注</div>
+                    <div className="mt-1 truncate text-base font-semibold text-gray-900" title={order.remark || "—"}>
+                      {order.remark || "—"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
 
             <HoldOrderEditor order={order} onSaved={setOrder} />
           </div>

@@ -29,6 +29,15 @@ export default function LoadingOrderDetailPage() {
   const [deleting, setDeleting] = useState(false);
   const [copying, setCopying] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [creatingPurchaseOrder, setCreatingPurchaseOrder] = useState(false);
+
+  const sourceLabel = order
+    ? order.holdOrderId
+      ? `#${order.holdOrderId}`
+      : order.items.some((item) => item.sourceInventoryId != null)
+        ? "库存来源"
+        : "合同直达"
+    : "—";
 
   useEffect(() => {
     const loadOrder = async () => {
@@ -92,7 +101,7 @@ export default function LoadingOrderDetailPage() {
       doc.text(`提货人：${order.pickupPerson || "—"}`, 14, 38);
       doc.text(`车号：${order.truckPlate || "—"}`, 92, 38);
       doc.text(`来源清单：${order.listNameSnapshot || "—"}`, 14, 44);
-      doc.text(`来源留货单：${order.holdOrderId ? `#${order.holdOrderId}` : "合同直达"}`, 92, 44);
+      doc.text(`来源留货单：${sourceLabel}`, 92, 44);
       doc.text(`生成时间：${formatLoadingOrderDateTime(order.createdAt)}`, 14, 50);
 
       autoTable(doc, {
@@ -139,22 +148,42 @@ export default function LoadingOrderDetailPage() {
 
   const handleDelete = async () => {
     if (!order || deleting) return;
-    if (!window.confirm("确认删除这张装车单吗？删除后不可恢复。")) return;
+    if (!window.confirm("确认撤销这张装车单吗？撤销后会回补已占用库存。")) return;
 
     try {
       setDeleting(true);
       const res = await fetch(`/api/loading-orders/${order.id}`, { method: "DELETE" });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json?.ok === false) {
-        throw new Error(json?.msg || "删除失败");
+        throw new Error(json?.msg || "撤销装车失败");
       }
 
-      toast.success("装车单已删除");
+      toast.success("装车已撤销，库存已回补");
       router.push(order.holdOrderId ? `/favorites/hold-orders/${order.holdOrderId}` : "/favorites/loading-orders");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "删除失败");
+      toast.error(error instanceof Error ? error.message : "撤销装车失败");
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleCreatePurchaseOrder = async () => {
+    if (!order || creatingPurchaseOrder) return;
+    try {
+      setCreatingPurchaseOrder(true);
+      const res = await fetch(`/api/loading-orders/${order.id}/create-purchase-order`, {
+        method: "POST",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false || !json?.order?.id) {
+        throw new Error(json?.msg || "生成进货单失败");
+      }
+      toast.success("进货单已生成");
+      router.push(`/favorites/purchase-orders/${json.order.id}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "生成进货单失败");
+    } finally {
+      setCreatingPurchaseOrder(false);
     }
   };
 
@@ -246,7 +275,7 @@ export default function LoadingOrderDetailPage() {
                   <div className="rounded-2xl bg-gray-50 px-4 py-3">
                     <div className="text-[11px] text-gray-500">留货来源</div>
                     <div className="mt-1 text-sm font-semibold text-gray-900">
-                      {order.holdOrderId ? `#${order.holdOrderId}` : "合同直达"}
+                      {sourceLabel}
                     </div>
                   </div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3">
@@ -290,6 +319,14 @@ export default function LoadingOrderDetailPage() {
                   </Button>
                   <Button
                     variant="outline"
+                    onClick={() => void handleCreatePurchaseOrder()}
+                    disabled={creatingPurchaseOrder}
+                    className="col-span-2 h-11 rounded-2xl text-sm font-semibold"
+                  >
+                    {creatingPurchaseOrder ? "生成中..." : "生成进货单"}
+                  </Button>
+                  <Button
+                    variant="outline"
                     onClick={() => router.push("/favorites/loading-orders")}
                     className="h-11 rounded-2xl text-sm font-semibold"
                   >
@@ -302,7 +339,7 @@ export default function LoadingOrderDetailPage() {
                     className="h-11 rounded-2xl border-red-200 text-sm font-semibold text-red-600 hover:bg-red-50"
                   >
                     <Trash2 className="mr-1.5 h-4 w-4" />
-                    {deleting ? "删除中..." : "删除"}
+                    {deleting ? "撤销中..." : "撤销装车"}
                   </Button>
                 </div>
               </section>
@@ -370,6 +407,14 @@ export default function LoadingOrderDetailPage() {
                 </Button>
                 <Button
                   variant="outline"
+                  onClick={() => void handleCreatePurchaseOrder()}
+                  disabled={creatingPurchaseOrder}
+                  className="h-8 shrink-0 rounded-full px-3 text-xs font-semibold sm:h-9 sm:px-4 sm:text-sm"
+                >
+                  {creatingPurchaseOrder ? "生成中..." : "生成进货单"}
+                </Button>
+                <Button
+                  variant="outline"
                   onClick={() => router.push("/favorites/loading-orders")}
                   className="h-8 shrink-0 rounded-full px-3 text-xs font-semibold sm:h-9 sm:px-4 sm:text-sm"
                 >
@@ -382,50 +427,114 @@ export default function LoadingOrderDetailPage() {
                   className="h-8 shrink-0 rounded-full border-red-200 px-3 text-xs font-semibold text-red-600 hover:bg-red-50 sm:h-9 sm:px-4 sm:text-sm"
                 >
                   <Trash2 className="mr-1 h-3.5 w-3.5 sm:mr-1.5 sm:h-4 sm:w-4" />
-                  {deleting ? "删除中..." : "删除"}
+                  {deleting ? "撤销中..." : "撤销装车"}
                 </Button>
               </div>
 
               <div className="mt-5 border-t border-gray-100 pt-5">
-                <div className="text-2xl font-bold text-gray-900">天津市钢信通装车单</div>
-                <div className="mt-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
-                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700">合同号：{order.contractNoSnapshot || "—"}</div>
-                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700">需方：{order.buyerNameSnapshot || "—"}</div>
-                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700">
-                    来源留货单：{order.holdOrderId ? `#${order.holdOrderId}` : "合同直达"}
-                  </div>
-                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700">来源清单：{order.listNameSnapshot || "—"}</div>
-                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700">生成时间：{formatLoadingOrderDateTime(order.createdAt)}</div>
-                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700">装货厂家：{order.factoryName}</div>
-                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700">公司名称：{order.companyName || "—"}</div>
-                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700">提货人：{order.pickupPerson || "—"}</div>
-                  <div className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-700 md:col-span-2">车号：{order.truckPlate || "—"}</div>
-                </div>
-
-                <div className="mt-5 space-y-3">
-                  {order.items.map((item) => (
-                    <div key={item.id} className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4">
-                      <div className="text-base font-semibold text-gray-900">{item.productNameSnapshot}</div>
-                      <div className="mt-1 text-sm text-gray-600">规格：{item.specSnapshot || "—"}</div>
-                      <div className="mt-1 text-sm text-gray-500">件支信息：{item.packCountPerUnit || item.warehouseSnapshot || "—"}</div>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <span className="inline-flex rounded-full bg-red-50 px-3 py-1 text-sm font-semibold text-red-600">
-                          {buildLoadingOrderQuantityText(item)}
-                        </span>
-                        <span className="inline-flex rounded-full bg-gray-900 px-3 py-1 text-sm font-semibold text-white">
-                          {buildLoadingOrderWeightText(item)}
-                        </span>
-                      </div>
-                      <div className="mt-3 text-sm text-gray-700">{buildLoadingOrderItemLine(item)}</div>
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="text-2xl font-bold text-gray-900">天津市钢信通装车单</div>
+                    <div className="mt-2 text-sm text-gray-500">
+                      装车单号：LC{String(order.id).padStart(6, "0")}
                     </div>
-                  ))}
+                  </div>
+                  <div className="rounded-full bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700">
+                    {order.listNameSnapshot || "手录链路"}
+                  </div>
                 </div>
 
-                <div className="mt-5 border-t border-dashed border-gray-200 pt-4">
-                  <div className="space-y-2 rounded-2xl bg-gray-50 px-4 py-4 text-sm text-gray-700">
-                    <div>共 {order.itemCount} 项</div>
-                    <div>总重量：{formatWeight(order.totalWeightTon, "吨")}</div>
-                    <div>装货地点：{order.factoryName}</div>
+                <div className="mt-5 rounded-2xl border border-gray-200 bg-gray-50/60 px-5 py-4">
+                  <div className="grid grid-cols-4 gap-x-8 gap-y-4">
+                    <div>
+                      <div className="text-xs font-medium tracking-wide text-gray-500">合同号</div>
+                      <div className="mt-1 text-sm font-semibold text-gray-900">{order.contractNoSnapshot || "—"}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs font-medium tracking-wide text-gray-500">需方</div>
+                      <div className="mt-1 text-sm font-semibold text-gray-900">{order.buyerNameSnapshot || "—"}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs font-medium tracking-wide text-gray-500">装货厂家</div>
+                      <div className="mt-1 text-sm font-semibold text-gray-900">{order.factoryName}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs font-medium tracking-wide text-gray-500">生成时间</div>
+                      <div className="mt-1 text-sm font-semibold text-gray-900">{formatLoadingOrderDateTime(order.createdAt)}</div>
+                    </div>
+                  </div>
+                  <div className="mt-4 border-t border-gray-200 pt-3">
+                    <div className="grid grid-cols-5 gap-x-6 gap-y-2 text-xs text-gray-500">
+                      <div>
+                        <div className="text-[11px] tracking-wide text-gray-400">来源留货单</div>
+                        <div className="mt-1 text-xs text-gray-600">{sourceLabel}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] tracking-wide text-gray-400">来源清单</div>
+                        <div className="mt-1 text-xs text-gray-600">{order.listNameSnapshot || "—"}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] tracking-wide text-gray-400">公司名称</div>
+                        <div className="mt-1 text-xs text-gray-600">{order.companyName || "—"}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] tracking-wide text-gray-400">提货人</div>
+                        <div className="mt-1 text-xs text-gray-600">{order.pickupPerson || "—"}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] tracking-wide text-gray-400">车号</div>
+                        <div className="mt-1 text-xs text-gray-600">{order.truckPlate || "—"}</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-5">
+                  <div className="mb-3 flex items-center justify-between">
+                    <div className="text-sm font-semibold text-gray-900">装车明细</div>
+                    <div className="text-xs text-gray-400">共 {order.itemCount} 项</div>
+                  </div>
+                  <div className="overflow-hidden rounded-2xl border border-gray-200">
+                    <div className="grid grid-cols-[56px_1.4fr_1fr_1fr_120px_130px] bg-gray-100 px-4 py-3 text-sm font-semibold text-gray-700">
+                      <div className="text-center">行号</div>
+                      <div>品名</div>
+                      <div>规格</div>
+                      <div>件支信息</div>
+                      <div className="text-right">装车数量</div>
+                      <div className="text-right">重量</div>
+                    </div>
+                    {order.items.map((item, index) => (
+                      <div
+                        key={item.id}
+                        className="grid grid-cols-[56px_1.4fr_1fr_1fr_120px_130px] items-start border-t border-gray-100 px-4 py-4 text-sm text-gray-700 transition-colors hover:bg-gray-50/80"
+                      >
+                        <div className="text-center text-sm font-medium text-gray-500">{index + 1}</div>
+                        <div>
+                          <div className="font-semibold text-gray-900">{item.productNameSnapshot}</div>
+                          <div className="mt-1 text-xs text-gray-400">{buildLoadingOrderItemLine(item)}</div>
+                        </div>
+                        <div>{item.specSnapshot || "—"}</div>
+                        <div className="text-gray-500">{item.packCountPerUnit || item.warehouseSnapshot || "—"}</div>
+                        <div className="text-right font-semibold text-red-600">{buildLoadingOrderQuantityText(item)}</div>
+                        <div className="text-right font-semibold text-gray-900">{buildLoadingOrderWeightText(item)}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-5 rounded-2xl border border-gray-200 bg-gray-50/70 px-5 py-4">
+                  <div className="flex items-end justify-between">
+                    <div className="text-sm text-gray-500">汇总口径以装车明细数量与重量为准</div>
+                    <div className="flex gap-3">
+                      <div className="rounded-2xl bg-white px-4 py-3 text-right shadow-sm">
+                        <div className="text-xs font-medium tracking-wide text-gray-400">总项数</div>
+                        <div className="mt-1 text-lg font-semibold text-gray-900">{order.itemCount} 项</div>
+                      </div>
+                      <div className="rounded-2xl bg-white px-4 py-3 text-right shadow-sm">
+                        <div className="text-xs font-medium tracking-wide text-gray-400">总重量</div>
+                        <div className="mt-1 text-xl font-bold text-gray-900">{formatWeight(order.totalWeightTon, "吨")}</div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

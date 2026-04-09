@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import { deleteContract, getContractDetailById, updateContract } from "@/lib/contracts";
+import { listHeldItemKeysByContract, listHeldItemUsageByContract } from "@/lib/hold-orders";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
 import type { UpdateContractPayload } from "@/types/contract";
 
@@ -43,7 +44,9 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ id: st
       return NextResponse.json({ ok: false, msg: "合同不存在" }, { status: 404 });
     }
 
-    return NextResponse.json({ ok: true, order });
+    const heldItemKeys = await listHeldItemKeysByContract(user.id, contractId);
+    const heldItemUsages = await listHeldItemUsageByContract(user.id, contractId);
+    return NextResponse.json({ ok: true, order, heldItemKeys, heldItemUsages });
   } catch (error) {
     console.error("获取合同详情失败:", error);
     return NextResponse.json({ ok: false, msg: "获取合同详情失败" }, { status: 500 });

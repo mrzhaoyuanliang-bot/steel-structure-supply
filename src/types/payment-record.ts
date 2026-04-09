@@ -1,5 +1,5 @@
 export type PaymentMethod = "BANK_TRANSFER" | "WECHAT" | "ALIPAY" | "CASH" | "OTHER";
-export type PaymentRecordStatus = "DRAFT" | "POSTED";
+export type PaymentRecordStatus = "DRAFT" | "POSTED" | "REVERSED";
 
 export type PaymentRecordListRow = {
   id: number;
@@ -33,6 +33,7 @@ export type PaymentRecordDetail = PaymentRecordListRow & {
   isOverpaid: boolean;
   overpaidAmount: number;
   contractCustomerName: string | null;
+  isSettlementMissing: boolean;
 };
 
 export type PaymentRecordListResult = {

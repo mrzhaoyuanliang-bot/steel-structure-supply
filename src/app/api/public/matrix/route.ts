@@ -7,6 +7,7 @@
 // ✅ 运距/运费估算：统一走 src/lib/logistics.ts（仅用于后台推荐排序，不建议前台直出“到厂价/运费”）
 
 import { NextRequest, NextResponse } from "next/server";
+import { parseBusinessDate } from "@/lib/date";
 import { readUnifiedSnapshotRows } from "@/lib/pricing/snapshotReader";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import { cookies } from "next/headers";
@@ -523,8 +524,8 @@ function dedupeMatrixRowsByStableSource(rows: MatrixRow[]) {
       continue;
     }
 
-    const prevTime = prev.updatedAt ? new Date(String(prev.updatedAt)).getTime() : 0;
-    const nextTime = row.updatedAt ? new Date(String(row.updatedAt)).getTime() : 0;
+    const prevTime = parseBusinessDate(prev.updatedAt)?.getTime() || 0;
+    const nextTime = parseBusinessDate(row.updatedAt)?.getTime() || 0;
     if (nextTime >= prevTime) {
       map.set(dedupKey, row);
     }

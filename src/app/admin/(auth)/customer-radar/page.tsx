@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Radar, Filter } from "lucide-react";
+import { formatDateTimeInShanghai } from "@/lib/date";
 
 interface CustomerSummary {
   ip: string;
@@ -169,7 +170,7 @@ export default function CustomerRadarPage() {
                       {Math.round(c.totalDuration)}
                     </td>
                     <td className="border px-2 py-2 whitespace-nowrap">
-                      {c.lastVisit ? new Date(c.lastVisit).toLocaleString() : "-"}
+                      {c.lastVisit ? formatDateTimeInShanghai(c.lastVisit) : "-"}
                     </td>
                     <td className="border px-2 py-2 whitespace-nowrap">
                       <Link

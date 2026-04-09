@@ -1,14 +1,26 @@
+// src/types/pipeline-flow.ts
+
 export type PipelineStageKey =
   | "contract"
   | "hold"
   | "inventory"
-  | "purchase"
   | "loading"
   | "delivery"
   | "settlement"
-  | "payment";
+  | "payment"
+  | "salesInvoice"
+  | "purchase"
+  | "payable"
+  | "purchasePayment"
+  | "invoice"
+  | "profit";
 
-export type PipelineDocumentType = PipelineStageKey;
+export type PipelineDocumentType = Exclude<
+  PipelineStageKey,
+  "payable" | "salesInvoice" | "purchasePayment" | "invoice" | "profit"
+>;
+
+export type PipelineBranchKey = "main" | "sales" | "purchase";
 
 export type PipelineNodeState =
   | "completed"
@@ -31,6 +43,12 @@ export type PipelineNode = {
   hint: string | null;
 };
 
+export type PipelineBranch = {
+  key: PipelineBranchKey;
+  label: string;
+  nodes: PipelineNode[];
+};
+
 export type PipelineNextAction = {
   key: PipelineNextActionKey;
   label: string;
@@ -45,6 +63,11 @@ export type PipelineFlow = {
   summaryPathKeys: PipelineStageKey[];
   summaryText: string;
   nodes: PipelineNode[];
+  mainNodes: PipelineNode[];
+  salesBranchNodes: PipelineNode[];
+  purchaseBranchNodes: PipelineNode[];
+  profitNode: PipelineNode | null;
+  branches: PipelineBranch[];
   nextActions: PipelineNextAction[];
   isPaymentSettled: boolean;
   paymentProgress: number | null;

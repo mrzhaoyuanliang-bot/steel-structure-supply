@@ -1,3 +1,6 @@
+// src/lib/favorite-lists.ts
+
+import { toBusinessIsoString } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 
 export type FavoriteListSummary = {
@@ -26,8 +29,7 @@ export type FavoriteListItemRow = {
 };
 
 function toIsoString(value: Date | string) {
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString();
+  return toBusinessIsoString(value) || new Date().toISOString();
 }
 
 function mapSummary(row: {

@@ -1,7 +1,9 @@
+// src/components/admin/SteelMatrixList.tsx
 "use client";
 
 import React, { useState, useEffect, forwardRef, useImperativeHandle, useCallback } from "react";
 import { Edit, Trash2, RefreshCw, History, X } from "lucide-react";
+import { formatDateTimeInShanghai } from "@/lib/date";
 
 // 定义型钢名称映射
 const STEEL_NAME_MAP: Record<string, string> = {
@@ -54,8 +56,8 @@ interface SnapshotHistoryItem {
 
 const formatDate = (dateStr: string) => {
   if (!dateStr) return "-";
-  const date = new Date(dateStr);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  const formatted = formatDateTimeInShanghai(dateStr);
+  return formatted === "—" ? "-" : String(formatted).slice(0, 16);
 };
 
 const SteelMatrixList = forwardRef((props: Props, ref) => {

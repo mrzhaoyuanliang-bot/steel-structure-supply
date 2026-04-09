@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, Loader2 } from "lucide-react";
+import { ChevronLeft, Loader2, Trash2 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import DocumentFlowSection from "@/components/pipeline/DocumentFlowSection";
@@ -22,6 +22,14 @@ export default function PaymentRecordDetailPage() {
   const router = useRouter();
   const [record, setRecord] = useState<PaymentRecordDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [deleting, setDeleting] = useState(false);
+  const actionLabel = record?.isSettlementMissing
+    ? "删除异常单"
+    : record?.status === "DRAFT"
+      ? "删除草稿"
+      : record?.status === "POSTED"
+        ? "冲销回款"
+        : "已冲销";
 
   useEffect(() => {
     const run = async () => {
@@ -46,6 +54,49 @@ export default function PaymentRecordDetailPage() {
 
     void run();
   }, [params.id, router]);
+
+  const handleDelete = async () => {
+    if (!record || deleting || record.status === "REVERSED") return;
+    const shouldDelete = record.isSettlementMissing || record.status === "DRAFT";
+    const confirmText = shouldDelete
+      ? `确认删除回款单 ${record.paymentNo} 吗？删除后不可恢复。`
+      : `确认冲销回款单 ${record.paymentNo} 吗？冲销后该金额不再计入已回款。`;
+    if (!window.confirm(confirmText)) return;
+    const reason =
+      shouldDelete || record.status !== "POSTED"
+        ? null
+        : window.prompt("请填写冲销原因：", "");
+    if (!shouldDelete && reason === null) return;
+
+    try {
+      setDeleting(true);
+      const res = await fetch(
+        shouldDelete ? `/api/payment-records/${record.id}` : `/api/payment-records/${record.id}?action=reverse`,
+        shouldDelete
+          ? { method: "DELETE" }
+          : {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ reason }),
+            }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false || (!shouldDelete && !json?.record)) {
+        throw new Error(json?.msg || (shouldDelete ? "删除回款单失败" : "冲销回款单失败"));
+      }
+      if (shouldDelete) {
+        toast.success("回款单已删除");
+        router.push(`/favorites/receivables?settlementOrderId=${record.settlementOrderId}`);
+      } else {
+        setRecord(json.record as PaymentRecordDetail);
+        toast.success("回款单已冲销");
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : `${actionLabel}失败`);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <main className="min-h-screen bg-gray-50 pb-16">
@@ -79,20 +130,31 @@ export default function PaymentRecordDetailPage() {
               <h1 className="text-3xl font-extrabold text-gray-900">回款单</h1>
               <p className="mt-2 text-sm text-gray-500">查看本次回款信息，以及自动对账后的结算状态。</p>
             </div>
-            <Button
-              variant="outline"
-              onClick={() =>
-                router.push(
-                  record
-                    ? `/favorites/receivables?settlementOrderId=${record.settlementOrderId}`
-                    : "/favorites/receivables"
-                )
-              }
-              className="h-9 rounded-full px-4 text-sm font-semibold"
-            >
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              返回回款列表
-            </Button>
+            <div className="flex gap-3">
+              <Button
+                variant="outline"
+                onClick={() =>
+                  router.push(
+                    record
+                      ? `/favorites/receivables?settlementOrderId=${record.settlementOrderId}`
+                      : "/favorites/receivables"
+                  )
+                }
+                className="h-9 rounded-full px-4 text-sm font-semibold"
+              >
+                <ChevronLeft className="mr-1 h-4 w-4" />
+                返回回款列表
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleDelete}
+                disabled={!record || deleting || record.status === "REVERSED"}
+                className="h-9 rounded-full border-red-200 px-4 text-sm font-semibold text-red-600 hover:bg-red-50"
+              >
+                <Trash2 className="mr-1.5 h-4 w-4" />
+                {deleting ? "处理中..." : actionLabel}
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -110,6 +172,12 @@ export default function PaymentRecordDetailPage() {
         ) : (
           <div className="space-y-5">
             <DocumentFlowSection docType="payment" docId={record.id} />
+
+            {record.isSettlementMissing ? (
+              <section className="rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-700 shadow-sm">
+                该回款单关联的结算单已被删除或断链。当前仅保留回款单自身信息，你仍可以删除这张回款单清理异常数据。
+              </section>
+            ) : null}
 
             <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -130,7 +198,9 @@ export default function PaymentRecordDetailPage() {
                       record.settlementPaymentStatus
                     )}`}
                   >
-                    {record.isShortfallAccepted
+                    {record.isSettlementMissing
+                      ? "关联结算单已缺失"
+                      : record.isShortfallAccepted
                       ? "结算单抹零完结"
                       : `结算单${getSettlementPaymentStatusLabel(record.settlementPaymentStatus)}`}
                   </span>
@@ -247,6 +317,7 @@ export default function PaymentRecordDetailPage() {
                     <Button
                       variant="outline"
                       onClick={() => router.push(`/favorites/settlement-orders/${record.settlementOrderId}`)}
+                      disabled={record.isSettlementMissing}
                       className="h-11 rounded-2xl text-sm font-semibold md:h-10 md:rounded-full"
                     >
                       查看结算单

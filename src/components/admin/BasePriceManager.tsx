@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Save, RefreshCw, X, MapPin, Pencil, Navigation, LayoutGrid } from "lucide-react";
 import toast from "react-hot-toast";
 import MapPicker from "@/components/common/MapPicker";
+import { formatDateTimeInShanghai } from "@/lib/date";
 import { BASE_PRICE_PRODUCTS } from "@/lib/productCatalog";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
@@ -735,7 +736,7 @@ export default function BasePriceManager({
             <span className="font-semibold text-gray-800">扁平表同步</span>
             <span className="ml-2 text-[11px] text-gray-400">
               {flatStatus?.updatedAt
-                ? `品类：${PRODUCT_TYPES[form.product_type] || form.product_type}；最近：${new Date(flatStatus.updatedAt).toLocaleString()}（${flatStatus.count} 条）`
+                ? `品类：${PRODUCT_TYPES[form.product_type] || form.product_type}；最近：${formatDateTimeInShanghai(flatStatus.updatedAt)}（${flatStatus.count} 条）`
                 : `品类：${PRODUCT_TYPES[form.product_type] || form.product_type}；暂无记录`}
             </span>
           </div>

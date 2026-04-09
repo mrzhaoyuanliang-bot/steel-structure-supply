@@ -1,5 +1,6 @@
 // src/lib/inventory.ts
 
+import { toBusinessIsoString } from "@/lib/date";
 import { getHoldOrderDetailById } from "@/lib/hold-orders";
 import { prisma } from "@/lib/prisma";
 import type {
@@ -14,16 +15,21 @@ type SqlDateValue = Date | string;
 
 type InventorySqlRow = {
   id: number;
+  inventoryBatchNo?: string | null;
   userId: number;
   contractId: number | null;
   holdOrderId: number | null;
+  holdOrderItemId?: number | null;
   sourceType: string;
   sourceId: number | null;
+  sourceItemKey?: string | null;
   productName: string;
   productCategory: string | null;
   originalSpec: string | null;
   currentSpec: string | null;
   thickness: string | null;
+  sourceQuantity?: string | number | null;
+  availableQuantity?: string | number | null;
   quantity: string | number;
   unit: string;
   weight: string | number | null;
@@ -77,8 +83,7 @@ async function hasHoldOrderSupplierColumn() {
 }
 
 function toIsoString(value: SqlDateValue) {
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? new Date().toISOString() : date.toISOString();
+  return toBusinessIsoString(value) || new Date().toISOString();
 }
 
 function toNullableString(value: unknown) {
@@ -96,6 +101,22 @@ function round3(value: number) {
   return Math.round(value * 1000) / 1000;
 }
 
+async function writeInventoryActionLog(userId: number, action: string, detail: string) {
+  try {
+    await prisma.$executeRawUnsafe(
+      `
+        INSERT INTO operationlog (admin, action, detail, createdAt)
+        VALUES (?, ?, ?, NOW())
+      `,
+      String(userId),
+      action,
+      detail
+    );
+  } catch {
+    // ignore logging failures
+  }
+}
+
 function parseThicknessFromSpec(spec: string | null) {
   const text = String(spec || "").trim();
   if (!text) return null;
@@ -106,16 +127,21 @@ function parseThicknessFromSpec(spec: string | null) {
 function mapInventoryRow(row: InventorySqlRow): InventoryRow {
   return {
     id: Number(row.id),
+    inventoryBatchNo: toNullableString(row.inventoryBatchNo),
     userId: Number(row.userId),
     contractId: row.contractId == null ? null : Number(row.contractId),
     holdOrderId: row.holdOrderId == null ? null : Number(row.holdOrderId),
+    holdOrderItemId: row.holdOrderItemId == null ? null : Number(row.holdOrderItemId),
     sourceType: String(row.sourceType || "").trim(),
     sourceId: row.sourceId == null ? null : Number(row.sourceId),
+    sourceItemKey: toNullableString(row.sourceItemKey),
     productName: String(row.productName || "").trim(),
     productCategory: toNullableString(row.productCategory),
     originalSpec: toNullableString(row.originalSpec),
     currentSpec: toNullableString(row.currentSpec),
     thickness: toNullableString(row.thickness),
+    sourceQuantity: toNullableNumber(row.sourceQuantity),
+    availableQuantity: toNullableNumber(row.availableQuantity),
     quantity: round3(Number(row.quantity || 0)),
     unit: String(row.unit || "").trim(),
     weight: toNullableNumber(row.weight),
@@ -154,7 +180,7 @@ async function loadConversionRows(params: { field: "from_inventory_id" | "to_inv
           created_at AS createdAt
         FROM inventory_conversions
         WHERE ${params.field} = ?
-        ORDER BY id DESC
+        ORDER BY po.id DESC
       `,
       params.inventoryId
     )) as InventoryConversionSqlRow[];
@@ -170,13 +196,16 @@ async function loadPurchaseOrderIdByInventory(userId: number, inventoryId: numbe
   try {
     const rows = (await prisma.$queryRawUnsafe(
       `
-        SELECT id
-        FROM purchase_orders
-        WHERE user_id = ? AND inventory_id = ?
+        SELECT po.id
+        FROM purchase_orders po
+        LEFT JOIN purchase_order_items poi ON poi.purchase_order_id = po.id
+        WHERE po.user_id = ?
+          AND (po.inventory_id = ? OR poi.source_inventory_id = ?)
         ORDER BY id DESC
         LIMIT 1
       `,
       userId,
+      inventoryId,
       inventoryId
     )) as Array<{ id: number | null }>;
 
@@ -224,22 +253,36 @@ function buildWeightAndPieceCount(params: {
   };
 }
 
+function mergeSourceType(current: string, incoming: string) {
+  const currentType = String(current || "").trim();
+  const incomingType = String(incoming || "").trim();
+  if (!currentType) return incomingType || "inventory";
+  if (!incomingType) return currentType;
+  if (currentType === incomingType) return currentType;
+  return "mixed_inventory";
+}
+
 export async function listInventories(userId: number, params?: { contractId?: number | null; holdOrderId?: number | null }) {
   try {
     const rows = (await prisma.$queryRawUnsafe(
       `
         SELECT
           id,
+          inventory_batch_no AS inventoryBatchNo,
           user_id AS userId,
           contract_id AS contractId,
           hold_order_id AS holdOrderId,
+          hold_order_item_id AS holdOrderItemId,
           source_type AS sourceType,
           source_id AS sourceId,
+          source_item_key AS sourceItemKey,
           product_name AS productName,
           product_category AS productCategory,
           original_spec AS originalSpec,
           current_spec AS currentSpec,
           thickness,
+          source_quantity AS sourceQuantity,
+          available_quantity AS availableQuantity,
           quantity,
           unit,
           weight,
@@ -278,16 +321,21 @@ export async function getInventoryById(userId: number, inventoryId: number): Pro
       `
         SELECT
           i.id,
+          i.inventory_batch_no AS inventoryBatchNo,
           i.user_id AS userId,
           i.contract_id AS contractId,
           i.hold_order_id AS holdOrderId,
+          i.hold_order_item_id AS holdOrderItemId,
           i.source_type AS sourceType,
           i.source_id AS sourceId,
+          i.source_item_key AS sourceItemKey,
           i.product_name AS productName,
           i.product_category AS productCategory,
           i.original_spec AS originalSpec,
           i.current_spec AS currentSpec,
           i.thickness,
+          i.source_quantity AS sourceQuantity,
+          i.available_quantity AS availableQuantity,
           i.quantity,
           i.unit,
           i.weight,
@@ -328,26 +376,16 @@ export async function getInventoryById(userId: number, inventoryId: number): Pro
 }
 
 export async function createInventoryFromHoldOrder(userId: number, holdOrderId: number) {
-  const existing = await listInventoriesByHoldOrder(userId, holdOrderId);
-  if (existing.length > 0) {
-    return {
-      inventory: existing[0],
-      createdCount: 0,
-      reused: true,
-    };
-  }
-
   const holdOrder = await getHoldOrderDetailById(userId, holdOrderId);
   if (!holdOrder) {
     throw new Error("留货单不存在");
   }
-  if (!holdOrder.contractOrderId) {
-    throw new Error("留货单缺少合同，不能建立库存");
-  }
 
-  const createdIds = await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const ids: number[] = [];
+    let mergedCount = 0;
     for (const item of holdOrder.items) {
+      if (!item.id || !item.key) continue;
       const unit = item.quantityTon != null ? "吨" : item.quantityPiece != null ? "支" : item.quantityCase != null ? "件" : "吨";
       const normalized = buildWeightAndPieceCount({
         unit,
@@ -357,19 +395,185 @@ export async function createInventoryFromHoldOrder(userId: number, holdOrderId: 
       });
       if (normalized.quantity <= 0) continue;
 
+      const originalSpec = item.originalSpecSnapshot || item.specSnapshot;
+      const currentSpec = item.specSnapshot || item.originalSpecSnapshot;
+      const thickness =
+        item.thicknessSnapshot || parseThicknessFromSpec(item.originalSpecSnapshot || item.specSnapshot);
+      const sourceQuantity = normalized.quantity;
+      const availableQuantity = normalized.quantity;
+      const inventoryBatchNo = `H${holdOrder.id}-I${item.id}`;
+      const existingRows = (await tx.$queryRawUnsafe(
+        `
+          SELECT
+            id,
+            source_type AS sourceType,
+            current_spec AS currentSpec,
+            source_quantity AS sourceQuantity,
+            available_quantity AS availableQuantity,
+            quantity,
+            weight,
+            piece_count AS pieceCount
+          FROM inventories
+          WHERE user_id = ?
+            AND contract_id <=> ?
+            AND source_item_key = ?
+            AND product_name = ?
+            AND unit = ?
+            AND original_spec <=> ?
+            AND current_spec <=> ?
+            AND thickness <=> ?
+          ORDER BY id DESC
+          LIMIT 1
+        `,
+        userId,
+        holdOrder.contractOrderId ?? null,
+        item.key,
+        item.productNameSnapshot,
+        unit,
+        originalSpec,
+        currentSpec,
+        thickness
+      )) as Array<{
+        id: number;
+        sourceType: string;
+        currentSpec: string | null;
+        sourceQuantity: string | number | null;
+        availableQuantity: string | number | null;
+        quantity: string | number;
+        weight: string | number | null;
+        pieceCount: number | null;
+      }>;
+
+      const fallbackRows =
+        existingRows.length > 0
+          ? existingRows
+          : ((await tx.$queryRawUnsafe(
+              `
+                SELECT
+                  id,
+                  source_type AS sourceType,
+                  current_spec AS currentSpec,
+                  source_quantity AS sourceQuantity,
+                  available_quantity AS availableQuantity,
+                  quantity,
+                  weight,
+                  piece_count AS pieceCount
+                FROM inventories
+                WHERE user_id = ?
+                  AND contract_id <=> ?
+                  AND source_item_key = ?
+                  AND product_name = ?
+                  AND unit = ?
+                  AND original_spec <=> ?
+                  AND thickness <=> ?
+                ORDER BY id DESC
+                LIMIT 1
+              `,
+              userId,
+              holdOrder.contractOrderId ?? null,
+              item.key,
+              item.productNameSnapshot,
+              unit,
+              originalSpec,
+              thickness
+            )) as Array<{
+              id: number;
+              sourceType: string;
+              currentSpec: string | null;
+              sourceQuantity: string | number | null;
+              availableQuantity: string | number | null;
+              quantity: string | number;
+              weight: string | number | null;
+              pieceCount: number | null;
+            }>);
+
+      const matched = fallbackRows[0];
+      if (matched?.id) {
+        const nextQuantity = round3(Number(matched.quantity || 0) + normalized.quantity);
+        const nextSourceQuantity = round3(
+          Number((matched.sourceQuantity ?? matched.quantity) || 0) + sourceQuantity
+        );
+        const nextAvailableQuantity = round3(
+          Number((matched.availableQuantity ?? matched.quantity) || 0) + normalized.quantity
+        );
+        const nextWeight =
+          unit === "吨"
+            ? nextQuantity
+            : matched.weight == null && normalized.weight == null
+              ? null
+              : round3(Number(matched.weight || 0) + Number(normalized.weight || 0));
+        const nextPieceCount =
+          unit === "支"
+            ? Math.max(0, Math.round(Number(matched.pieceCount || 0) + Number(normalized.pieceCount || 0)))
+            : matched.pieceCount == null && normalized.pieceCount == null
+              ? null
+              : Math.max(0, Math.round(Number(matched.pieceCount || 0) + Number(normalized.pieceCount || 0)));
+
+        const nextCurrentSpec = toNullableString(matched.currentSpec) || currentSpec;
+
+        await tx.$executeRawUnsafe(
+          `
+            UPDATE inventories
+            SET
+              source_type = ?,
+              contract_id = ?,
+              source_item_key = ?,
+              product_category = ?,
+              original_spec = ?,
+              current_spec = ?,
+              thickness = ?,
+              source_quantity = ?,
+              available_quantity = ?,
+              quantity = ?,
+              weight = ?,
+              piece_count = ?,
+              updated_at = NOW()
+            WHERE id = ? AND user_id = ?
+          `,
+          mergeSourceType(matched.sourceType, "hold_order"),
+          holdOrder.contractOrderId ?? null,
+          item.key,
+          item.productCategorySnapshot || item.productNameSnapshot,
+          originalSpec,
+          nextCurrentSpec,
+          thickness,
+          nextSourceQuantity,
+          nextAvailableQuantity,
+          nextQuantity,
+          nextWeight,
+          nextPieceCount,
+          matched.id,
+          userId
+        );
+
+        ids.push(Number(matched.id));
+        mergedCount += 1;
+        await writeInventoryActionLog(
+          userId,
+          "inventory_supplement_merge",
+          `留货单#${holdOrder.id} 明细#${item.id} 补差库存并入库存#${matched.id}，商品：${item.productNameSnapshot}，规格：${currentSpec || "—"}，数量增加 ${normalized.quantity}${unit}`
+        );
+        continue;
+      }
+
       await tx.$executeRawUnsafe(
         `
           INSERT INTO inventories (
+            inventory_batch_no,
             user_id,
             contract_id,
             hold_order_id,
+            hold_order_item_id,
             source_type,
             source_id,
+            source_item_key,
             product_name,
             product_category,
             original_spec,
             current_spec,
             thickness,
+            source_quantity,
+            available_quantity,
             quantity,
             unit,
             weight,
@@ -377,18 +581,23 @@ export async function createInventoryFromHoldOrder(userId: number, holdOrderId: 
             is_converted,
             created_at,
             updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         `,
+        inventoryBatchNo,
         userId,
-        holdOrder.contractOrderId,
+        holdOrder.contractOrderId ?? null,
         holdOrder.id,
+        item.id,
         "hold_order",
         holdOrder.id,
+        item.key,
         item.productNameSnapshot,
         item.productCategorySnapshot || item.productNameSnapshot,
-        item.originalSpecSnapshot || item.specSnapshot,
-        item.specSnapshot || item.originalSpecSnapshot,
-        item.thicknessSnapshot || parseThicknessFromSpec(item.originalSpecSnapshot || item.specSnapshot),
+        originalSpec,
+        currentSpec,
+        thickness,
+        sourceQuantity,
+        availableQuantity,
         normalized.quantity,
         unit,
         normalized.weight,
@@ -401,9 +610,13 @@ export async function createInventoryFromHoldOrder(userId: number, holdOrderId: 
       }>;
       ids.push(Number(rows[0]?.id || 0));
     }
-    return ids.filter((id) => id > 0);
+    return {
+      inventoryIds: Array.from(new Set(ids.filter((id) => id > 0))),
+      mergedCount,
+    };
   });
 
+  const createdIds = result.inventoryIds;
   if (!createdIds.length) {
     throw new Error("留货单没有可建立库存的数量");
   }
@@ -417,7 +630,7 @@ export async function createInventoryFromHoldOrder(userId: number, holdOrderId: 
     inventory,
     inventoryIds: createdIds,
     createdCount: createdIds.length,
-    reused: false,
+    reused: result.mergedCount > 0,
   };
 }
 
@@ -450,10 +663,11 @@ export async function updateInventory(userId: number, inventoryId: number, paylo
   await prisma.$executeRawUnsafe(
     `
       UPDATE inventories
-      SET current_spec = ?, quantity = ?, weight = ?, piece_count = ?, updated_at = NOW()
+      SET current_spec = ?, available_quantity = ?, quantity = ?, weight = ?, piece_count = ?, updated_at = NOW()
       WHERE id = ? AND user_id = ?
     `,
     nextSpec,
+    nextQuantity,
     nextQuantity,
     nextWeight,
     nextPieceCount,
@@ -468,16 +682,236 @@ export async function deleteInventory(userId: number, inventoryId: number) {
   const existing = await getInventoryById(userId, inventoryId);
   if (!existing) throw new Error("库存不存在");
 
-  await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe(
-      `DELETE FROM inventory_conversions WHERE from_inventory_id = ? OR to_inventory_id = ?`,
+  const [conversionRows, loadingRows, purchaseRows] = await Promise.all([
+    prisma.$queryRawUnsafe(
+      `
+        SELECT COUNT(*) AS total
+        FROM inventory_conversions
+        WHERE from_inventory_id = ? OR to_inventory_id = ?
+      `,
       inventoryId,
       inventoryId
-    );
+    ) as Promise<Array<{ total: bigint | number }>>,
+    prisma.$queryRawUnsafe(
+      `
+        SELECT COUNT(*) AS total
+        FROM loading_order_items
+        WHERE source_inventory_id = ?
+      `,
+      inventoryId
+    ) as Promise<Array<{ total: bigint | number }>>,
+    prisma.$queryRawUnsafe(
+      `
+        SELECT COUNT(*) AS total
+        FROM purchase_orders po
+        LEFT JOIN purchase_order_items poi ON poi.purchase_order_id = po.id
+        WHERE po.user_id = ?
+          AND (po.inventory_id = ? OR poi.source_inventory_id = ?)
+      `,
+      userId,
+      inventoryId,
+      inventoryId
+    ) as Promise<Array<{ total: bigint | number }>>,
+  ]);
+
+  if (Number(conversionRows[0]?.total || 0) > 0) {
+    throw new Error("该库存已发生规格转换，不能撤销入库");
+  }
+  if (Number(loadingRows[0]?.total || 0) > 0) {
+    throw new Error("该库存已进入装车流程，不能撤销入库");
+  }
+  if (Number(purchaseRows[0]?.total || 0) > 0) {
+    throw new Error("该库存已生成进货单，不能撤销入库");
+  }
+
+  await prisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe(`DELETE FROM inventories WHERE id = ? AND user_id = ?`, inventoryId, userId);
   });
 
   return { ok: true };
+}
+
+export async function revertInventoryConversion(userId: number, inventoryId: number, conversionId: number) {
+  if (!Number.isInteger(conversionId) || conversionId <= 0) {
+    throw new Error("转换记录 ID 无效");
+  }
+
+  const rows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        id,
+        from_inventory_id AS fromInventoryId,
+        to_inventory_id AS toInventoryId,
+        convert_quantity AS convertQuantity,
+        loss_quantity AS lossQuantity
+      FROM inventory_conversions
+      WHERE id = ?
+      LIMIT 1
+    `,
+    conversionId
+  )) as Array<{
+    id: number;
+    fromInventoryId: number;
+    toInventoryId: number;
+    convertQuantity: string | number;
+    lossQuantity: string | number;
+  }>;
+
+  const conversion = rows[0];
+  if (!conversion || Number(conversion.fromInventoryId) !== inventoryId) {
+    throw new Error("规格转换记录不存在");
+  }
+
+  const [source, target] = await Promise.all([
+    getInventoryById(userId, Number(conversion.fromInventoryId)),
+    getInventoryById(userId, Number(conversion.toInventoryId)),
+  ]);
+
+  if (!source || !target) {
+    throw new Error("转换关联库存不存在，不能撤销");
+  }
+
+  const targetInventoryId = target.id;
+  const [loadingRows, purchaseRows, nestedConversionRows] = await Promise.all([
+    prisma.$queryRawUnsafe(
+      `
+        SELECT COUNT(*) AS total
+        FROM loading_order_items
+        WHERE source_inventory_id = ?
+      `,
+      targetInventoryId
+    ) as Promise<Array<{ total: bigint | number }>>,
+    prisma.$queryRawUnsafe(
+      `
+        SELECT COUNT(*) AS total
+        FROM purchase_orders po
+        LEFT JOIN purchase_order_items poi ON poi.purchase_order_id = po.id
+        WHERE po.user_id = ?
+          AND (po.inventory_id = ? OR poi.source_inventory_id = ?)
+      `,
+      userId,
+      targetInventoryId,
+      targetInventoryId
+    ) as Promise<Array<{ total: bigint | number }>>,
+    prisma.$queryRawUnsafe(
+      `
+        SELECT COUNT(*) AS total
+        FROM inventory_conversions
+        WHERE id <> ?
+          AND (from_inventory_id = ? OR to_inventory_id = ?)
+      `,
+      conversionId,
+      targetInventoryId,
+      targetInventoryId
+    ) as Promise<Array<{ total: bigint | number }>>,
+  ]);
+
+  if (Number(loadingRows[0]?.total || 0) > 0) {
+    throw new Error("目标库存已进入装车流程，不能撤销该规格转换");
+  }
+  if (Number(purchaseRows[0]?.total || 0) > 0) {
+    throw new Error("目标库存已生成进货单，不能撤销该规格转换");
+  }
+  if (Number(nestedConversionRows[0]?.total || 0) > 0) {
+    throw new Error("目标库存已继续参与规格转换，不能撤销该规格转换");
+  }
+
+  const convertQuantity = round3(Number(conversion.convertQuantity || 0));
+  const lossQuantity = round3(Number(conversion.lossQuantity || 0));
+  const targetRollbackQuantity = round3(convertQuantity - lossQuantity);
+  if (targetRollbackQuantity <= 0) {
+    throw new Error("转换记录数量无效，不能撤销");
+  }
+  if ((target.availableQuantity ?? target.quantity) + 0.0001 < targetRollbackQuantity) {
+    throw new Error("目标库存可用数量不足，不能撤销该规格转换");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const sourceQuantity = round3(source.quantity + convertQuantity);
+    const sourceAvailableQuantity = round3((source.availableQuantity ?? source.quantity) + convertQuantity);
+    const sourceWeight =
+      source.weight == null ? null : round3(Number(source.weight || 0) + convertQuantity);
+    const sourcePieceCount =
+      source.pieceCount == null
+        ? null
+        : Math.max(
+            0,
+            Math.round(Number(source.pieceCount || 0) + (source.unit === "支" ? convertQuantity : 0))
+          );
+
+    await tx.$executeRawUnsafe(
+      `
+        UPDATE inventories
+        SET
+          quantity = ?,
+          available_quantity = ?,
+          weight = ?,
+          piece_count = ?,
+          updated_at = NOW()
+        WHERE id = ? AND user_id = ?
+      `,
+      sourceQuantity,
+      sourceAvailableQuantity,
+      sourceWeight,
+      sourcePieceCount,
+      source.id,
+      userId
+    );
+
+    const targetQuantity = round3(target.quantity - targetRollbackQuantity);
+    const targetAvailableQuantity = round3((target.availableQuantity ?? target.quantity) - targetRollbackQuantity);
+    const targetWeight =
+      target.weight == null ? null : round3(Number(target.weight || 0) - targetRollbackQuantity);
+    const targetPieceCount =
+      target.pieceCount == null
+        ? null
+        : Math.max(
+            0,
+            Math.round(Number(target.pieceCount || 0) - (target.unit === "支" ? targetRollbackQuantity : 0))
+          );
+
+    if (targetQuantity <= 0.0001 && targetAvailableQuantity <= 0.0001) {
+      await tx.$executeRawUnsafe(
+        `
+          DELETE FROM inventories
+          WHERE id = ? AND user_id = ?
+        `,
+        target.id,
+        userId
+      );
+    } else {
+      await tx.$executeRawUnsafe(
+        `
+          UPDATE inventories
+          SET
+            quantity = ?,
+            available_quantity = ?,
+            source_quantity = ?,
+            weight = ?,
+            piece_count = ?,
+            updated_at = NOW()
+          WHERE id = ? AND user_id = ?
+        `,
+        targetQuantity,
+        targetAvailableQuantity,
+        targetQuantity,
+        targetWeight,
+        targetPieceCount,
+        target.id,
+        userId
+      );
+    }
+
+    await tx.$executeRawUnsafe(
+      `
+        DELETE FROM inventory_conversions
+        WHERE id = ?
+      `,
+      conversionId
+    );
+  });
+
+  return getInventoryById(userId, inventoryId);
 }
 
 export async function convertInventory(userId: number, payload: InventoryConvertPayload) {
@@ -523,9 +957,10 @@ export async function convertInventory(userId: number, payload: InventoryConvert
     await tx.$executeRawUnsafe(
       `
         UPDATE inventories
-        SET quantity = ?, weight = ?, piece_count = ?, is_converted = 1, updated_at = NOW()
+        SET available_quantity = ?, quantity = ?, weight = ?, piece_count = ?, is_converted = 1, updated_at = NOW()
         WHERE id = ? AND user_id = ?
       `,
+      sourceRemainingQuantity,
       sourceRemainingQuantity,
       sourceRemainingWeight,
       sourceRemainingPieceCount,
@@ -533,50 +968,149 @@ export async function convertInventory(userId: number, payload: InventoryConvert
       userId
     );
 
-    const convertedWeight = existing.unit === "吨" ? nextQuantity : existing.weight == null ? null : nextQuantity;
-    const convertedPieceCount = existing.unit === "支" ? Math.round(nextQuantity) : null;
-    await tx.$executeRawUnsafe(
+    const targetRows = (await tx.$queryRawUnsafe(
       `
-        INSERT INTO inventories (
-          user_id,
-          contract_id,
-          hold_order_id,
-          source_type,
-          source_id,
-          product_name,
-          product_category,
-          original_spec,
-          current_spec,
-          thickness,
+        SELECT
+          id,
+          source_type AS sourceType,
+          source_quantity AS sourceQuantity,
+          available_quantity AS availableQuantity,
           quantity,
-          unit,
           weight,
-          piece_count,
-          is_converted,
-          created_at,
-          updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NOW(), NOW())
+          piece_count AS pieceCount
+        FROM inventories
+        WHERE user_id = ?
+          AND id <> ?
+          AND (contract_id <=> ?)
+          AND (hold_order_id <=> ?)
+          AND product_name = ?
+          AND unit = ?
+          AND (current_spec <=> ?)
+        ORDER BY id DESC
+        LIMIT 1
       `,
       existing.userId,
+      existing.id,
       existing.contractId,
       existing.holdOrderId,
-      "inventory_conversion",
-      existing.id,
       existing.productName,
-      existing.productCategory,
-      existing.originalSpec,
-      targetSpec,
-      existing.thickness,
-      nextQuantity,
       existing.unit,
-      convertedWeight,
-      convertedPieceCount
-    );
-
-    const newRows = (await tx.$queryRawUnsafe(`SELECT LAST_INSERT_ID() AS id`)) as Array<{
-      id: bigint | number;
+      targetSpec
+    )) as Array<{
+      id: number;
+      sourceType: string;
+      sourceQuantity: string | number | null;
+      availableQuantity: string | number | null;
+      quantity: string | number;
+      weight: string | number | null;
+      pieceCount: number | null;
     }>;
-    const toInventoryId = Number(newRows[0]?.id || 0);
+
+    let toInventoryId = Number(targetRows[0]?.id || 0);
+    const convertedWeight = existing.unit === "吨" ? nextQuantity : existing.weight == null ? null : nextQuantity;
+    const convertedPieceCount = existing.unit === "支" ? Math.round(nextQuantity) : null;
+
+    if (toInventoryId > 0) {
+      const target = targetRows[0];
+      const mergedQuantity = round3(Number(target.quantity || 0) + nextQuantity);
+      const mergedSourceQuantity = round3(
+        Number((target.sourceQuantity ?? target.quantity) || 0) + nextQuantity
+      );
+      const mergedAvailableQuantity = round3(
+        Number((target.availableQuantity ?? target.quantity) || 0) + nextQuantity
+      );
+      const mergedWeight =
+        existing.unit === "吨"
+          ? mergedQuantity
+          : target.weight == null && convertedWeight == null
+            ? null
+            : round3(Number(target.weight || 0) + Number(convertedWeight || 0));
+      const mergedPieceCount =
+        existing.unit === "支"
+          ? Math.max(0, Math.round(Number(target.pieceCount || 0) + Number(convertedPieceCount || 0)))
+          : target.pieceCount == null && convertedPieceCount == null
+            ? null
+            : Math.max(0, Math.round(Number(target.pieceCount || 0) + Number(convertedPieceCount || 0)));
+
+      await tx.$executeRawUnsafe(
+        `
+          UPDATE inventories
+          SET
+            source_type = ?,
+            source_id = ?,
+            source_quantity = ?,
+            available_quantity = ?,
+            quantity = ?,
+            weight = ?,
+            piece_count = ?,
+            is_converted = 1,
+            updated_at = NOW()
+          WHERE id = ? AND user_id = ?
+        `,
+        mergeSourceType(target.sourceType, "inventory_conversion"),
+        existing.id,
+        mergedSourceQuantity,
+        mergedAvailableQuantity,
+        mergedQuantity,
+        mergedWeight,
+        mergedPieceCount,
+        toInventoryId,
+        userId
+      );
+    } else {
+      await tx.$executeRawUnsafe(
+        `
+          INSERT INTO inventories (
+            inventory_batch_no,
+            user_id,
+            contract_id,
+            hold_order_id,
+            hold_order_item_id,
+            source_type,
+            source_id,
+            source_item_key,
+            product_name,
+            product_category,
+            original_spec,
+            current_spec,
+            thickness,
+            source_quantity,
+            available_quantity,
+            quantity,
+            unit,
+            weight,
+            piece_count,
+            is_converted,
+            created_at,
+            updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NOW(), NOW())
+        `,
+        existing.inventoryBatchNo ? `${existing.inventoryBatchNo}-C` : null,
+        existing.userId,
+        existing.contractId,
+        existing.holdOrderId,
+        existing.holdOrderItemId ?? null,
+        "inventory_conversion",
+        existing.id,
+        existing.sourceItemKey ?? null,
+        existing.productName,
+        existing.productCategory,
+        existing.originalSpec,
+        targetSpec,
+        existing.thickness,
+        nextQuantity,
+        nextQuantity,
+        nextQuantity,
+        existing.unit,
+        convertedWeight,
+        convertedPieceCount
+      );
+
+      const newRows = (await tx.$queryRawUnsafe(`SELECT LAST_INSERT_ID() AS id`)) as Array<{
+        id: bigint | number;
+      }>;
+      toInventoryId = Number(newRows[0]?.id || 0);
+    }
 
     await tx.$executeRawUnsafe(
       `

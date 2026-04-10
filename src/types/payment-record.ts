@@ -25,6 +25,7 @@ export type PaymentRecordDetail = PaymentRecordListRow & {
   settlementPaidAmount: number;
   settlementUnpaidAmount: number;
   settlementPaymentStatus: "UNPAID" | "PARTIAL" | "PAID";
+  settlementPriceMode: "INCLUDED" | "EXCLUDED" | null;
   settlementPaymentProgress: number;
   settlementPendingAmount: number;
   acceptedShortfallAmount: number;
@@ -32,6 +33,9 @@ export type PaymentRecordDetail = PaymentRecordListRow & {
   shortfallRemark: string | null;
   isOverpaid: boolean;
   overpaidAmount: number;
+  salesInvoiceRequired: boolean;
+  salesInvoiceAmount: number;
+  salesInvoiceCumulativeAmount: number;
   contractCustomerName: string | null;
   isSettlementMissing: boolean;
 };

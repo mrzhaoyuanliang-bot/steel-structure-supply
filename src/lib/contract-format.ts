@@ -129,6 +129,13 @@ export function getContractStatusLabel(status: ContractStatus) {
   return status === "CONFIRMED" ? "已确认" : "草稿";
 }
 
+export function getContractCloseTypeLabel(value?: string | null) {
+  if (value === "NORMAL") return "正常完结";
+  if (value === "TOLERANCE") return "尾差完结";
+  if (value === "MANUAL_SHORT_CLOSE") return "手动短结";
+  return "未完结";
+}
+
 export function getContractPriceModeLabel(mode: ContractPriceMode | null) {
   if (mode === "EXCLUDED") return "不含税";
   if (mode === "INCLUDED") return "含税";

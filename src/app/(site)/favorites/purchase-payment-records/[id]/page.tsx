@@ -1,0 +1,216 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { ChevronLeft, Loader2 } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { toast } from "react-hot-toast";
+import DocumentFlowSection from "@/components/pipeline/DocumentFlowSection";
+import { Button } from "@/components/ui/button";
+import {
+  formatSettlementAmount,
+  formatSettlementDate,
+  getPaymentMethodLabel,
+  getPaymentRecordStatusLabel,
+  getPaymentRecordStatusTone,
+  getSettlementPaymentStatusTone,
+} from "@/lib/settlement-order-format";
+import type { PurchasePaymentRecordDetail } from "@/types/purchase-payment-record";
+
+function getPurchasePaymentStatusLabel(status: "UNPAID" | "PARTIAL" | "PAID") {
+  switch (status) {
+    case "PAID":
+      return "已付款";
+    case "PARTIAL":
+      return "部分付款";
+    case "UNPAID":
+    default:
+      return "未付款";
+  }
+}
+
+export default function PurchasePaymentRecordDetailPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const [record, setRecord] = useState<PurchasePaymentRecordDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    const run = async () => {
+      try {
+        setLoading(true);
+        const res = await fetch(`/api/purchase-payment-records/${params.id}`, { cache: "no-store" });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || json?.ok === false || !json?.record) {
+          throw new Error(json?.msg || "付款单加载失败");
+        }
+        if (alive) setRecord(json.record as PurchasePaymentRecordDetail);
+      } catch (error) {
+        if (alive) {
+          toast.error(error instanceof Error ? error.message : "付款单加载失败");
+        }
+      } finally {
+        if (alive) setLoading(false);
+      }
+    };
+    void run();
+    return () => {
+      alive = false;
+    };
+  }, [params.id]);
+
+  if (loading) {
+    return (
+      <main className="min-h-screen bg-gray-50 pb-16">
+        <div className="gxt-container px-4 py-10 md:px-8">
+          <div className="flex items-center justify-center gap-3 rounded-3xl border border-gray-200 bg-white py-16 text-sm text-gray-500 shadow-sm">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            正在加载付款单...
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (!record) {
+    return (
+      <main className="min-h-screen bg-gray-50 pb-16">
+        <div className="gxt-container px-4 py-10 md:px-8">
+          <div className="rounded-3xl border border-dashed border-gray-200 bg-white px-6 py-16 text-center text-sm text-gray-400 shadow-sm">
+            未找到该付款记录。
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-gray-50 pb-16">
+      <div className="border-b border-gray-200 bg-white">
+        <div className="gxt-container px-4 py-6 md:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-3xl font-extrabold text-gray-900">付款单</h1>
+              <p className="mt-2 text-sm text-gray-500">查看本次供应商付款信息，以及自动核对后的应付状态。</p>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() =>
+                router.push(
+                  record.purchaseOrderId
+                    ? `/favorites/payables/${record.purchaseOrderId}`
+                    : "/favorites"
+                )
+              }
+              className="h-9 rounded-full px-4 text-sm font-semibold"
+            >
+              <ChevronLeft className="mr-1 h-4 w-4" />
+              返回
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <div className="gxt-container px-4 py-6 md:px-8">
+        <div className="space-y-5">
+          <DocumentFlowSection docType="purchasePayment" docId={record.id} />
+
+          <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="text-sm text-gray-500">付款单号</div>
+                <div className="mt-1 text-2xl font-extrabold tracking-tight text-gray-900">{record.paymentNo}</div>
+                <div className="mt-2 text-sm text-gray-500">
+                  关联进货单 {record.purchaseNo || "—"} · 供应商 {record.supplierName || "—"}
+                </div>
+              </div>
+              <span
+                className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${getPaymentRecordStatusTone(
+                  record.status
+                )}`}
+              >
+                {getPaymentRecordStatusLabel(record.status)}
+              </span>
+            </div>
+
+            <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-4">
+                <div className="text-xs text-gray-500">付款日期</div>
+                <div className="mt-2 text-base font-semibold text-gray-900">
+                  {formatSettlementDate(record.paymentDate)}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-4">
+                <div className="text-xs text-gray-500">付款方式</div>
+                <div className="mt-2 text-base font-semibold text-gray-900">
+                  {getPaymentMethodLabel(record.paymentMethod)}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-4">
+                <div className="text-xs text-gray-500">本次付款</div>
+                <div className="mt-2 text-base font-semibold text-gray-900">
+                  {formatSettlementAmount(record.amount)}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-4">
+                <div className="text-xs text-gray-500">付款状态</div>
+                <div className="mt-2">
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${getSettlementPaymentStatusTone(
+                      record.paymentStatus
+                    )}`}
+                  >
+                    {getPurchasePaymentStatusLabel(record.paymentStatus)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+            <div className="text-base font-bold text-gray-900">付款摘要</div>
+            <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-4">
+                <div className="text-xs text-gray-500">货款应付</div>
+                <div className="mt-2 text-base font-semibold text-gray-900">
+                  {formatSettlementAmount(record.payableCargoAmount)}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-4">
+                <div className="text-xs text-gray-500">费用合计</div>
+                <div className="mt-2 text-base font-semibold text-gray-900">
+                  {formatSettlementAmount(record.payableFeeAmount)}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-4">
+                <div className="text-xs text-emerald-700">累计已付</div>
+                <div className="mt-2 text-base font-semibold text-gray-900">
+                  {formatSettlementAmount(record.paidAmount)}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-4">
+                <div className="text-xs text-rose-700">剩余未付</div>
+                <div className="mt-2 text-base font-semibold text-gray-900">
+                  {formatSettlementAmount(record.unpaidAmount)}
+                </div>
+              </div>
+            </div>
+
+            {record.acceptedShortfallAmount > 0 ? (
+              <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-800">
+                已登记结清调整 {formatSettlementAmount(record.acceptedShortfallAmount)}
+                {record.shortfallRemark ? `，说明：${record.shortfallRemark}` : ""}
+              </div>
+            ) : null}
+
+            {record.remark ? (
+              <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4 text-sm text-gray-600">
+                备注：{record.remark}
+              </div>
+            ) : null}
+          </section>
+        </div>
+      </div>
+    </main>
+  );
+}

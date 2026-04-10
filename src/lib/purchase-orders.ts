@@ -6,6 +6,9 @@ import { getLoadingOrderDetailById } from "@/lib/loading-orders";
 import { prisma } from "@/lib/prisma";
 import type {
   PurchaseOrderDetail,
+  PurchaseOrderFeeDetail,
+  PurchaseOrderFeeInput,
+  PurchaseOrderPaymentAdjustmentDetail,
   PurchaseOrderItemDetail,
   PurchaseOrderItemUpdatePayload,
   PurchaseOrderUpdatePayload,
@@ -73,6 +76,27 @@ type PurchaseOrderItemSqlRow = {
   updatedAt: SqlDateValue;
 };
 
+type PurchaseOrderFeeSqlRow = {
+  id: number;
+  purchaseOrderId: number;
+  feeType: string;
+  amount: string | number | null;
+  remark: string | null;
+  sortOrder: number | null;
+  createdAt: SqlDateValue;
+  updatedAt: SqlDateValue;
+};
+
+type PurchaseOrderPaymentAdjustmentSqlRow = {
+  id: number;
+  purchaseOrderId: number;
+  acceptedShortfallAmount: string | number | null;
+  remark: string | null;
+  closedAt: SqlDateValue | null;
+  createdAt: SqlDateValue;
+  updatedAt: SqlDateValue;
+};
+
 type PurchaseOrderColumns = {
   userId: boolean;
   contractId: boolean;
@@ -85,6 +109,9 @@ type PurchaseOrderColumns = {
 let purchaseOrderColumnsCache: PurchaseOrderColumns | null = null;
 let purchaseOrderItemsTableExistsCache: boolean | null = null;
 let purchaseOrderItemSettlementColumnCache: boolean | null = null;
+let purchaseOrderFeesTableExistsCache: boolean | null = null;
+let purchasePaymentRecordsTableExistsCache: boolean | null = null;
+let purchaseOrderPaymentAdjustmentsTableExistsCache: boolean | null = null;
 
 function isMissingColumnOrTable(error: unknown) {
   const message = error instanceof Error ? error.message : String(error ?? "");
@@ -119,6 +146,22 @@ function round3(value: number) {
 
 function round2(value: number) {
   return Math.round(value * 100) / 100;
+}
+
+function normalizeFeeType(value: unknown): PurchaseOrderFeeInput["feeType"] {
+  const normalized = String(value || "")
+    .trim()
+    .toUpperCase();
+  if (
+    normalized === "FREIGHT" ||
+    normalized === "UNPACKING" ||
+    normalized === "HOISTING" ||
+    normalized === "WEIGHING" ||
+    normalized === "PACKAGING"
+  ) {
+    return normalized;
+  }
+  return "OTHER";
 }
 
 function buildPurchaseNo() {
@@ -215,6 +258,53 @@ async function hasPurchaseOrderItemSettlementQuantityColumn() {
   return purchaseOrderItemSettlementColumnCache;
 }
 
+async function hasPurchaseOrderFeesTable() {
+  if (purchaseOrderFeesTableExistsCache != null) return purchaseOrderFeesTableExistsCache;
+  try {
+    await prisma.$queryRawUnsafe(`SELECT 1 FROM purchase_order_fees LIMIT 1`);
+    purchaseOrderFeesTableExistsCache = true;
+  } catch (error) {
+    if (isMissingColumnOrTable(error)) {
+      purchaseOrderFeesTableExistsCache = false;
+    } else {
+      throw error;
+    }
+  }
+  return purchaseOrderFeesTableExistsCache;
+}
+
+async function hasPurchasePaymentRecordsTable() {
+  if (purchasePaymentRecordsTableExistsCache != null) return purchasePaymentRecordsTableExistsCache;
+  try {
+    await prisma.$queryRawUnsafe(`SELECT 1 FROM purchase_payment_records LIMIT 1`);
+    purchasePaymentRecordsTableExistsCache = true;
+  } catch (error) {
+    if (isMissingColumnOrTable(error)) {
+      purchasePaymentRecordsTableExistsCache = false;
+    } else {
+      throw error;
+    }
+  }
+  return purchasePaymentRecordsTableExistsCache;
+}
+
+async function hasPurchaseOrderPaymentAdjustmentsTable() {
+  if (purchaseOrderPaymentAdjustmentsTableExistsCache != null) {
+    return purchaseOrderPaymentAdjustmentsTableExistsCache;
+  }
+  try {
+    await prisma.$queryRawUnsafe(`SELECT 1 FROM purchase_order_payment_adjustments LIMIT 1`);
+    purchaseOrderPaymentAdjustmentsTableExistsCache = true;
+  } catch (error) {
+    if (isMissingColumnOrTable(error)) {
+      purchaseOrderPaymentAdjustmentsTableExistsCache = false;
+    } else {
+      throw error;
+    }
+  }
+  return purchaseOrderPaymentAdjustmentsTableExistsCache;
+}
+
 async function ensureSupplierIdByName(name: string | null) {
   const normalizedName = toNullableString(name) || "待填写供应商";
   const existing = await prisma.supplier.findFirst({
@@ -262,6 +352,19 @@ function mapOrderRow(row: PurchaseOrderSqlRow): PurchaseOrderDetail {
     totalAmount: toNullableNumber(row.amountInclTax) ?? toNullableNumber(row.amountExclTax),
     remark: toNullableString(row.remark),
     status: String(row.status || "DRAFT").trim() || "DRAFT",
+    fees: [],
+    paymentAdjustment: null,
+    paidAmount: 0,
+    effectivePaidAmount: 0,
+    pendingAmount: 0,
+    unpaidAmount: 0,
+    paymentProgress: 0,
+    paymentStatus: "UNPAID",
+    acceptedShortfallAmount: 0,
+    shortfallRemark: null,
+    shortfallClosedAt: null,
+    isOverpaid: false,
+    overpaidAmount: 0,
     createdAt: toIsoString(row.createdAt),
     updatedAt: toIsoString(row.updatedAt),
   };
@@ -335,6 +438,33 @@ function buildLegacyItem(order: PurchaseOrderDetail): PurchaseOrderItemDetail {
   };
 }
 
+function mapFeeRow(row: PurchaseOrderFeeSqlRow): PurchaseOrderFeeDetail {
+  return {
+    id: Number(row.id),
+    purchaseOrderId: Number(row.purchaseOrderId),
+    feeType: normalizeFeeType(row.feeType),
+    amount: toNullableNumber(row.amount),
+    remark: toNullableString(row.remark),
+    sortOrder: Number(row.sortOrder || 0),
+    createdAt: toIsoString(row.createdAt),
+    updatedAt: toIsoString(row.updatedAt),
+  };
+}
+
+function mapPaymentAdjustmentRow(
+  row: PurchaseOrderPaymentAdjustmentSqlRow
+): PurchaseOrderPaymentAdjustmentDetail {
+  return {
+    id: Number(row.id),
+    purchaseOrderId: Number(row.purchaseOrderId),
+    acceptedShortfallAmount: round2(Number(row.acceptedShortfallAmount || 0)),
+    remark: toNullableString(row.remark),
+    closedAt: row.closedAt ? toIsoString(row.closedAt) : null,
+    createdAt: toIsoString(row.createdAt),
+    updatedAt: toIsoString(row.updatedAt),
+  };
+}
+
 async function listPurchaseOrderItems(purchaseOrderId: number) {
   if (!(await hasPurchaseOrderItemsTable())) return [];
   const hasSettlementQuantity = await hasPurchaseOrderItemSettlementQuantityColumn();
@@ -384,6 +514,61 @@ async function listPurchaseOrderItems(purchaseOrderId: number) {
   }
 }
 
+async function listPurchaseOrderFees(purchaseOrderId: number) {
+  if (!(await hasPurchaseOrderFeesTable())) return [];
+  try {
+    const rows = (await prisma.$queryRawUnsafe(
+      `
+        SELECT
+          id,
+          purchase_order_id AS purchaseOrderId,
+          fee_type AS feeType,
+          amount,
+          remark,
+          sort_order AS sortOrder,
+          created_at AS createdAt,
+          updated_at AS updatedAt
+        FROM purchase_order_fees
+        WHERE purchase_order_id = ?
+        ORDER BY sort_order ASC, id ASC
+      `,
+      purchaseOrderId
+    )) as PurchaseOrderFeeSqlRow[];
+
+    return rows.map(mapFeeRow);
+  } catch (error) {
+    if (!isMissingColumnOrTable(error)) throw error;
+    return [];
+  }
+}
+
+async function getPurchaseOrderPaymentAdjustment(purchaseOrderId: number) {
+  if (!(await hasPurchaseOrderPaymentAdjustmentsTable())) return null;
+  try {
+    const rows = (await prisma.$queryRawUnsafe(
+      `
+        SELECT
+          id,
+          purchase_order_id AS purchaseOrderId,
+          accepted_shortfall_amount AS acceptedShortfallAmount,
+          remark,
+          closed_at AS closedAt,
+          created_at AS createdAt,
+          updated_at AS updatedAt
+        FROM purchase_order_payment_adjustments
+        WHERE purchase_order_id = ?
+        LIMIT 1
+      `,
+      purchaseOrderId
+    )) as PurchaseOrderPaymentAdjustmentSqlRow[];
+
+    return rows[0] ? mapPaymentAdjustmentRow(rows[0]) : null;
+  } catch (error) {
+    if (!isMissingColumnOrTable(error)) throw error;
+    return null;
+  }
+}
+
 function summarizeItems(items: PurchaseOrderItemDetail[], fallbackTaxMode: string | null) {
   const totalQuantity = round3(
     items.reduce((sum, item) => sum + Number((item.settlementQuantity ?? item.quantity) || 0), 0)
@@ -401,6 +586,58 @@ function summarizeItems(items: PurchaseOrderItemDetail[], fallbackTaxMode: strin
     unit: units.length === 1 ? units[0] : units[0] || null,
     taxMode: taxModes.length === 1 ? taxModes[0] : fallbackTaxMode || "incl_tax",
   };
+}
+
+async function getPurchaseOrderPaymentAggregate(purchaseOrderId: number) {
+  if (!(await hasPurchasePaymentRecordsTable())) {
+    return { paidAmount: 0 };
+  }
+  try {
+    const rows = (await prisma.$queryRawUnsafe(
+      `
+        SELECT
+          COALESCE(SUM(CASE WHEN status = 'POSTED' THEN amount ELSE 0 END), 0) AS paidAmount
+        FROM purchase_payment_records
+        WHERE purchase_order_id = ?
+      `,
+      purchaseOrderId
+    )) as Array<{ paidAmount: string | number | null }>;
+
+    return {
+      paidAmount: round2(Number(rows[0]?.paidAmount || 0)),
+    };
+  } catch (error) {
+    if (!isMissingColumnOrTable(error)) throw error;
+    return { paidAmount: 0 };
+  }
+}
+
+function computePurchaseOrderPaymentSummary(params: {
+  cargoAmount: number;
+  feeAmount: number;
+  paidAmount: number;
+  acceptedShortfallAmount?: number;
+}) {
+  const payableTotalAmount = round2(params.cargoAmount + params.feeAmount);
+  const acceptedShortfallAmount = Math.max(0, round2(Number(params.acceptedShortfallAmount || 0)));
+  const effectivePaidAmount = round2(params.paidAmount + acceptedShortfallAmount);
+  const pendingAmount = round2(Math.max(0, payableTotalAmount - params.paidAmount));
+  const unpaidAmount = round2(Math.max(0, payableTotalAmount - effectivePaidAmount));
+  const overpaidAmount =
+    params.paidAmount > payableTotalAmount ? round2(params.paidAmount - payableTotalAmount) : 0;
+  const paymentProgress =
+    payableTotalAmount > 0 ? Math.min(100, round2((effectivePaidAmount / payableTotalAmount) * 100)) : 0;
+  const paymentStatus =
+    effectivePaidAmount <= 0 ? "UNPAID" : effectivePaidAmount < payableTotalAmount ? "PARTIAL" : "PAID";
+
+  return {
+    effectivePaidAmount,
+    pendingAmount,
+    unpaidAmount,
+    overpaidAmount,
+    paymentProgress,
+    paymentStatus,
+  } as const;
 }
 
 function normalizeItemPayload(
@@ -437,6 +674,44 @@ function normalizeItemPayload(
     conversionId: item.conversionId == null ? null : Number(item.conversionId),
     remark: toNullableString(item.remark),
     sortOrder: item.sortOrder == null ? index : Number(item.sortOrder),
+  };
+}
+
+function normalizeFeeInput(input: PurchaseOrderFeeInput, index: number): PurchaseOrderFeeInput {
+  return {
+    id: input.id,
+    feeType: normalizeFeeType(input.feeType),
+    amount: toNullableNumber(input.amount),
+    remark: toNullableString(input.remark),
+    sortOrder: Number.isInteger(input.sortOrder) ? Number(input.sortOrder) : index,
+  };
+}
+
+function normalizePaymentAdjustmentInput(
+  input: PurchaseOrderUpdatePayload["paymentAdjustment"]
+) {
+  const acceptedShortfallAmount = Math.max(0, round2(Number(toNullableNumber(input?.acceptedShortfallAmount) || 0)));
+  const remark = toNullableString(input?.remark);
+  const closedAtText = toNullableString(input?.closedAt);
+  const parsedClosedAt = closedAtText ? new Date(closedAtText) : null;
+  return {
+    acceptedShortfallAmount,
+    remark,
+    closedAt:
+      acceptedShortfallAmount > 0
+        ? parsedClosedAt && Number.isFinite(parsedClosedAt.getTime())
+          ? parsedClosedAt
+          : new Date()
+        : null,
+  };
+}
+
+function buildFeeTotals(fees: PurchaseOrderFeeInput[]) {
+  const normalized = fees.map(normalizeFeeInput);
+  const totalFeesRaw = normalized.reduce((sum, fee) => sum + (fee.amount || 0), 0);
+  return {
+    fees: normalized,
+    totalFees: totalFeesRaw > 0 ? round2(totalFeesRaw) : 0,
   };
 }
 
@@ -607,8 +882,34 @@ export async function getPurchaseOrderDetail(userId: number, purchaseOrderId: nu
   const order = await getPurchaseOrderById(userId, purchaseOrderId);
   if (!order) return null;
   const items = await listPurchaseOrderItems(purchaseOrderId);
+  const fees = await listPurchaseOrderFees(purchaseOrderId);
+  const paymentAdjustment = await getPurchaseOrderPaymentAdjustment(purchaseOrderId);
+  const aggregate = await getPurchaseOrderPaymentAggregate(purchaseOrderId);
+  const cargoAmount = round2(Number(order.totalAmount || 0));
+  const feeAmount = round2(fees.reduce((sum, fee) => sum + Number(fee.amount || 0), 0));
+  const paymentSummary = computePurchaseOrderPaymentSummary({
+    cargoAmount,
+    feeAmount,
+    paidAmount: aggregate.paidAmount,
+    acceptedShortfallAmount: paymentAdjustment?.acceptedShortfallAmount || 0,
+  });
   return {
-    order,
+    order: {
+      ...order,
+      fees,
+      paymentAdjustment,
+      paidAmount: aggregate.paidAmount,
+      effectivePaidAmount: paymentSummary.effectivePaidAmount,
+      pendingAmount: paymentSummary.pendingAmount,
+      unpaidAmount: paymentSummary.unpaidAmount,
+      paymentProgress: paymentSummary.paymentProgress,
+      paymentStatus: paymentSummary.paymentStatus,
+      acceptedShortfallAmount: paymentAdjustment?.acceptedShortfallAmount || 0,
+      shortfallRemark: paymentAdjustment?.remark || null,
+      shortfallClosedAt: paymentAdjustment?.closedAt || null,
+      isOverpaid: paymentSummary.overpaidAmount > 0,
+      overpaidAmount: paymentSummary.overpaidAmount,
+    },
     items: items.length > 0 ? items : [buildLegacyItem(order)],
   };
 }
@@ -1226,13 +1527,43 @@ export async function updatePurchaseOrder(
     throw new Error("当前数据库中的 purchase_orders 仍是旧结构，请先补齐库存链路字段后再编辑进货单");
   }
 
-  const existing = await getPurchaseOrderById(userId, purchaseOrderId);
-  if (!existing) throw new Error("进货单不存在");
+  const existingDetail = await getPurchaseOrderDetail(userId, purchaseOrderId);
+  if (!existingDetail) throw new Error("进货单不存在");
+  const existing = existingDetail.order;
 
   const hasItemsTable = await hasPurchaseOrderItemsTable();
   const nextStatus = toNullableString(payload.status) || existing.status;
   const nextRemark =
     payload.remark === undefined ? existing.remark : toNullableString(payload.remark);
+  const hasFeesTable = await hasPurchaseOrderFeesTable();
+  if (payload.fees !== undefined && !hasFeesTable) {
+    throw new Error("当前数据库缺少 purchase_order_fees 表，请先执行采购应付费用 DDL");
+  }
+  const hasPaymentAdjustmentsTable = await hasPurchaseOrderPaymentAdjustmentsTable();
+  if (payload.paymentAdjustment !== undefined && !hasPaymentAdjustmentsTable) {
+    throw new Error("当前数据库缺少 purchase_order_payment_adjustments 表，请先执行采购结清调整 DDL");
+  }
+  const nextFeesSource =
+    payload.fees === undefined
+      ? existing.fees.map((fee) => ({
+          id: fee.id,
+          feeType: fee.feeType,
+          amount: fee.amount,
+          remark: fee.remark,
+          sortOrder: fee.sortOrder,
+        }))
+      : payload.fees || [];
+  const { fees: nextFees } = buildFeeTotals(nextFeesSource);
+  const nextPaymentAdjustment =
+    payload.paymentAdjustment === undefined
+      ? existing.paymentAdjustment
+        ? {
+            acceptedShortfallAmount: existing.paymentAdjustment.acceptedShortfallAmount,
+            remark: existing.paymentAdjustment.remark,
+            closedAt: existing.paymentAdjustment.closedAt,
+          }
+        : null
+      : normalizePaymentAdjustmentInput(payload.paymentAdjustment);
 
   if (hasItemsTable && Array.isArray(payload.items)) {
     const normalizedItems = payload.items.map(normalizeItemPayload).filter((item) => item.productName);
@@ -1369,6 +1700,55 @@ export async function updatePurchaseOrder(
           );
         }
       }
+
+      if (hasFeesTable) {
+        await tx.$executeRawUnsafe(`DELETE FROM purchase_order_fees WHERE purchase_order_id = ?`, purchaseOrderId);
+        for (const fee of nextFees) {
+          await tx.$executeRawUnsafe(
+            `
+              INSERT INTO purchase_order_fees (
+                purchase_order_id,
+                fee_type,
+                amount,
+                remark,
+                sort_order,
+                created_at,
+                updated_at
+              ) VALUES (?, ?, ?, ?, ?, NOW(), NOW())
+            `,
+            purchaseOrderId,
+            fee.feeType,
+            fee.amount,
+            fee.remark,
+            fee.sortOrder ?? 0
+          );
+        }
+      }
+
+      if (hasPaymentAdjustmentsTable && payload.paymentAdjustment !== undefined) {
+        await tx.$executeRawUnsafe(
+          `DELETE FROM purchase_order_payment_adjustments WHERE purchase_order_id = ?`,
+          purchaseOrderId
+        );
+        if (nextPaymentAdjustment && nextPaymentAdjustment.acceptedShortfallAmount > 0) {
+          await tx.$executeRawUnsafe(
+            `
+              INSERT INTO purchase_order_payment_adjustments (
+                purchase_order_id,
+                accepted_shortfall_amount,
+                remark,
+                closed_at,
+                created_at,
+                updated_at
+              ) VALUES (?, ?, ?, ?, NOW(), NOW())
+            `,
+            purchaseOrderId,
+            nextPaymentAdjustment.acceptedShortfallAmount,
+            nextPaymentAdjustment.remark,
+            nextPaymentAdjustment.closedAt
+          );
+        }
+      }
     });
 
     await syncOrderSummaryFromItems(userId, purchaseOrderId, {
@@ -1437,6 +1817,82 @@ export async function updatePurchaseOrder(
     purchaseOrderId,
     userId
   );
+
+  if (payload.fees !== undefined && hasFeesTable) {
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(`DELETE FROM purchase_order_fees WHERE purchase_order_id = ?`, purchaseOrderId);
+      for (const fee of nextFees) {
+        await tx.$executeRawUnsafe(
+          `
+            INSERT INTO purchase_order_fees (
+              purchase_order_id,
+              fee_type,
+              amount,
+              remark,
+              sort_order,
+              created_at,
+              updated_at
+            ) VALUES (?, ?, ?, ?, ?, NOW(), NOW())
+          `,
+          purchaseOrderId,
+          fee.feeType,
+          fee.amount,
+          fee.remark,
+          fee.sortOrder ?? 0
+        );
+      }
+
+      if (hasPaymentAdjustmentsTable && payload.paymentAdjustment !== undefined) {
+        await tx.$executeRawUnsafe(
+          `DELETE FROM purchase_order_payment_adjustments WHERE purchase_order_id = ?`,
+          purchaseOrderId
+        );
+        if (nextPaymentAdjustment && nextPaymentAdjustment.acceptedShortfallAmount > 0) {
+          await tx.$executeRawUnsafe(
+            `
+              INSERT INTO purchase_order_payment_adjustments (
+                purchase_order_id,
+                accepted_shortfall_amount,
+                remark,
+                closed_at,
+                created_at,
+                updated_at
+              ) VALUES (?, ?, ?, ?, NOW(), NOW())
+            `,
+            purchaseOrderId,
+            nextPaymentAdjustment.acceptedShortfallAmount,
+            nextPaymentAdjustment.remark,
+            nextPaymentAdjustment.closedAt
+          );
+        }
+      }
+    });
+  } else if (payload.paymentAdjustment !== undefined && hasPaymentAdjustmentsTable) {
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        `DELETE FROM purchase_order_payment_adjustments WHERE purchase_order_id = ?`,
+        purchaseOrderId
+      );
+      if (nextPaymentAdjustment && nextPaymentAdjustment.acceptedShortfallAmount > 0) {
+        await tx.$executeRawUnsafe(
+          `
+            INSERT INTO purchase_order_payment_adjustments (
+              purchase_order_id,
+              accepted_shortfall_amount,
+              remark,
+              closed_at,
+              created_at,
+              updated_at
+            ) VALUES (?, ?, ?, ?, NOW(), NOW())
+          `,
+          purchaseOrderId,
+          nextPaymentAdjustment.acceptedShortfallAmount,
+          nextPaymentAdjustment.remark,
+          nextPaymentAdjustment.closedAt
+        );
+      }
+    });
+  }
 
   return getPurchaseOrderDetail(userId, purchaseOrderId);
 }

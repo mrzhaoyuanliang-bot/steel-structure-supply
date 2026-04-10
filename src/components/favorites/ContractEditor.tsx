@@ -934,6 +934,8 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
           ? selectedFavoriteListId || order?.sourceFavoriteListId || null
           : null,
       listNameSnapshot: sourceFavoriteListName || order?.listNameSnapshot || null,
+      closure: order?.closure || null,
+      closeCheck: order?.closeCheck || null,
       customerName: toNullableString(customerName),
       customerPhone: toNullableString(customerPhone),
       signDate: signDate || null,

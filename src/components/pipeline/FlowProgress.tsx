@@ -8,6 +8,15 @@ import type { PipelineFlow, PipelineNode, PipelineNodeState } from "@/types/pipe
 type FlowProgressProps = {
   flow: PipelineFlow;
   className?: string;
+  variant?: "default" | "board";
+};
+
+type RowOptions = {
+  compact?: boolean;
+  dense?: boolean;
+  gapClass?: string;
+  connectorColor?: string;
+  connectorWidthClass?: string;
 };
 
 const NODE_STYLES: Record<
@@ -65,8 +74,22 @@ function clampNodes(nodes: PipelineNode[], size: number) {
   return nodes.slice(0, size);
 }
 
-export default function FlowProgress({ flow, className }: FlowProgressProps) {
+function branchCardClasses(tone: "main" | "sales" | "purchase" | "result") {
+  if (tone === "main") {
+    return "border-slate-200 bg-slate-50/80";
+  }
+  if (tone === "sales") {
+    return "border-sky-100 bg-gradient-to-r from-sky-50 to-cyan-50/80";
+  }
+  if (tone === "purchase") {
+    return "border-emerald-100 bg-gradient-to-r from-emerald-50 to-teal-50/70";
+  }
+  return "border-amber-100 bg-gradient-to-br from-amber-50 via-orange-50/90 to-white";
+}
+
+export default function FlowProgress({ flow, className, variant = "default" }: FlowProgressProps) {
   const router = useRouter();
+  const isBoardVariant = variant === "board";
   const mainNodes = clampNodes(flow.mainNodes, 4);
   const salesNodes = clampNodes(flow.salesBranchNodes, 4);
   const purchaseNodes = clampNodes(flow.purchaseBranchNodes, 4);
@@ -84,9 +107,11 @@ export default function FlowProgress({ flow, className }: FlowProgressProps) {
     node: PipelineNode,
     opts?: {
       compact?: boolean;
+      dense?: boolean;
     }
   ) => {
     const compact = opts?.compact ?? false;
+    const dense = opts?.dense ?? false;
     const styles = NODE_STYLES[node.state];
     const isCurrent = node.key === flow.currentStageKey;
 
@@ -105,21 +130,29 @@ export default function FlowProgress({ flow, className }: FlowProgressProps) {
           className={[
             "flex items-center justify-center rounded-full border-2 text-xs font-bold transition-all",
             isCurrent
-              ? compact
-                ? "h-11 w-11 shadow-[0_0_0_9px_rgba(251,191,36,0.14)]"
-                : "h-12 w-12 shadow-[0_0_0_10px_rgba(251,191,36,0.14)]"
-              : compact
-                ? "h-8.5 w-8.5 shadow-[0_10px_24px_rgba(148,163,184,0.08)]"
-                : "h-10 w-10 shadow-[0_12px_28px_rgba(148,163,184,0.10)]",
+              ? dense
+                ? "h-9 w-9 shadow-[0_0_0_7px_rgba(251,191,36,0.14)]"
+                : compact
+                  ? "h-11 w-11 shadow-[0_0_0_9px_rgba(251,191,36,0.14)]"
+                  : "h-12 w-12 shadow-[0_0_0_10px_rgba(251,191,36,0.14)]"
+              : dense
+                ? "h-7 w-7 shadow-[0_8px_18px_rgba(148,163,184,0.08)]"
+                : compact
+                  ? "h-8.5 w-8.5 shadow-[0_10px_24px_rgba(148,163,184,0.08)]"
+                  : "h-10 w-10 shadow-[0_12px_28px_rgba(148,163,184,0.10)]",
             node.isClickable ? "group-hover:scale-[1.04]" : "",
             styles.dot,
           ].join(" ")}
         >
-          {node.state === "completed" ? "✓" : <span className="h-2.5 w-2.5 rounded-full bg-current" />}
+          {node.state === "completed" ? (
+            "✓"
+          ) : (
+            <span className="h-2.5 w-2.5 rounded-full bg-current" />
+          )}
         </div>
         <div
           className={[
-            compact ? "mt-1.5 text-[14px]" : "mt-2.5 text-[15px]",
+            dense ? "mt-1 text-[12px]" : compact ? "mt-1.5 text-[14px]" : "mt-2.5 text-[15px]",
             "font-semibold",
             styles.text,
           ].join(" ")}
@@ -128,37 +161,42 @@ export default function FlowProgress({ flow, className }: FlowProgressProps) {
         </div>
         <div
           className={[
-            compact ? "mt-1" : "mt-1.5",
-            "rounded-full px-2.5 py-1 text-[10px] font-medium",
+            dense ? "mt-0.5 px-2 py-0.5" : compact ? "mt-1 px-2.5 py-1" : "mt-1.5 px-2.5 py-1",
+            "rounded-full text-[10px] font-medium",
             styles.tag,
           ].join(" ")}
         >
           {STATE_TEXT[node.state]}
         </div>
+        {node.metaText ? (
+          <div
+            className={[
+              dense ? "mt-0.5 text-[9px]" : compact ? "mt-1 text-[10px]" : "mt-1.5 text-[11px]",
+              "font-medium leading-none text-slate-500",
+            ].join(" ")}
+          >
+            {node.metaText}
+          </div>
+        ) : null}
       </button>
     );
   };
 
-  const renderRow = (
-    nodes: PipelineNode[],
-    opts?: {
-      compact?: boolean;
-      gapClass?: string;
-      connectorColor?: string;
-        }
-      ) => {
+  const renderRow = (nodes: PipelineNode[], opts?: RowOptions) => {
     const compact = opts?.compact ?? false;
+    const dense = opts?.dense ?? false;
     const gapClass = opts?.gapClass || "gap-4";
     const connectorColor = opts?.connectorColor || "#cbd5e1";
+    const connectorWidthClass = opts?.connectorWidthClass || "w-10";
 
     return (
-      <div className={`flex items-start ${gapClass}`}>
+      <div className={`flex flex-wrap items-start ${gapClass}`}>
         {nodes.map((node, index) => (
           <div key={node.key} className="flex items-center">
-            {renderNode(node, { compact })}
+            {renderNode(node, { compact, dense })}
             {index < nodes.length - 1 ? (
               <div
-                className="mx-3 mt-4 h-[2px] w-10 rounded-full"
+                className={`${dense ? "mx-1.5 mt-3" : "mx-2 mt-4"} h-[2px] ${connectorWidthClass} rounded-full`}
                 style={{ backgroundColor: connectorColor }}
               />
             ) : null}
@@ -168,49 +206,147 @@ export default function FlowProgress({ flow, className }: FlowProgressProps) {
     );
   };
 
+  const renderBranchCard = (params: {
+    title: string;
+    tone: "main" | "sales" | "purchase";
+    titleClassName: string;
+    nodes: PipelineNode[];
+    connectorColor: string;
+    compact?: boolean;
+    dense?: boolean;
+    gapClass?: string;
+    connectorWidthClass?: string;
+  }) => (
+    <div
+      className={[
+        params.dense ? "rounded-[20px] px-4 py-3" : "rounded-[26px] px-5 py-4",
+        "border",
+        branchCardClasses(params.tone),
+      ].join(" ")}
+    >
+      <div
+        className={[
+          params.dense ? "mb-2 text-xs" : "mb-3 text-sm",
+          "font-semibold",
+          params.titleClassName,
+        ].join(" ")}
+      >
+        {params.title}
+      </div>
+      {renderRow(params.nodes, {
+        compact: params.compact,
+        dense: params.dense,
+        gapClass: params.gapClass,
+        connectorColor: params.connectorColor,
+        connectorWidthClass: params.connectorWidthClass,
+      })}
+    </div>
+  );
+
+  const renderMainBranchCard = (params: {
+    compact?: boolean;
+    dense?: boolean;
+    gapClass?: string;
+    connectorWidthClass?: string;
+    titleClassName: string;
+  }) => (
+    <div>
+      {flow.contractCloseStatusLabel ? (
+        <div
+          className={[
+            params.dense ? "mb-1.5 px-4 text-xs" : "mb-2 px-5 text-sm",
+            "font-semibold",
+            params.titleClassName,
+          ].join(" ")}
+        >
+          合同：{flow.contractCloseStatusLabel}
+        </div>
+      ) : null}
+      {renderBranchCard({
+        title: "主链",
+        tone: "main",
+        titleClassName: params.titleClassName,
+        nodes: mainNodes,
+        compact: params.compact,
+        dense: params.dense,
+        gapClass: params.gapClass,
+        connectorColor: "#cbd5e1",
+        connectorWidthClass: params.connectorWidthClass,
+      })}
+    </div>
+  );
+
   return (
     <section
       className={[
-        "overflow-hidden rounded-[30px] border border-slate-200 bg-white shadow-sm",
+        "overflow-hidden rounded-[30px] border border-slate-200 bg-white shadow-[0_16px_50px_rgba(15,23,42,0.06)]",
         className || "",
       ].join(" ")}
     >
-      <div className="px-5 py-5 md:px-8 md:py-6">
+      <div
+        className={[
+          "bg-[radial-gradient(circle_at_top_left,rgba(186,230,253,0.22),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(253,230,138,0.18),transparent_24%)]",
+          isBoardVariant ? "px-3 py-4 md:px-4 md:py-4" : "px-5 py-5 md:px-8 md:py-6",
+        ].join(" ")}
+      >
         <div className="space-y-6 lg:hidden">
-          <div>
-            <div className="mb-3 text-sm font-semibold text-slate-700">主链</div>
-            {renderRow(mainNodes)}
-          </div>
+          {renderMainBranchCard({
+            titleClassName: "text-slate-700",
+          })}
           <div className="grid gap-5 md:grid-cols-2">
-            <div>
-              <div className="mb-3 text-sm font-semibold text-sky-700">销售链</div>
-              {renderRow(salesNodes, { connectorColor: "#bae6fd" })}
-            </div>
-            <div>
-              <div className="mb-3 text-sm font-semibold text-emerald-700">采购链</div>
-              {renderRow(purchaseNodes, { connectorColor: "#a7f3d0" })}
-            </div>
+            {renderBranchCard({
+              title: "销售链",
+              tone: "sales",
+              titleClassName: "text-sky-700",
+              nodes: salesNodes,
+              connectorColor: "#7dd3fc",
+            })}
+            {renderBranchCard({
+              title: "采购链",
+              tone: "purchase",
+              titleClassName: "text-emerald-700",
+              nodes: purchaseNodes,
+              connectorColor: "#86efac",
+            })}
           </div>
           {profitNode ? (
-            <div>
-              <div className="mb-3 text-sm font-semibold text-amber-700">合流结果</div>
-              {renderNode(profitNode)}
+            <div className={`rounded-[26px] border px-5 py-4 ${branchCardClasses("result")}`}>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="text-sm font-semibold text-amber-700">利润结果</div>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {renderNode(profitNode)}
+                {flow.paymentStatusLabel ? (
+                  <div className="rounded-2xl bg-white/80 px-4 py-3 text-sm text-slate-600">
+                    当前结算状态：
+                    <span className="font-semibold text-slate-900">{flow.paymentStatusLabel}</span>
+                  </div>
+                ) : null}
+              </div>
             </div>
           ) : null}
         </div>
 
-        <div className="hidden lg:block">
-          <div className="p-2">
-            <div className="mx-auto flex max-w-[1180px] items-center justify-center gap-7">
+        <div className="hidden overflow-x-auto lg:block">
+          <div className="min-w-max p-2">
+            <div
+              className={`mx-auto flex items-center justify-center ${isBoardVariant ? "gap-3" : "gap-6"}`}
+            >
               <div className="shrink-0">
-                {renderRow(mainNodes, {
+                {renderMainBranchCard({
+                  titleClassName: "text-slate-700 tracking-[0.12em]",
                   compact: true,
-                  gapClass: "gap-2",
-                  connectorColor: "#dbeafe",
+                  dense: isBoardVariant,
+                  gapClass: isBoardVariant ? "gap-1" : "gap-2",
+                  connectorWidthClass: isBoardVariant ? "w-4" : "w-6",
                 })}
               </div>
 
-              <div className="relative flex h-[164px] w-[54px] shrink-0 items-center justify-center">
+              <div
+                className={`relative flex shrink-0 items-center justify-center ${
+                  isBoardVariant ? "h-[130px] w-[34px]" : "h-[164px] w-[54px]"
+                }`}
+              >
                 <svg
                   className="pointer-events-none absolute inset-0 h-full w-full"
                   viewBox="0 0 54 164"
@@ -246,31 +382,36 @@ export default function FlowProgress({ flow, className }: FlowProgressProps) {
                 </svg>
               </div>
 
-              <div className="shrink-0 space-y-4">
-                <div className="px-1 py-1">
-                  <div className="mb-3 inline-flex px-1 py-1 text-[11px] font-semibold tracking-[0.16em] text-sky-700">
-                    销售链
-                  </div>
-                  {renderRow(salesNodes, {
-                    compact: true,
-                    gapClass: "gap-2",
-                    connectorColor: "#bae6fd",
-                  })}
-                </div>
-
-                <div className="px-1 py-1">
-                  <div className="mb-3 inline-flex px-1 py-1 text-[11px] font-semibold tracking-[0.16em] text-emerald-700">
-                    采购链
-                  </div>
-                  {renderRow(purchaseNodes, {
-                    compact: true,
-                    gapClass: "gap-2",
-                    connectorColor: "#a7f3d0",
-                  })}
-                </div>
+              <div className={`shrink-0 ${isBoardVariant ? "space-y-2.5" : "space-y-4"}`}>
+                {renderBranchCard({
+                  title: "销售链",
+                  tone: "sales",
+                  titleClassName: "text-sky-700 tracking-[0.16em]",
+                  nodes: salesNodes,
+                  compact: true,
+                  dense: isBoardVariant,
+                  gapClass: isBoardVariant ? "gap-1" : "gap-2",
+                  connectorColor: "#7dd3fc",
+                  connectorWidthClass: isBoardVariant ? "w-4" : "w-6",
+                })}
+                {renderBranchCard({
+                  title: "采购链",
+                  tone: "purchase",
+                  titleClassName: "text-emerald-700 tracking-[0.16em]",
+                  nodes: purchaseNodes,
+                  compact: true,
+                  dense: isBoardVariant,
+                  gapClass: isBoardVariant ? "gap-1" : "gap-2",
+                  connectorColor: "#86efac",
+                  connectorWidthClass: isBoardVariant ? "w-4" : "w-6",
+                })}
               </div>
 
-              <div className="relative flex h-[164px] w-[64px] shrink-0 items-center justify-center">
+              <div
+                className={`relative flex shrink-0 items-center justify-center ${
+                  isBoardVariant ? "h-[130px] w-[42px]" : "h-[164px] w-[64px]"
+                }`}
+              >
                 <svg
                   className="pointer-events-none absolute inset-0 h-full w-full"
                   viewBox="0 0 64 164"
@@ -289,8 +430,18 @@ export default function FlowProgress({ flow, className }: FlowProgressProps) {
                       <path d="M0,0 L8,4 L0,8" fill="#f5d88b" />
                     </marker>
                   </defs>
-                  <path d="M4 46 C26 46, 30 82, 50 82" stroke="#f5d88b" strokeWidth="2" fill="none" />
-                  <path d="M4 118 C26 118, 30 82, 50 82" stroke="#f5d88b" strokeWidth="2" fill="none" />
+                  <path
+                    d="M4 46 C26 46, 30 82, 50 82"
+                    stroke="#f5d88b"
+                    strokeWidth="2"
+                    fill="none"
+                  />
+                  <path
+                    d="M4 118 C26 118, 30 82, 50 82"
+                    stroke="#f5d88b"
+                    strokeWidth="2"
+                    fill="none"
+                  />
                   <path
                     d="M50 82 L62 82"
                     stroke="#f5d88b"
@@ -299,17 +450,32 @@ export default function FlowProgress({ flow, className }: FlowProgressProps) {
                     markerEnd="url(#merge-arrow)"
                   />
                 </svg>
-                <div className="absolute -top-1 px-2 py-1 text-[11px] font-semibold tracking-[0.14em] text-amber-700">
-                  合流
-                </div>
               </div>
 
               {profitNode ? (
-                <div className="shrink-0 px-1 py-1">
+                <div
+                  className={[
+                    "shrink-0 border",
+                    isBoardVariant ? "rounded-[22px] px-4 py-4" : "rounded-[28px] px-5 py-5",
+                    branchCardClasses("result"),
+                  ].join(" ")}
+                >
                   <div className="mb-3 text-center text-[11px] font-semibold tracking-[0.18em] text-amber-700">
                     利润结果
                   </div>
-                  {renderNode(profitNode, { compact: true })}
+                  <div
+                    className={`flex flex-col items-center ${isBoardVariant ? "gap-2" : "gap-3"}`}
+                  >
+                    {renderNode(profitNode, { compact: true, dense: isBoardVariant })}
+                    {flow.paymentStatusLabel ? (
+                      <div className="rounded-2xl bg-white/85 px-4 py-3 text-center text-xs leading-5 text-slate-600">
+                        结算状态
+                        <div className="font-semibold text-slate-900">
+                          {flow.paymentStatusLabel}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
               ) : null}
             </div>

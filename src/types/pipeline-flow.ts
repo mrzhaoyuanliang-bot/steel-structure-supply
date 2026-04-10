@@ -17,7 +17,7 @@ export type PipelineStageKey =
 
 export type PipelineDocumentType = Exclude<
   PipelineStageKey,
-  "payable" | "salesInvoice" | "purchasePayment" | "invoice" | "profit"
+  "salesInvoice" | "invoice"
 >;
 
 export type PipelineBranchKey = "main" | "sales" | "purchase";
@@ -31,11 +31,13 @@ export type PipelineNodeState =
   | "warning";
 
 export type PipelineNextActionKey = "hold" | "inventory" | "purchase" | "loading" | "delivery";
+export type PipelinePreviewTarget = PipelineNextActionKey | "purchasePayment";
 
 export type PipelineNode = {
   key: PipelineStageKey;
   label: string;
   state: PipelineNodeState;
+  metaText?: string | null;
   href: string | null;
   entityId: number | null;
   isClickable: boolean;
@@ -73,5 +75,5 @@ export type PipelineFlow = {
   paymentProgress: number | null;
   paymentProgressText: string | null;
   paymentStatusLabel: string | null;
-  paymentCompletionTag: string | null;
+  contractCloseStatusLabel: string | null;
 };

@@ -527,6 +527,9 @@ model PurchaseOrder {
 
   supplier             Supplier? @relation(fields: [supplierId], references: [id])
   items                PurchaseOrderItem[]
+  fees                 PurchaseOrderFee[]
+  paymentRecords       PurchasePaymentRecord[]
+  paymentAdjustment    PurchaseOrderPaymentAdjustment?
 
   @@unique([purchaseNo], map: "uq_purchase_orders_no")
   @@index([supplierId], map: "idx_purchase_orders_supplier")
@@ -538,6 +541,64 @@ model PurchaseOrder {
   @@index([contractId], map: "idx_purchase_orders_contract")
   @@index([holdOrderId], map: "idx_purchase_orders_hold_order")
   @@map("purchase_orders")
+}
+
+model PurchasePaymentRecord {
+  id              Int      @id @default(autoincrement())
+  paymentNo       String   @map("payment_no") @db.VarChar(50)
+  purchaseOrderId Int      @map("purchase_order_id")
+  contractId      Int?     @map("contract_id")
+  userId          Int      @map("user_id")
+  supplierName    String?  @map("supplier_name") @db.VarChar(100)
+  paymentDate     DateTime @map("payment_date")
+  paymentMethod   String   @map("payment_method") @db.VarChar(30)
+  amount          Decimal  @db.Decimal(12, 2)
+  accountName     String?  @map("account_name") @db.VarChar(100)
+  accountNo       String?  @map("account_no") @db.VarChar(100)
+  remark          String?  @db.VarChar(255)
+  status          String   @default("POSTED") @db.VarChar(20)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@unique([paymentNo], map: "uq_purchase_payment_records_no")
+  @@index([purchaseOrderId], map: "idx_purchase_payment_records_purchase_order")
+  @@index([contractId], map: "idx_purchase_payment_records_contract")
+  @@index([userId, createdAt], map: "idx_purchase_payment_records_user_created")
+  @@map("purchase_payment_records")
+}
+
+model PurchaseOrderFee {
+  id              Int           @id @default(autoincrement())
+  purchaseOrderId Int           @map("purchase_order_id")
+  feeType         String        @map("fee_type") @db.VarChar(30)
+  amount          Decimal?      @db.Decimal(12, 2)
+  remark          String?       @db.VarChar(255)
+  sortOrder       Int           @default(0) @map("sort_order")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@index([purchaseOrderId], map: "idx_purchase_order_fees_order")
+  @@index([feeType], map: "idx_purchase_order_fees_type")
+  @@map("purchase_order_fees")
+}
+
+model PurchaseOrderPaymentAdjustment {
+  id                     Int      @id @default(autoincrement())
+  purchaseOrderId        Int      @unique @map("purchase_order_id")
+  acceptedShortfallAmount Decimal? @map("accepted_shortfall_amount") @db.Decimal(12, 2)
+  remark                 String?  @db.VarChar(255)
+  closedAt               DateTime? @map("closed_at")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  purchaseOrder          PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@index([closedAt], map: "idx_purchase_order_payment_adjustments_closed")
+  @@map("purchase_order_payment_adjustments")
 }
 
 model PurchaseOrderItem {
@@ -846,12 +907,53 @@ model ContractOrder {
 
   user                  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   items                 ContractItem[]
+  profitFees            ContractProfitFee[]
+  closure               ContractClosure?
 
   @@unique([contractNo], map: "uq_contract_orders_no")
   @@index([userId, createdAt], map: "idx_contract_orders_user_created")
   @@index([sourceFavoriteListId], map: "idx_contract_orders_favorite_list")
   @@index([status], map: "idx_contract_orders_status")
   @@map("contract_orders")
+}
+
+model ContractProfitFee {
+  id              Int           @id @default(autoincrement())
+  contractOrderId Int           @map("contract_order_id")
+  feeType         String        @map("fee_type") @db.VarChar(30)
+  amount          Decimal?      @db.Decimal(12, 2)
+  remark          String?       @db.VarChar(255)
+  sortOrder       Int           @default(0) @map("sort_order")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  contractOrder   ContractOrder @relation(fields: [contractOrderId], references: [id], onDelete: Cascade)
+
+  @@index([contractOrderId], map: "idx_contract_profit_fees_contract")
+  @@index([feeType], map: "idx_contract_profit_fees_type")
+  @@map("contract_profit_fees")
+}
+
+model ContractClosure {
+  id                    Int      @id @default(autoincrement())
+  contractOrderId       Int      @unique @map("contract_order_id")
+  closeType             String   @map("close_type") @db.VarChar(30)
+  contractWeightTon     Decimal? @map("contract_weight_ton") @db.Decimal(12, 3)
+  fulfilledWeightTon    Decimal? @map("fulfilled_weight_ton") @db.Decimal(12, 3)
+  diffWeightTon         Decimal? @map("diff_weight_ton") @db.Decimal(12, 3)
+  toleranceWeightTon    Decimal? @map("tolerance_weight_ton") @db.Decimal(12, 3)
+  salesUnpaidAmount     Decimal? @map("sales_unpaid_amount") @db.Decimal(12, 2)
+  purchaseUnpaidAmount  Decimal? @map("purchase_unpaid_amount") @db.Decimal(12, 2)
+  remark                String?  @db.VarChar(255)
+  closedAt              DateTime @default(now()) @map("closed_at")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  contractOrder         ContractOrder @relation(fields: [contractOrderId], references: [id], onDelete: Cascade)
+
+  @@index([closedAt], map: "idx_contract_closures_closed")
+  @@index([closeType], map: "idx_contract_closures_type")
+  @@map("contract_closures")
 }
 
 model ContractCustomerProfile {

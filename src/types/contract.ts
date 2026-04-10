@@ -1,6 +1,7 @@
 // src/types/contract.ts
 
 export type ContractStatus = "DRAFT" | "CONFIRMED";
+export type ContractCloseType = "NORMAL" | "TOLERANCE" | "MANUAL_SHORT_CLOSE";
 export type ContractPriceMode = "INCLUDED" | "EXCLUDED";
 export type ContractSourceType = "FAVORITE_LIST" | "MANUAL" | "MIXED";
 export type ContractItemSourceType = "FAVORITE_LIST" | "MANUAL";
@@ -57,6 +58,45 @@ export type ContractItemDetail = {
 export type ContractDetail = ContractListRow & {
   listNameSnapshot: string | null;
   items: ContractItemDetail[];
+  closure: ContractClosureDetail | null;
+  closeCheck: ContractCloseCheck | null;
+};
+
+export type ContractClosureDetail = {
+  id: number;
+  contractOrderId: number;
+  closeType: ContractCloseType;
+  contractWeightTon: number | null;
+  fulfilledWeightTon: number | null;
+  diffWeightTon: number | null;
+  toleranceWeightTon: number | null;
+  salesUnpaidAmount: number;
+  purchaseUnpaidAmount: number;
+  remark: string | null;
+  closedAt: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ContractCloseCheck = {
+  contractWeightTon: number | null;
+  deliveredWeightTon: number;
+  settledWeightTon: number;
+  fulfilledWeightTon: number;
+  diffWeightTon: number | null;
+  toleranceWeightTon: number | null;
+  deliveryCount: number;
+  settlementCount: number;
+  salesUnpaidAmount: number;
+  purchaseUnpaidAmount: number;
+  amountTolerance: number;
+  weightWithinTolerance: boolean;
+  allDeliveriesSettled: boolean;
+  salesSettled: boolean;
+  purchaseSettled: boolean;
+  canNormalClose: boolean;
+  canManualClose: boolean;
+  blockingReasons: string[];
 };
 
 export type ContractListResult = {

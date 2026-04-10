@@ -36,6 +36,7 @@ type ContractListRow = {
 
 type PipelineBoardProps = {
   topStats: SummaryStat[];
+  allContractStats?: SummaryStat[];
   statusOptions: FilterOption[];
   inProgressOrders: PipelineOrder[];
   completedOrders: PipelineOrder[];
@@ -50,6 +51,16 @@ const TOP_STAT_STYLES: Record<SummaryStatTone, string> = {
   danger: "border-rose-200 bg-[linear-gradient(135deg,rgba(255,241,242,1),rgba(255,247,237,1))] text-rose-700",
   warning: "border-amber-200 bg-amber-50 text-amber-700",
 };
+
+const EMPTY_ALL_CONTRACT_STATS: SummaryStat[] = [
+  { label: "利润", value: "¥ 0.00", tone: "neutral" },
+  { label: "应开发票", value: "¥ 0.00", tone: "neutral" },
+  { label: "已开发票", value: "¥ 0.00", tone: "emerald" },
+  { label: "未开发票", value: "¥ 0.00", tone: "warning" },
+  { label: "应收发票", value: "¥ 0.00", tone: "neutral" },
+  { label: "已收发票", value: "¥ 0.00", tone: "emerald" },
+  { label: "未收发票", value: "¥ 0.00", tone: "warning" },
+];
 
 const PAYMENT_STATUS_LABELS: Record<PipelinePaymentStatus, string> = {
   UNPAID: "未回款",
@@ -84,6 +95,7 @@ export type { SummaryStat, SummaryStatTone };
 
 export default function PipelineBoard({
   topStats,
+  allContractStats,
   statusOptions,
   inProgressOrders,
   completedOrders,
@@ -95,6 +107,9 @@ export default function PipelineBoard({
   const [paymentStatus, setPaymentStatus] = useState("all");
   const [amountRange, setAmountRange] = useState("all");
   const [showCompleted, setShowCompleted] = useState(false);
+  const displayAllContractStats = allContractStats?.length
+    ? allContractStats
+    : EMPTY_ALL_CONTRACT_STATS;
 
   const normalizedKeyword = searchKeyword.trim().toLowerCase();
 
@@ -181,6 +196,36 @@ export default function PipelineBoard({
                     {stat.label}
                   </div>
                   <div className="mt-3 text-3xl font-black tracking-tight">{stat.value}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-7 border-t border-slate-200/70 pt-6">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-[11px] font-semibold tracking-[0.28em] text-slate-400">
+                  ALL CONTRACTS
+                </p>
+                <h2 className="mt-1 text-lg font-black tracking-tight text-slate-900">所有合同统计</h2>
+              </div>
+              <p className="text-xs font-medium text-slate-400">
+                发票按当前已登记字段汇总
+              </p>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+              {displayAllContractStats.map((stat) => (
+                <div
+                  key={stat.label}
+                  className={[
+                    "rounded-[18px] border px-4 py-4 shadow-[0_8px_18px_rgba(15,23,42,0.04)]",
+                    TOP_STAT_STYLES[stat.tone],
+                  ].join(" ")}
+                >
+                  <div className="text-[10px] font-semibold tracking-[0.12em] opacity-70">
+                    {stat.label}
+                  </div>
+                  <div className="mt-2 text-lg font-black tracking-tight">{stat.value}</div>
                 </div>
               ))}
             </div>

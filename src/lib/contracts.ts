@@ -5,6 +5,9 @@ import { findFavoriteListById } from "@/lib/favorite-lists";
 import { prisma } from "@/lib/prisma";
 import type {
   ContractDetail,
+  ContractCloseCheck,
+  ContractCloseType,
+  ContractClosureDetail,
   ContractItemDetail,
   ContractItemInput,
   ContractListResult,
@@ -67,6 +70,41 @@ type ContractItemSqlRow = {
   updatedAt: SqlDateValue;
 };
 
+type ContractClosureSqlRow = {
+  id: number;
+  contractOrderId: number;
+  closeType: string;
+  contractWeightTon: string | number | null;
+  fulfilledWeightTon: string | number | null;
+  diffWeightTon: string | number | null;
+  toleranceWeightTon: string | number | null;
+  salesUnpaidAmount: string | number | null;
+  purchaseUnpaidAmount: string | number | null;
+  remark: string | null;
+  closedAt: SqlDateValue;
+  createdAt: SqlDateValue;
+  updatedAt: SqlDateValue;
+};
+
+type ContractDeliveryAggregateRow = {
+  deliveryCount: string | number | null;
+  deliveredWeightTon: string | number | null;
+};
+
+type ContractSettlementAggregateRow = {
+  settlementCount: string | number | null;
+  settledWeightTon: string | number | null;
+  totalAmount: string | number | null;
+  paidAmount: string | number | null;
+  acceptedShortfallAmount: string | number | null;
+};
+
+type ContractPurchaseAggregateRow = {
+  totalAmount: string | number | null;
+  paidAmount: string | number | null;
+  acceptedShortfallAmount: string | number | null;
+};
+
 function toIsoString(value: SqlDateValue | null) {
   return toBusinessIsoString(value);
 }
@@ -93,6 +131,13 @@ function round2(value: number) {
 
 function normalizeStatus(value: unknown): ContractStatus {
   return value === "CONFIRMED" ? "CONFIRMED" : "DRAFT";
+}
+
+function normalizeCloseType(value: unknown): ContractCloseType {
+  if (value === "NORMAL" || value === "TOLERANCE" || value === "MANUAL_SHORT_CLOSE") {
+    return value;
+  }
+  return "MANUAL_SHORT_CLOSE";
 }
 
 function normalizePriceMode(value: unknown): ContractPriceMode | null {
@@ -410,6 +455,208 @@ function mapItemRow(row: ContractItemSqlRow): ContractItemDetail {
   };
 }
 
+function round3(value: number) {
+  return Math.round(value * 1000) / 1000;
+}
+
+function mapClosureRow(row: ContractClosureSqlRow): ContractClosureDetail {
+  return {
+    id: Number(row.id),
+    contractOrderId: Number(row.contractOrderId),
+    closeType: normalizeCloseType(row.closeType),
+    contractWeightTon: toPositiveNumber(row.contractWeightTon),
+    fulfilledWeightTon: toPositiveNumber(row.fulfilledWeightTon),
+    diffWeightTon: toNullableNumber(row.diffWeightTon),
+    toleranceWeightTon: toPositiveNumber(row.toleranceWeightTon),
+    salesUnpaidAmount: Math.max(0, toNullableNumber(row.salesUnpaidAmount) || 0),
+    purchaseUnpaidAmount: Math.max(0, toNullableNumber(row.purchaseUnpaidAmount) || 0),
+    remark: toNullableString(row.remark),
+    closedAt: toIsoString(row.closedAt) || new Date().toISOString(),
+    createdAt: toIsoString(row.createdAt) || new Date().toISOString(),
+    updatedAt: toIsoString(row.updatedAt) || new Date().toISOString(),
+  };
+}
+
+async function getContractClosure(contractId: number) {
+  const rows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        id,
+        contract_order_id AS contractOrderId,
+        close_type AS closeType,
+        contract_weight_ton AS contractWeightTon,
+        fulfilled_weight_ton AS fulfilledWeightTon,
+        diff_weight_ton AS diffWeightTon,
+        tolerance_weight_ton AS toleranceWeightTon,
+        sales_unpaid_amount AS salesUnpaidAmount,
+        purchase_unpaid_amount AS purchaseUnpaidAmount,
+        remark,
+        closed_at AS closedAt,
+        created_at AS createdAt,
+        updated_at AS updatedAt
+      FROM contract_closures
+      WHERE contract_order_id = ?
+      LIMIT 1
+    `,
+    contractId
+  ).catch((error) => {
+    const message = error instanceof Error ? error.message : String(error || "");
+    if (
+      message.includes("Unknown column") ||
+      message.includes("doesn't exist") ||
+      message.includes("does not exist") ||
+      message.includes("Table")
+    ) {
+      return [] as ContractClosureSqlRow[];
+    }
+    throw error;
+  })) as ContractClosureSqlRow[];
+
+  return rows[0] ? mapClosureRow(rows[0]) : null;
+}
+
+async function buildContractCloseCheck(userId: number, contract: ContractListRow): Promise<ContractCloseCheck> {
+  const deliveryRows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        COUNT(*) AS deliveryCount,
+        COALESCE(SUM(total_weight_ton), 0) AS deliveredWeightTon
+      FROM delivery_orders
+      WHERE user_id = ? AND contract_order_id = ?
+    `,
+    userId,
+    contract.id
+  )) as ContractDeliveryAggregateRow[];
+
+  const settlementRows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        COUNT(DISTINCT so.id) AS settlementCount,
+        COALESCE(SUM(so.total_weight), 0) AS settledWeightTon,
+        COALESCE(SUM(so.total_amount), 0) AS totalAmount,
+        COALESCE(SUM(so.paid_amount), 0) AS paidAmount,
+        COALESCE(SUM(so.accepted_shortfall_amount), 0) AS acceptedShortfallAmount
+      FROM settlement_orders so
+      LEFT JOIN delivery_orders d ON d.id = so.delivery_order_id
+      WHERE so.user_id = ?
+        AND (so.contract_id = ? OR d.contract_order_id = ?)
+    `,
+    userId,
+    contract.id,
+    contract.id
+  )) as ContractSettlementAggregateRow[];
+
+  const purchaseRows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        COALESCE(SUM(COALESCE(po.amount_incl_tax, po.amount_excl_tax, 0)), 0) +
+          COALESCE((
+            SELECT SUM(pof.amount)
+            FROM purchase_order_fees pof
+            INNER JOIN purchase_orders pof_po ON pof_po.id = pof.purchase_order_id
+            WHERE pof_po.user_id = ? AND pof_po.contract_id = ?
+          ), 0) AS totalAmount,
+        COALESCE((
+          SELECT SUM(CASE WHEN ppr.status = 'POSTED' THEN ppr.amount ELSE 0 END)
+          FROM purchase_payment_records ppr
+          INNER JOIN purchase_orders ppr_po ON ppr_po.id = ppr.purchase_order_id
+          WHERE ppr_po.user_id = ? AND ppr_po.contract_id = ?
+        ), 0) AS paidAmount,
+        COALESCE((
+          SELECT SUM(popa.accepted_shortfall_amount)
+          FROM purchase_order_payment_adjustments popa
+          INNER JOIN purchase_orders popa_po ON popa_po.id = popa.purchase_order_id
+          WHERE popa_po.user_id = ? AND popa_po.contract_id = ?
+        ), 0) AS acceptedShortfallAmount
+      FROM purchase_orders po
+      WHERE po.user_id = ? AND po.contract_id = ?
+    `,
+    userId,
+    contract.id,
+    userId,
+    contract.id,
+    userId,
+    contract.id,
+    userId,
+    contract.id
+  ).catch((error) => {
+    const message = error instanceof Error ? error.message : String(error || "");
+    if (
+      message.includes("Unknown column") ||
+      message.includes("doesn't exist") ||
+      message.includes("does not exist") ||
+      message.includes("Table")
+    ) {
+      return [{ totalAmount: 0, paidAmount: 0, acceptedShortfallAmount: 0 }] as ContractPurchaseAggregateRow[];
+    }
+    throw error;
+  })) as ContractPurchaseAggregateRow[];
+
+  const delivery = deliveryRows[0] || { deliveryCount: 0, deliveredWeightTon: 0 };
+  const settlement = settlementRows[0] || {
+    settlementCount: 0,
+    settledWeightTon: 0,
+    totalAmount: 0,
+    paidAmount: 0,
+    acceptedShortfallAmount: 0,
+  };
+  const purchase = purchaseRows[0] || { totalAmount: 0, paidAmount: 0, acceptedShortfallAmount: 0 };
+  const contractWeightTon = contract.totalWeight ?? null;
+  const deliveredWeightTon = round3(Math.max(0, toNullableNumber(delivery.deliveredWeightTon) || 0));
+  const settledWeightTon = round3(Math.max(0, toNullableNumber(settlement.settledWeightTon) || 0));
+  const fulfilledWeightTon = round3(Math.max(deliveredWeightTon, settledWeightTon));
+  const diffWeightTon =
+    contractWeightTon != null ? round3(contractWeightTon - fulfilledWeightTon) : null;
+  const toleranceWeightTon =
+    contractWeightTon != null ? round3(Math.max(0.3, contractWeightTon * 0.01)) : null;
+  const salesTotal = Math.max(0, toNullableNumber(settlement.totalAmount) || 0);
+  const salesPaid = Math.max(0, toNullableNumber(settlement.paidAmount) || 0);
+  const salesShortfall = Math.max(0, toNullableNumber(settlement.acceptedShortfallAmount) || 0);
+  const purchaseTotal = Math.max(0, toNullableNumber(purchase.totalAmount) || 0);
+  const purchasePaid = Math.max(0, toNullableNumber(purchase.paidAmount) || 0);
+  const purchaseShortfall = Math.max(0, toNullableNumber(purchase.acceptedShortfallAmount) || 0);
+  const salesUnpaidAmount = round2(Math.max(0, salesTotal - salesPaid - salesShortfall));
+  const purchaseUnpaidAmount = round2(Math.max(0, purchaseTotal - purchasePaid - purchaseShortfall));
+  const deliveryCount = Number(delivery.deliveryCount || 0);
+  const settlementCount = Number(settlement.settlementCount || 0);
+  const amountTolerance = 100;
+  const weightWithinTolerance =
+    diffWeightTon == null || toleranceWeightTon == null ? true : Math.abs(diffWeightTon) <= toleranceWeightTon;
+  const allDeliveriesSettled = deliveryCount > 0 && settlementCount >= deliveryCount;
+  const salesSettled = salesUnpaidAmount <= amountTolerance;
+  const purchaseSettled = purchaseUnpaidAmount <= amountTolerance;
+  const canNormalClose = allDeliveriesSettled && salesSettled && purchaseSettled && weightWithinTolerance;
+  const canManualClose = allDeliveriesSettled && salesSettled && purchaseSettled;
+  const blockingReasons = [
+    deliveryCount <= 0 ? "合同尚未产生发货单" : null,
+    !allDeliveriesSettled ? "仍有发货单未生成结算单" : null,
+    !salesSettled ? "销售侧仍有未收款，需先回款或抹零完结" : null,
+    !purchaseSettled ? "采购侧仍有未付款，需先付款或减免完结" : null,
+    !weightWithinTolerance ? "合同重量与实际履约重量超过尾差容差" : null,
+  ].filter(Boolean) as string[];
+
+  return {
+    contractWeightTon,
+    deliveredWeightTon,
+    settledWeightTon,
+    fulfilledWeightTon,
+    diffWeightTon,
+    toleranceWeightTon,
+    deliveryCount,
+    settlementCount,
+    salesUnpaidAmount,
+    purchaseUnpaidAmount,
+    amountTolerance,
+    weightWithinTolerance,
+    allDeliveriesSettled,
+    salesSettled,
+    purchaseSettled,
+    canNormalClose,
+    canManualClose,
+    blockingReasons,
+  };
+}
+
 async function assertFavoriteListOwnedByUser(userId: number, listId: number | null) {
   if (!listId) return null;
   const list = await findFavoriteListById(userId, listId);
@@ -519,6 +766,7 @@ export async function getContractDetailById(userId: number, contractId: number):
         customer_phone AS customerPhone,
         sign_date AS signDate,
         sign_place AS signPlace,
+        delivery_place AS deliveryPlace,
         seller_name AS sellerName,
         buyer_name AS buyerName,
         contact_person AS contactPerson,
@@ -578,11 +826,17 @@ export async function getContractDetailById(userId: number, contractId: number):
   const list = mapped.sourceFavoriteListId
     ? await findFavoriteListById(userId, mapped.sourceFavoriteListId)
     : null;
+  const [closure, closeCheck] = await Promise.all([
+    getContractClosure(contractId),
+    buildContractCloseCheck(userId, mapped),
+  ]);
 
   return {
     ...mapped,
     listNameSnapshot: list?.name || null,
     items: itemRows.map(mapItemRow),
+    closure,
+    closeCheck,
   };
 }
 
@@ -867,6 +1121,90 @@ export async function updateContract(userId: number, contractId: number, payload
       }
     }
   });
+
+  return getContractDetailById(userId, contractId);
+}
+
+export async function closeContract(
+  userId: number,
+  contractId: number,
+  params: {
+    closeType?: ContractCloseType | null;
+    remark?: string | null;
+  }
+) {
+  const existing = await getContractDetailById(userId, contractId);
+  if (!existing) throw new Error("合同不存在");
+  if (existing.closure) throw new Error("合同已完结");
+
+  const closeType = normalizeCloseType(params.closeType || "NORMAL");
+  const check = existing.closeCheck || (await buildContractCloseCheck(userId, existing));
+  if (closeType === "NORMAL" && !check.canNormalClose) {
+    throw new Error(check.blockingReasons[0] || "合同尚不满足正常完结条件");
+  }
+  if (closeType !== "NORMAL" && !check.canManualClose) {
+    throw new Error(check.blockingReasons[0] || "合同尚不满足尾差完结条件");
+  }
+  if (closeType !== "NORMAL" && !toNullableString(params.remark)) {
+    throw new Error("尾差完结需要填写说明");
+  }
+
+  try {
+    await prisma.$executeRawUnsafe(
+      `
+        INSERT INTO contract_closures (
+          contract_order_id,
+          close_type,
+          contract_weight_ton,
+          fulfilled_weight_ton,
+          diff_weight_ton,
+          tolerance_weight_ton,
+          sales_unpaid_amount,
+          purchase_unpaid_amount,
+          remark,
+          closed_at,
+          created_at,
+          updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW(), NOW())
+      `,
+      contractId,
+      closeType,
+      check.contractWeightTon,
+      check.fulfilledWeightTon,
+      check.diffWeightTon,
+      check.toleranceWeightTon,
+      check.salesUnpaidAmount,
+      check.purchaseUnpaidAmount,
+      toNullableString(params.remark)
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error || "");
+    if (
+      message.includes("Unknown column") ||
+      message.includes("doesn't exist") ||
+      message.includes("does not exist") ||
+      message.includes("Table")
+    ) {
+      throw new Error("合同完结表尚未创建，请先执行 SQL DDL");
+    }
+    throw error;
+  }
+
+  return getContractDetailById(userId, contractId);
+}
+
+export async function reopenContract(userId: number, contractId: number) {
+  const existing = await getContractDetailById(userId, contractId);
+  if (!existing) throw new Error("合同不存在");
+  if (!existing.closure) return existing;
+
+  await prisma.$executeRawUnsafe(
+    `
+      DELETE FROM contract_closures
+      WHERE contract_order_id = ?
+    `,
+    contractId
+  );
 
   return getContractDetailById(userId, contractId);
 }

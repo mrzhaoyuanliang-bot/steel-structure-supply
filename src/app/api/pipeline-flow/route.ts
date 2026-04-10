@@ -16,10 +16,12 @@ function parseDocType(value: string | null) {
     value === "hold" ||
     value === "inventory" ||
     value === "purchase" ||
+    value === "payable" ||
     value === "loading" ||
     value === "delivery" ||
     value === "settlement" ||
-    value === "payment"
+    value === "payment" ||
+    value === "profit"
   ) {
     return value;
   }
@@ -31,6 +33,7 @@ function parsePreviewTarget(value: string | null) {
     value === "hold" ||
     value === "inventory" ||
     value === "purchase" ||
+    value === "purchasePayment" ||
     value === "loading" ||
     value === "delivery"
   ) {

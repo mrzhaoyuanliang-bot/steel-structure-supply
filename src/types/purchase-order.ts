@@ -1,5 +1,7 @@
 // src/types/purchase-order.ts
 
+import type { SettlementFeeType } from "@/types/settlement-order";
+
 export type PurchaseOrderItemDetail = {
   id: number;
   purchaseOrderId: number;
@@ -31,6 +33,29 @@ export type PurchaseOrderItemDetail = {
   updatedAt: string;
 };
 
+export type PurchaseOrderFeeType = SettlementFeeType;
+
+export type PurchaseOrderFeeDetail = {
+  id: number;
+  purchaseOrderId: number;
+  feeType: PurchaseOrderFeeType;
+  amount: number | null;
+  remark: string | null;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PurchaseOrderPaymentAdjustmentDetail = {
+  id: number;
+  purchaseOrderId: number;
+  acceptedShortfallAmount: number;
+  remark: string | null;
+  closedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type PurchaseOrderDetail = {
   id: number;
   userId: number;
@@ -57,8 +82,35 @@ export type PurchaseOrderDetail = {
   totalAmount: number | null;
   remark: string | null;
   status: string;
+  fees: PurchaseOrderFeeDetail[];
+  paymentAdjustment: PurchaseOrderPaymentAdjustmentDetail | null;
+  paidAmount: number;
+  effectivePaidAmount: number;
+  pendingAmount: number;
+  unpaidAmount: number;
+  paymentProgress: number;
+  paymentStatus: "UNPAID" | "PARTIAL" | "PAID";
+  acceptedShortfallAmount: number;
+  shortfallRemark: string | null;
+  shortfallClosedAt: string | null;
+  isOverpaid: boolean;
+  overpaidAmount: number;
   createdAt: string;
   updatedAt: string;
+};
+
+export type PurchaseOrderFeeInput = {
+  id?: number;
+  feeType: PurchaseOrderFeeType;
+  amount?: number | null;
+  remark?: string | null;
+  sortOrder?: number | null;
+};
+
+export type PurchaseOrderPaymentAdjustmentInput = {
+  acceptedShortfallAmount?: number | null;
+  remark?: string | null;
+  closedAt?: string | null;
 };
 
 export type PurchaseOrderItemUpdatePayload = {
@@ -103,4 +155,6 @@ export type PurchaseOrderUpdatePayload = {
   remark?: string | null;
   status?: string | null;
   items?: PurchaseOrderItemUpdatePayload[] | null;
+  fees?: PurchaseOrderFeeInput[] | null;
+  paymentAdjustment?: PurchaseOrderPaymentAdjustmentInput | null;
 };

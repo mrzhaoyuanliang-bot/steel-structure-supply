@@ -260,6 +260,16 @@ export default function PaymentRecordDetailPage() {
                   <div className="text-base font-bold text-gray-900">回款摘要</div>
                   <div className="mt-4 space-y-3 text-sm text-gray-700">
                     <div className="flex items-center justify-between gap-3">
+                      <span>价税口径</span>
+                      <span className="font-semibold">
+                        {record.settlementPriceMode === "INCLUDED"
+                          ? "含税"
+                          : record.settlementPriceMode === "EXCLUDED"
+                            ? "不含税"
+                            : "—"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
                       <span>结算应收总额</span>
                       <span className="font-semibold">{formatSettlementAmount(record.settlementTotalAmount)}</span>
                     </div>
@@ -284,10 +294,36 @@ export default function PaymentRecordDetailPage() {
                       <span className="font-semibold">{formatSettlementAmount(record.amount)}</span>
                     </div>
                     <div className="flex items-center justify-between gap-3">
+                      <span>本次应开票金额</span>
+                      <span className="font-semibold">
+                        {record.salesInvoiceRequired
+                          ? formatSettlementAmount(record.salesInvoiceAmount)
+                          : "无需开票"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span>累计应开票金额</span>
+                      <span className="font-semibold">
+                        {record.salesInvoiceRequired
+                          ? formatSettlementAmount(record.salesInvoiceCumulativeAmount)
+                          : "无需开票"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
                       <span>剩余未回款</span>
                       <span className="font-semibold">{formatSettlementAmount(record.settlementUnpaidAmount)}</span>
                     </div>
                   </div>
+                  {record.salesInvoiceRequired ? (
+                    <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-700">
+                      当前结算为含税口径，客户回多少款，就应开发多少发票。本次回款对应应开票金额
+                      {formatSettlementAmount(record.salesInvoiceAmount)}。
+                    </div>
+                  ) : (
+                    <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
+                      当前结算为不含税口径，本次回款不进入客户开票环节，销售链会跳过“应开发票”。
+                    </div>
+                  )}
                   {record.isOverpaid ? (
                     <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                       已触发超额回款预警，超额金额 {formatSettlementAmount(record.overpaidAmount)}。

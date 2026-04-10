@@ -286,6 +286,7 @@ export async function getPaymentRecordDetailById(
       settlementPaidAmount: 0,
       settlementUnpaidAmount: 0,
       settlementPaymentStatus: "UNPAID",
+      settlementPriceMode: null,
       settlementPaymentProgress: 0,
       settlementPendingAmount: 0,
       acceptedShortfallAmount: 0,
@@ -293,10 +294,19 @@ export async function getPaymentRecordDetailById(
       shortfallRemark: null,
       isOverpaid: false,
       overpaidAmount: 0,
+      salesInvoiceRequired: false,
+      salesInvoiceAmount: 0,
+      salesInvoiceCumulativeAmount: 0,
       contractCustomerName: null,
       isSettlementMissing: true,
     };
   }
+
+  const salesInvoiceRequired = settlement.priceMode === "INCLUDED";
+  const salesInvoiceAmount = salesInvoiceRequired && base.status === "POSTED" ? Number(base.amount || 0) : 0;
+  const salesInvoiceCumulativeAmount = salesInvoiceRequired
+    ? Number(settlement.paymentSummary.paidAmount || 0)
+    : 0;
 
   return {
     ...base,
@@ -304,6 +314,7 @@ export async function getPaymentRecordDetailById(
     settlementPaidAmount: Number(settlement.paymentSummary.paidAmount || 0),
     settlementUnpaidAmount: Number(settlement.paymentSummary.unpaidAmount || 0),
     settlementPaymentStatus: settlement.paymentSummary.paymentStatus,
+    settlementPriceMode: settlement.priceMode,
     settlementPaymentProgress: Number(settlement.paymentSummary.paymentProgress || 0),
     settlementPendingAmount: Number(settlement.paymentSummary.pendingAmount || 0),
     acceptedShortfallAmount: Number(settlement.paymentSummary.acceptedShortfallAmount || 0),
@@ -311,6 +322,9 @@ export async function getPaymentRecordDetailById(
     shortfallRemark: settlement.paymentSummary.shortfallRemark || null,
     isOverpaid: settlement.paymentSummary.isOverpaid,
     overpaidAmount: settlement.paymentSummary.overpaidAmount,
+    salesInvoiceRequired,
+    salesInvoiceAmount,
+    salesInvoiceCumulativeAmount,
     contractCustomerName: settlement.customerName,
     isSettlementMissing: false,
   };

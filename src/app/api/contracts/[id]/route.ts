@@ -2,7 +2,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import { deleteContract, getContractDetailById, updateContract } from "@/lib/contracts";
+import { closeContract, deleteContract, getContractDetailById, reopenContract, updateContract } from "@/lib/contracts";
 import { listHeldItemKeysByContract, listHeldItemUsageByContract } from "@/lib/hold-orders";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
 import type { UpdateContractPayload } from "@/types/contract";
@@ -79,6 +79,48 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
   } catch (error) {
     const message = error instanceof Error ? error.message : "更新合同失败";
     console.error("更新合同失败:", error);
+    return NextResponse.json({ ok: false, msg: message }, { status: 400 });
+  }
+}
+
+export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getUserFromRequest();
+    if (!user?.id) {
+      return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    }
+
+    const denied = await assertContractPermission(user.id);
+    if (denied) return denied;
+
+    const { id: rawId } = await context.params;
+    const contractId = parseContractId(rawId);
+    if (!contractId) {
+      return NextResponse.json({ ok: false, msg: "合同编号无效" }, { status: 400 });
+    }
+
+    const action = req.nextUrl.searchParams.get("action");
+    if (action === "close-contract") {
+      const body = (await req.json().catch(() => ({}))) as {
+        closeType?: "NORMAL" | "TOLERANCE" | "MANUAL_SHORT_CLOSE" | null;
+        remark?: string | null;
+      };
+      const order = await closeContract(user.id, contractId, {
+        closeType: body.closeType,
+        remark: body.remark,
+      });
+      return NextResponse.json({ ok: true, msg: "合同已完结", order });
+    }
+
+    if (action === "reopen-contract") {
+      const order = await reopenContract(user.id, contractId);
+      return NextResponse.json({ ok: true, msg: "合同已撤销完结", order });
+    }
+
+    return NextResponse.json({ ok: false, msg: "不支持的操作" }, { status: 400 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "合同操作失败";
+    console.error("合同操作失败:", error);
     return NextResponse.json({ ok: false, msg: message }, { status: 400 });
   }
 }

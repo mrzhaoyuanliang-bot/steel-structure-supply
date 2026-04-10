@@ -5,12 +5,12 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import FlowProgress from "@/components/pipeline/FlowProgress";
-import type { PipelineDocumentType, PipelineFlow, PipelineNextActionKey } from "@/types/pipeline-flow";
+import type { PipelineDocumentType, PipelineFlow, PipelinePreviewTarget } from "@/types/pipeline-flow";
 
 type DocumentFlowSectionProps = {
   docType: PipelineDocumentType;
   docId: number | null | undefined;
-  previewTarget?: PipelineNextActionKey | null;
+  previewTarget?: PipelinePreviewTarget | null;
   className?: string;
 };
 

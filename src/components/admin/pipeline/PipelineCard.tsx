@@ -153,7 +153,11 @@ export default function PipelineCard({ order }: PipelineCardProps) {
         </div>
       ) : null}
 
-      <FlowProgress flow={order.flow} className="mt-7 border-0 bg-slate-50/70 shadow-none" />
+      <FlowProgress
+        flow={order.flow}
+        variant="board"
+        className="mt-7 border-0 bg-slate-50/70 shadow-none"
+      />
     </article>
   );
 }

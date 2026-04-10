@@ -11,10 +11,20 @@ export default async function AdminPipelinePage() {
     { label: "未回款金额", value: "¥ 0.00", tone: "danger" },
     { label: "逾期金额", value: "¥ 0.00", tone: "warning" },
   ];
+  const emptyAllContractStats: SummaryStat[] = [
+    { label: "利润", value: "¥ 0.00", tone: "neutral" },
+    { label: "应开发票", value: "¥ 0.00", tone: "neutral" },
+    { label: "已开发票", value: "¥ 0.00", tone: "emerald" },
+    { label: "未开发票", value: "¥ 0.00", tone: "warning" },
+    { label: "应收发票", value: "¥ 0.00", tone: "neutral" },
+    { label: "已收发票", value: "¥ 0.00", tone: "emerald" },
+    { label: "未收发票", value: "¥ 0.00", tone: "warning" },
+  ];
   const data = user?.id
     ? await getPipelineBoardData(user.id)
     : {
         topStats: emptyTopStats,
+        allContractStats: emptyAllContractStats,
         statusOptions: [{ label: "全部状态", value: "all" }],
         inProgressOrders: [],
         completedOrders: [],
@@ -26,6 +36,7 @@ export default async function AdminPipelinePage() {
   return (
     <PipelineBoard
       topStats={data.topStats as SummaryStat[]}
+      allContractStats={(data.allContractStats || emptyAllContractStats) as SummaryStat[]}
       statusOptions={data.statusOptions}
       inProgressOrders={data.inProgressOrders}
       completedOrders={data.completedOrders}

@@ -3,12 +3,14 @@
 
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
+import type { ReactNode } from "react";
 import type { PipelineFlow, PipelineNode, PipelineNodeState } from "@/types/pipeline-flow";
 
 type FlowProgressProps = {
   flow: PipelineFlow;
   className?: string;
   variant?: "default" | "board";
+  header?: ReactNode;
 };
 
 type RowOptions = {
@@ -87,7 +89,12 @@ function branchCardClasses(tone: "main" | "sales" | "purchase" | "result") {
   return "border-amber-100 bg-gradient-to-br from-amber-50 via-orange-50/90 to-white";
 }
 
-export default function FlowProgress({ flow, className, variant = "default" }: FlowProgressProps) {
+export default function FlowProgress({
+  flow,
+  className,
+  variant = "default",
+  header,
+}: FlowProgressProps) {
   const router = useRouter();
   const isBoardVariant = variant === "board";
   const mainNodes = clampNodes(flow.mainNodes, 4);
@@ -96,6 +103,10 @@ export default function FlowProgress({ flow, className, variant = "default" }: F
   const profitNode = flow.profitNode;
 
   const handleNodeClick = (node: PipelineNode) => {
+    if (node.key === "profit" && !node.isInActualPath) {
+      toast("利润节点待形成完整链路");
+      return;
+    }
     if (node.href) {
       router.push(node.href);
       return;
@@ -289,6 +300,7 @@ export default function FlowProgress({ flow, className, variant = "default" }: F
           isBoardVariant ? "px-3 py-4 md:px-4 md:py-4" : "px-5 py-5 md:px-8 md:py-6",
         ].join(" ")}
       >
+        {header ? <div className="mb-4">{header}</div> : null}
         <div className="space-y-6 lg:hidden">
           {renderMainBranchCard({
             titleClassName: "text-slate-700",

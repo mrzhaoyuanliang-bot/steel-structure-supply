@@ -102,13 +102,21 @@ export default function ContractsPage() {
           <div className="hidden items-center justify-between gap-3 md:flex">
             <h1 className="text-3xl font-extrabold text-gray-900">合同单</h1>
             <div className="flex gap-3">
-              <Button asChild variant="outline" className="h-8 rounded-full px-3 text-xs font-semibold">
+              <Button
+                asChild
+                variant="outline"
+                className="h-8 rounded-full px-3 text-xs font-semibold"
+              >
                 <Link href="/favorites/contracts/create">
                   <Plus className="mr-1 h-3 w-3" />
                   新建合同
                 </Link>
               </Button>
-              <Button variant="outline" onClick={() => router.push("/me/sales-documents")} className="h-8 rounded-full px-3 text-xs font-semibold">
+              <Button
+                variant="outline"
+                onClick={() => router.push("/me/sales-documents")}
+                className="h-8 rounded-full px-3 text-xs font-semibold"
+              >
                 <ChevronLeft className="mr-1 h-3 w-3" />
                 返回销售单据
               </Button>
@@ -118,55 +126,53 @@ export default function ContractsPage() {
       </div>
 
       <div className="gxt-container px-4 py-6 md:px-8">
-        <div className="mb-4 rounded-3xl border border-gray-200 bg-white p-4 shadow-sm md:p-5">
-          <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-            <div>
-              <div className="text-lg font-bold text-gray-900">未完成合同进度</div>
-              <div className="mt-1 text-sm text-gray-500">没有完成回款的合同都会显示在这里。</div>
-            </div>
+        <section className="mb-5 space-y-4">
+          <div className="flex justify-end">
             <div className="inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
               未完成合同：{inProgressContracts.length}
             </div>
           </div>
 
           {loading ? (
-            <div className="mt-4 flex items-center gap-3 rounded-2xl bg-gray-50 px-4 py-6 text-sm text-gray-500">
+            <div className="flex items-center gap-3 rounded-3xl border border-gray-200 bg-white px-5 py-8 text-sm text-gray-500 shadow-sm">
               <Loader2 className="h-4 w-4 animate-spin" />
               正在加载未完成进度...
             </div>
           ) : inProgressContracts.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
+            <div className="rounded-3xl border border-dashed border-gray-200 bg-white px-5 py-10 text-center text-sm text-gray-400 shadow-sm">
               当前没有未完成合同，已全部回款完成。
             </div>
           ) : (
-            <div className="mt-4 space-y-4">
+            <div className="space-y-5">
               {inProgressContracts.map((item) => (
-                <div key={item.id} className="rounded-3xl border border-gray-200 bg-gray-50/70 p-4">
-                  <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                    <div className="min-w-0">
-                      <div className="text-base font-bold text-gray-900">{item.contractNo}</div>
-                      <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
-                        <span>客户：{item.customerName}</span>
-                        <span>金额：{item.amount}</span>
-                        <span>当前阶段：{item.currentStage}</span>
-                        <span>更新时间：{item.updatedAt}</span>
+                <FlowProgress
+                  key={item.id}
+                  flow={item.flow}
+                  header={
+                    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                      <div className="min-w-0 space-y-2">
+                        <div className="text-base font-bold text-gray-900">{item.contractNo}</div>
+                        <div className="flex flex-wrap gap-3 text-sm text-gray-500">
+                          <span>客户：{item.customerName}</span>
+                          <span>{item.amount}</span>
+                          <span>当前阶段：{item.currentStage}</span>
+                          <span>更新时间：{item.updatedAt}</span>
+                        </div>
                       </div>
+                      <Button
+                        variant="outline"
+                        onClick={() => router.push(`/favorites/contracts/${item.flow.contractId}`)}
+                        className="h-9 rounded-full px-4 text-sm font-semibold"
+                      >
+                        查看合同
+                      </Button>
                     </div>
-                    <Button
-                      variant="outline"
-                      onClick={() => router.push(`/favorites/contracts/${item.flow.contractId}`)}
-                      className="h-9 rounded-full px-4 text-sm font-semibold"
-                    >
-                      查看合同
-                    </Button>
-                  </div>
-
-                  <FlowProgress flow={item.flow} className="mt-4 border-0 bg-white shadow-none" />
-                </div>
+                  }
+                />
               ))}
             </div>
           )}
-        </div>
+        </section>
 
         <div className="mb-4 rounded-3xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="flex flex-col gap-3 md:flex-row">
@@ -176,7 +182,10 @@ export default function ContractsPage() {
               placeholder="搜索合同编号 / 客户 / 需方"
               className="h-11 flex-1 rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900"
             />
-            <Button onClick={() => void loadRows()} className="h-11 rounded-full px-5 text-sm font-semibold">
+            <Button
+              onClick={() => void loadRows()}
+              className="h-11 rounded-full px-5 text-sm font-semibold"
+            >
               查询
             </Button>
           </div>
@@ -246,7 +255,10 @@ export default function ContractsPage() {
                             </div>
                           </td>
                           <td className="px-4 align-middle text-left">
-                            <div className="truncate whitespace-nowrap text-gray-600" title={signDate}>
+                            <div
+                              className="truncate whitespace-nowrap text-gray-600"
+                              title={signDate}
+                            >
                               {signDate}
                             </div>
                           </td>
@@ -256,7 +268,10 @@ export default function ContractsPage() {
                             </div>
                           </td>
                           <td className="px-4 text-right align-middle">
-                            <div className="truncate whitespace-nowrap tabular-nums" title={totalWeight}>
+                            <div
+                              className="truncate whitespace-nowrap tabular-nums"
+                              title={totalWeight}
+                            >
                               {totalWeight}
                             </div>
                           </td>

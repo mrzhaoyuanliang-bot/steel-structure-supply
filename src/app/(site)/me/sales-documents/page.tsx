@@ -2,7 +2,16 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, FileText, PackageCheck, Truck, Send, ReceiptText, Wallet, Plus } from "lucide-react";
+import {
+  ChevronLeft,
+  FileText,
+  PackageCheck,
+  Truck,
+  Send,
+  ReceiptText,
+  Wallet,
+  Plus,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
@@ -110,20 +119,22 @@ export default function SalesDocumentsPage() {
                 按销售链路集中查看合同、留货、装车、发货、结算和回款。
               </div>
             </div>
-            <Button
-              variant="outline"
-              onClick={() => router.push("/me")}
-              className="h-9 rounded-full px-4 text-sm font-semibold"
-            >
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              返回我的中心
-            </Button>
-            <Button asChild className="h-9 rounded-full px-4 text-sm font-semibold">
-              <Link href="/favorites/contracts/create">
-                <Plus className="mr-1 h-4 w-4" />
-                新建合同
-              </Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                variant="outline"
+                onClick={() => router.push("/me")}
+                className="h-9 rounded-full px-4 text-sm font-semibold"
+              >
+                <ChevronLeft className="mr-1 h-4 w-4" />
+                返回我的中心
+              </Button>
+              <Button asChild className="h-9 rounded-full px-4 text-sm font-semibold">
+                <Link href="/favorites/contracts/create">
+                  <Plus className="mr-1 h-4 w-4" />
+                  新建合同
+                </Link>
+              </Button>
+            </div>
           </div>
         </div>
 

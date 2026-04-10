@@ -66,6 +66,22 @@ const DEFAULT_DELIVERY_PLACE = "供方厂内";
 const DEFAULT_SELLER_NAME = "天津市钢信通商贸有限公司";
 const DEFAULT_CONTACT_PERSON = "王娜";
 const DEFAULT_CONTACT_PHONE = "15620702717";
+const CONTRACT_SEAL_IMAGE_SRC = "/contract-seal.png";
+
+async function loadImageAsDataUrl(src: string) {
+  const response = await fetch(src);
+  if (!response.ok) {
+    throw new Error("合同章图片加载失败");
+  }
+  const blob = await response.blob();
+
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("合同章图片读取失败"));
+    reader.readAsDataURL(blob);
+  });
+}
 
 type FavoriteListItemRow = {
   id: number;
@@ -1037,6 +1053,7 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
       const doc = new jsPDF({ unit: "mm", format: "a4" });
       await applyChineseFont(doc);
       doc.setFont("ArialUnicodeMS", "normal");
+      const contractSealDataUrl = await loadImageAsDataUrl(CONTRACT_SEAL_IMAGE_SRC);
 
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
@@ -1213,6 +1230,9 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
 
       currentY = ensureSpace(currentY, signatureHeight);
       const signatureY = currentY;
+      const sealSize = 40;
+      const sealX = 46;
+      const sealY = signatureY - 15;
 
       doc.setFontSize(10.5);
       doc.text(`供方：${previewOrder.sellerName || "天津市钢信通商贸有限公司"}（盖章）`, 14, signatureY);
@@ -1222,6 +1242,7 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
       doc.text(`供方电话：${toContractBlank(previewOrder.contactPhone)}`, 14, signatureY + 15);
       doc.setFontSize(10.5);
       doc.text(`日期：${formatContractDateCn(previewOrder.signDate) || "______年____月____日"}`, 108, signatureY + 15);
+      doc.addImage(contractSealDataUrl, "PNG", sealX, sealY, sealSize, sealSize);
       doc.rect(142, signatureY - 8, 38, 24);
       doc.setFontSize(9);
       doc.text("盖章区域", 151, signatureY + 5);

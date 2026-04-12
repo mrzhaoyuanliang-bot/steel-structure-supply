@@ -3,16 +3,15 @@
 
 import { ReactNode, useEffect, useState } from "react";
 import AdminSidebar from "./AdminSidebar";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, Menu, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Menu, X } from "lucide-react";
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const showBackToPipeline = pathname !== "/admin" && pathname !== "/admin/pipeline";
 
   // ✅ 手机侧边栏开关
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [desktopSidebarVisible, setDesktopSidebarVisible] = useState(true);
 
   // ✅ 移除自动重定向，避免水合错误
 
@@ -55,7 +54,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       {/* ===================== 主体布局 ===================== */}
       <div className="flex h-[calc(100dvh-48px)] min-h-0 md:h-[100dvh]">
         {/* ✅ 桌面侧边栏（固定显示） */}
-        <div className="hidden h-full shrink-0 overflow-hidden md:block">
+        <div
+          className={[
+            "hidden h-full shrink-0 overflow-hidden transition-[width,opacity] duration-200 md:block",
+            desktopSidebarVisible ? "md:w-[260px] md:opacity-100" : "md:w-0 md:opacity-0",
+          ].join(" ")}
+        >
           <AdminSidebar />
         </div>
 
@@ -87,17 +91,22 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
         {/* ✅ 主内容区域 */}
         <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 md:p-8">
-          {showBackToPipeline ? (
-            <div className="mb-4 flex">
-              <Link
-                href="/admin/pipeline"
-                className="inline-flex items-center gap-2 rounded-2xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                返回交易看板
-              </Link>
-            </div>
-          ) : null}
+          <div className="mb-4 hidden md:flex">
+            <button
+              type="button"
+              onClick={() => setDesktopSidebarVisible((visible) => !visible)}
+              className="inline-flex items-center gap-2 rounded-2xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
+              aria-label={desktopSidebarVisible ? "隐藏边栏" : "显示边栏"}
+              aria-pressed={desktopSidebarVisible}
+            >
+              {desktopSidebarVisible ? (
+                <ChevronLeft className="h-4 w-4" />
+              ) : (
+                <ChevronRight className="h-4 w-4" />
+              )}
+              {desktopSidebarVisible ? "隐藏边栏" : "显示边栏"}
+            </button>
+          </div>
           {children}
         </main>
       </div>

@@ -112,6 +112,7 @@ let purchaseOrderItemSettlementColumnCache: boolean | null = null;
 let purchaseOrderFeesTableExistsCache: boolean | null = null;
 let purchasePaymentRecordsTableExistsCache: boolean | null = null;
 let purchaseOrderPaymentAdjustmentsTableExistsCache: boolean | null = null;
+let purchaseInvoiceRecordsTableExistsCache: boolean | null = null;
 
 function isMissingColumnOrTable(error: unknown) {
   const message = error instanceof Error ? error.message : String(error ?? "");
@@ -303,6 +304,23 @@ async function hasPurchaseOrderPaymentAdjustmentsTable() {
     }
   }
   return purchaseOrderPaymentAdjustmentsTableExistsCache;
+}
+
+async function hasPurchaseInvoiceRecordsTable() {
+  if (purchaseInvoiceRecordsTableExistsCache != null) {
+    return purchaseInvoiceRecordsTableExistsCache;
+  }
+  try {
+    await prisma.$queryRawUnsafe(`SELECT 1 FROM purchase_invoice_records LIMIT 1`);
+    purchaseInvoiceRecordsTableExistsCache = true;
+  } catch (error) {
+    if (isMissingColumnOrTable(error)) {
+      purchaseInvoiceRecordsTableExistsCache = false;
+    } else {
+      throw error;
+    }
+  }
+  return purchaseInvoiceRecordsTableExistsCache;
 }
 
 async function ensureSupplierIdByName(name: string | null) {
@@ -1895,4 +1913,87 @@ export async function updatePurchaseOrder(
   }
 
   return getPurchaseOrderDetail(userId, purchaseOrderId);
+}
+
+export async function deletePurchaseOrder(userId: number, purchaseOrderId: number) {
+  const existing = await getPurchaseOrderById(userId, purchaseOrderId);
+  if (!existing) {
+    throw new Error("进货单不存在");
+  }
+  if (String(existing.status || "").trim().toUpperCase() !== "DRAFT") {
+    throw new Error("仅草稿进货单允许删除");
+  }
+
+  const [paymentRows, invoiceRows] = await Promise.all([
+    hasPurchasePaymentRecordsTable()
+      ? (prisma.$queryRawUnsafe(
+          `
+            SELECT COUNT(*) AS total
+            FROM purchase_payment_records
+            WHERE purchase_order_id = ?
+          `,
+          purchaseOrderId
+        ) as Promise<Array<{ total: bigint | number }>>)
+      : Promise.resolve([{ total: 0 }]),
+    hasPurchaseInvoiceRecordsTable()
+      ? (prisma.$queryRawUnsafe(
+          `
+            SELECT COUNT(*) AS total
+            FROM purchase_invoice_records
+            WHERE purchase_order_id = ?
+          `,
+          purchaseOrderId
+        ) as Promise<Array<{ total: bigint | number }>>)
+      : Promise.resolve([{ total: 0 }]),
+  ]);
+
+  if (Number(paymentRows[0]?.total || 0) > 0) {
+    throw new Error("该进货单已有付款记录，不能删除");
+  }
+  if (Number(invoiceRows[0]?.total || 0) > 0) {
+    throw new Error("该进货单已有发票记录，不能删除");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    if (await hasPurchaseOrderItemsTable()) {
+      await tx.$executeRawUnsafe(
+        `
+          DELETE FROM purchase_order_items
+          WHERE purchase_order_id = ?
+        `,
+        purchaseOrderId
+      );
+    }
+
+    if (await hasPurchaseOrderFeesTable()) {
+      await tx.$executeRawUnsafe(
+        `
+          DELETE FROM purchase_order_fees
+          WHERE purchase_order_id = ?
+        `,
+        purchaseOrderId
+      );
+    }
+
+    if (await hasPurchaseOrderPaymentAdjustmentsTable()) {
+      await tx.$executeRawUnsafe(
+        `
+          DELETE FROM purchase_order_payment_adjustments
+          WHERE purchase_order_id = ?
+        `,
+        purchaseOrderId
+      );
+    }
+
+    await tx.$executeRawUnsafe(
+      `
+        DELETE FROM purchase_orders
+        WHERE id = ? AND user_id = ?
+      `,
+      purchaseOrderId,
+      userId
+    );
+  });
+
+  return { ok: true };
 }

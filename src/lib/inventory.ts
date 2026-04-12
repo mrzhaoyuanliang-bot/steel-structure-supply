@@ -149,6 +149,8 @@ function mapInventoryRow(row: InventorySqlRow): InventoryRow {
     isConverted: Boolean(row.isConverted),
     createdAt: toIsoString(row.createdAt),
     updatedAt: toIsoString(row.updatedAt),
+    contractNoSnapshot: toNullableString(row.contractNoSnapshot),
+    buyerNameSnapshot: toNullableString(row.buyerNameSnapshot),
   };
 }
 
@@ -180,7 +182,7 @@ async function loadConversionRows(params: { field: "from_inventory_id" | "to_inv
           created_at AS createdAt
         FROM inventory_conversions
         WHERE ${params.field} = ?
-        ORDER BY po.id DESC
+        ORDER BY id DESC
       `,
       params.inventoryId
     )) as InventoryConversionSqlRow[];
@@ -267,34 +269,37 @@ export async function listInventories(userId: number, params?: { contractId?: nu
     const rows = (await prisma.$queryRawUnsafe(
       `
         SELECT
-          id,
-          inventory_batch_no AS inventoryBatchNo,
-          user_id AS userId,
-          contract_id AS contractId,
-          hold_order_id AS holdOrderId,
-          hold_order_item_id AS holdOrderItemId,
-          source_type AS sourceType,
-          source_id AS sourceId,
-          source_item_key AS sourceItemKey,
-          product_name AS productName,
-          product_category AS productCategory,
-          original_spec AS originalSpec,
-          current_spec AS currentSpec,
-          thickness,
-          source_quantity AS sourceQuantity,
-          available_quantity AS availableQuantity,
-          quantity,
-          unit,
-          weight,
-          piece_count AS pieceCount,
-          is_converted AS isConverted,
-          created_at AS createdAt,
-          updated_at AS updatedAt
-        FROM inventories
-        WHERE user_id = ?
-          AND (? IS NULL OR contract_id = ?)
-          AND (? IS NULL OR hold_order_id = ?)
-        ORDER BY created_at DESC, id DESC
+          i.id,
+          i.inventory_batch_no AS inventoryBatchNo,
+          i.user_id AS userId,
+          i.contract_id AS contractId,
+          i.hold_order_id AS holdOrderId,
+          i.hold_order_item_id AS holdOrderItemId,
+          i.source_type AS sourceType,
+          i.source_id AS sourceId,
+          i.source_item_key AS sourceItemKey,
+          i.product_name AS productName,
+          i.product_category AS productCategory,
+          i.original_spec AS originalSpec,
+          i.current_spec AS currentSpec,
+          i.thickness,
+          i.source_quantity AS sourceQuantity,
+          i.available_quantity AS availableQuantity,
+          i.quantity,
+          i.unit,
+          i.weight,
+          i.piece_count AS pieceCount,
+          i.is_converted AS isConverted,
+          i.created_at AS createdAt,
+          i.updated_at AS updatedAt,
+          ho.contract_no_snapshot AS contractNoSnapshot,
+          ho.buyer_name_snapshot AS buyerNameSnapshot
+        FROM inventories i
+        LEFT JOIN hold_orders ho ON ho.id = i.hold_order_id
+        WHERE i.user_id = ?
+          AND (? IS NULL OR i.contract_id = ?)
+          AND (? IS NULL OR i.hold_order_id = ?)
+        ORDER BY i.created_at DESC, i.id DESC
       `,
       userId,
       params?.contractId ?? null,
@@ -798,10 +803,9 @@ export async function revertInventoryConversion(userId: number, inventoryId: num
         SELECT COUNT(*) AS total
         FROM inventory_conversions
         WHERE id <> ?
-          AND (from_inventory_id = ? OR to_inventory_id = ?)
+          AND from_inventory_id = ?
       `,
       conversionId,
-      targetInventoryId,
       targetInventoryId
     ) as Promise<Array<{ total: bigint | number }>>,
   ]);

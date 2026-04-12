@@ -2,7 +2,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import { getPurchaseOrderDetail, updatePurchaseOrder } from "@/lib/purchase-orders";
+import { deletePurchaseOrder, getPurchaseOrderDetail, updatePurchaseOrder } from "@/lib/purchase-orders";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
 import type { PurchaseOrderUpdatePayload } from "@/types/purchase-order";
 
@@ -83,4 +83,30 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
 
 export async function PATCH(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   return handleUpdate(req, context);
+}
+
+export async function DELETE(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await getUserFromRequest();
+    if (!user?.id) {
+      return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
+    }
+    const allowed = await userHasFeaturePermission(user.id, "favorites.hold_order");
+    if (!allowed) {
+      return NextResponse.json({ ok: false, msg: "当前账号未开通库存链路" }, { status: 403 });
+    }
+
+    const { id: rawId } = await context.params;
+    const purchaseOrderId = parseId(rawId);
+    if (!purchaseOrderId) {
+      return NextResponse.json({ ok: false, msg: "进货单 ID 无效" }, { status: 400 });
+    }
+
+    await deletePurchaseOrder(user.id, purchaseOrderId);
+    return NextResponse.json({ ok: true, msg: "进货单已删除" });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "删除进货单失败";
+    console.error("删除进货单失败:", error);
+    return NextResponse.json({ ok: false, msg: message }, { status: 400 });
+  }
 }

@@ -330,6 +330,8 @@ model User {
   settlementOrders SettlementOrder[]
   paymentRecords PaymentRecord[]
   permissions UserFeaturePermission[]
+  salesInvoiceRecords SalesInvoiceRecord[]
+  purchaseInvoiceRecords PurchaseInvoiceRecord[]
 }
 
 model FavoriteQuantityDraft {
@@ -530,6 +532,7 @@ model PurchaseOrder {
   fees                 PurchaseOrderFee[]
   paymentRecords       PurchasePaymentRecord[]
   paymentAdjustment    PurchaseOrderPaymentAdjustment?
+  purchaseInvoiceRecords PurchaseInvoiceRecord[]
 
   @@unique([purchaseNo], map: "uq_purchase_orders_no")
   @@index([supplierId], map: "idx_purchase_orders_supplier")
@@ -795,6 +798,7 @@ model SettlementOrder {
   items             SettlementItem[]
   fees              SettlementFee[]
   paymentRecords    PaymentRecord[]
+  salesInvoiceRecords SalesInvoiceRecord[]
 
   @@unique([settlementNo], map: "uq_settlement_orders_no")
   @@index([userId, createdAt], map: "idx_settlement_orders_user_created")
@@ -909,6 +913,8 @@ model ContractOrder {
   items                 ContractItem[]
   profitFees            ContractProfitFee[]
   closure               ContractClosure?
+  salesInvoiceRecords   SalesInvoiceRecord[]
+  purchaseInvoiceRecords PurchaseInvoiceRecord[]
 
   @@unique([contractNo], map: "uq_contract_orders_no")
   @@index([userId, createdAt], map: "idx_contract_orders_user_created")
@@ -954,6 +960,61 @@ model ContractClosure {
   @@index([closedAt], map: "idx_contract_closures_closed")
   @@index([closeType], map: "idx_contract_closures_type")
   @@map("contract_closures")
+}
+
+model SalesInvoiceRecord {
+  id                Int              @id @default(autoincrement())
+  invoiceNo         String?          @map("invoice_no") @db.VarChar(80)
+  userId            Int              @map("user_id")
+  contractId        Int?             @map("contract_id")
+  settlementOrderId Int?             @map("settlement_order_id")
+  customerName      String?          @map("customer_name") @db.VarChar(100)
+  invoiceDate       DateTime?        @map("invoice_date")
+  amount            Decimal          @db.Decimal(14, 2)
+  status            String           @default("ISSUED") @db.VarChar(20)
+  remark            String?          @db.VarChar(255)
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contractOrder     ContractOrder?   @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  settlementOrder   SettlementOrder? @relation(fields: [settlementOrderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt], map: "idx_sales_invoice_records_user_created")
+  @@index([contractId], map: "idx_sales_invoice_records_contract")
+  @@index([settlementOrderId], map: "idx_sales_invoice_records_settlement")
+  @@index([customerName], map: "idx_sales_invoice_records_customer")
+  @@index([status], map: "idx_sales_invoice_records_status")
+  @@map("sales_invoice_records")
+}
+
+model PurchaseInvoiceRecord {
+  id              Int            @id @default(autoincrement())
+  invoiceNo       String?        @map("invoice_no") @db.VarChar(80)
+  userId          Int            @map("user_id")
+  contractId      Int?           @map("contract_id")
+  purchaseOrderId Int?           @map("purchase_order_id")
+  supplierId      Int?           @map("supplier_id")
+  supplierName    String?        @map("supplier_name") @db.VarChar(100)
+  invoiceDate     DateTime?      @map("invoice_date")
+  amount          Decimal        @db.Decimal(14, 2)
+  status          String         @default("RECEIVED") @db.VarChar(20)
+  remark          String?        @db.VarChar(255)
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contractOrder   ContractOrder? @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  supplier        Supplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt], map: "idx_purchase_invoice_records_user_created")
+  @@index([contractId], map: "idx_purchase_invoice_records_contract")
+  @@index([purchaseOrderId], map: "idx_purchase_invoice_records_purchase")
+  @@index([supplierId], map: "idx_purchase_invoice_records_supplier")
+  @@index([supplierName], map: "idx_purchase_invoice_records_supplier_name")
+  @@index([status], map: "idx_purchase_invoice_records_status")
+  @@map("purchase_invoice_records")
 }
 
 model ContractCustomerProfile {
@@ -1358,6 +1419,7 @@ model Supplier {
   
   supplierRules SupplierRule[]
   purchaseOrders PurchaseOrder[]
+  purchaseInvoiceRecords PurchaseInvoiceRecord[]
   
   // 👇👇👇 必须加上这一行（反向关联）
   PipeMatrix    PipeMatrix[]

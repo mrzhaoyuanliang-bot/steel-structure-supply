@@ -48,12 +48,13 @@ type PipelineBoardProps = {
 const TOP_STAT_STYLES: Record<SummaryStatTone, string> = {
   neutral: "border-slate-200 bg-white text-slate-950",
   emerald: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  danger: "border-rose-200 bg-[linear-gradient(135deg,rgba(255,241,242,1),rgba(255,247,237,1))] text-rose-700",
+  danger:
+    "border-rose-200 bg-[linear-gradient(135deg,rgba(255,241,242,1),rgba(255,247,237,1))] text-rose-700",
   warning: "border-amber-200 bg-amber-50 text-amber-700",
 };
 
 const EMPTY_ALL_CONTRACT_STATS: SummaryStat[] = [
-  { label: "利润", value: "¥ 0.00", tone: "neutral" },
+  { label: "总利润", value: "¥ 0.00", tone: "neutral" },
   { label: "应开发票", value: "¥ 0.00", tone: "neutral" },
   { label: "已开发票", value: "¥ 0.00", tone: "emerald" },
   { label: "未开发票", value: "¥ 0.00", tone: "warning" },
@@ -121,7 +122,9 @@ export default function PipelineBoard({
     !normalizedKeyword ||
     order.customerName.toLowerCase().includes(normalizedKeyword) ||
     order.contractNo.toLowerCase().includes(normalizedKeyword) ||
-    String(order.ownerPhone || "").toLowerCase().includes(normalizedKeyword);
+    String(order.ownerPhone || "")
+      .toLowerCase()
+      .includes(normalizedKeyword);
 
   const matchesPaymentStatus = (orderStatus: PipelinePaymentStatus) =>
     paymentStatus === "all" || orderStatus === paymentStatus;
@@ -153,21 +156,23 @@ export default function PipelineBoard({
       matchesPaymentStatus(order.status) &&
       matchesAmountRange(order.unpaidAmount, amountRange)
   );
+  const shouldShowWaitingReceivable = filteredWaitingReceivableOrders.length > 0;
+  const shouldShowInProgress = filteredInProgressOrders.length > 0;
 
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,#fff4eb_0%,#f8fbff_28%,#eef3f9_100%)] px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto flex max-w-7xl flex-col gap-7">
-        <section className="overflow-hidden rounded-[34px] border border-slate-200/80 bg-[linear-gradient(135deg,rgba(255,255,255,0.98),rgba(255,248,244,0.98))] p-7 shadow-[0_18px_48px_rgba(15,23,42,0.08)] lg:p-9">
-          <div className="flex flex-col gap-8 xl:flex-row xl:items-end xl:justify-between">
-            <div className="max-w-3xl space-y-4">
+      <div className="mx-auto flex max-w-7xl flex-col gap-6">
+        <section className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-[linear-gradient(135deg,rgba(255,255,255,0.98),rgba(255,248,244,0.98))] p-6 shadow-[0_18px_48px_rgba(15,23,42,0.08)] lg:p-7">
+          <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
+            <div className="max-w-3xl space-y-3">
               <p className="text-[11px] font-semibold tracking-[0.38em] text-amber-600">
                 RECEIVABLE COMMAND
               </p>
               <div>
-                <h1 className="text-4xl font-black tracking-tight text-slate-950 sm:text-5xl">
+                <h1 className="text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">
                   回款驱动看板
                 </h1>
-                <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-500">
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
                   用结算单真实应收、已收、未收金额重新组织交易流程。第一眼先看钱，再看流程。
                 </p>
               </div>
@@ -188,44 +193,48 @@ export default function PipelineBoard({
                 <div
                   key={stat.label}
                   className={[
-                    "rounded-[26px] border px-5 py-5 shadow-[0_12px_24px_rgba(15,23,42,0.05)]",
+                    "rounded-[20px] border px-4 py-4 shadow-[0_12px_24px_rgba(15,23,42,0.05)]",
                     TOP_STAT_STYLES[stat.tone],
                   ].join(" ")}
                 >
                   <div className="text-[11px] font-semibold tracking-[0.18em] opacity-70">
                     {stat.label}
                   </div>
-                  <div className="mt-3 text-3xl font-black tracking-tight">{stat.value}</div>
+                  <div className="mt-2 whitespace-nowrap text-xl font-semibold tabular-nums tracking-tight">
+                    {stat.value}
+                  </div>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="mt-7 border-t border-slate-200/70 pt-6">
+          <div className="mt-6 border-t border-slate-200/70 pt-5">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="text-[11px] font-semibold tracking-[0.28em] text-slate-400">
                   ALL CONTRACTS
                 </p>
-                <h2 className="mt-1 text-lg font-black tracking-tight text-slate-900">所有合同统计</h2>
+                <h2 className="mt-1 text-lg font-black tracking-tight text-slate-900">
+                  所有合同统计
+                </h2>
               </div>
-              <p className="text-xs font-medium text-slate-400">
-                发票按当前已登记字段汇总
-              </p>
+              <p className="text-xs font-medium text-slate-400">发票按当前已登记字段汇总</p>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
               {displayAllContractStats.map((stat) => (
                 <div
                   key={stat.label}
                   className={[
-                    "rounded-[18px] border px-4 py-4 shadow-[0_8px_18px_rgba(15,23,42,0.04)]",
+                    "rounded-[16px] border px-3.5 py-3 shadow-[0_8px_18px_rgba(15,23,42,0.04)]",
                     TOP_STAT_STYLES[stat.tone],
                   ].join(" ")}
                 >
                   <div className="text-[10px] font-semibold tracking-[0.12em] opacity-70">
                     {stat.label}
                   </div>
-                  <div className="mt-2 text-lg font-black tracking-tight">{stat.value}</div>
+                  <div className="mt-1.5 whitespace-nowrap text-sm font-semibold tabular-nums tracking-tight">
+                    {stat.value}
+                  </div>
                 </div>
               ))}
             </div>
@@ -269,22 +278,26 @@ export default function PipelineBoard({
           </div>
         </section>
 
-        <section className="rounded-[30px] border border-rose-200/80 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(255,245,245,0.96))] p-6 shadow-[0_16px_36px_rgba(244,63,94,0.08)]">
-          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-            <div>
-              <p className="text-[11px] font-semibold tracking-[0.28em] text-rose-500">
-                COLLECTION PRIORITY
-              </p>
-              <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">待回款订单</h2>
-              <p className="mt-2 text-sm text-slate-500">只显示未回款或部分回款订单，按未回款金额从高到低排序。</p>
+        {shouldShowWaitingReceivable ? (
+          <section className="rounded-[26px] border border-rose-200/80 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(255,245,245,0.96))] p-5 shadow-[0_16px_36px_rgba(244,63,94,0.08)]">
+            <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+              <div>
+                <p className="text-[11px] font-semibold tracking-[0.28em] text-rose-500">
+                  COLLECTION PRIORITY
+                </p>
+                <h2 className="mt-1.5 text-xl font-black tracking-tight text-slate-950">
+                  待回款订单
+                </h2>
+                <p className="mt-2 text-sm text-slate-500">
+                  只显示未回款或部分回款订单，按未回款金额从高到低排序。
+                </p>
+              </div>
+              <span className="rounded-full border border-rose-200 bg-white px-3 py-1 text-sm font-semibold text-rose-700">
+                {filteredWaitingReceivableOrders.length} 条
+              </span>
             </div>
-            <span className="rounded-full border border-rose-200 bg-white px-3 py-1 text-sm font-semibold text-rose-700">
-              {filteredWaitingReceivableOrders.length} 条
-            </span>
-          </div>
 
-          <div className="mt-5 overflow-hidden rounded-[24px] border border-rose-100 bg-white">
-            {filteredWaitingReceivableOrders.length > 0 ? (
+            <div className="mt-5 overflow-hidden rounded-[24px] border border-rose-100 bg-white">
               <div className="divide-y divide-rose-50">
                 {filteredWaitingReceivableOrders.map((order) => (
                   <div
@@ -293,7 +306,7 @@ export default function PipelineBoard({
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <div className="text-base font-bold text-slate-950">{order.customerName}</div>
+                        <div className="text-sm font-bold text-slate-950">{order.customerName}</div>
                         {order.priorityRank ? (
                           <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700">
                             #{order.priorityRank}
@@ -306,19 +319,19 @@ export default function PipelineBoard({
                     </div>
                     <div>
                       <div className="text-xs font-semibold text-slate-400">应收金额</div>
-                      <div className="mt-1 text-sm font-bold text-slate-900">
+                      <div className="mt-1 whitespace-nowrap text-sm font-semibold tabular-nums text-slate-900">
                         {formatCurrency(order.totalReceivableAmount)}
                       </div>
                     </div>
                     <div>
                       <div className="text-xs font-semibold text-emerald-500">已回款</div>
-                      <div className="mt-1 text-sm font-bold text-emerald-700">
+                      <div className="mt-1 whitespace-nowrap text-sm font-semibold tabular-nums text-emerald-700">
                         {formatCurrency(order.paidAmount)}
                       </div>
                     </div>
                     <div>
                       <div className="text-xs font-semibold text-rose-500">未回款</div>
-                      <div className="mt-1 text-base font-black text-rose-700">
+                      <div className="mt-1 whitespace-nowrap text-sm font-semibold tabular-nums text-rose-700">
                         {formatCurrency(order.unpaidAmount)}
                       </div>
                     </div>
@@ -335,39 +348,36 @@ export default function PipelineBoard({
                   </div>
                 ))}
               </div>
-            ) : (
-              <div className="px-5 py-10 text-center text-sm text-slate-400">
-                当前筛选条件下没有待回款订单
-              </div>
-            )}
-          </div>
-        </section>
-
-        <section className="space-y-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-semibold tracking-[0.28em] text-sky-600">
-                ACTIVE COLLECTIONS
-              </p>
-              <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">进行中订单</h2>
-              <p className="mt-2 text-sm text-slate-500">每张订单都直接展示应收、已收、未收和回款状态。</p>
             </div>
-            <span className="rounded-full border border-sky-100 bg-sky-50 px-3 py-1 text-sm font-semibold text-sky-700">
-              {filteredInProgressOrders.length} 条
-            </span>
-          </div>
+          </section>
+        ) : null}
 
-          <div className="grid gap-4">
-            {filteredInProgressOrders.map((order) => (
-              <PipelineCard key={order.id} order={order} />
-            ))}
-            {filteredInProgressOrders.length === 0 ? (
-              <div className="rounded-[28px] border border-dashed border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-400">
-                当前筛选条件下没有进行中订单
+        {shouldShowInProgress ? (
+          <section className="space-y-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-semibold tracking-[0.28em] text-sky-600">
+                  ACTIVE COLLECTIONS
+                </p>
+                <h2 className="mt-1.5 text-xl font-black tracking-tight text-slate-950">
+                  进行中订单
+                </h2>
+                <p className="mt-2 text-sm text-slate-500">
+                  每张订单都直接展示应收、已收、未收和回款状态。
+                </p>
               </div>
-            ) : null}
-          </div>
-        </section>
+              <span className="rounded-full border border-sky-100 bg-sky-50 px-3 py-1 text-sm font-semibold text-sky-700">
+                {filteredInProgressOrders.length} 条
+              </span>
+            </div>
+
+            <div className="grid gap-4">
+              {filteredInProgressOrders.map((order) => (
+                <PipelineCard key={order.id} order={order} />
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <section className="space-y-5">
           <div className="flex items-center justify-between">
@@ -375,8 +385,10 @@ export default function PipelineBoard({
               <p className="text-[11px] font-semibold tracking-[0.28em] text-sky-600">
                 CONTRACT LIST
               </p>
-              <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">合同列表</h2>
-              <p className="mt-2 text-sm text-slate-500">合同列表也统一展示账号归属和收款金额结构。</p>
+              <h2 className="mt-1.5 text-xl font-black tracking-tight text-slate-950">合同列表</h2>
+              <p className="mt-2 text-sm text-slate-500">
+                合同列表也统一展示账号归属和收款金额结构。
+              </p>
             </div>
             <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-sm font-semibold text-slate-700">
               {filteredContractList.length} 条
@@ -393,7 +405,9 @@ export default function PipelineBoard({
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-3">
-                        <div className="text-lg font-bold text-slate-950">{contract.contractNo}</div>
+                        <div className="text-base font-bold text-slate-950">
+                          {contract.contractNo}
+                        </div>
                         <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-600">
                           账号：{contract.ownerPhone || "未绑定手机号"}
                         </span>
@@ -408,9 +422,13 @@ export default function PipelineBoard({
                       </div>
                       <div className="mt-2 flex flex-wrap gap-4 text-sm text-slate-500">
                         <span>客户：{contract.customerName}</span>
-                        <span>应收：{formatCurrency(contract.totalReceivableAmount)}</span>
-                        <span>已回：{formatCurrency(contract.paidAmount)}</span>
-                        <span className="font-semibold text-rose-600">
+                        <span className="whitespace-nowrap tabular-nums">
+                          应收：{formatCurrency(contract.totalReceivableAmount)}
+                        </span>
+                        <span className="whitespace-nowrap tabular-nums">
+                          已回：{formatCurrency(contract.paidAmount)}
+                        </span>
+                        <span className="whitespace-nowrap font-medium tabular-nums text-rose-600">
                           未回：{formatCurrency(contract.unpaidAmount)}
                         </span>
                         <span>更新时间：{contract.updatedAt}</span>
@@ -418,7 +436,9 @@ export default function PipelineBoard({
                     </div>
                     <button
                       type="button"
-                      onClick={() => window.open(`/favorites/contracts/${contract.contractId}`, "_blank")}
+                      onClick={() =>
+                        window.open(`/favorites/contracts/${contract.contractId}`, "_blank")
+                      }
                       className="inline-flex h-10 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-700 transition hover:border-sky-200 hover:bg-sky-50"
                     >
                       查看合同
@@ -427,7 +447,9 @@ export default function PipelineBoard({
                 ))}
               </div>
             ) : (
-              <div className="px-6 py-10 text-center text-sm text-slate-400">当前没有可展示的合同</div>
+              <div className="px-6 py-10 text-center text-sm text-slate-400">
+                当前没有可展示的合同
+              </div>
             )}
           </div>
         </section>
@@ -453,7 +475,9 @@ export default function PipelineBoard({
           {showCompleted ? (
             <div className="mt-4 grid gap-4">
               {filteredCompletedOrders.length > 0 ? (
-                filteredCompletedOrders.map((order) => <PipelineCard key={order.id} order={order} />)
+                filteredCompletedOrders.map((order) => (
+                  <PipelineCard key={order.id} order={order} />
+                ))
               ) : (
                 <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
                   当前筛选条件下没有已回款订单

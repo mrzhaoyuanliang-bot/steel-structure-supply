@@ -10,6 +10,7 @@ import {
   TrendingDown,
   TrendingUp,
   Wallet,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -17,7 +18,12 @@ import { toast } from "react-hot-toast";
 import DocumentFlowSection from "@/components/pipeline/DocumentFlowSection";
 import { Button } from "@/components/ui/button";
 import { formatDateTimeInShanghai } from "@/lib/date";
-import type { ContractProfitSummary, ProfitFeeDetail, ProfitFeeInput, ProfitFeeType } from "@/types/profit";
+import type {
+  ContractProfitSummary,
+  ProfitFeeDetail,
+  ProfitFeeInput,
+  ProfitFeeType,
+} from "@/types/profit";
 
 const FEE_TYPE_OPTIONS: ProfitFeeType[] = ["SHORT_HAUL", "PROCESSING", "DELIVERY", "TAX", "OTHER"];
 
@@ -73,11 +79,23 @@ function mapFees(fees: ProfitFeeDetail[] | undefined) {
     : [];
 }
 
+function createEmptyFeeDraft(): ProfitFeeInput {
+  return {
+    feeType: "SHORT_HAUL",
+    amount: null,
+    remark: null,
+    sortOrder: null,
+  };
+}
+
 export default function ProfitDetailPage() {
   const params = useParams<{ contractId: string }>();
   const router = useRouter();
   const [summary, setSummary] = useState<ContractProfitSummary | null>(null);
   const [fees, setFees] = useState<ProfitFeeInput[]>([]);
+  const [draftFee, setDraftFee] = useState<ProfitFeeInput>(createEmptyFeeDraft);
+  const [isEditingFees, setIsEditingFees] = useState(false);
+  const [isFeeEditorOpen, setIsFeeEditorOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [savingFees, setSavingFees] = useState(false);
 
@@ -94,6 +112,9 @@ export default function ProfitDetailPage() {
         if (!alive) return;
         setSummary(json.summary as ContractProfitSummary);
         setFees(mapFees((json.summary as ContractProfitSummary).fees));
+        setDraftFee(createEmptyFeeDraft());
+        setIsEditingFees(false);
+        setIsFeeEditorOpen(false);
       } catch (error) {
         if (alive) {
           toast.error(error instanceof Error ? error.message : "利润节点加载失败");
@@ -130,23 +151,49 @@ export default function ProfitDetailPage() {
   );
 
   const addFee = () => {
+    if (!isEditingFees) return;
+    const amount = draftFee.amount == null ? null : Number(draftFee.amount);
+    if (amount == null || !Number.isFinite(amount) || amount < 0) {
+      toast.error("请输入有效的费用金额");
+      return;
+    }
+
     setFees((prev) => [
       ...prev,
       {
-        feeType: "SHORT_HAUL",
-        amount: null,
-        remark: null,
+        feeType: draftFee.feeType,
+        amount,
+        remark: draftFee.remark || null,
         sortOrder: prev.length,
       },
     ]);
+    setDraftFee(createEmptyFeeDraft());
   };
 
   const updateFee = (index: number, patch: Partial<ProfitFeeInput>) => {
-    setFees((prev) => prev.map((fee, feeIndex) => (feeIndex === index ? { ...fee, ...patch } : fee)));
+    if (!isEditingFees) return;
+    setFees((prev) =>
+      prev.map((fee, feeIndex) => (feeIndex === index ? { ...fee, ...patch } : fee))
+    );
   };
 
   const removeFee = (index: number) => {
+    if (!isEditingFees) return;
     setFees((prev) => prev.filter((_, feeIndex) => feeIndex !== index));
+  };
+
+  const openFeeEditor = () => {
+    setFees(mapFees(summary?.fees));
+    setDraftFee(createEmptyFeeDraft());
+    setIsEditingFees(true);
+    setIsFeeEditorOpen(true);
+  };
+
+  const closeFeeEditor = () => {
+    setFees(mapFees(summary?.fees));
+    setDraftFee(createEmptyFeeDraft());
+    setIsEditingFees(false);
+    setIsFeeEditorOpen(false);
   };
 
   const handleSaveFees = async () => {
@@ -173,6 +220,9 @@ export default function ProfitDetailPage() {
       const nextSummary = json.summary as ContractProfitSummary;
       setSummary(nextSummary);
       setFees(mapFees(nextSummary.fees));
+      setDraftFee(createEmptyFeeDraft());
+      setIsEditingFees(false);
+      setIsFeeEditorOpen(false);
       toast.success("利润费用已保存");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "保存利润费用失败");
@@ -210,7 +260,7 @@ export default function ProfitDetailPage() {
     <main className="min-h-screen bg-gray-50 pb-16">
       <div className="border-b border-gray-200 bg-white">
         <div className="gxt-container flex items-center justify-between px-4 py-6 md:px-8">
-          <h1 className="text-3xl font-extrabold text-gray-900">利润节点</h1>
+          <h1 className="text-2xl font-extrabold text-gray-900">利润节点</h1>
           <Button
             variant="outline"
             onClick={() => router.back()}
@@ -229,7 +279,7 @@ export default function ProfitDetailPage() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="text-xs uppercase tracking-[0.35em] text-gray-400">Profit Node</div>
-              <div className="mt-2 text-3xl font-black tracking-tight text-gray-900">
+              <div className="mt-2 text-2xl font-extrabold tracking-tight text-gray-900">
                 {summary.contractNo}
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-500">
@@ -249,9 +299,9 @@ export default function ProfitDetailPage() {
           <div className="mt-5 grid gap-4 xl:grid-cols-4">
             <div className="rounded-3xl border border-emerald-200 bg-emerald-50 px-5 py-5 shadow-sm">
               <div className="text-xs font-semibold tracking-[0.18em] text-emerald-700">净利润</div>
-              <div className="mt-3 text-3xl font-black tracking-tight text-gray-900">
+              <div className="mt-3 text-[26px] font-black tracking-tight text-gray-900">
                 {formatAmount(summary.result.netProfit)}
-                <span className="ml-1 text-lg font-bold text-emerald-700">元</span>
+                <span className="ml-1 text-base font-bold text-emerald-700">元</span>
               </div>
               <div className="mt-2 text-sm font-medium text-emerald-700">
                 净利率 {formatPercent(summary.result.netProfitRate)}
@@ -259,139 +309,42 @@ export default function ProfitDetailPage() {
             </div>
             <div className="rounded-3xl border border-sky-200 bg-sky-50 px-5 py-5 shadow-sm">
               <div className="text-xs font-semibold tracking-[0.18em] text-sky-700">账面利润</div>
-              <div className="mt-3 text-3xl font-black tracking-tight text-gray-900">
+              <div className="mt-3 text-[26px] font-black tracking-tight text-gray-900">
                 {formatAmount(summary.result.bookProfit)}
-                <span className="ml-1 text-lg font-bold text-sky-700">元</span>
+                <span className="ml-1 text-base font-bold text-sky-700">元</span>
               </div>
               <div className="mt-2 text-sm font-medium text-sky-700">
                 利润率 {formatPercent(summary.result.bookProfitRate)}
               </div>
             </div>
-            <div className="rounded-3xl border border-amber-200 bg-amber-50 px-5 py-5 shadow-sm">
+            <button
+              type="button"
+              onClick={openFeeEditor}
+              className="rounded-3xl border border-amber-200 bg-amber-50 px-5 py-5 text-left shadow-sm transition hover:border-amber-300 hover:bg-amber-100/70"
+            >
               <div className="text-xs font-semibold tracking-[0.18em] text-amber-700">利润费用</div>
-              <div className="mt-3 text-3xl font-black tracking-tight text-gray-900">
+              <div className="mt-3 text-[26px] font-black tracking-tight text-gray-900">
                 {formatAmount(summary.result.expenseAmount)}
-                <span className="ml-1 text-lg font-bold text-amber-700">元</span>
+                <span className="ml-1 text-base font-bold text-amber-700">元</span>
               </div>
               <div className="mt-2 text-sm font-medium text-amber-700">
-                {summary.profitFees.itemCount} 笔净利润扣减项
+                {summary.profitFees.itemCount} 笔净利润扣减项 · 点击编辑
               </div>
-            </div>
+            </button>
             <div className="rounded-3xl border border-slate-200 bg-slate-50 px-5 py-5 shadow-sm">
-              <div className="text-xs font-semibold tracking-[0.18em] text-slate-600">现金净流入</div>
-              <div className="mt-3 text-3xl font-black tracking-tight text-gray-900">
+              <div className="text-xs font-semibold tracking-[0.18em] text-slate-600">
+                现金净流入
+              </div>
+              <div className="mt-3 text-[26px] font-black tracking-tight text-gray-900">
                 {formatAmount(summary.result.cashNetAmount)}
-                <span className="ml-1 text-lg font-bold text-slate-600">元</span>
+                <span className="ml-1 text-base font-bold text-slate-600">元</span>
               </div>
               <div className="mt-2 text-sm font-medium text-slate-600">
-                结清差额 {formatAmount(summary.result.closingNetAmount)} / 待收待付差额 {formatAmount(summary.result.pendingNetAmount)}
+                结清差额 {formatAmount(summary.result.closingNetAmount)} / 待收待付差额{" "}
+                {formatAmount(summary.result.pendingNetAmount)}
               </div>
             </div>
           </div>
-        </section>
-
-        <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="text-base font-bold text-gray-900">利润费用区</div>
-                <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
-                  合计 {formatAmount(draftExpenseAmount)} 元
-                </span>
-              </div>
-              <div className="mt-1 text-sm text-gray-500">
-                合同做完后，把倒短运费、加工费、送货运费、税务费用等录入这里，净利润会按“账面利润 - 利润费用”计算。
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                onClick={addFee}
-                className="h-9 rounded-full px-4 text-sm font-semibold"
-              >
-                <Plus className="mr-1.5 h-4 w-4" />
-                添加费用
-              </Button>
-              <Button
-                onClick={() => void handleSaveFees()}
-                disabled={savingFees}
-                className="h-9 rounded-full px-4 text-sm font-semibold"
-              >
-                <Save className="mr-1.5 h-4 w-4" />
-                {savingFees ? "保存中..." : "保存费用"}
-              </Button>
-            </div>
-          </div>
-
-          {fees.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-5 text-sm text-gray-500">
-              暂无利润费用项。使用右上角“添加费用”录入倒短运费、加工费、送货运费、税务费用等净利扣减项。
-            </div>
-          ) : (
-            <div className="mt-4 space-y-2.5">
-              {fees.map((fee, index) => (
-                <div
-                  key={`${fee.id || "new"}-${index}`}
-                  className="rounded-2xl border border-gray-200 bg-gray-50 px-3 py-3"
-                >
-                  <div className="grid items-end gap-2 md:grid-cols-[160px_140px_minmax(0,1fr)_52px]">
-                    <label className="block">
-                      <div className="mb-1 text-[11px] font-medium text-gray-500">费用类型</div>
-                      <select
-                        value={fee.feeType}
-                        onChange={(e) =>
-                          updateFee(index, { feeType: e.target.value as ProfitFeeType })
-                        }
-                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
-                      >
-                        {FEE_TYPE_OPTIONS.map((type) => (
-                          <option key={type} value={type}>
-                            {getProfitFeeTypeLabel(type)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="block">
-                      <div className="mb-1 text-[11px] font-medium text-gray-500">金额</div>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={fee.amount ?? ""}
-                        onChange={(e) =>
-                          updateFee(index, {
-                            amount: e.target.value === "" ? null : Number(e.target.value),
-                          })
-                        }
-                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
-                      />
-                    </label>
-
-                    <label className="block">
-                      <div className="mb-1 text-[11px] font-medium text-gray-500">备注</div>
-                      <input
-                        value={fee.remark || ""}
-                        onChange={(e) => updateFee(index, { remark: e.target.value })}
-                        placeholder="填写费用备注"
-                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
-                      />
-                    </label>
-
-                    <div className="flex items-end">
-                      <Button
-                        variant="outline"
-                        onClick={() => removeFee(index)}
-                        className="h-10 w-full rounded-xl border-red-200 px-0 text-sm font-semibold text-red-600 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </section>
 
         <section className="grid gap-5 xl:grid-cols-2">
@@ -411,20 +364,22 @@ export default function ProfitDetailPage() {
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div className="rounded-2xl border border-gray-100 bg-sky-50/60 px-4 py-4">
                 <div className="text-xs text-gray-500">销售总额</div>
-                <div className="mt-2 text-2xl font-black text-gray-900">
+                <div className="mt-2 text-xl font-black text-gray-900">
                   {formatAmount(summary.sales.totalAmount)} 元
                 </div>
                 <div className="mt-1 text-sm text-gray-500">
-                  货款 {formatAmount(summary.sales.cargoAmount)} / 费用 {formatAmount(summary.sales.totalFees)}
+                  货款 {formatAmount(summary.sales.cargoAmount)} / 费用{" "}
+                  {formatAmount(summary.sales.totalFees)}
                 </div>
               </div>
               <div className="rounded-2xl border border-gray-100 bg-sky-50/60 px-4 py-4">
                 <div className="text-xs text-gray-500">已回款</div>
-                <div className="mt-2 text-2xl font-black text-gray-900">
+                <div className="mt-2 text-xl font-black text-gray-900">
                   {formatAmount(summary.sales.paidAmount)} 元
                 </div>
                 <div className="mt-1 text-sm text-gray-500">
-                  减免 {formatAmount(summary.sales.acceptedShortfallAmount)} / 有效 {formatAmount(summary.sales.effectivePaidAmount)}
+                  减免 {formatAmount(summary.sales.acceptedShortfallAmount)} / 有效{" "}
+                  {formatAmount(summary.sales.effectivePaidAmount)}
                 </div>
               </div>
               <div className="rounded-2xl border border-gray-100 bg-white px-4 py-4">
@@ -435,7 +390,9 @@ export default function ProfitDetailPage() {
               </div>
               <div className="rounded-2xl border border-gray-100 bg-white px-4 py-4">
                 <div className="text-xs text-gray-500">结算单数</div>
-                <div className="mt-2 text-base font-semibold text-gray-900">{summary.sales.orderCount} 笔</div>
+                <div className="mt-2 text-base font-semibold text-gray-900">
+                  {summary.sales.orderCount} 笔
+                </div>
               </div>
             </div>
           </div>
@@ -456,20 +413,22 @@ export default function ProfitDetailPage() {
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div className="rounded-2xl border border-gray-100 bg-emerald-50/60 px-4 py-4">
                 <div className="text-xs text-gray-500">采购总额</div>
-                <div className="mt-2 text-2xl font-black text-gray-900">
+                <div className="mt-2 text-xl font-black text-gray-900">
                   {formatAmount(summary.purchase.totalAmount)} 元
                 </div>
                 <div className="mt-1 text-sm text-gray-500">
-                  货款 {formatAmount(summary.purchase.cargoAmount)} / 费用 {formatAmount(summary.purchase.totalFees)}
+                  货款 {formatAmount(summary.purchase.cargoAmount)} / 费用{" "}
+                  {formatAmount(summary.purchase.totalFees)}
                 </div>
               </div>
               <div className="rounded-2xl border border-gray-100 bg-emerald-50/60 px-4 py-4">
                 <div className="text-xs text-gray-500">已付款</div>
-                <div className="mt-2 text-2xl font-black text-gray-900">
+                <div className="mt-2 text-xl font-black text-gray-900">
                   {formatAmount(summary.purchase.paidAmount)} 元
                 </div>
                 <div className="mt-1 text-sm text-gray-500">
-                  减免 {formatAmount(summary.purchase.acceptedShortfallAmount)} / 有效 {formatAmount(summary.purchase.effectivePaidAmount)}
+                  减免 {formatAmount(summary.purchase.acceptedShortfallAmount)} / 有效{" "}
+                  {formatAmount(summary.purchase.effectivePaidAmount)}
                 </div>
               </div>
               <div className="rounded-2xl border border-gray-100 bg-white px-4 py-4">
@@ -480,7 +439,9 @@ export default function ProfitDetailPage() {
               </div>
               <div className="rounded-2xl border border-gray-100 bg-white px-4 py-4">
                 <div className="text-xs text-gray-500">应付单数</div>
-                <div className="mt-2 text-base font-semibold text-gray-900">{summary.purchase.orderCount} 笔</div>
+                <div className="mt-2 text-base font-semibold text-gray-900">
+                  {summary.purchase.orderCount} 笔
+                </div>
               </div>
             </div>
           </div>
@@ -510,8 +471,12 @@ export default function ProfitDetailPage() {
                     className="block rounded-2xl border border-gray-200 bg-gray-50/70 px-4 py-4 transition hover:border-sky-200 hover:bg-sky-50/60"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-base font-semibold text-gray-900">{item.settlementNo}</div>
-                      <div className="text-sm font-semibold text-sky-700">{formatAmount(item.totalAmount)} 元</div>
+                      <div className="text-base font-semibold text-gray-900">
+                        {item.settlementNo}
+                      </div>
+                      <div className="text-sm font-semibold text-sky-700">
+                        {formatAmount(item.totalAmount)} 元
+                      </div>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-500">
                       <span>客户 {item.customerName || "—"}</span>
@@ -576,6 +541,189 @@ export default function ProfitDetailPage() {
           </div>
         </section>
       </div>
+
+      {isFeeEditorOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="max-h-[88vh] w-full max-w-5xl overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-2xl">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-200 px-5 py-4">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="text-lg font-bold text-gray-900">利润费用编辑</div>
+                  <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                    合计 {formatAmount(draftExpenseAmount)} 元
+                  </span>
+                </div>
+                <div className="mt-1 text-sm text-gray-500">
+                  合同做完后，把倒短运费、加工费、送货运费、税务费用等录入这里，净利润会按“账面利润
+                  - 利润费用”计算。
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                onClick={closeFeeEditor}
+                disabled={savingFees}
+                className="h-9 rounded-full px-3 text-sm font-semibold"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+
+            <div className="max-h-[calc(88vh-80px)] overflow-y-auto px-5 py-4">
+              <div className="rounded-2xl border border-amber-100 bg-amber-50/50 px-3 py-3">
+                <div className="grid items-end gap-2 md:grid-cols-[160px_140px_minmax(0,1fr)_120px]">
+                  <label className="block">
+                    <div className="mb-1 text-[11px] font-medium text-gray-500">费用类型</div>
+                    <select
+                      value={draftFee.feeType}
+                      onChange={(e) =>
+                        setDraftFee((prev) => ({
+                          ...prev,
+                          feeType: e.target.value as ProfitFeeType,
+                        }))
+                      }
+                      className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                    >
+                      {FEE_TYPE_OPTIONS.map((type) => (
+                        <option key={type} value={type}>
+                          {getProfitFeeTypeLabel(type)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block">
+                    <div className="mb-1 text-[11px] font-medium text-gray-500">金额</div>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={draftFee.amount ?? ""}
+                      onChange={(e) =>
+                        setDraftFee((prev) => ({
+                          ...prev,
+                          amount: e.target.value === "" ? null : Number(e.target.value),
+                        }))
+                      }
+                      className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <div className="mb-1 text-[11px] font-medium text-gray-500">备注</div>
+                    <input
+                      value={draftFee.remark || ""}
+                      onChange={(e) => setDraftFee((prev) => ({ ...prev, remark: e.target.value }))}
+                      placeholder="填写费用备注"
+                      className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                    />
+                  </label>
+
+                  <Button
+                    variant="outline"
+                    onClick={addFee}
+                    disabled={savingFees}
+                    className="h-10 rounded-xl px-4 text-sm font-semibold"
+                  >
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    添加到列表
+                  </Button>
+                </div>
+              </div>
+
+              {fees.length === 0 ? (
+                <div className="mt-4 rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-5 text-sm text-gray-500">
+                  暂无利润费用项。先在上方录入费用，再添加到下方列表。
+                </div>
+              ) : (
+                <div className="mt-4 space-y-2.5">
+                  <div className="text-xs font-semibold text-gray-500">费用列表</div>
+                  {fees.map((fee, index) => (
+                    <div
+                      key={`${fee.id || "new"}-${index}`}
+                      className="rounded-2xl border border-gray-200 bg-gray-50 px-3 py-3"
+                    >
+                      <div className="grid items-end gap-2 md:grid-cols-[160px_140px_minmax(0,1fr)_52px]">
+                        <label className="block">
+                          <div className="mb-1 text-[11px] font-medium text-gray-500">费用类型</div>
+                          <select
+                            value={fee.feeType}
+                            onChange={(e) =>
+                              updateFee(index, { feeType: e.target.value as ProfitFeeType })
+                            }
+                            className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                          >
+                            {FEE_TYPE_OPTIONS.map((type) => (
+                              <option key={type} value={type}>
+                                {getProfitFeeTypeLabel(type)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
+                        <label className="block">
+                          <div className="mb-1 text-[11px] font-medium text-gray-500">金额</div>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={fee.amount ?? ""}
+                            onChange={(e) =>
+                              updateFee(index, {
+                                amount: e.target.value === "" ? null : Number(e.target.value),
+                              })
+                            }
+                            className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                          />
+                        </label>
+
+                        <label className="block">
+                          <div className="mb-1 text-[11px] font-medium text-gray-500">备注</div>
+                          <input
+                            value={fee.remark || ""}
+                            onChange={(e) => updateFee(index, { remark: e.target.value })}
+                            placeholder="填写费用备注"
+                            className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                          />
+                        </label>
+
+                        <div className="flex items-end">
+                          <Button
+                            variant="outline"
+                            onClick={() => removeFee(index)}
+                            disabled={savingFees}
+                            className="h-10 w-full rounded-xl border-red-200 px-0 text-sm font-semibold text-red-600 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-gray-200 px-5 py-4">
+              <Button
+                variant="outline"
+                onClick={closeFeeEditor}
+                disabled={savingFees}
+                className="h-9 rounded-full px-4 text-sm font-semibold"
+              >
+                取消
+              </Button>
+              <Button
+                onClick={() => void handleSaveFees()}
+                disabled={savingFees}
+                className="h-9 rounded-full px-4 text-sm font-semibold"
+              >
+                <Save className="mr-1.5 h-4 w-4" />
+                {savingFees ? "保存中..." : "保存费用"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }

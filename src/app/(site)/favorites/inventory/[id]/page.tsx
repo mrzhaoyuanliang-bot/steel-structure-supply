@@ -158,6 +158,43 @@ export default function InventoryDetailPage() {
     }
   };
 
+  const handleRevertIncomingConversion = async (params: {
+    conversionId: number;
+    sourceInventoryId: number;
+  }) => {
+    if (revertingConversionId) return;
+    if (!window.confirm("确认撤销这条转入记录吗？撤销后会回退到来源库存。")) return;
+
+    try {
+      setRevertingConversionId(params.conversionId);
+      const res = await fetch(`/api/inventory/${params.sourceInventoryId}?action=revert-conversion`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversionId: params.conversionId }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false) {
+        throw new Error(json?.msg || "撤销转入记录失败");
+      }
+
+      const detailRes = await fetch(`/api/inventory/${inventory.id}`, {
+        cache: "no-store",
+      });
+      const detailJson = await detailRes.json().catch(() => ({}));
+      if (detailRes.ok && detailJson?.ok === true && detailJson?.inventory) {
+        setInventory(detailJson.inventory as InventoryDetail);
+      } else {
+        router.refresh();
+      }
+
+      toast.success("转入记录已撤销");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "撤销转入记录失败");
+    } finally {
+      setRevertingConversionId(null);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-[linear-gradient(180deg,#f8f8f6_0%,#f4f5f7_100%)] pb-16">
       <div className="border-b border-gray-200 bg-white/90 backdrop-blur">
@@ -273,6 +310,12 @@ export default function InventoryDetailPage() {
         {(inventory.conversionsFrom.length > 0 || inventory.conversionsTo.length > 0) && (
           <section className="mt-5 rounded-[28px] border border-gray-200 bg-white p-6 shadow-sm">
             <div className="text-base font-bold text-gray-900">规格转换记录</div>
+            <div className="mt-2 rounded-2xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              这条库存已经参与过规格转换。
+              {inventory.conversionsFrom.length > 0
+                ? " 如需撤销入库，请先在下方撤销“转出”记录，系统会先把数量回补到原始库存。"
+                : " 当前库存是其他库存转换而来，如需回退，请到来源库存中撤销对应的转出记录。"}
+            </div>
             <div className="mt-4 grid gap-3">
               {inventory.conversionsFrom.map((item) => (
                 <div key={`from-${item.id}`} className="rounded-2xl border border-gray-200 bg-gray-50/70 px-4 py-4 text-sm">
@@ -296,7 +339,23 @@ export default function InventoryDetailPage() {
               ))}
               {inventory.conversionsTo.map((item) => (
                 <div key={`to-${item.id}`} className="rounded-2xl border border-gray-200 bg-gray-50/70 px-4 py-4 text-sm">
-                  <div className="font-semibold text-gray-900">转入</div>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="font-semibold text-gray-900">转入</div>
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        void handleRevertIncomingConversion({
+                          conversionId: item.id,
+                          sourceInventoryId: item.fromInventoryId,
+                        })
+                      }
+                      disabled={revertingConversionId === item.id}
+                      className="h-8 rounded-full border-amber-200 px-3 text-xs font-semibold text-amber-700 hover:bg-amber-50"
+                    >
+                      <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                      {revertingConversionId === item.id ? "撤销中..." : "撤销转入"}
+                    </Button>
+                  </div>
                   <div className="mt-1 text-gray-600">
                     {item.sourceSpec || "-"} → {item.targetSpec || "-"}，转换 {formatNumber(item.convertQuantity)}，损耗 {formatNumber(item.lossQuantity)}
                   </div>

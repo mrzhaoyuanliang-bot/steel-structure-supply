@@ -15,7 +15,6 @@ import { isMeterOnlySteelType, isPipeType, isProfileType } from "@/lib/weightCal
 import { buildSteelHashRangeCandidates } from "@/lib/specParser";
 import {
   buildContractSpecDisplay,
-  buildContractCopyText,
   formatContractAmount,
   formatContractAmountRaw,
   formatContractDate,
@@ -1764,15 +1763,6 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
             </section>
           </div>
         </div>
-
-        {order ? (
-          <div className="rounded-3xl border border-gray-200 bg-gray-50/70 p-4 shadow-sm">
-            <div className="text-sm font-semibold text-gray-900">微信复制预览</div>
-            <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-2xl border border-gray-200 bg-white/70 p-4 text-[11px] leading-6 text-gray-600">
-              {buildContractCopyText(previewOrder)}
-            </pre>
-          </div>
-        ) : null}
       </div>
       {order?.id ? (
         <HoldOrderDialog

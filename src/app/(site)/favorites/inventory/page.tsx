@@ -53,6 +53,7 @@ function formatSourceLabel(sourceType: string) {
   if (sourceType === "inventory_conversion") return "规格转换";
   if (sourceType === "mixed_inventory") return "留货入库 + 规格转换";
   if (sourceType === "purchase_order") return "进货入库";
+  if (sourceType === "general_stock") return "总库入库";
   return sourceType || "-";
 }
 
@@ -68,16 +69,16 @@ function buildInventoryListHref(params: {
 }
 
 function buildRowActionLabel(row: InventoryRow) {
-  return row.purchaseOrderId ? "查看进货单" : "查看来源";
+  if (row.purchaseOrderId) return "查看进货单";
+  if (row.sourceType === "inventory_conversion") return "查看转换";
+  return "查看详情";
 }
 
 function buildRowActionHref(row: InventoryRow) {
-  return row.purchaseOrderId
-    ? `/favorites/purchase-orders/${row.purchaseOrderId}`
-    : buildInventoryListHref({
-        contractId: row.contractId,
-        holdOrderId: row.holdOrderId,
-      });
+  if (row.purchaseOrderId) {
+    return `/favorites/purchase-orders/${row.purchaseOrderId}`;
+  }
+  return `/favorites/inventory/${row.id}`;
 }
 
 function createEditState(row: InventoryRow): EditState {
@@ -100,6 +101,9 @@ export default function InventoryListPage() {
   const searchParams = useSearchParams();
   const contractId = searchParams.get("contractId");
   const holdOrderId = searchParams.get("holdOrderId");
+  const fromContractId = searchParams.get("fromContractId");
+  const fromHoldOrderId = searchParams.get("fromHoldOrderId");
+  const fromContractNo = searchParams.get("fromContractNo");
 
   const [rows, setRows] = useState<InventoryRow[]>([]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -121,6 +125,8 @@ export default function InventoryListPage() {
     [rows]
   );
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const isGeneralInventoryView = !contractId && !holdOrderId;
+  const enteredFromContract = isGeneralInventoryView && !!fromContractId;
 
   useEffect(() => {
     const run = async () => {
@@ -282,6 +288,20 @@ export default function InventoryListPage() {
     }
   };
 
+  const globalLoadingHref = (() => {
+    const query = new URLSearchParams();
+    if (contractId) query.set("fromContractId", contractId);
+    if (holdOrderId) query.set("fromHoldOrderId", holdOrderId);
+    if (rows[0]?.contractNoSnapshot) query.set("fromContractNo", rows[0].contractNoSnapshot);
+    const queryText = query.toString();
+    return queryText ? `/favorites/inventory?${queryText}` : "/favorites/inventory";
+  })();
+
+  const backToScopedInventoryHref = buildInventoryListHref({
+    contractId: fromContractId ? Number(fromContractId) : null,
+    holdOrderId: fromHoldOrderId ? Number(fromHoldOrderId) : null,
+  });
+
   if (loading) {
     return (
       <main className="min-h-screen bg-[linear-gradient(180deg,#f8f8f6_0%,#f4f5f7_100%)] pb-16">
@@ -306,6 +326,16 @@ export default function InventoryListPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {!isGeneralInventoryView ? (
+              <Button asChild variant="outline" className="h-9 rounded-full border-gray-200 px-4 text-sm font-semibold">
+                <Link href={globalLoadingHref}>进入总库装车</Link>
+              </Button>
+            ) : null}
+            {enteredFromContract ? (
+              <Button asChild variant="outline" className="h-9 rounded-full border-gray-200 px-4 text-sm font-semibold">
+                <Link href={backToScopedInventoryHref}>返回本合同库存</Link>
+              </Button>
+            ) : null}
             <Button asChild variant="outline" className="h-9 rounded-full border-gray-200 px-4 text-sm font-semibold">
               <Link href="/favorites/loading-orders">装车列表</Link>
             </Button>
@@ -322,6 +352,18 @@ export default function InventoryListPage() {
       </div>
 
       <div className="gxt-container px-4 py-6 md:px-8">
+        {enteredFromContract ? (
+          <div className="mb-5 rounded-[28px] border border-sky-200 bg-sky-50 px-5 py-4 text-sm text-sky-800 shadow-sm">
+            当前为总库装车模式。
+            {fromContractNo
+              ? ` 入口合同号：${fromContractNo}。`
+              : fromContractId
+                ? ` 入口合同 ID：${fromContractId}。`
+                : ""}
+            这里会显示总库存，你可以把不同合同的库存一起选中，装到同一车。
+          </div>
+        ) : null}
+
         {rows.length > 0 ? (
           <DocumentFlowSection docType="inventory" docId={rows[0]?.id} className="mb-5" />
         ) : null}
@@ -399,6 +441,12 @@ export default function InventoryListPage() {
                             <div className="text-sm font-medium text-gray-700">
                               {formatSourceLabel(row.sourceType)}
                             </div>
+                            {row.contractNoSnapshot ? (
+                              <div className="mt-1 text-xs text-gray-500">
+                                合同号 {row.contractNoSnapshot}
+                                {row.buyerNameSnapshot ? ` · ${row.buyerNameSnapshot}` : ""}
+                              </div>
+                            ) : null}
                             <div className="mt-1 text-xs text-gray-500">
                               批次 {row.inventoryBatchNo || `#${row.id}`}
                             </div>

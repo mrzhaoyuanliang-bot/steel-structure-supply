@@ -20,6 +20,8 @@ import {
   Wrench, // ✅ 新增：加工项目图标
   Briefcase, // ✅ 销售总监
   UserRound, // ✅ 智能销售员工
+  UsersRound,
+  Building2,
 } from "lucide-react";
 
 export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
@@ -65,7 +67,10 @@ export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }
 
   const menuItems = useMemo(
     () => [
+      { href: "/admin/dashboard", label: "数据仪表盘", icon: LayoutDashboard },
       { href: "/admin/pipeline", label: "交易看板", icon: ArrowRightLeft },
+      { href: "/admin/customer-billing", label: "客户账单", icon: UsersRound },
+      { href: "/admin/supplier-billing", label: "供应商账单", icon: Building2 },
       { href: "/admin/settings", label: "网站设置", icon: Settings },
       { href: "/admin/products", label: "产品管理", icon: Package },
       { href: "/admin/prices", label: "价格管理", icon: DollarSign },
@@ -73,7 +78,6 @@ export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }
 
       // ✅ 新增：加工项目管理入口
       { href: "/admin/projects", label: "加工项目", icon: Wrench },
-
       { href: "/admin/ai-dashboard", label: "AI 数据大屏", icon: LayoutDashboard },
       { href: "/admin/sales-director", label: "销售总监", icon: Briefcase },
       { href: "/admin/sales-leads", label: "智能销售员工", icon: UserRound },

@@ -12,7 +12,7 @@ export default async function AdminPipelinePage() {
     { label: "逾期金额", value: "¥ 0.00", tone: "warning" },
   ];
   const emptyAllContractStats: SummaryStat[] = [
-    { label: "利润", value: "¥ 0.00", tone: "neutral" },
+    { label: "总利润", value: "¥ 0.00", tone: "neutral" },
     { label: "应开发票", value: "¥ 0.00", tone: "neutral" },
     { label: "已开发票", value: "¥ 0.00", tone: "emerald" },
     { label: "未开发票", value: "¥ 0.00", tone: "warning" },

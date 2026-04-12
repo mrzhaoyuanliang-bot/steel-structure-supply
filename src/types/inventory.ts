@@ -24,6 +24,8 @@ export type InventoryRow = {
   isConverted: boolean;
   createdAt: string;
   updatedAt: string;
+  contractNoSnapshot?: string | null;
+  buyerNameSnapshot?: string | null;
   purchaseOrderId?: number | null;
 };
 

@@ -2,6 +2,7 @@
 
 import { formatDateTimeInShanghai } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
+import { getAdminBillingOverview } from "@/lib/admin-billing";
 import type {
   PipelineDocumentType,
   PipelineFlow,
@@ -1923,33 +1924,7 @@ export async function getPipelineBoardData(_viewerUserId: number) {
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
 
-  const [purchaseRows, profitFeeRows] = await Promise.all([
-    prisma.purchaseOrder.findMany({
-      where: { userId: { in: authorizedUserIds } },
-      select: {
-        amountInclTax: true,
-        amountExclTax: true,
-        taxMode: true,
-        invoiceRequired: true,
-        invoiceReceivedAmount: true,
-        fees: {
-          select: {
-            amount: true,
-          },
-        },
-      },
-    }),
-    prisma.contractProfitFee.findMany({
-      where: {
-        contractOrder: {
-          userId: { in: authorizedUserIds },
-        },
-      },
-      select: {
-        amount: true,
-      },
-    }),
-  ]);
+  const billingOverview = await getAdminBillingOverview(authorizedUserIds);
 
   type BoardPaymentStatus = "UNPAID" | "PARTIAL" | "PAID" | "PENDING_SETTLEMENT";
   type SettlementAggregate = {
@@ -2024,42 +1999,6 @@ export async function getPipelineBoardData(_viewerUserId: number) {
     (sum, row) => sum + Number(toNumber(row.unpaidAmount) || 0),
     0
   );
-  const totalSalesAmount = totalReceivableAmount;
-  const totalPurchaseAmount = purchaseRows.reduce((sum, row) => {
-    const cargoAmount = Number(toNumber(row.amountInclTax) ?? toNumber(row.amountExclTax) ?? 0);
-    const feeAmount = row.fees.reduce(
-      (feeSum, fee) => feeSum + Number(toNumber(fee.amount) || 0),
-      0
-    );
-    return sum + cargoAmount + feeAmount;
-  }, 0);
-  const totalProfitFeeAmount = profitFeeRows.reduce(
-    (sum, row) => sum + Number(toNumber(row.amount) || 0),
-    0
-  );
-  const totalProfitAmount = totalSalesAmount - totalPurchaseAmount - totalProfitFeeAmount;
-  const salesInvoiceRequiredAmount = settlementRows.reduce((sum, row) => {
-    if (row.priceMode !== "INCLUDED") return sum;
-    return sum + Number(toNumber(row.totalAmount) || 0);
-  }, 0);
-  const salesInvoiceIssuedAmount = 0;
-  const salesInvoiceUnissuedAmount = Math.max(
-    0,
-    salesInvoiceRequiredAmount - salesInvoiceIssuedAmount
-  );
-  const purchaseInvoiceRequiredAmount = purchaseRows.reduce((sum, row) => {
-    if (!row.invoiceRequired && row.taxMode !== "incl_tax") return sum;
-    return sum + Number(toNumber(row.amountInclTax) ?? toNumber(row.amountExclTax) ?? 0);
-  }, 0);
-  const purchaseInvoiceReceivedAmount = purchaseRows.reduce((sum, row) => {
-    if (!row.invoiceRequired && row.taxMode !== "incl_tax") return sum;
-    return sum + Number(toNumber(row.invoiceReceivedAmount) || 0);
-  }, 0);
-  const purchaseInvoiceUnreceivedAmount = Math.max(
-    0,
-    purchaseInvoiceRequiredAmount - purchaseInvoiceReceivedAmount
-  );
-
   const formatCurrency = (value: number) =>
     `¥ ${value.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -2178,23 +2117,7 @@ export async function getPipelineBoardData(_viewerUserId: number) {
       { label: "未回款金额", value: formatCurrency(totalUnpaidAmount), tone: "danger" },
       { label: "逾期金额", value: formatCurrency(0), tone: "warning" },
     ],
-    allContractStats: [
-      {
-        label: "利润",
-        value: formatCurrency(totalProfitAmount),
-        tone: totalProfitAmount > 0 ? "emerald" : totalProfitAmount < 0 ? "danger" : "neutral",
-      },
-      { label: "应开发票", value: formatCurrency(salesInvoiceRequiredAmount), tone: "neutral" },
-      { label: "已开发票", value: formatCurrency(salesInvoiceIssuedAmount), tone: "emerald" },
-      { label: "未开发票", value: formatCurrency(salesInvoiceUnissuedAmount), tone: "warning" },
-      { label: "应收发票", value: formatCurrency(purchaseInvoiceRequiredAmount), tone: "neutral" },
-      { label: "已收发票", value: formatCurrency(purchaseInvoiceReceivedAmount), tone: "emerald" },
-      {
-        label: "未收发票",
-        value: formatCurrency(purchaseInvoiceUnreceivedAmount),
-        tone: "warning",
-      },
-    ],
+    allContractStats: billingOverview.stats,
     statusOptions: [
       { label: "全部回款状态", value: "all" },
       { label: "未回款", value: "UNPAID" },

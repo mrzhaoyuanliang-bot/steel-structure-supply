@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, Loader2, PackagePlus, PencilLine, Plus, X } from "lucide-react";
+import { ChevronLeft, Loader2, PackagePlus, PencilLine, Plus, Trash2, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import DocumentFlowSection from "@/components/pipeline/DocumentFlowSection";
@@ -178,6 +178,7 @@ export default function PurchaseOrderDetailPage() {
   const [inventoryLoading, setInventoryLoading] = useState(false);
   const [selectedInventoryIds, setSelectedInventoryIds] = useState<number[]>([]);
   const [importing, setImporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const loadDetail = async () => {
     const res = await fetch(`/api/admin/purchase-orders/${params.id}`, { cache: "no-store" });
@@ -384,6 +385,28 @@ export default function PurchaseOrderDetailPage() {
     }
   };
 
+  const handleDeletePurchaseOrder = async () => {
+    if (!order || deleting) return;
+    if (!window.confirm("确认删除这张进货单吗？仅草稿且没有付款/发票记录时允许删除。")) return;
+
+    try {
+      setDeleting(true);
+      const res = await fetch(`/api/admin/purchase-orders/${order.id}`, {
+        method: "DELETE",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false) {
+        throw new Error(json?.msg || "删除进货单失败");
+      }
+      toast.success("进货单已删除");
+      router.push("/favorites/loading-orders");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "删除进货单失败");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   if (loading) {
     return (
       <main className="min-h-screen bg-gray-50 pb-16">
@@ -414,14 +437,25 @@ export default function PurchaseOrderDetailPage() {
       <div className="border-b border-gray-200 bg-white">
         <div className="gxt-container flex items-center justify-between px-4 py-6 md:px-8">
           <h1 className="text-3xl font-extrabold text-gray-900">进货单详情</h1>
-          <Button
-            variant="outline"
-            onClick={() => router.back()}
-            className="h-8 rounded-full px-3 text-xs font-semibold"
-          >
-            <ChevronLeft className="mr-1 h-3 w-3" />
-            返回
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={handleDeletePurchaseOrder}
+              disabled={deleting}
+              className="h-8 rounded-full border-red-200 px-3 text-xs font-semibold text-red-600 hover:bg-red-50"
+            >
+              <Trash2 className="mr-1 h-3 w-3" />
+              {deleting ? "删除中..." : "删除进货单"}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => router.back()}
+              className="h-8 rounded-full px-3 text-xs font-semibold"
+            >
+              <ChevronLeft className="mr-1 h-3 w-3" />
+              返回
+            </Button>
+          </div>
         </div>
       </div>
 

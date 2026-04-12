@@ -26,7 +26,12 @@ function toPositiveNumber(value: unknown) {
 
 export function formatSettlementWeight(value?: number | null) {
   const num = toPositiveNumber(value);
-  return num != null ? `${formatNumber(num, 3)} 吨` : "—";
+  return num != null
+    ? `${num.toLocaleString("zh-CN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 3,
+      })} 吨`
+    : "—";
 }
 
 export function formatSettlementAmount(value?: number | null) {
@@ -123,9 +128,16 @@ export function getSettlementFeeTypeLabel(type: SettlementFeeType) {
   return "其他";
 }
 
+function formatSettlementQuantity(value?: string | null) {
+  const text = String(value || "").trim();
+  if (!text || text === "数量未填写") return null;
+  return text;
+}
+
 export function buildSettlementItemText(item: SettlementOrderItemDetail) {
+  const quantity = formatSettlementQuantity(item.quantity);
   const segments = [
-    item.quantity ? `数量 ${item.quantity}` : null,
+    quantity ? `数量 ${quantity}` : null,
     item.weight != null ? `重量 ${formatSettlementWeight(item.weight)}` : null,
     item.unitPrice != null ? `单价 ${formatSettlementMoney(item.unitPrice)}` : null,
     item.amount != null ? `金额 ${formatSettlementAmount(item.amount)}` : null,
@@ -140,6 +152,8 @@ export function buildSettlementFeeText(fee: SettlementOrderFeeDetail) {
 }
 
 export function buildSettlementOrderCopyText(order: SettlementOrderDetail) {
+  const positiveFees = order.fees.filter((fee) => Number(fee.amount || 0) > 0);
+
   const lines = [
     "天津市钢信通结算单",
     `单号：${order.settlementNo}`,
@@ -158,24 +172,22 @@ export function buildSettlementOrderCopyText(order: SettlementOrderDetail) {
     lines.push(`   ${buildSettlementItemText(item)}`);
   });
 
-  if (order.fees.length > 0) {
+  if (positiveFees.length > 0) {
     lines.push("");
     lines.push("费用项目");
     lines.push("--------------------------------");
-    order.fees.forEach((fee, index) => {
+    positiveFees.forEach((fee, index) => {
       lines.push(`${index + 1}. ${buildSettlementFeeText(fee)}`);
     });
   }
 
   lines.push("");
   lines.push("--------------------------------");
-  lines.push(`货款金额：${formatSettlementAmount(order.cargoAmount)}`);
-  lines.push(`费用合计：${formatSettlementAmount(order.totalFees)}`);
+  if (Number(order.totalFees || 0) > 0) {
+    lines.push(`货款金额：${formatSettlementAmount(order.cargoAmount)}`);
+    lines.push(`费用合计：${formatSettlementAmount(order.totalFees)}`);
+  }
   lines.push(`应收总额：${formatSettlementAmount(order.totalAmount)}`);
-  lines.push(`已回款：${formatSettlementAmount(order.paidAmount)}`);
-  lines.push(`未回款：${formatSettlementAmount(order.unpaidAmount)}`);
-  lines.push(`结算状态：${getSettlementStatusLabel(order.status)}`);
-  lines.push(`回款状态：${getSettlementPaymentStatusLabel(order.paymentStatus)}`);
 
   return lines.join("\n");
 }

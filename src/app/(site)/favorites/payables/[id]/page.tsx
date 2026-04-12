@@ -111,12 +111,23 @@ function resolvePayableAmount(order: PurchaseOrderDetail, items: PurchaseOrderIt
   return items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
 }
 
+function createEmptyFeeDraft(): PurchaseOrderFeeInput {
+  return {
+    feeType: "FREIGHT",
+    amount: null,
+    remark: null,
+    sortOrder: null,
+  };
+}
+
 export default function PayableDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const [order, setOrder] = useState<PurchaseOrderDetail | null>(null);
   const [items, setItems] = useState<PurchaseOrderItemDetail[]>([]);
   const [fees, setFees] = useState<PurchaseOrderFeeInput[]>([]);
+  const [draftFee, setDraftFee] = useState<PurchaseOrderFeeInput>(createEmptyFeeDraft);
+  const [isEditingFees, setIsEditingFees] = useState(false);
   const [adjustmentAmount, setAdjustmentAmount] = useState("");
   const [adjustmentRemark, setAdjustmentRemark] = useState("");
   const [loading, setLoading] = useState(true);
@@ -139,6 +150,8 @@ export default function PayableDetailPage() {
         if (!alive) return;
         setOrder(json.order);
         setItems(Array.isArray(json.items) ? json.items : []);
+        setDraftFee(createEmptyFeeDraft());
+        setIsEditingFees(false);
         setFees(
           Array.isArray(json.order.fees)
             ? json.order.fees.map((fee) => ({
@@ -204,28 +217,45 @@ export default function PayableDetailPage() {
   }, [fees, items, order]);
 
   const addFee = () => {
+    if (!isEditingFees) return;
+    const amount = draftFee.amount == null ? null : Number(draftFee.amount);
+    if (amount == null || !Number.isFinite(amount) || amount < 0) {
+      toast.error("请输入有效的费用金额");
+      return;
+    }
+
     setFees((prev) => [
       ...prev,
       {
-        feeType: "FREIGHT",
-        amount: null,
-        remark: null,
+        feeType: draftFee.feeType,
+        amount,
+        remark: draftFee.remark || null,
         sortOrder: prev.length,
       },
     ]);
+    setDraftFee(createEmptyFeeDraft());
   };
 
   const updateFee = (index: number, patch: Partial<PurchaseOrderFeeInput>) => {
-    setFees((prev) => prev.map((fee, feeIndex) => (feeIndex === index ? { ...fee, ...patch } : fee)));
+    if (!isEditingFees) return;
+    setFees((prev) =>
+      prev.map((fee, feeIndex) => (feeIndex === index ? { ...fee, ...patch } : fee))
+    );
   };
 
   const removeFee = (index: number) => {
+    if (!isEditingFees) return;
     setFees((prev) => prev.filter((_, feeIndex) => feeIndex !== index));
   };
 
-  const syncOrderFromResponse = (nextOrder: PurchaseOrderDetail, nextItems: PurchaseOrderItemDetail[]) => {
+  const syncOrderFromResponse = (
+    nextOrder: PurchaseOrderDetail,
+    nextItems: PurchaseOrderItemDetail[]
+  ) => {
     setOrder(nextOrder);
     setItems(nextItems);
+    setDraftFee(createEmptyFeeDraft());
+    setIsEditingFees(false);
     setFees(
       Array.isArray(nextOrder.fees)
         ? nextOrder.fees.map((fee: PurchaseOrderFeeDetail) => ({
@@ -280,8 +310,7 @@ export default function PayableDetailPage() {
     if (!order || savingAdjustment) return;
     try {
       setSavingAdjustment(true);
-      const numericAmount =
-        adjustmentAmount.trim() === "" ? null : Number(adjustmentAmount);
+      const numericAmount = adjustmentAmount.trim() === "" ? null : Number(adjustmentAmount);
       if (numericAmount != null && (!Number.isFinite(numericAmount) || numericAmount < 0)) {
         throw new Error("结清调整金额不能小于 0");
       }
@@ -361,13 +390,17 @@ export default function PayableDetailPage() {
         <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <div className="text-xs uppercase tracking-[0.35em] text-gray-400">Accounts Payable</div>
+              <div className="text-xs uppercase tracking-[0.35em] text-gray-400">
+                Accounts Payable
+              </div>
               <div className="mt-2 text-3xl font-black tracking-tight text-gray-900">
                 {order.purchaseNo || "—"}
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-500">
                 <span>采购链下一步</span>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${taxMeta.badgeClassName}`}>
+                <span
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${taxMeta.badgeClassName}`}
+                >
                   {taxMeta.label}
                 </span>
                 <span>来源进货单金额即当前应付货款</span>
@@ -381,8 +414,12 @@ export default function PayableDetailPage() {
                 进入付款
               </Link>
               <div className="rounded-2xl border border-gray-200 bg-gray-50/80 px-4 py-3 text-right">
-                <div className="text-[11px] font-medium tracking-[0.16em] text-gray-400">更新时间</div>
-                <div className="mt-1 text-sm font-semibold text-gray-700">{formatDate(order.updatedAt)}</div>
+                <div className="text-[11px] font-medium tracking-[0.16em] text-gray-400">
+                  更新时间
+                </div>
+                <div className="mt-1 text-sm font-semibold text-gray-700">
+                  {formatDate(order.updatedAt)}
+                </div>
               </div>
             </div>
           </div>
@@ -402,7 +439,9 @@ export default function PayableDetailPage() {
                 {formatAmount(payable.totalFees)}
                 <span className="ml-1 text-lg font-bold text-slate-500">元</span>
               </div>
-              <div className="mt-2 text-sm font-medium text-slate-600">运费 / 吊装费 / 拆包费等</div>
+              <div className="mt-2 text-sm font-medium text-slate-600">
+                运费 / 吊装费 / 拆包费等
+              </div>
             </div>
             <div className="rounded-3xl border border-emerald-200 bg-emerald-50 px-5 py-5 shadow-sm">
               <div className="text-xs font-semibold tracking-[0.18em] text-emerald-700">总应付</div>
@@ -419,7 +458,8 @@ export default function PayableDetailPage() {
                 <span className="ml-1 text-lg font-bold text-rose-700">元</span>
               </div>
               <div className="mt-2 text-sm font-medium text-rose-700">
-                已付 {formatAmount(payable.paidAmount)} 元 / 调整 {formatAmount(payable.acceptedShortfallAmount)} 元
+                已付 {formatAmount(payable.paidAmount)} 元 / 调整{" "}
+                {formatAmount(payable.acceptedShortfallAmount)} 元
               </div>
             </div>
           </div>
@@ -434,7 +474,9 @@ export default function PayableDetailPage() {
             <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-4">
               <div className="text-xs text-gray-500">税务口径</div>
               <div className="mt-2 flex items-center gap-2">
-                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${taxMeta.badgeClassName}`}>
+                <span
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${taxMeta.badgeClassName}`}
+                >
                   {taxMeta.shortLabel}
                 </span>
                 <span className="text-sm text-gray-600">{taxMeta.desc}</span>
@@ -463,7 +505,8 @@ export default function PayableDetailPage() {
                 <span className="text-sm text-gray-600">{paymentMeta.desc}</span>
               </div>
               <div className="mt-2 text-sm text-gray-500">
-                付款进度 {formatAmount(payable.paymentProgress)}% · 待核未付 {formatAmount(payable.pendingAmount)} 元
+                付款进度 {formatAmount(payable.paymentProgress)}% · 待核未付{" "}
+                {formatAmount(payable.pendingAmount)} 元
               </div>
             </div>
           </div>
@@ -552,27 +595,45 @@ export default function PayableDetailPage() {
                     <th className="border-b border-slate-200 px-3 py-3 font-semibold">行号</th>
                     <th className="border-b border-slate-200 px-3 py-3 font-semibold">产品</th>
                     <th className="border-b border-slate-200 px-3 py-3 font-semibold">规格</th>
-                    <th className="border-b border-slate-200 px-3 py-3 text-right font-semibold">结算数量</th>
-                    <th className="border-b border-slate-200 px-3 py-3 text-center font-semibold">税务口径</th>
-                    <th className="border-b border-slate-200 px-3 py-3 text-right font-semibold">单价</th>
-                    <th className="border-b border-slate-200 px-3 py-3 text-right font-semibold">应付金额</th>
+                    <th className="border-b border-slate-200 px-3 py-3 text-right font-semibold">
+                      结算数量
+                    </th>
+                    <th className="border-b border-slate-200 px-3 py-3 text-center font-semibold">
+                      税务口径
+                    </th>
+                    <th className="border-b border-slate-200 px-3 py-3 text-right font-semibold">
+                      单价
+                    </th>
+                    <th className="border-b border-slate-200 px-3 py-3 text-right font-semibold">
+                      应付金额
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {items.map((item, index) => {
                     const itemTaxMeta = getTaxModeMeta(item.taxMode || order.taxMode || "incl_tax");
                     return (
-                      <tr key={`${item.id}-${index}`} className="border-b border-slate-100 bg-white text-gray-700">
-                        <td className="px-3 py-3 text-center font-semibold text-gray-900">{index + 1}</td>
+                      <tr
+                        key={`${item.id}-${index}`}
+                        className="border-b border-slate-100 bg-white text-gray-700"
+                      >
+                        <td className="px-3 py-3 text-center font-semibold text-gray-900">
+                          {index + 1}
+                        </td>
                         <td className="px-3 py-3">
-                          <div className="font-semibold text-gray-900">{item.productName || "—"}</div>
+                          <div className="font-semibold text-gray-900">
+                            {item.productName || "—"}
+                          </div>
                         </td>
                         <td className="px-3 py-3 text-gray-600">{item.spec || "—"}</td>
                         <td className="px-3 py-3 text-right font-semibold text-gray-900">
-                          {formatQuantity(item.settlementQuantity ?? item.quantity)} {item.unit || payable.unit}
+                          {formatQuantity(item.settlementQuantity ?? item.quantity)}{" "}
+                          {item.unit || payable.unit}
                         </td>
                         <td className="px-3 py-3 text-center">
-                          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${itemTaxMeta.badgeClassName}`}>
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${itemTaxMeta.badgeClassName}`}
+                          >
                             {itemTaxMeta.label}
                           </span>
                         </td>
@@ -610,31 +671,96 @@ export default function PayableDetailPage() {
               </div>
             </div>
             <div className="flex gap-2">
-              <Button
-                variant="outline"
-                onClick={addFee}
-                className="h-9 rounded-full px-4 text-sm font-semibold"
-              >
-                <Plus className="mr-1.5 h-4 w-4" />
-                添加费用
-              </Button>
-              <Button
-                onClick={() => void handleSaveFees()}
-                disabled={savingFees}
-                className="h-9 rounded-full px-4 text-sm font-semibold"
-              >
-                <Save className="mr-1.5 h-4 w-4" />
-                {savingFees ? "保存中..." : "保存费用"}
-              </Button>
+              {isEditingFees ? (
+                <Button
+                  onClick={() => void handleSaveFees()}
+                  disabled={savingFees}
+                  className="h-9 rounded-full px-4 text-sm font-semibold"
+                >
+                  <Save className="mr-1.5 h-4 w-4" />
+                  {savingFees ? "保存中..." : "保存费用"}
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  onClick={() => setIsEditingFees(true)}
+                  className="h-9 rounded-full px-4 text-sm font-semibold"
+                >
+                  编辑费用
+                </Button>
+              )}
             </div>
           </div>
 
+          {isEditingFees ? (
+            <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3">
+              <div className="grid items-end gap-2 md:grid-cols-[160px_140px_minmax(0,1fr)_120px]">
+                <label className="block">
+                  <div className="mb-1 text-[11px] font-medium text-gray-500">费用类型</div>
+                  <select
+                    value={draftFee.feeType}
+                    onChange={(e) =>
+                      setDraftFee((prev) => ({
+                        ...prev,
+                        feeType: e.target.value as PurchaseOrderFeeType,
+                      }))
+                    }
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                  >
+                    {FEE_TYPE_OPTIONS.map((type) => (
+                      <option key={type} value={type}>
+                        {getSettlementFeeTypeLabel(type)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block">
+                  <div className="mb-1 text-[11px] font-medium text-gray-500">金额</div>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={draftFee.amount ?? ""}
+                    onChange={(e) =>
+                      setDraftFee((prev) => ({
+                        ...prev,
+                        amount: e.target.value === "" ? null : Number(e.target.value),
+                      }))
+                    }
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                  />
+                </label>
+
+                <label className="block">
+                  <div className="mb-1 text-[11px] font-medium text-gray-500">备注</div>
+                  <input
+                    value={draftFee.remark || ""}
+                    onChange={(e) => setDraftFee((prev) => ({ ...prev, remark: e.target.value }))}
+                    placeholder="填写费用备注"
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                  />
+                </label>
+
+                <Button
+                  variant="outline"
+                  onClick={addFee}
+                  className="h-10 rounded-xl px-4 text-sm font-semibold"
+                >
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  添加到列表
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
           {fees.length === 0 ? (
             <div className="mt-4 rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-5 text-sm text-gray-500">
-              暂无费用项。使用右上角“添加费用”录入运费、吊装费、拆包费等补充费用。
+              暂无费用项。先在上方录入费用，再添加到下方列表。
             </div>
           ) : (
             <div className="mt-4 space-y-2.5">
+              <div className="text-xs font-semibold text-gray-500">费用列表</div>
               {fees.map((fee, index) => (
                 <div
                   key={`${fee.id || "new"}-${index}`}
@@ -645,10 +771,11 @@ export default function PayableDetailPage() {
                       <div className="mb-1 text-[11px] font-medium text-gray-500">费用类型</div>
                       <select
                         value={fee.feeType}
+                        disabled={!isEditingFees}
                         onChange={(e) =>
                           updateFee(index, { feeType: e.target.value as PurchaseOrderFeeType })
                         }
-                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-100"
                       >
                         {FEE_TYPE_OPTIONS.map((type) => (
                           <option key={type} value={type}>
@@ -665,12 +792,13 @@ export default function PayableDetailPage() {
                         step="0.01"
                         min="0"
                         value={fee.amount ?? ""}
+                        disabled={!isEditingFees}
                         onChange={(e) =>
                           updateFee(index, {
                             amount: e.target.value === "" ? null : Number(e.target.value),
                           })
                         }
-                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-100"
                       />
                     </label>
 
@@ -678,9 +806,10 @@ export default function PayableDetailPage() {
                       <div className="mb-1 text-[11px] font-medium text-gray-500">备注</div>
                       <input
                         value={fee.remark || ""}
+                        disabled={!isEditingFees}
                         onChange={(e) => updateFee(index, { remark: e.target.value })}
                         placeholder="填写费用备注"
-                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-100"
                       />
                     </label>
 
@@ -688,6 +817,7 @@ export default function PayableDetailPage() {
                       <Button
                         variant="outline"
                         onClick={() => removeFee(index)}
+                        disabled={!isEditingFees}
                         className="h-10 w-full rounded-xl border-red-200 px-0 text-sm font-semibold text-red-600 hover:bg-red-50"
                       >
                         <Trash2 className="h-4 w-4" />

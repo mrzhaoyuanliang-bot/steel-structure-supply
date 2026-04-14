@@ -38,6 +38,7 @@ export async function GET(req: NextRequest) {
       pageSize: parsePositiveInt(req.nextUrl.searchParams.get("pageSize"), 20),
       keyword: req.nextUrl.searchParams.get("keyword"),
       settlementOrderId: parsePositiveInt(req.nextUrl.searchParams.get("settlementOrderId"), 0) || null,
+      contractId: parsePositiveInt(req.nextUrl.searchParams.get("contractId"), 0) || null,
     });
 
     return NextResponse.json({

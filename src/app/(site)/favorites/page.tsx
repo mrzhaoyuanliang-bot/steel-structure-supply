@@ -4,10 +4,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { ChevronLeft, ChevronRight, Copy, Download, FileText, FolderOpen, Heart, Lock, Plus, Save, Trash2 } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  FileText,
+  FolderOpen,
+  Heart,
+  Lock,
+  Plus,
+  Save,
+  Trash2,
+} from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-hot-toast";
-import HoldOrderDialog, { type HoldOrderDialogItem } from "@/components/favorites/HoldOrderDialog";
 import { Button } from "@/components/ui/button";
 import { resolveProductCode } from "@/lib/productCatalog";
 import { splitUnifiedKey } from "@/lib/pricing/unifiedSnapshot";
@@ -90,6 +101,27 @@ type FavoriteListSummary = {
   updatedAt: string;
   itemCount: number;
 };
+
+const FAVORITES_QUOTE_COMPANY_NAME = "天津市钢信通商贸有限公司";
+const FAVORITES_QUOTE_CONTACT_PERSON = "王娜";
+const FAVORITES_QUOTE_CONTACT_PHONE = "15620702717";
+const FAVORITES_QUOTE_VALIDITY = "报价当日有效";
+const FAVORITES_QUOTE_VALIDITY_STAMP_SRC = "/quote-validity-stamp.png";
+
+async function loadImageAsDataUrl(src: string) {
+  const response = await fetch(src);
+  if (!response.ok) {
+    throw new Error("报价章图片加载失败");
+  }
+  const blob = await response.blob();
+
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("报价章图片读取失败"));
+    reader.readAsDataURL(blob);
+  });
+}
 
 function normalizeDraftMap(value: unknown): Record<string, RowInputDraft> {
   if (!value || typeof value !== "object") return {};
@@ -222,7 +254,11 @@ function buildProfileSpecCandidates(specRaw: string): string[] {
 }
 
 function resolveRowProductType(productType?: string | null, productName?: string | null) {
-  return resolveProductCode(productType) || resolveProductCode(productName) || String(productType || "").trim();
+  return (
+    resolveProductCode(productType) ||
+    resolveProductCode(productName) ||
+    String(productType || "").trim()
+  );
 }
 
 function isRoundSteelRow(productType?: string | null, productName?: string | null) {
@@ -239,9 +275,13 @@ function resolveWeightMode(row: {
   pieceLengthM?: number | null;
 }) {
   const productType = String(row.productType || "").trim();
-  const productName = String(row.productName || "").trim().toLowerCase();
+  const productName = String(row.productName || "")
+    .trim()
+    .toLowerCase();
   const pipePieceLength =
-    row.pieceLengthM != null && Number.isFinite(Number(row.pieceLengthM)) && Number(row.pieceLengthM) > 0
+    row.pieceLengthM != null &&
+    Number.isFinite(Number(row.pieceLengthM)) &&
+    Number(row.pieceLengthM) > 0
       ? Number(row.pieceLengthM)
       : 6;
 
@@ -264,7 +304,8 @@ function resolveWeightMode(row: {
       productName.includes("h型钢") ||
       productName.includes("工字钢"));
 
-  const fallbackWeight = row.weight != null && Number.isFinite(Number(row.weight)) ? Number(row.weight) : null;
+  const fallbackWeight =
+    row.weight != null && Number.isFinite(Number(row.weight)) ? Number(row.weight) : null;
 
   if (isMeterBased) {
     return {
@@ -311,6 +352,55 @@ function resolveWeightMode(row: {
   return { meter: null, piece: null, secondaryInputType: null };
 }
 
+function resolveRowQuoteMetrics(
+  row: DisplayRow,
+  draft: RowInputDraft,
+  fallbackWeight?: WeightFallback
+) {
+  const rowProductType = resolveRowProductType(row.item.productType, row.productName);
+  const resolvedWeight = resolveWeightMode({
+    productType: rowProductType,
+    productName: row.productName,
+    weight: row.weight,
+    weightPerMeter: fallbackWeight?.weightPerMeter ?? row.weightPerMeter,
+    weightPerPiece: fallbackWeight?.weightPerPiece ?? row.weightPerPiece,
+    pieceLengthM: row.pieceLengthM,
+  });
+
+  const tonValue = parseTonValue(draft.tons);
+  const meterValue = parsePositiveNumber(draft.meters);
+  const pieceValue = parsePositiveNumber(draft.pieces);
+
+  const weightTons =
+    tonValue > 0
+      ? tonValue
+      : meterValue > 0 && resolvedWeight.meter
+        ? (meterValue * resolvedWeight.meter) / 1000
+        : pieceValue > 0 && resolvedWeight.piece
+          ? (pieceValue * resolvedWeight.piece) / 1000
+          : 0;
+
+  const quantityText =
+    tonValue > 0
+      ? `${formatWeight(tonValue)} 吨`
+      : meterValue > 0
+        ? `${formatWeight(meterValue)} 米`
+        : pieceValue > 0
+          ? `${formatWeight(pieceValue)} 支`
+          : "";
+
+  return {
+    resolvedWeight,
+    tonValue,
+    meterValue,
+    pieceValue,
+    quantityText,
+    weightTons,
+    taxTotal: row.taxPrice != null && weightTons > 0 ? row.taxPrice * weightTons : null,
+    netTotal: row.netPrice != null && weightTons > 0 ? row.netPrice * weightTons : null,
+  };
+}
+
 function buildPurchaseListClipboardText(params: {
   exportedAt: string;
   rows: DisplayRow[];
@@ -319,37 +409,32 @@ function buildPurchaseListClipboardText(params: {
   totals: { count: number; weight: number; tax: number; net: number };
   hasSummary: boolean;
 }) {
-  const lines = [
-    "天津市钢信通商贸有限公司",
-    "生产采购清单",
-    `日期：${params.exportedAt}`,
-    "",
-  ];
+  const lines = ["天津市钢信通商贸有限公司", "报价单", `日期：${params.exportedAt}`, ""];
 
   params.rows.forEach((row) => {
-    const rowProductType = resolveRowProductType(row.item.productType, row.productName);
-    const fallbackWeight = params.weightFallbackByKey[row.key];
-    const resolvedWeight = resolveWeightMode({
-      productType: rowProductType,
-      productName: row.productName,
-      weight: row.weight,
-      weightPerMeter: fallbackWeight?.weightPerMeter ?? row.weightPerMeter,
-      weightPerPiece: fallbackWeight?.weightPerPiece ?? row.weightPerPiece,
-      pieceLengthM: row.pieceLengthM,
-    });
     const draft = params.draftByKey[row.key] || { tons: "", meters: "", pieces: "" };
+    const quoteMetrics = resolveRowQuoteMetrics(row, draft, params.weightFallbackByKey[row.key]);
 
     lines.push(`${row.index}. ${row.productName || "未命名产品"}`);
-    if (normalizeDisplayText(row.warehouseName)) lines.push(`仓库：${normalizeDisplayText(row.warehouseName)}`);
+    if (normalizeDisplayText(row.warehouseName))
+      lines.push(`仓库：${normalizeDisplayText(row.warehouseName)}`);
     const wechatSpecText = buildWechatSpecText(row.spec, row.thickness);
     if (wechatSpecText) lines.push(`规格：${wechatSpecText}`);
-    if (resolvedWeight.piece != null) lines.push(`支重：${formatPieceWeight(resolvedWeight.piece)} kg/支`);
+    if (quoteMetrics.resolvedWeight.piece != null) {
+      lines.push(`支重：${formatPieceWeight(quoteMetrics.resolvedWeight.piece)} kg/支`);
+    }
+    if (normalizeDisplayText(row.material))
+      lines.push(`材质：${normalizeDisplayText(row.material)}`);
     if (normalizeDisplayText(row.pack)) lines.push(`包装：${normalizeDisplayText(row.pack)}`);
     if (row.taxPrice != null) lines.push(`含税价：${formatMoney(row.taxPrice)} 元/吨`);
     if (row.netPrice != null) lines.push(`不含税价：${formatMoney(row.netPrice)} 元/吨`);
-    if (normalizeDisplayText(draft.tons)) lines.push(`吨数：${normalizeDisplayText(draft.tons)}`);
-    if (normalizeDisplayText(draft.pieces)) lines.push(`支数：${normalizeDisplayText(draft.pieces)}`);
-    if (normalizeDisplayText(draft.meters)) lines.push(`米数：${normalizeDisplayText(draft.meters)}`);
+    if (quoteMetrics.quantityText) lines.push(`报价数量：${quoteMetrics.quantityText}`);
+    if (quoteMetrics.weightTons > 0)
+      lines.push(`折算吨重：${formatWeight(quoteMetrics.weightTons)} 吨`);
+    if (quoteMetrics.taxTotal != null)
+      lines.push(`含税金额：${formatMoney(quoteMetrics.taxTotal)} 元`);
+    if (quoteMetrics.netTotal != null)
+      lines.push(`不含税金额：${formatMoney(quoteMetrics.netTotal)} 元`);
     lines.push("");
   });
 
@@ -392,8 +477,7 @@ async function copyTextWithFallback(text: string) {
   document.body.appendChild(textarea);
 
   const selection = document.getSelection();
-  const originalRange =
-    selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+  const originalRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
 
   textarea.focus();
   textarea.select();
@@ -467,15 +551,21 @@ function NeedLoginGate() {
             <div className="mt-5 grid gap-3 rounded-3xl bg-slate-50 p-4 sm:mt-8 sm:grid-cols-3 sm:bg-transparent sm:p-0">
               <div className="rounded-2xl bg-white px-4 py-3 sm:border sm:border-gray-200">
                 <div className="text-[15px] font-bold text-gray-900">收藏规格</div>
-                <div className="mt-1 text-[14px] leading-6 text-gray-600">常用规格统一留存，不用重复筛选</div>
+                <div className="mt-1 text-[14px] leading-6 text-gray-600">
+                  常用规格统一留存，不用重复筛选
+                </div>
               </div>
               <div className="rounded-2xl bg-white px-4 py-3 sm:border sm:border-gray-200">
                 <div className="text-[15px] font-bold text-gray-900">快速看价</div>
-                <div className="mt-1 text-[14px] leading-6 text-gray-600">含税价、不含税价一页查看</div>
+                <div className="mt-1 text-[14px] leading-6 text-gray-600">
+                  含税价、不含税价一页查看
+                </div>
               </div>
               <div className="rounded-2xl bg-white px-4 py-3 sm:border sm:border-gray-200">
                 <div className="text-[15px] font-bold text-gray-900">继续询价</div>
-                <div className="mt-1 text-[14px] leading-6 text-gray-600">可直接进入详情页继续操作</div>
+                <div className="mt-1 text-[14px] leading-6 text-gray-600">
+                  可直接进入详情页继续操作
+                </div>
               </div>
             </div>
           </div>
@@ -487,11 +577,15 @@ function NeedLoginGate() {
             <div className="mt-4 grid gap-3 text-sm text-gray-600">
               <div className="rounded-2xl border border-gray-200 px-4 py-3 sm:px-5 sm:py-4">
                 <div className="font-semibold text-gray-900">一页查看关键字段</div>
-                <div className="mt-1 leading-6 text-gray-600">仓库、规格、材质、价格统一展示，手机端阅读更清晰。</div>
+                <div className="mt-1 leading-6 text-gray-600">
+                  仓库、规格、材质、价格统一展示，手机端阅读更清晰。
+                </div>
               </div>
               <div className="rounded-2xl border border-gray-200 px-4 py-3 sm:px-5 sm:py-4">
                 <div className="font-semibold text-gray-900">支持后续操作</div>
-                <div className="mt-1 leading-6 text-gray-600">可删除收藏，也可进入详情页继续查价和询单。</div>
+                <div className="mt-1 leading-6 text-gray-600">
+                  可删除收藏，也可进入详情页继续查价和询单。
+                </div>
               </div>
             </div>
           </div>
@@ -505,11 +599,11 @@ export default function FavoritesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeListId = Number(searchParams.get("listId") || 0) || null;
-  const holdOpenFromContract = searchParams.get("openHoldOrder") === "1";
-  const holdContractOrderId = Number(searchParams.get("contractOrderId") || 0) || null;
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
   const [quoteByKey, setQuoteByKey] = useState<Record<string, QuoteByKey>>({});
-  const [weightFallbackByKey, setWeightFallbackByKey] = useState<Record<string, WeightFallback>>({});
+  const [weightFallbackByKey, setWeightFallbackByKey] = useState<Record<string, WeightFallback>>(
+    {}
+  );
   const [draftByKey, setDraftByKey] = useState<Record<string, RowInputDraft>>({});
   const [loading, setLoading] = useState(true);
   const [needLogin, setNeedLogin] = useState(false);
@@ -522,7 +616,6 @@ export default function FavoritesPage() {
   const [favoriteLists, setFavoriteLists] = useState<FavoriteListSummary[]>([]);
   const [currentList, setCurrentList] = useState<FavoriteListSummary | null>(null);
   const [listDialog, setListDialog] = useState<null | "save" | "create" | "open">(null);
-  const [holdOrderDialogOpen, setHoldOrderDialogOpen] = useState(false);
   const [selectedSaveListId, setSelectedSaveListId] = useState<number | null>(null);
   const [saveListName, setSaveListName] = useState("");
   const [createListName, setCreateListName] = useState("");
@@ -532,48 +625,52 @@ export default function FavoritesPage() {
   const draftSaveTimerRef = useRef<number | null>(null);
 
   const canManageQuoteLists = permissionMap.customer_quote_list === true;
-  const canUseHoldOrders = permissionMap["favorites.hold_order"] === true;
 
-  const fetchFavorites = useCallback(async (listId?: number | null) => {
-    try {
-      setLoading(true);
-      setNeedLogin(false);
+  const fetchFavorites = useCallback(
+    async (listId?: number | null) => {
+      try {
+        setLoading(true);
+        setNeedLogin(false);
 
-      const query = listId ? `?listId=${listId}` : "";
-      const res = await fetch(`/api/favorites/list${query}`, { cache: "no-store" });
-      if (res.status === 401) {
+        const query = listId ? `?listId=${listId}` : "";
+        const res = await fetch(`/api/favorites/list${query}`, { cache: "no-store" });
+        if (res.status === 401) {
+          setFavorites([]);
+          setNeedLogin(true);
+          setQuoteByKey({});
+          setPermissionMap(createDefaultPermissionMap());
+          setCurrentList(null);
+          return;
+        }
+
+        if (res.status === 403) {
+          toast.error("当前账号未开通客户报价清单");
+          setCurrentList(null);
+          router.replace("/favorites");
+          return;
+        }
+
+        const json = await res.json().catch(() => ({}));
+        const arr =
+          (Array.isArray(json?.data) && json.data) ||
+          (Array.isArray(json?.favorites) && json.favorites) ||
+          (Array.isArray(json?.rows) && json.rows) ||
+          [];
+
+        setFavorites(json?.ok && Array.isArray(arr) ? (arr as FavoriteItem[]) : []);
+        setCurrentList(
+          json?.mode === "list" && json?.list ? (json.list as FavoriteListSummary) : null
+        );
+      } catch {
         setFavorites([]);
-        setNeedLogin(true);
         setQuoteByKey({});
-        setPermissionMap(createDefaultPermissionMap());
         setCurrentList(null);
-        return;
+      } finally {
+        setLoading(false);
       }
-
-      if (res.status === 403) {
-        toast.error("当前账号未开通客户报价清单");
-        setCurrentList(null);
-        router.replace("/favorites");
-        return;
-      }
-
-      const json = await res.json().catch(() => ({}));
-      const arr =
-        (Array.isArray(json?.data) && json.data) ||
-        (Array.isArray(json?.favorites) && json.favorites) ||
-        (Array.isArray(json?.rows) && json.rows) ||
-        [];
-
-      setFavorites(json?.ok && Array.isArray(arr) ? (arr as FavoriteItem[]) : []);
-      setCurrentList(json?.mode === "list" && json?.list ? (json.list as FavoriteListSummary) : null);
-    } catch {
-      setFavorites([]);
-      setQuoteByKey({});
-      setCurrentList(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [router]);
+    },
+    [router]
+  );
 
   const fetchFeaturePermissions = async () => {
     try {
@@ -615,7 +712,9 @@ export default function FavoritesPage() {
       }
 
       const json = await res.json().catch(() => ({}));
-      setFavoriteLists(json?.ok && Array.isArray(json?.lists) ? (json.lists as FavoriteListSummary[]) : []);
+      setFavoriteLists(
+        json?.ok && Array.isArray(json?.lists) ? (json.lists as FavoriteListSummary[]) : []
+      );
     } catch {
       setFavoriteLists([]);
     }
@@ -938,48 +1037,15 @@ export default function FavoritesPage() {
     });
   }, [favorites, quoteByKey]);
 
-  const holdOrderItems = useMemo<HoldOrderDialogItem[]>(() => {
-    if (!currentList) return [];
-
-    return rows.map((row) => ({
-      key: row.key,
-      productId: row.item.productId,
-      productName: row.productName,
-      spec: buildWechatSpecText(row.spec, row.thickness),
-      warehouseName: row.warehouseName || null,
-      pack: row.pack || null,
-      taxPrice: row.taxPrice ?? null,
-      netPrice: row.netPrice ?? null,
-      draft: draftByKey[row.key] || { tons: "", meters: "", pieces: "" },
-    }));
-  }, [currentList, draftByKey, rows]);
-
   const totals = useMemo(() => {
     return rows.reduce(
       (acc, row) => {
-        const rowProductType = resolveRowProductType(row.item.productType, row.productName);
-        const fallbackWeight = weightFallbackByKey[row.key];
-        const resolvedWeight = resolveWeightMode({
-          productType: rowProductType,
-          productName: row.productName,
-          weight: row.weight,
-          weightPerMeter: fallbackWeight?.weightPerMeter ?? row.weightPerMeter,
-          weightPerPiece: fallbackWeight?.weightPerPiece ?? row.weightPerPiece,
-          pieceLengthM: row.pieceLengthM,
-        });
         const draft = draftByKey[row.key] || { tons: "", meters: "", pieces: "" };
-        const tonInput = parseTonValue(draft.tons);
-        const meterInput = parsePositiveNumber(draft.meters);
-        const pieceInput = parsePositiveNumber(draft.pieces);
-
-        const weightTons =
-          tonInput > 0
-            ? tonInput
-            : meterInput > 0 && resolvedWeight.meter
-              ? (meterInput * resolvedWeight.meter) / 1000
-              : pieceInput > 0 && resolvedWeight.piece
-                ? (pieceInput * resolvedWeight.piece) / 1000
-                : 0;
+        const weightTons = resolveRowQuoteMetrics(
+          row,
+          draft,
+          weightFallbackByKey[row.key]
+        ).weightTons;
 
         if (weightTons <= 0) return acc;
         acc.count += 1;
@@ -1003,97 +1069,292 @@ export default function FavoritesPage() {
 
       setExporting(true);
 
-      const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+      const doc = new jsPDF({ unit: "mm", format: "a4" });
       await applyChineseFont(doc);
+      doc.setFont("ArialUnicodeMS", "normal");
+      const validityStampDataUrl = await loadImageAsDataUrl(FAVORITES_QUOTE_VALIDITY_STAMP_SRC);
 
       const now = new Date();
       const exportedAt = formatDateTime(now);
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const topMargin = 18;
+      const bottomMargin = 18;
+      const leftX = 16;
+      const rightX = 108;
+      const labelWidth = 24;
+      const rowHeight = 7;
+      const quoteTargetName = currentList?.name || "收藏报价清单";
 
-      doc.setFontSize(18);
-      doc.text("生产采购清单", 14, 16);
-      doc.setFontSize(10);
-      doc.setTextColor(90, 90, 90);
-      doc.text(`导出时间：${exportedAt}`, 14, 23);
-      doc.text(`收藏条数：${rows.length}`, 14, 29);
+      const ensureSpace = (currentY: number, requiredHeight: number) => {
+        if (currentY + requiredHeight <= pageHeight - bottomMargin) return currentY;
+        doc.addPage();
+        doc.setFont("ArialUnicodeMS", "normal");
+        return topMargin;
+      };
+
+      const drawPair = (
+        y: number,
+        leftLabel: string,
+        leftValue: string,
+        rightLabel: string,
+        rightValue: string
+      ) => {
+        doc.setFontSize(10.5);
+        doc.setTextColor(31, 41, 55);
+        doc.text(leftLabel, leftX, y);
+        doc.text(leftValue, leftX + labelWidth, y);
+        doc.text(rightLabel, rightX, y);
+        doc.text(rightValue, rightX + labelWidth, y);
+      };
+
+      doc.setFontSize(13);
+      doc.setTextColor(75, 85, 99);
+      doc.text(FAVORITES_QUOTE_COMPANY_NAME, pageWidth / 2, 20, { align: "center" });
+      doc.setFontSize(20);
+      doc.setTextColor(17, 24, 39);
+      doc.text("钢材报价清单", pageWidth / 2, 30, { align: "center" });
+
+      doc.setDrawColor(160, 160, 160);
+      doc.line(16, 36, 194, 36);
+
+      let headerY = 44;
+      drawPair(headerY, "客户名称：", quoteTargetName, "报价时间：", exportedAt);
+      headerY += rowHeight;
+      drawPair(
+        headerY,
+        "报价单位：",
+        FAVORITES_QUOTE_COMPANY_NAME,
+        "报价有效期：",
+        FAVORITES_QUOTE_VALIDITY
+      );
+      headerY += rowHeight;
+      drawPair(headerY, "交货方式：", "供方厂内自提/协商配送", "税费口径：", "含税/不含税并列展示");
 
       const body = rows.map((row) => {
         const draft = draftByKey[row.key] || { tons: "", meters: "", pieces: "" };
+        const quoteMetrics = resolveRowQuoteMetrics(row, draft, weightFallbackByKey[row.key]);
         return [
           String(row.index),
           row.productName || "",
+          buildWechatSpecText(row.spec, row.thickness),
           row.warehouseName || "",
-          row.spec || "",
-          normalizeDisplayText(row.thickness),
-          normalizeDisplayText(row.material),
           normalizeDisplayText(row.pack),
+          quoteMetrics.quantityText || "",
           row.taxPrice != null ? formatMoney(row.taxPrice) : "",
           row.netPrice != null ? formatMoney(row.netPrice) : "",
-          normalizeDisplayText(draft.tons),
-          normalizeDisplayText(draft.meters),
-          normalizeDisplayText(draft.pieces),
+          quoteMetrics.taxTotal != null ? formatMoney(quoteMetrics.taxTotal) : "",
+          quoteMetrics.netTotal != null ? formatMoney(quoteMetrics.netTotal) : "",
         ];
       });
 
+      const measureColumnWidth = (
+        texts: string[],
+        min: number,
+        max: number,
+        fontSize: number,
+        padding: number
+      ) => {
+        doc.setFont("ArialUnicodeMS", "normal");
+        doc.setFontSize(fontSize);
+        const maxTextWidth = texts.reduce((width, text) => {
+          const normalized = String(text || "").replace(/\s+/g, "");
+          return Math.max(width, doc.getTextWidth(normalized));
+        }, 0);
+        return Math.max(min, Math.min(max, maxTextWidth + padding * 2 + 3));
+      };
+
+      const weightedColumns = [
+        { index: 1, min: 22, max: 26, weight: 1.3 },
+        { index: 2, min: 24, max: 34, weight: 1.4 },
+        { index: 3, min: 16, max: 20, weight: 1.0 },
+        { index: 4, min: 18, max: 22, weight: 1.1 },
+        { index: 5, min: 16, max: 20, weight: 1.0 },
+      ] as const;
+      const fixedColumnStyles: Record<number, { cellWidth: number; halign: "center" | "right" }> = {
+        0: { cellWidth: 10, halign: "center" },
+        6: {
+          cellWidth: measureColumnWidth(
+            ["含税价", ...body.map((row) => String(row[6] || ""))],
+            14,
+            22,
+            8.8,
+            2.5
+          ),
+          halign: "right",
+        },
+        7: {
+          cellWidth: measureColumnWidth(
+            ["未税价", ...body.map((row) => String(row[7] || ""))],
+            14,
+            22,
+            8.8,
+            2.5
+          ),
+          halign: "right",
+        },
+        8: {
+          cellWidth: measureColumnWidth(
+            ["含税额", ...body.map((row) => String(row[8] || ""))],
+            16,
+            28,
+            8.8,
+            2.5
+          ),
+          halign: "right",
+        },
+        9: {
+          cellWidth: measureColumnWidth(
+            ["未税额", ...body.map((row) => String(row[9] || ""))],
+            16,
+            28,
+            8.8,
+            2.5
+          ),
+          halign: "right",
+        },
+      };
+      const totalTableWidth = pageWidth - 28;
+      const fixedWidthTotal = Object.values(fixedColumnStyles).reduce(
+        (sum, item) => sum + item.cellWidth,
+        0
+      );
+      const availableFlexibleWidth = totalTableWidth - fixedWidthTotal;
+      const flexibleScores = weightedColumns.map((column) => {
+        const headLength = ["", "产品", "规格", "仓库", "包装", "报价数量"][column.index].length;
+        const maxBodyLength = body.reduce((max, row) => {
+          const value = String(row[column.index] || "").replace(/\s+/g, "");
+          return Math.max(max, value.length);
+        }, 0);
+        const score = Math.max(headLength, maxBodyLength) * column.weight;
+        return { ...column, score };
+      });
+      const scoreTotal = flexibleScores.reduce((sum, item) => sum + item.score, 0);
+      const dynamicColumnStyles = flexibleScores.reduce<
+        Record<number, { cellWidth: number; halign: "center" }>
+      >((acc, column) => {
+        const rawWidth =
+          scoreTotal > 0 ? (availableFlexibleWidth * column.score) / scoreTotal : column.min;
+        const cellWidth = Math.max(column.min, Math.min(column.max, rawWidth));
+        acc[column.index] = { cellWidth, halign: "center" };
+        return acc;
+      }, {});
+
       autoTable(doc, {
-        startY: 36,
-        head: [["序号", "产品", "仓库", "规格", "厚度", "材质", "包装", "含税价", "不含税价", "吨数", "米数", "支数"]],
+        startY: headerY + 8,
+        head: [
+          [
+            "序号",
+            "产品",
+            "规格",
+            "仓库",
+            "包装",
+            "报价数量",
+            "含税价",
+            "未税价",
+            "含税额",
+            "未税额",
+          ],
+        ],
         body,
         theme: "grid",
         styles: {
           font: "ArialUnicodeMS",
-          fontSize: 8.5,
-          cellPadding: 2,
-          lineColor: [229, 231, 235],
+          fontStyle: "normal",
+          fontSize: 8.8,
+          cellPadding: 2.5,
+          lineColor: [180, 180, 180],
           lineWidth: 0.1,
           textColor: [31, 41, 55],
           overflow: "linebreak",
           valign: "middle",
         },
         headStyles: {
-          fillColor: [243, 244, 246],
-          textColor: [17, 24, 39],
+          fillColor: [17, 24, 39],
+          textColor: [255, 255, 255],
           font: "ArialUnicodeMS",
           fontStyle: "normal",
+          fontSize: 8.4,
+          cellPadding: 1.8,
+          halign: "center",
+          valign: "middle",
         },
         columnStyles: {
-          0: { cellWidth: 10, halign: "center" },
-          1: { cellWidth: 28 },
-          2: { cellWidth: 24 },
-          3: { cellWidth: 28 },
-          4: { cellWidth: 15, halign: "center" },
-          5: { cellWidth: 18, halign: "center" },
-          6: { cellWidth: 18, halign: "center" },
-          7: { cellWidth: 18, halign: "right" },
-          8: { cellWidth: 20, halign: "right" },
-          9: { cellWidth: 14, halign: "center" },
-          10: { cellWidth: 14, halign: "center" },
-          11: { cellWidth: 14, halign: "center" },
+          ...dynamicColumnStyles,
+          ...fixedColumnStyles,
         },
-        margin: { left: 10, right: 10, bottom: 16 },
-        didDrawPage: () => {
-          const pageHeight = doc.internal.pageSize.getHeight();
-          doc.setFont("ArialUnicodeMS");
-          doc.setFontSize(9);
-          doc.setTextColor(120, 120, 120);
-          doc.text("钢信通收藏导出", 14, pageHeight - 8);
-        },
+        margin: { left: 14, right: 14 },
       });
 
-      if (hasSummary) {
-        const finalY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 36;
-        doc.setFont("ArialUnicodeMS");
-        doc.setFontSize(10);
-        doc.setTextColor(55, 65, 81);
-        doc.text(
-          `汇总吨重：${formatWeight(totals.weight)} 吨    含税汇总：${formatMoney(totals.tax)} 元    不含税汇总：${formatMoney(totals.net)} 元`,
-          14,
-          Math.min(finalY + 10, doc.internal.pageSize.getHeight() - 14)
-        );
-      }
+      const finalY =
+        (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ??
+        headerY + 8;
+      let currentY = finalY + 12;
+      currentY = ensureSpace(currentY, 62);
 
-      doc.save(`生产采购清单-${formatDateTime(now).replace(/[: ]/g, "-")}.pdf`);
+      doc.setFont("ArialUnicodeMS", "normal");
+      doc.setFontSize(10.5);
+      const summaryTexts = [
+        `共 ${rows.length} 项`,
+        `含税合计 ${formatMoney(totals.tax) || "0"} 元`,
+        `不含税合计 ${formatMoney(totals.net) || "0"} 元`,
+      ];
+      const summaryTextWidths = summaryTexts.map((text) => doc.getTextWidth(text));
+      const summaryGap = 14;
+      const summaryContentWidth =
+        summaryTextWidths.reduce((sum, width) => sum + width, 0) + summaryGap * 2 + 20;
+      const summaryBoxWidth = Math.max(108, Math.min(150, summaryContentWidth));
+
+      doc.setDrawColor(205, 212, 224);
+      doc.setFillColor(248, 250, 252);
+      doc.roundedRect(14, currentY - 4, summaryBoxWidth, 16, 2, 2, "FD");
+      doc.setFontSize(9);
+      doc.setTextColor(107, 114, 128);
+      doc.text("报价小结", 18, currentY + 2);
+      doc.setFontSize(10.5);
+      doc.setTextColor(31, 41, 55);
+      let summaryX = 18;
+      summaryTexts.forEach((text, index) => {
+        doc.text(text, summaryX, currentY + 9);
+        summaryX += summaryTextWidths[index] + summaryGap;
+      });
+
+      const leftColumnX = 14;
+      const rightColumnX = 126;
+      const detailsTopY = currentY + 18;
+      const stampY = detailsTopY + 2;
+      const stampWidth = 48;
+      const stampHeight = 48;
+
+      doc.setFontSize(8.8);
+      doc.setTextColor(107, 114, 128);
+      doc.text(
+        "备注：1. 报价随市场波动可能调整，最终以下单确认价格为准。",
+        leftColumnX,
+        detailsTopY + 2
+      );
+      doc.text(
+        "2. 数量、税率、交货方式如有调整，请以双方最终确认信息为准。",
+        leftColumnX,
+        detailsTopY + 8
+      );
+
+      doc.setFontSize(10.5);
+      doc.setTextColor(31, 41, 55);
+      doc.text(`报价人：${FAVORITES_QUOTE_CONTACT_PERSON}`, leftColumnX, detailsTopY + 22);
+      doc.text(`联系电话：${FAVORITES_QUOTE_CONTACT_PHONE}`, leftColumnX, detailsTopY + 30);
+      doc.text(`报价有效期：${FAVORITES_QUOTE_VALIDITY}`, leftColumnX, detailsTopY + 38);
+
+      doc.addImage(validityStampDataUrl, "PNG", rightColumnX, stampY, stampWidth, stampHeight);
+
+      doc.setFontSize(8.5);
+      doc.text(`第 ${doc.getCurrentPageInfo().pageNumber} 页`, pageWidth - 14, pageHeight - 10, {
+        align: "right",
+      });
+
+      doc.save(`报价清单-${formatDateTime(now).replace(/[: ]/g, "-")}.pdf`);
     } catch (error) {
-      console.error("导出生产采购清单失败:", error);
+      console.error("导出报价清单失败:", error);
       window.alert("导出 PDF 失败，请稍后重试");
     } finally {
       setExporting(false);
@@ -1126,9 +1387,9 @@ export default function FavoritesPage() {
         setManualCopyText(text);
         throw new Error("copy_failed");
       }
-      toast.success("采购清单已复制");
+      toast.success("微信版报价单已复制");
     } catch (error) {
-      console.error("复制采购清单失败:", error);
+      console.error("复制微信版报价单失败:", error);
       toast.error("系统复制失败，请在弹窗里长按手动复制");
     } finally {
       setCopying(false);
@@ -1138,11 +1399,6 @@ export default function FavoritesPage() {
   useEffect(() => {
     void fetchFavorites(activeListId);
   }, [activeListId, fetchFavorites]);
-
-  useEffect(() => {
-    if (!holdOpenFromContract || !currentList || !canUseHoldOrders) return;
-    setHoldOrderDialogOpen(true);
-  }, [canUseHoldOrders, currentList, holdOpenFromContract]);
 
   useEffect(() => {
     if (needLogin) {
@@ -1209,13 +1465,10 @@ export default function FavoritesPage() {
                 spec: candidate,
               });
               if (thicknessParam != null) query.set("thickness", String(thicknessParam));
-              const res = await fetch(
-                `/api/public/weight-by-spec?${query.toString()}`,
-                {
-                  cache: "no-store",
-                  credentials: "include",
-                }
-              );
+              const res = await fetch(`/api/public/weight-by-spec?${query.toString()}`, {
+                cache: "no-store",
+                credentials: "include",
+              });
               const json = await res.json().catch(() => null);
               const data = json?.ok ? json.data : null;
               const weightPerMeter = Number(data?.weightPerMeter);
@@ -1280,10 +1533,16 @@ export default function FavoritesPage() {
     return (
       <>
         <div className="flex min-h-[60vh] flex-col items-center justify-center text-gray-500">
-          <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 120 }}>
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ type: "spring", stiffness: 120 }}
+          >
             <Heart className="mb-3 h-12 w-12 animate-pulse fill-red-500 text-red-500" />
           </motion.div>
-          <p className="mt-1 text-gray-600">{currentList ? "当前清单暂无商品" : "还没有收藏任何产品"}</p>
+          <p className="mt-1 text-gray-600">
+            {currentList ? "当前清单暂无商品" : "还没有收藏任何产品"}
+          </p>
           {!currentList && canManageQuoteLists && (
             <Button
               variant="outline"
@@ -1334,7 +1593,9 @@ export default function FavoritesPage() {
                   }`}
                 >
                   <div className="text-sm font-semibold">我的收藏（临时池）</div>
-                  <div className={`mt-1 text-xs ${!currentList ? "text-gray-100" : "text-gray-500"}`}>
+                  <div
+                    className={`mt-1 text-xs ${!currentList ? "text-gray-100" : "text-gray-500"}`}
+                  >
                     默认收藏逻辑，不做任何改动。
                   </div>
                 </button>
@@ -1356,11 +1617,15 @@ export default function FavoritesPage() {
                         >
                           <div className="flex items-center justify-between gap-3">
                             <div className="truncate text-sm font-semibold">{list.name}</div>
-                            <div className={`shrink-0 text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}>
+                            <div
+                              className={`shrink-0 text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}
+                            >
                               {list.itemCount} 条
                             </div>
                           </div>
-                          <div className={`mt-1 text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}>
+                          <div
+                            className={`mt-1 text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}
+                          >
                             最近更新：{formatDateTime(new Date(list.updatedAt))}
                           </div>
                         </button>
@@ -1409,9 +1674,13 @@ export default function FavoritesPage() {
           <div className="md:hidden">
             <div className="rounded-[28px] border border-gray-100 bg-gradient-to-b from-white to-gray-50/80 px-5 py-6 shadow-sm">
               <div className="text-center">
-                <h1 className="text-[32px] font-extrabold tracking-tight text-gray-900">{pageTitle}</h1>
+                <h1 className="text-[32px] font-extrabold tracking-tight text-gray-900">
+                  {pageTitle}
+                </h1>
                 {pageSubtitle ? <p className="mt-2 text-sm text-gray-500">{pageSubtitle}</p> : null}
-                {!currentList && <p className="mt-3 text-base leading-7 text-gray-500">{pageDesc}</p>}
+                {!currentList && (
+                  <p className="mt-3 text-base leading-7 text-gray-500">{pageDesc}</p>
+                )}
               </div>
 
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
@@ -1449,30 +1718,11 @@ export default function FavoritesPage() {
                     打开
                   </Button>
                 )}
-                {canUseHoldOrders && !currentList && (
-                  <Button
-                    onClick={() => router.push("/favorites/hold-orders")}
-                    className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200"
-                    aria-label="留货清单"
-                    title="留货清单"
-                  >
-                    留货单
-                  </Button>
-                )}
-                {canUseHoldOrders && currentList && (
-                  <Button
-                    onClick={() => setHoldOrderDialogOpen(true)}
-                    disabled={!rows.length}
-                    className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
-                    aria-label="留货"
-                    title="留货"
-                  >
-                    留货
-                  </Button>
-                )}
                 {canManageQuoteLists && currentList && (
                   <Button
-                    onClick={() => router.push(`/favorites/contracts/create?listId=${currentList.id}`)}
+                    onClick={() =>
+                      router.push(`/favorites/contracts/create?listId=${currentList.id}`)
+                    }
                     disabled={!rows.length}
                     className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
                     aria-label="签合同"
@@ -1499,11 +1749,11 @@ export default function FavoritesPage() {
                     onClick={exportFavoritesPdf}
                     disabled={exporting || !rows.length}
                     className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
-                    aria-label={exporting ? "正在导出" : "生产采购清单"}
-                    title={exporting ? "正在导出" : "生产采购清单"}
+                    aria-label={exporting ? "正在导出" : "报价单"}
+                    title={exporting ? "正在导出" : "报价单"}
                   >
                     <Download className="mr-1.5 h-4 w-4" />
-                    {exporting ? "导出中" : "采购单"}
+                    {exporting ? "导出中" : "报价单"}
                   </Button>
                 )}
                 {currentList && (
@@ -1522,7 +1772,8 @@ export default function FavoritesPage() {
 
               <div className="mt-5 flex justify-center">
                 <div className="inline-flex h-11 items-center rounded-full bg-gray-100 px-5 text-base font-semibold text-gray-700">
-                  共 <span className="mx-1 font-extrabold text-gray-900">{favorites.length}</span> 条
+                  共 <span className="mx-1 font-extrabold text-gray-900">{favorites.length}</span>{" "}
+                  条
                 </div>
               </div>
             </div>
@@ -1570,32 +1821,11 @@ export default function FavoritesPage() {
                   <span className="hidden sm:inline">打开清单</span>
                 </Button>
               )}
-              {canUseHoldOrders && !currentList && (
-                <Button
-                  onClick={() => router.push("/favorites/hold-orders")}
-                  className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 sm:px-3.5"
-                  aria-label="留货清单"
-                  title="留货清单"
-                >
-                  <span className="hidden sm:inline">留货单</span>
-                  <span className="sm:hidden">留货单</span>
-                </Button>
-              )}
-              {canUseHoldOrders && currentList && (
-                <Button
-                  onClick={() => setHoldOrderDialogOpen(true)}
-                  disabled={!rows.length}
-                  className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 sm:px-3.5"
-                  aria-label="留货"
-                  title="留货"
-                >
-                  <span className="hidden sm:inline">留货</span>
-                  <span className="sm:hidden">留货</span>
-                </Button>
-              )}
               {canManageQuoteLists && currentList && (
                 <Button
-                  onClick={() => router.push(`/favorites/contracts/create?listId=${currentList.id}`)}
+                  onClick={() =>
+                    router.push(`/favorites/contracts/create?listId=${currentList.id}`)
+                  }
                   disabled={!rows.length}
                   className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 sm:px-3.5"
                   aria-label="签合同"
@@ -1622,11 +1852,11 @@ export default function FavoritesPage() {
                   onClick={exportFavoritesPdf}
                   disabled={exporting || !rows.length}
                   className="h-8 rounded-full bg-gray-100 px-2.5 text-[12px] font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 sm:px-3.5"
-                  aria-label={exporting ? "正在导出" : "生产采购清单"}
-                  title={exporting ? "正在导出" : "生产采购清单"}
+                  aria-label={exporting ? "正在导出" : "报价单"}
+                  title={exporting ? "正在导出" : "报价单"}
                 >
                   <Download className="h-3 w-3 sm:mr-1.5" />
-                  <span className="hidden sm:inline">{exporting ? "正在导出..." : "生产采购清单"}</span>
+                  <span className="hidden sm:inline">{exporting ? "正在导出..." : "报价单"}</span>
                 </Button>
               )}
               {currentList && (
@@ -1693,18 +1923,21 @@ export default function FavoritesPage() {
                   resolvedWeight.secondaryInputType === "piece" &&
                   !hasMeterInput &&
                   resolvedWeight.piece != null;
-                const computedWeightTons =
-                  hasTonInput
-                    ? tonValue
-                    : hasMeterInput && resolvedWeight.meter
-                      ? (meterValue * resolvedWeight.meter) / 1000
-                      : hasPieceInput && resolvedWeight.piece
-                        ? (pieceValue * resolvedWeight.piece) / 1000
-                        : 0;
+                const computedWeightTons = hasTonInput
+                  ? tonValue
+                  : hasMeterInput && resolvedWeight.meter
+                    ? (meterValue * resolvedWeight.meter) / 1000
+                    : hasPieceInput && resolvedWeight.piece
+                      ? (pieceValue * resolvedWeight.piece) / 1000
+                      : 0;
                 const rowTaxTotal =
-                  row.taxPrice != null && computedWeightTons > 0 ? row.taxPrice * computedWeightTons : null;
+                  row.taxPrice != null && computedWeightTons > 0
+                    ? row.taxPrice * computedWeightTons
+                    : null;
                 const rowNetTotal =
-                  row.netPrice != null && computedWeightTons > 0 ? row.netPrice * computedWeightTons : null;
+                  row.netPrice != null && computedWeightTons > 0
+                    ? row.netPrice * computedWeightTons
+                    : null;
 
                 return (
                   <div
@@ -1737,7 +1970,9 @@ export default function FavoritesPage() {
                           </span>
                           {normalizeDisplayText(row.thickness) && (
                             <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-800">
-                              {isRoundSteelRow(row.item.productType, row.productName) ? "直径" : "厚"}{" "}
+                              {isRoundSteelRow(row.item.productType, row.productName)
+                                ? "直径"
+                                : "厚"}{" "}
                               {row.thickness}
                             </span>
                           )}
@@ -1768,7 +2003,9 @@ export default function FavoritesPage() {
                     </div>
 
                     <div className="mt-3 flex items-end justify-between gap-2 md:ml-auto md:max-w-[360px]">
-                      <div className={`min-w-0 ${showMeterInput || showPieceInput ? "w-[120px]" : "flex-1"}`}>
+                      <div
+                        className={`min-w-0 ${showMeterInput || showPieceInput ? "w-[120px]" : "flex-1"}`}
+                      >
                         <div className="text-[11px] text-gray-500">吨数</div>
                         <input
                           value={draft.tons}
@@ -1880,7 +2117,9 @@ export default function FavoritesPage() {
                 <div className="ml-auto max-w-[340px] space-y-2 text-sm sm:text-base">
                   <div className="flex items-center justify-end gap-2">
                     <span className="text-gray-500">汇总吨重</span>
-                    <span className="font-bold text-gray-900">{formatWeight(totals.weight)} 吨</span>
+                    <span className="font-bold text-gray-900">
+                      {formatWeight(totals.weight)} 吨
+                    </span>
                   </div>
                   <div className="flex items-center justify-end gap-2">
                     <div className="flex items-center justify-end gap-2">
@@ -1952,7 +2191,9 @@ export default function FavoritesPage() {
                         >
                           <div>
                             <div className="text-sm font-semibold text-gray-900">{list.name}</div>
-                            <div className="mt-1 text-xs text-gray-500">{list.itemCount} 条商品</div>
+                            <div className="mt-1 text-xs text-gray-500">
+                              {list.itemCount} 条商品
+                            </div>
                           </div>
                           <input
                             type="radio"
@@ -2046,7 +2287,9 @@ export default function FavoritesPage() {
                   }`}
                 >
                   <div className="text-sm font-semibold">我的收藏（临时池）</div>
-                  <div className={`mt-1 text-xs ${!currentList ? "text-gray-100" : "text-gray-500"}`}>
+                  <div
+                    className={`mt-1 text-xs ${!currentList ? "text-gray-100" : "text-gray-500"}`}
+                  >
                     默认收藏逻辑，不做任何改动。
                   </div>
                 </button>
@@ -2068,11 +2311,15 @@ export default function FavoritesPage() {
                         >
                           <div className="flex items-center justify-between gap-3">
                             <div className="truncate text-sm font-semibold">{list.name}</div>
-                            <div className={`shrink-0 text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}>
+                            <div
+                              className={`shrink-0 text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}
+                            >
                               {list.itemCount} 条
                             </div>
                           </div>
-                          <div className={`mt-1 text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}>
+                          <div
+                            className={`mt-1 text-xs ${currentList?.id === list.id ? "text-gray-100" : "text-gray-500"}`}
+                          >
                             最近更新：{formatDateTime(new Date(list.updatedAt))}
                           </div>
                         </button>
@@ -2110,7 +2357,9 @@ export default function FavoritesPage() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="text-base font-bold text-gray-900">手动复制微信版</div>
-                <div className="mt-1 text-sm text-gray-500">系统复制失败时，可长按下方内容手动复制。</div>
+                <div className="mt-1 text-sm text-gray-500">
+                  系统复制失败时，可长按下方内容手动复制。
+                </div>
               </div>
               <Button
                 variant="outline"
@@ -2146,17 +2395,6 @@ export default function FavoritesPage() {
             </div>
           </div>
         </div>
-      )}
-
-      {currentList && canUseHoldOrders && (
-        <HoldOrderDialog
-          open={holdOrderDialogOpen}
-          listId={currentList.id}
-          listName={currentList.name}
-          items={holdOrderItems}
-          initialContractOrderId={holdContractOrderId}
-          onClose={() => setHoldOrderDialogOpen(false)}
-        />
       )}
     </main>
   );

@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
     if (denied) return denied;
 
     const body = (await req.json().catch(() => null)) as DeliveryOrderCreatePayload | null;
-    if (!body || typeof body !== "object" || !body.contractId) {
+    if (!body || typeof body !== "object") {
       return NextResponse.json({ ok: false, msg: "请求参数无效" }, { status: 400 });
     }
 

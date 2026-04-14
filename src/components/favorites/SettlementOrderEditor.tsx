@@ -597,7 +597,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
       toast.error("当前没有可撤销的抹零记录");
       return;
     }
-    if (!window.confirm("确认撤销这笔抹零吗？撤销后会按真实已回款重新计算未回款金额。")) return;
+    if (!window.confirm("确认撤销这笔抹零吗？撤销后会按真实已收款重新计算未收款金额。")) return;
 
     try {
       setClosingShortfall(true);
@@ -884,7 +884,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                       </div>
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[11px] tracking-wide text-gray-400">回款状态</div>
+                      <div className="text-[11px] tracking-wide text-gray-400">收款状态</div>
                       <div className="mt-2 truncate text-sm font-semibold text-gray-900">
                         {getSettlementPaymentStatusLabel(paymentSummary.paymentStatus)}
                       </div>
@@ -1158,7 +1158,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                   <div className="min-w-0">
                     <div className="text-base font-bold text-gray-900">结算摘要</div>
                     <div className="mt-1 text-xs text-gray-500">
-                      发给客户时以应收总额为准，回款状态仅内部跟踪。
+                      发给客户时以应收总额为准，收款状态仅内部跟踪。
                     </div>
                   </div>
                   <span
@@ -1203,13 +1203,13 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
 
                 <div className="mt-4 space-y-3 text-sm text-gray-700">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="shrink-0">已回款金额</span>
+                    <span className="shrink-0">已收款金额</span>
                     <span className="whitespace-nowrap text-right font-semibold tabular-nums">
                       {formatSettlementAmount(paymentSummary.paidAmount)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-3">
-                    <span className="shrink-0">回款进度</span>
+                    <span className="shrink-0">收款进度</span>
                     <span className="whitespace-nowrap text-right font-semibold tabular-nums">
                       {formatSettlementPaymentProgress(paymentSummary)}
                     </span>
@@ -1223,7 +1223,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                     />
                   </div>
                   <div className="flex items-center justify-between gap-3">
-                    <span className="shrink-0">未回款金额</span>
+                    <span className="shrink-0">未收款金额</span>
                     <span className="whitespace-nowrap text-right font-semibold tabular-nums">
                       {formatSettlementAmount(paymentSummary.unpaidAmount)}
                     </span>
@@ -1237,7 +1237,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                     </div>
                   ) : null}
                   <div className="flex items-center justify-between gap-3">
-                    <span className="shrink-0">回款笔数</span>
+                    <span className="shrink-0">收款笔数</span>
                     <span className="whitespace-nowrap text-right font-semibold tabular-nums">
                       {paymentSummary.paymentRecordCount || 0} 笔
                     </span>
@@ -1257,7 +1257,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                 ) : paymentSummary.pendingAmount > 0 ? (
                   <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                     当前还有 {formatSettlementAmount(paymentSummary.pendingAmount)}{" "}
-                    挂账零头。收到尾款前会继续显示为“部分回款”。
+                    挂账零头。收到尾款前会继续显示为“部分收款”。
                   </div>
                 ) : null}
                 <div className="mt-4 space-y-2 rounded-2xl border border-gray-200 bg-gray-50/80 px-4 py-3 text-sm text-gray-600">
@@ -1277,7 +1277,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                 {order.recentPaymentRecords.length > 0 ? (
                   <div className="mt-4 rounded-2xl border border-gray-200">
                     <div className="border-b border-gray-200 px-4 py-3 text-sm font-semibold text-gray-900">
-                      最近回款记录
+                      最近收款记录
                     </div>
                     <div className="divide-y divide-gray-100">
                       {order.recentPaymentRecords.map((record) => (
@@ -1308,7 +1308,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                   </div>
                 ) : (
                   <div className="mt-4 rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
-                    暂无回款记录
+                    暂无收款记录
                   </div>
                 )}
                 <div className="no-print mt-4 flex flex-col gap-3">
@@ -1363,14 +1363,14 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
               onClick={createPaymentRecord}
               className="h-10 rounded-full px-5 text-sm font-semibold"
             >
-              新增回款
+              新增收款
             </Button>
             <Button
               variant="outline"
               onClick={openReceivable}
               className="h-10 rounded-full px-5 text-sm font-semibold"
             >
-              查看回款记录
+              查看收款记录
             </Button>
             <Button
               onClick={() => void handleSave("PENDING_CONFIRMATION")}

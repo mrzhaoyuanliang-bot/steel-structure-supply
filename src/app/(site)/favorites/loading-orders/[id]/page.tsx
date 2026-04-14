@@ -30,6 +30,10 @@ export default function LoadingOrderDetailPage() {
   const [copying, setCopying] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [creatingPurchaseOrder, setCreatingPurchaseOrder] = useState(false);
+  const [deliveryPickerOpen, setDeliveryPickerOpen] = useState(false);
+  const [purchasePickerOpen, setPurchasePickerOpen] = useState(false);
+  const [selectedDeliveryItemIds, setSelectedDeliveryItemIds] = useState<number[]>([]);
+  const [selectedPurchaseItemIds, setSelectedPurchaseItemIds] = useState<number[]>([]);
 
   const sourceLabel = order
     ? order.holdOrderId
@@ -69,6 +73,12 @@ export default function LoadingOrderDetailPage() {
 
     void loadOrder();
   }, [params.id, router]);
+
+  useEffect(() => {
+    if (!order) return;
+    setSelectedDeliveryItemIds(order.items.map((item) => item.id));
+    setSelectedPurchaseItemIds(order.items.map((item) => item.id));
+  }, [order]);
 
   const handleCopy = async () => {
     if (!order || copying) return;
@@ -129,7 +139,8 @@ export default function LoadingOrderDetailPage() {
         },
       });
 
-      const endY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || 72;
+      const endY =
+        (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || 72;
       doc.text(`共${order.itemCount}项`, 14, endY + 12);
       doc.text(
         `总重量：${order.totalWeightTon?.toLocaleString("zh-CN", { maximumFractionDigits: 3 }) || "—"}吨`,
@@ -159,7 +170,11 @@ export default function LoadingOrderDetailPage() {
       }
 
       toast.success("装车已撤销，库存已回补");
-      router.push(order.holdOrderId ? `/favorites/hold-orders/${order.holdOrderId}` : "/favorites/loading-orders");
+      router.push(
+        order.holdOrderId
+          ? `/favorites/hold-orders/${order.holdOrderId}`
+          : "/favorites/loading-orders"
+      );
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "撤销装车失败");
     } finally {
@@ -173,12 +188,15 @@ export default function LoadingOrderDetailPage() {
       setCreatingPurchaseOrder(true);
       const res = await fetch(`/api/loading-orders/${order.id}/create-purchase-order`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ itemIds: selectedPurchaseItemIds }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json?.ok === false || !json?.order?.id) {
         throw new Error(json?.msg || "生成进货单失败");
       }
       toast.success("进货单已生成");
+      setPurchasePickerOpen(false);
       router.push(`/favorites/purchase-orders/${json.order.id}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "生成进货单失败");
@@ -192,6 +210,55 @@ export default function LoadingOrderDetailPage() {
     return `${value.toLocaleString("zh-CN", { maximumFractionDigits: 3 })}${suffix}`;
   };
 
+  const toggleDeliveryItem = (itemId: number) => {
+    setSelectedDeliveryItemIds((prev) =>
+      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId]
+    );
+  };
+
+  const togglePurchaseItem = (itemId: number) => {
+    setSelectedPurchaseItemIds((prev) =>
+      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId]
+    );
+  };
+
+  const handleOpenDeliveryPicker = () => {
+    if (!order) return;
+    setSelectedDeliveryItemIds(order.items.map((item) => item.id));
+    setDeliveryPickerOpen(true);
+  };
+
+  const handleOpenPurchasePicker = () => {
+    if (!order) return;
+    setSelectedPurchaseItemIds(order.items.map((item) => item.id));
+    setPurchasePickerOpen(true);
+  };
+
+  const handleGoCreateDelivery = () => {
+    if (!order) return;
+    if (selectedDeliveryItemIds.length === 0) {
+      toast.error("请先勾选要生成发货单的商品");
+      return;
+    }
+    const selectedParam = selectedDeliveryItemIds.join(",");
+    setDeliveryPickerOpen(false);
+    router.push(
+      `/favorites/delivery-orders/create?loadingOrderIds=${order.id}&selectedItemIds=${selectedParam}`
+    );
+  };
+
+  const purchaseGroups = order
+    ? Array.from(
+        order.items.reduce((map, item) => {
+          const key = item.sourceSupplierNameSnapshot || "未识别供应商";
+          const current = map.get(key) || [];
+          current.push(item);
+          map.set(key, current);
+          return map;
+        }, new Map<string, typeof order.items>())
+      )
+    : [];
+
   return (
     <main className="min-h-screen bg-gray-50 pb-16">
       <div className="border-b border-gray-200 bg-white">
@@ -199,7 +266,9 @@ export default function LoadingOrderDetailPage() {
           <div className="md:hidden">
             <div className="rounded-[28px] border border-gray-100 bg-gradient-to-b from-white to-gray-50/80 px-5 py-6 shadow-sm">
               <div className="text-center">
-                <h1 className="text-[30px] font-extrabold tracking-tight text-gray-900">装车单详情</h1>
+                <h1 className="text-[30px] font-extrabold tracking-tight text-gray-900">
+                  装车单详情
+                </h1>
               </div>
               <div className="mt-5 flex justify-center">
                 <Button
@@ -248,7 +317,9 @@ export default function LoadingOrderDetailPage() {
                     <div className="text-xs font-semibold uppercase tracking-[0.24em] text-gray-400">
                       Loading Order
                     </div>
-                    <div className="mt-2 text-2xl font-black tracking-tight text-gray-900">装车单</div>
+                    <div className="mt-2 text-2xl font-black tracking-tight text-gray-900">
+                      装车单
+                    </div>
                     <div className="mt-1 text-sm font-semibold text-gray-500">
                       {order.contractNoSnapshot || "未关联合同"}
                     </div>
@@ -270,17 +341,19 @@ export default function LoadingOrderDetailPage() {
                   </div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3">
                     <div className="text-[11px] text-gray-500">装货厂家</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{order.factoryName}</div>
-                  </div>
-                  <div className="rounded-2xl bg-gray-50 px-4 py-3">
-                    <div className="text-[11px] text-gray-500">留货来源</div>
                     <div className="mt-1 text-sm font-semibold text-gray-900">
-                      {sourceLabel}
+                      {order.factoryName}
                     </div>
                   </div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3">
+                    <div className="text-[11px] text-gray-500">留货来源</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">{sourceLabel}</div>
+                  </div>
+                  <div className="rounded-2xl bg-gray-50 px-4 py-3">
                     <div className="text-[11px] text-gray-500">条目数量</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{order.itemCount} 项</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {order.itemCount} 项
+                    </div>
                   </div>
                 </div>
               </section>
@@ -306,20 +379,14 @@ export default function LoadingOrderDetailPage() {
                   </Button>
                   <Button
                     variant="outline"
-                    onClick={() =>
-                      router.push(
-                        order
-                          ? `/favorites/delivery-orders/create?loadingOrderIds=${order.id}`
-                          : "/favorites/delivery-orders"
-                      )
-                    }
+                    onClick={handleOpenDeliveryPicker}
                     className="col-span-2 h-11 rounded-2xl text-sm font-semibold"
                   >
                     生成发货单
                   </Button>
                   <Button
                     variant="outline"
-                    onClick={() => void handleCreatePurchaseOrder()}
+                    onClick={handleOpenPurchasePicker}
                     disabled={creatingPurchaseOrder}
                     className="col-span-2 h-11 rounded-2xl text-sm font-semibold"
                   >
@@ -359,9 +426,16 @@ export default function LoadingOrderDetailPage() {
 
                 <div className="mt-4 space-y-3">
                   {order.items.map((item) => (
-                    <div key={item.id} className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4">
-                      <div className="text-base font-semibold text-gray-900">{item.productNameSnapshot}</div>
-                      <div className="mt-1 text-sm text-gray-600">规格：{item.specSnapshot || "—"}</div>
+                    <div
+                      key={item.id}
+                      className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4"
+                    >
+                      <div className="text-base font-semibold text-gray-900">
+                        {item.productNameSnapshot}
+                      </div>
+                      <div className="mt-1 text-sm text-gray-600">
+                        规格：{item.specSnapshot || "—"}
+                      </div>
                       <div className="mt-1 text-sm text-gray-500">
                         件支信息：{item.packCountPerUnit || item.warehouseSnapshot || "—"}
                       </div>
@@ -400,14 +474,14 @@ export default function LoadingOrderDetailPage() {
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={() => router.push(order ? `/favorites/delivery-orders/create?loadingOrderIds=${order.id}` : "/favorites/delivery-orders")}
+                  onClick={handleOpenDeliveryPicker}
                   className="h-8 shrink-0 rounded-full px-3 text-xs font-semibold sm:h-9 sm:px-4 sm:text-sm"
                 >
                   生成发货单
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={() => void handleCreatePurchaseOrder()}
+                  onClick={handleOpenPurchasePicker}
                   disabled={creatingPurchaseOrder}
                   className="h-8 shrink-0 rounded-full px-3 text-xs font-semibold sm:h-9 sm:px-4 sm:text-sm"
                 >
@@ -448,19 +522,31 @@ export default function LoadingOrderDetailPage() {
                   <div className="grid grid-cols-4 gap-x-8 gap-y-4">
                     <div>
                       <div className="text-xs font-medium tracking-wide text-gray-500">合同号</div>
-                      <div className="mt-1 text-sm font-semibold text-gray-900">{order.contractNoSnapshot || "—"}</div>
+                      <div className="mt-1 text-sm font-semibold text-gray-900">
+                        {order.contractNoSnapshot || "—"}
+                      </div>
                     </div>
                     <div>
                       <div className="text-xs font-medium tracking-wide text-gray-500">需方</div>
-                      <div className="mt-1 text-sm font-semibold text-gray-900">{order.buyerNameSnapshot || "—"}</div>
+                      <div className="mt-1 text-sm font-semibold text-gray-900">
+                        {order.buyerNameSnapshot || "—"}
+                      </div>
                     </div>
                     <div>
-                      <div className="text-xs font-medium tracking-wide text-gray-500">装货厂家</div>
-                      <div className="mt-1 text-sm font-semibold text-gray-900">{order.factoryName}</div>
+                      <div className="text-xs font-medium tracking-wide text-gray-500">
+                        装货厂家
+                      </div>
+                      <div className="mt-1 text-sm font-semibold text-gray-900">
+                        {order.factoryName}
+                      </div>
                     </div>
                     <div>
-                      <div className="text-xs font-medium tracking-wide text-gray-500">生成时间</div>
-                      <div className="mt-1 text-sm font-semibold text-gray-900">{formatLoadingOrderDateTime(order.createdAt)}</div>
+                      <div className="text-xs font-medium tracking-wide text-gray-500">
+                        生成时间
+                      </div>
+                      <div className="mt-1 text-sm font-semibold text-gray-900">
+                        {formatLoadingOrderDateTime(order.createdAt)}
+                      </div>
                     </div>
                   </div>
                   <div className="mt-4 border-t border-gray-200 pt-3">
@@ -471,7 +557,9 @@ export default function LoadingOrderDetailPage() {
                       </div>
                       <div>
                         <div className="text-[11px] tracking-wide text-gray-400">来源清单</div>
-                        <div className="mt-1 text-xs text-gray-600">{order.listNameSnapshot || "—"}</div>
+                        <div className="mt-1 text-xs text-gray-600">
+                          {order.listNameSnapshot || "—"}
+                        </div>
                       </div>
                       <div>
                         <div className="text-[11px] tracking-wide text-gray-400">公司名称</div>
@@ -479,7 +567,9 @@ export default function LoadingOrderDetailPage() {
                       </div>
                       <div>
                         <div className="text-[11px] tracking-wide text-gray-400">提货人</div>
-                        <div className="mt-1 text-xs text-gray-600">{order.pickupPerson || "—"}</div>
+                        <div className="mt-1 text-xs text-gray-600">
+                          {order.pickupPerson || "—"}
+                        </div>
                       </div>
                       <div>
                         <div className="text-[11px] tracking-wide text-gray-400">车号</div>
@@ -508,15 +598,27 @@ export default function LoadingOrderDetailPage() {
                         key={item.id}
                         className="grid grid-cols-[56px_1.4fr_1fr_1fr_120px_130px] items-start border-t border-gray-100 px-4 py-4 text-sm text-gray-700 transition-colors hover:bg-gray-50/80"
                       >
-                        <div className="text-center text-sm font-medium text-gray-500">{index + 1}</div>
+                        <div className="text-center text-sm font-medium text-gray-500">
+                          {index + 1}
+                        </div>
                         <div>
-                          <div className="font-semibold text-gray-900">{item.productNameSnapshot}</div>
-                          <div className="mt-1 text-xs text-gray-400">{buildLoadingOrderItemLine(item)}</div>
+                          <div className="font-semibold text-gray-900">
+                            {item.productNameSnapshot}
+                          </div>
+                          <div className="mt-1 text-xs text-gray-400">
+                            {buildLoadingOrderItemLine(item)}
+                          </div>
                         </div>
                         <div>{item.specSnapshot || "—"}</div>
-                        <div className="text-gray-500">{item.packCountPerUnit || item.warehouseSnapshot || "—"}</div>
-                        <div className="text-right font-semibold text-red-600">{buildLoadingOrderQuantityText(item)}</div>
-                        <div className="text-right font-semibold text-gray-900">{buildLoadingOrderWeightText(item)}</div>
+                        <div className="text-gray-500">
+                          {item.packCountPerUnit || item.warehouseSnapshot || "—"}
+                        </div>
+                        <div className="text-right font-semibold text-red-600">
+                          {buildLoadingOrderQuantityText(item)}
+                        </div>
+                        <div className="text-right font-semibold text-gray-900">
+                          {buildLoadingOrderWeightText(item)}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -527,12 +629,20 @@ export default function LoadingOrderDetailPage() {
                     <div className="text-sm text-gray-500">汇总口径以装车明细数量与重量为准</div>
                     <div className="flex gap-3">
                       <div className="rounded-2xl bg-white px-4 py-3 text-right shadow-sm">
-                        <div className="text-xs font-medium tracking-wide text-gray-400">总项数</div>
-                        <div className="mt-1 text-lg font-semibold text-gray-900">{order.itemCount} 项</div>
+                        <div className="text-xs font-medium tracking-wide text-gray-400">
+                          总项数
+                        </div>
+                        <div className="mt-1 text-lg font-semibold text-gray-900">
+                          {order.itemCount} 项
+                        </div>
                       </div>
                       <div className="rounded-2xl bg-white px-4 py-3 text-right shadow-sm">
-                        <div className="text-xs font-medium tracking-wide text-gray-400">总重量</div>
-                        <div className="mt-1 text-xl font-bold text-gray-900">{formatWeight(order.totalWeightTon, "吨")}</div>
+                        <div className="text-xs font-medium tracking-wide text-gray-400">
+                          总重量
+                        </div>
+                        <div className="mt-1 text-xl font-bold text-gray-900">
+                          {formatWeight(order.totalWeightTon, "吨")}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -544,6 +654,139 @@ export default function LoadingOrderDetailPage() {
           </div>
         )}
       </div>
+      {deliveryPickerOpen && order ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="max-h-[85vh] w-full max-w-3xl overflow-hidden rounded-3xl bg-white shadow-2xl">
+            <div className="border-b border-gray-200 px-5 py-4">
+              <div className="text-lg font-bold text-gray-900">选择发货商品</div>
+              <div className="mt-1 text-sm text-gray-500">
+                可一次勾选一个车次里需要进入本次发货单的商品。
+              </div>
+            </div>
+            <div className="max-h-[60vh] space-y-3 overflow-y-auto px-5 py-4">
+              {order.items.map((item) => (
+                <label
+                  key={`delivery-picker-${item.id}`}
+                  className="flex cursor-pointer items-start gap-3 rounded-2xl border border-gray-200 px-4 py-3"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedDeliveryItemIds.includes(item.id)}
+                    onChange={() => toggleDeliveryItem(item.id)}
+                    className="mt-1 h-4 w-4 rounded border-gray-300"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-gray-900">
+                      {item.productNameSnapshot}
+                    </div>
+                    <div className="mt-1 text-xs text-gray-500">
+                      合同：{item.sourceContractNoSnapshot || order.contractNoSnapshot || "未识别"}{" "}
+                      ｜ 规格：
+                      {item.specSnapshot || "—"}
+                    </div>
+                    <div className="mt-1 text-xs text-gray-500">
+                      数量：{buildLoadingOrderQuantityText(item)} ｜ 重量：
+                      {buildLoadingOrderWeightText(item)}
+                    </div>
+                  </div>
+                </label>
+              ))}
+            </div>
+            <div className="flex items-center justify-between border-t border-gray-200 px-5 py-4">
+              <div className="text-sm text-gray-500">
+                已勾选 {selectedDeliveryItemIds.length} 项
+              </div>
+              <div className="flex gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() => setDeliveryPickerOpen(false)}
+                  className="rounded-full"
+                >
+                  取消
+                </Button>
+                <Button
+                  onClick={handleGoCreateDelivery}
+                  className="rounded-full bg-gray-900 text-white hover:bg-black"
+                >
+                  下一步填写发货单
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {purchasePickerOpen && order ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="max-h-[85vh] w-full max-w-3xl overflow-hidden rounded-3xl bg-white shadow-2xl">
+            <div className="border-b border-gray-200 px-5 py-4">
+              <div className="text-lg font-bold text-gray-900">选择进货商品</div>
+              <div className="mt-1 text-sm text-gray-500">
+                同一个供应商的商品生成一张进货单；不同供应商请分批生成。
+              </div>
+            </div>
+            <div className="max-h-[60vh] space-y-4 overflow-y-auto px-5 py-4">
+              {purchaseGroups.map(([supplierName, items]) => (
+                <section key={supplierName} className="rounded-2xl border border-gray-200">
+                  <div className="border-b border-gray-100 px-4 py-3 text-sm font-semibold text-gray-900">
+                    供应商：{supplierName}
+                  </div>
+                  <div className="space-y-2 p-4">
+                    {items.map((item) => (
+                      <label
+                        key={`purchase-picker-${item.id}`}
+                        className="flex cursor-pointer items-start gap-3 rounded-2xl border border-gray-200 px-4 py-3"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedPurchaseItemIds.includes(item.id)}
+                          onChange={() => togglePurchaseItem(item.id)}
+                          className="mt-1 h-4 w-4 rounded border-gray-300"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-semibold text-gray-900">
+                            {item.productNameSnapshot}
+                          </div>
+                          <div className="mt-1 text-xs text-gray-500">
+                            合同：
+                            {item.sourceContractNoSnapshot || order.contractNoSnapshot || "未识别"}{" "}
+                            ｜ 规格：
+                            {item.specSnapshot || "—"}
+                          </div>
+                          <div className="mt-1 text-xs text-gray-500">
+                            数量：{buildLoadingOrderQuantityText(item)} ｜ 重量：
+                            {buildLoadingOrderWeightText(item)}
+                          </div>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+            <div className="flex items-center justify-between border-t border-gray-200 px-5 py-4">
+              <div className="text-sm text-gray-500">
+                已勾选 {selectedPurchaseItemIds.length} 项
+              </div>
+              <div className="flex gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() => setPurchasePickerOpen(false)}
+                  className="rounded-full"
+                >
+                  取消
+                </Button>
+                <Button
+                  onClick={() => void handleCreatePurchaseOrder()}
+                  disabled={creatingPurchaseOrder}
+                  className="rounded-full bg-gray-900 text-white hover:bg-black disabled:bg-gray-300"
+                >
+                  {creatingPurchaseOrder ? "生成中..." : "生成进货单"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }

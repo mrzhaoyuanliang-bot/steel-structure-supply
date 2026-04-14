@@ -1,7 +1,6 @@
 // src/components/market/RightSidebarMarketPanelLoader.tsx
 import RightSidebarMarketPanel from "@/components/market/RightSidebarMarketPanel";
 import type { PriceDeltaGroup } from "@/components/market/PriceDeltaPanel";
-import type { SxtIndexData } from "@/components/market/SxtIndexPanel";
 import { formatTimeInShanghai } from "@/lib/date";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +29,6 @@ export default async function RightSidebarMarketPanelLoader({
   // ===== 默认空 =====
   let priceUpdatedAt: string | undefined = undefined;
   let priceGroups: PriceDeltaGroup[] | undefined = undefined;
-  let indexData: SxtIndexData | undefined = undefined;
 
   if (isRecord(data) && data.ok) {
     priceUpdatedAt = fmtTimeCN(readString(data.asOf));
@@ -69,25 +67,6 @@ export default async function RightSidebarMarketPanelLoader({
       })
       .filter((g) => g.items.length > 0);
 
-    // index -> SxtIndexData
-    if (isRecord(data.index)) {
-      indexData = {
-        title: "钢信通指数（基准=1000）",
-        startDate: readString(data.index.baseDay) || readString(data.index.baseDate) || "—",
-        value: toNumber(data.index.point, 1000),
-        changePct: toNumber(data.index.today, 0),
-        series7d: [], // 暂时不做 7 日序列（后面你要的话再加接口）
-        subIndexes: toArray(data.index.components).map((c) => {
-          const comp = isRecord(c) ? c : {};
-          return {
-            name: readString(comp.productName),
-            pct: toNumber(comp.pct, 0),
-          };
-        }),
-        sourceText:
-          "数据来源：钢信通自有报价（含税） · 指数篮子：热轧带钢/镀锌带钢/镀锌卷板/彩涂卷（等权）",
-      };
-    }
   }
 
   return (
@@ -96,7 +75,6 @@ export default async function RightSidebarMarketPanelLoader({
       heightClassName={heightClassName}
       priceUpdatedAt={priceUpdatedAt}
       priceGroups={priceGroups}
-      indexData={indexData}
     />
   );
 }

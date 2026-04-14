@@ -22,10 +22,7 @@ type ConvertState = {
   lossQuantity: string;
 };
 
-type ActiveModal =
-  | { type: "edit"; rowId: number }
-  | { type: "convert"; rowId: number }
-  | null;
+type ActiveModal = { type: "edit"; rowId: number } | { type: "convert"; rowId: number } | null;
 
 function formatNumber(value: number | null | undefined, digits = 3) {
   if (value == null || !Number.isFinite(value)) return "-";
@@ -143,7 +140,11 @@ export default function InventoryListPage() {
         const nextRows = json.rows as InventoryRow[];
         setRows(nextRows);
         setSelectedIds((prev) =>
-          prev.filter((id) => nextRows.some((row) => row.id === id && Number((row.availableQuantity ?? row.quantity) || 0) > 0))
+          prev.filter((id) =>
+            nextRows.some(
+              (row) => row.id === id && Number((row.availableQuantity ?? row.quantity) || 0) > 0
+            )
+          )
         );
         setEditMap(Object.fromEntries(nextRows.map((row) => [row.id, createEditState(row)])));
         setConvertMap(Object.fromEntries(nextRows.map((row) => [row.id, createConvertState(row)])));
@@ -169,7 +170,11 @@ export default function InventoryListPage() {
     const nextRows = json.rows as InventoryRow[];
     setRows(nextRows);
     setSelectedIds((prev) =>
-      prev.filter((id) => nextRows.some((row) => row.id === id && Number((row.availableQuantity ?? row.quantity) || 0) > 0))
+      prev.filter((id) =>
+        nextRows.some(
+          (row) => row.id === id && Number((row.availableQuantity ?? row.quantity) || 0) > 0
+        )
+      )
     );
     setEditMap(Object.fromEntries(nextRows.map((row) => [row.id, createEditState(row)])));
     setConvertMap(Object.fromEntries(nextRows.map((row) => [row.id, createConvertState(row)])));
@@ -191,7 +196,9 @@ export default function InventoryListPage() {
   };
 
   const toggleRowSelection = (rowId: number) => {
-    setSelectedIds((prev) => (prev.includes(rowId) ? prev.filter((id) => id !== rowId) : [...prev, rowId]));
+    setSelectedIds((prev) =>
+      prev.includes(rowId) ? prev.filter((id) => id !== rowId) : [...prev, rowId]
+    );
   };
 
   const toggleSelectAll = () => {
@@ -327,16 +334,28 @@ export default function InventoryListPage() {
           </div>
           <div className="flex items-center gap-2">
             {!isGeneralInventoryView ? (
-              <Button asChild variant="outline" className="h-9 rounded-full border-gray-200 px-4 text-sm font-semibold">
+              <Button
+                asChild
+                variant="outline"
+                className="h-9 rounded-full border-gray-200 px-4 text-sm font-semibold"
+              >
                 <Link href={globalLoadingHref}>进入总库装车</Link>
               </Button>
             ) : null}
             {enteredFromContract ? (
-              <Button asChild variant="outline" className="h-9 rounded-full border-gray-200 px-4 text-sm font-semibold">
+              <Button
+                asChild
+                variant="outline"
+                className="h-9 rounded-full border-gray-200 px-4 text-sm font-semibold"
+              >
                 <Link href={backToScopedInventoryHref}>返回本合同库存</Link>
               </Button>
             ) : null}
-            <Button asChild variant="outline" className="h-9 rounded-full border-gray-200 px-4 text-sm font-semibold">
+            <Button
+              asChild
+              variant="outline"
+              className="h-9 rounded-full border-gray-200 px-4 text-sm font-semibold"
+            >
               <Link href="/favorites/loading-orders">装车列表</Link>
             </Button>
             <Button
@@ -360,7 +379,7 @@ export default function InventoryListPage() {
               : fromContractId
                 ? ` 入口合同 ID：${fromContractId}。`
                 : ""}
-            这里会显示总库存，你可以把不同合同的库存一起选中，装到同一车。
+            这里显示总库存口径下仍可发走的库存；已完结合同不会出现在总库存里，但合同维度库存页仍保留查询。
           </div>
         ) : null}
 
@@ -397,7 +416,9 @@ export default function InventoryListPage() {
                     <th className="px-5 py-4 font-medium">
                       <input
                         type="checkbox"
-                        checked={selectableRows.length > 0 && selectedIds.length === selectableRows.length}
+                        checked={
+                          selectableRows.length > 0 && selectedIds.length === selectableRows.length
+                        }
                         onChange={toggleSelectAll}
                         className="h-4 w-4"
                         aria-label="全选库存"
@@ -410,7 +431,7 @@ export default function InventoryListPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((row) => (
+                  {rows.map((row) =>
                     (() => {
                       const summary = getInventorySummary(row);
                       return (
@@ -473,7 +494,9 @@ export default function InventoryListPage() {
                               剩余可装
                               <span className="ml-2">
                                 {formatNumber(summary.availableQuantity)}
-                                <span className="ml-1 text-sm font-semibold text-gray-500">{row.unit}</span>
+                                <span className="ml-1 text-sm font-semibold text-gray-500">
+                                  {row.unit}
+                                </span>
                               </span>
                             </div>
                           </td>
@@ -525,7 +548,7 @@ export default function InventoryListPage() {
                         </tr>
                       );
                     })()
-                  ))}
+                  )}
                 </tbody>
               </table>
             </div>
@@ -605,7 +628,11 @@ export default function InventoryListPage() {
                 </div>
 
                 <div className="mt-6 flex justify-end gap-3">
-                  <Button variant="outline" onClick={closeModal} className="h-10 rounded-full px-4 text-sm font-semibold">
+                  <Button
+                    variant="outline"
+                    onClick={closeModal}
+                    className="h-10 rounded-full px-4 text-sm font-semibold"
+                  >
                     取消
                   </Button>
                   <Button
@@ -677,12 +704,20 @@ export default function InventoryListPage() {
                     />
                   </label>
                   <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-500">
-                    当前可转换库存：<span className="font-semibold text-gray-900">{formatNumber(activeRow.quantity)}</span> {activeRow.unit}
+                    当前可转换库存：
+                    <span className="font-semibold text-gray-900">
+                      {formatNumber(activeRow.quantity)}
+                    </span>{" "}
+                    {activeRow.unit}
                   </div>
                 </div>
 
                 <div className="mt-6 flex justify-end gap-3">
-                  <Button variant="outline" onClick={closeModal} className="h-10 rounded-full px-4 text-sm font-semibold">
+                  <Button
+                    variant="outline"
+                    onClick={closeModal}
+                    className="h-10 rounded-full px-4 text-sm font-semibold"
+                  >
                     取消
                   </Button>
                   <Button

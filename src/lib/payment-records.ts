@@ -1,18 +1,21 @@
 // src/lib/payment-records.ts
 
 import { parseBusinessDate, toBusinessIsoString } from "@/lib/date";
+import { getContractDetailById } from "@/lib/contracts";
 import { prisma } from "@/lib/prisma";
 import {
   getSettlementOrderDetailById,
   reconcileSettlementPayments,
 } from "@/lib/settlement-orders";
 import type {
+  ContractPaymentStatus,
   CreatePaymentRecordPayload,
   PaymentMethod,
   PaymentRecordDetail,
   PaymentRecordListResult,
   PaymentRecordListRow,
   PaymentRecordStatus,
+  PaymentRecordType,
   UpdatePaymentRecordPayload,
 } from "@/types/payment-record";
 
@@ -21,13 +24,14 @@ type SqlDateValue = Date | string;
 type PaymentRecordSqlRow = {
   id: number;
   paymentNo: string;
-  settlementOrderId: number;
+  settlementOrderId: number | null;
   settlementNo: string | null;
   contractId: number | null;
   contractNo: string | null;
   customerName: string | null;
   paymentDate: SqlDateValue;
   paymentMethod: string;
+  paymentType: string | null;
   amount: string | number;
   accountName: string | null;
   accountNo: string | null;
@@ -89,24 +93,116 @@ function normalizePaymentStatus(value: unknown): PaymentRecordStatus {
   return "POSTED";
 }
 
+function normalizePaymentType(value: unknown): PaymentRecordType {
+  if (
+    value === "DEPOSIT" ||
+    value === "ADVANCE" ||
+    value === "GOODS" ||
+    value === "TAIL"
+  ) {
+    return value;
+  }
+  return "OTHER";
+}
+
+function isMissingPaymentTypeColumn(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error || "");
+  return message.includes("payment_type");
+}
+
+function normalizeContractPaymentStatus(
+  receivableAmount: number,
+  paidAmount: number,
+  depositAmount: number
+): ContractPaymentStatus {
+  const receivable = Math.max(0, receivableAmount);
+  const paid = Math.max(0, paidAmount);
+  const deposit = Math.max(0, depositAmount);
+  if (paid <= 0) return "UNPAID";
+  if (receivable <= 0) return deposit > 0 ? "DEPOSIT_RECEIVED" : "PARTIAL";
+  if (paid >= receivable) return "PAID";
+  if (deposit > 0 && deposit >= paid) return "DEPOSIT_RECEIVED";
+  return "PARTIAL";
+}
+
 function mapPaymentRecordRow(row: PaymentRecordSqlRow): PaymentRecordListRow {
   return {
     id: Number(row.id),
     paymentNo: String(row.paymentNo || "").trim(),
-    settlementOrderId: Number(row.settlementOrderId),
+    settlementOrderId: row.settlementOrderId == null ? null : Number(row.settlementOrderId),
     settlementNo: toNullableString(row.settlementNo),
     contractId: row.contractId == null ? null : Number(row.contractId),
     contractNo: toNullableString(row.contractNo),
     customerName: toNullableString(row.customerName),
     paymentDate: toIsoString(row.paymentDate),
     paymentMethod: normalizePaymentMethod(row.paymentMethod),
+    paymentType: normalizePaymentType(row.paymentType),
     amount: round2(Number(row.amount || 0)),
     accountName: toNullableString(row.accountName),
     accountNo: toNullableString(row.accountNo),
     remark: toNullableString(row.remark),
     status: normalizePaymentStatus(row.status),
+    isSettlementLinked: row.settlementOrderId != null && Number(row.settlementOrderId) > 0,
     createdAt: toIsoString(row.createdAt),
     updatedAt: toIsoString(row.updatedAt),
+  };
+}
+
+async function getContractPaymentSummary(userId: number, contractId: number) {
+  const rows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        COALESCE((
+          SELECT SUM(so.total_amount)
+          FROM settlement_orders so
+          LEFT JOIN delivery_orders d ON d.id = so.delivery_order_id
+          WHERE so.user_id = ?
+            AND (so.contract_id = ? OR d.contract_order_id = ?)
+        ), 0) AS receivableAmount,
+        COALESCE((
+          SELECT SUM(CASE WHEN pr.status = 'POSTED' THEN pr.amount ELSE 0 END)
+          FROM payment_records pr
+          WHERE pr.user_id = ? AND pr.contract_id = ?
+        ), 0) AS paidAmount,
+        COALESCE((
+          SELECT SUM(CASE WHEN pr.status = 'POSTED' AND pr.payment_type IN ('DEPOSIT', 'ADVANCE') THEN pr.amount ELSE 0 END)
+          FROM payment_records pr
+          WHERE pr.user_id = ? AND pr.contract_id = ?
+        ), 0) AS depositAmount
+    `,
+    userId,
+    contractId,
+    contractId,
+    userId,
+    contractId,
+    userId,
+    contractId
+  ).catch((error) => {
+    const message = error instanceof Error ? error.message : String(error || "");
+    if (
+      message.includes("Unknown column") ||
+      message.includes("doesn't exist") ||
+      message.includes("does not exist") ||
+      message.includes("Table")
+    ) {
+      return [{ receivableAmount: 0, paidAmount: 0, depositAmount: 0 }];
+    }
+    throw error;
+  })) as Array<{
+    receivableAmount: string | number | null;
+    paidAmount: string | number | null;
+    depositAmount: string | number | null;
+  }>;
+
+  const row = rows[0];
+  const receivableAmount = Math.max(0, toNullableNumber(row?.receivableAmount) || 0);
+  const paidAmount = Math.max(0, toNullableNumber(row?.paidAmount) || 0);
+  const depositAmount = Math.max(0, toNullableNumber(row?.depositAmount) || 0);
+  return {
+    receivableAmount: round2(receivableAmount),
+    paidAmount: round2(paidAmount),
+    unpaidAmount: round2(Math.max(0, receivableAmount - paidAmount)),
+    paymentStatus: normalizeContractPaymentStatus(receivableAmount, paidAmount, depositAmount),
   };
 }
 
@@ -156,6 +252,17 @@ async function assertSettlementOrder(userId: number, settlementOrderId: number) 
   return settlement;
 }
 
+async function assertContractOrder(userId: number, contractId: number) {
+  const contract = await getContractDetailById(userId, contractId);
+  if (!contract) {
+    throw new Error("关联合同不存在");
+  }
+  if (contract.status !== "CONFIRMED") {
+    throw new Error("请先签订合同后再录入定金或回款");
+  }
+  return contract;
+}
+
 export async function listPaymentRecordsByUser(
   userId: number,
   params: {
@@ -163,6 +270,7 @@ export async function listPaymentRecordsByUser(
     pageSize?: number | null;
     keyword?: string | null;
     settlementOrderId?: number | null;
+    contractId?: number | null;
   }
 ): Promise<PaymentRecordListResult> {
   const page = Math.max(1, Number(params.page || 1));
@@ -172,6 +280,10 @@ export async function listPaymentRecordsByUser(
   const settlementOrderId =
     Number.isInteger(Number(params.settlementOrderId)) && Number(params.settlementOrderId) > 0
       ? Number(params.settlementOrderId)
+      : null;
+  const contractId =
+    Number.isInteger(Number(params.contractId)) && Number(params.contractId) > 0
+      ? Number(params.contractId)
       : null;
 
   const where: string[] = ["pr.user_id = ?"];
@@ -187,6 +299,10 @@ export async function listPaymentRecordsByUser(
     where.push("pr.settlement_order_id = ?");
     values.push(settlementOrderId);
   }
+  if (contractId) {
+    where.push("pr.contract_id = ?");
+    values.push(contractId);
+  }
 
   const whereSql = where.join(" AND ");
 
@@ -201,36 +317,73 @@ export async function listPaymentRecordsByUser(
     ...values
   )) as Array<{ total: bigint | number }>;
 
-  const rows = (await prisma.$queryRawUnsafe(
-    `
-      SELECT
-        pr.id,
-        pr.payment_no AS paymentNo,
-        pr.settlement_order_id AS settlementOrderId,
-        so.settlement_no AS settlementNo,
-        pr.contract_id AS contractId,
-        co.contract_no AS contractNo,
-        pr.customer_name AS customerName,
-        pr.payment_date AS paymentDate,
-        pr.payment_method AS paymentMethod,
-        pr.amount,
-        pr.account_name AS accountName,
-        pr.account_no AS accountNo,
-        pr.remark,
-        pr.status,
-        pr.created_at AS createdAt,
-        pr.updated_at AS updatedAt
-      FROM payment_records pr
-      LEFT JOIN settlement_orders so ON so.id = pr.settlement_order_id
-      LEFT JOIN contract_orders co ON co.id = pr.contract_id
-      WHERE ${whereSql}
-      ORDER BY pr.payment_date DESC, pr.id DESC
-      LIMIT ? OFFSET ?
-    `,
-    ...values,
-    pageSize,
-    offset
-  )) as PaymentRecordSqlRow[];
+  let rows: PaymentRecordSqlRow[] = [];
+  try {
+    rows = (await prisma.$queryRawUnsafe(
+      `
+        SELECT
+          pr.id,
+          pr.payment_no AS paymentNo,
+          pr.settlement_order_id AS settlementOrderId,
+          so.settlement_no AS settlementNo,
+          pr.contract_id AS contractId,
+          co.contract_no AS contractNo,
+          pr.customer_name AS customerName,
+          pr.payment_date AS paymentDate,
+          pr.payment_method AS paymentMethod,
+          pr.payment_type AS paymentType,
+          pr.amount,
+          pr.account_name AS accountName,
+          pr.account_no AS accountNo,
+          pr.remark,
+          pr.status,
+          pr.created_at AS createdAt,
+          pr.updated_at AS updatedAt
+        FROM payment_records pr
+        LEFT JOIN settlement_orders so ON so.id = pr.settlement_order_id
+        LEFT JOIN contract_orders co ON co.id = pr.contract_id
+        WHERE ${whereSql}
+        ORDER BY pr.payment_date DESC, pr.id DESC
+        LIMIT ? OFFSET ?
+      `,
+      ...values,
+      pageSize,
+      offset
+    )) as PaymentRecordSqlRow[];
+  } catch (error) {
+    if (!isMissingPaymentTypeColumn(error)) throw error;
+    rows = (await prisma.$queryRawUnsafe(
+      `
+        SELECT
+          pr.id,
+          pr.payment_no AS paymentNo,
+          pr.settlement_order_id AS settlementOrderId,
+          so.settlement_no AS settlementNo,
+          pr.contract_id AS contractId,
+          co.contract_no AS contractNo,
+          pr.customer_name AS customerName,
+          pr.payment_date AS paymentDate,
+          pr.payment_method AS paymentMethod,
+          'GOODS' AS paymentType,
+          pr.amount,
+          pr.account_name AS accountName,
+          pr.account_no AS accountNo,
+          pr.remark,
+          pr.status,
+          pr.created_at AS createdAt,
+          pr.updated_at AS updatedAt
+        FROM payment_records pr
+        LEFT JOIN settlement_orders so ON so.id = pr.settlement_order_id
+        LEFT JOIN contract_orders co ON co.id = pr.contract_id
+        WHERE ${whereSql}
+        ORDER BY pr.payment_date DESC, pr.id DESC
+        LIMIT ? OFFSET ?
+      `,
+      ...values,
+      pageSize,
+      offset
+    )) as PaymentRecordSqlRow[];
+  }
 
   return {
     items: rows.map(mapPaymentRecordRow),
@@ -244,40 +397,113 @@ export async function getPaymentRecordDetailById(
   userId: number,
   paymentRecordId: number
 ): Promise<PaymentRecordDetail | null> {
-  const rows = (await prisma.$queryRawUnsafe(
-    `
-      SELECT
-        pr.id,
-        pr.payment_no AS paymentNo,
-        pr.settlement_order_id AS settlementOrderId,
-        so.settlement_no AS settlementNo,
-        pr.contract_id AS contractId,
-        co.contract_no AS contractNo,
-        pr.customer_name AS customerName,
-        pr.payment_date AS paymentDate,
-        pr.payment_method AS paymentMethod,
-        pr.amount,
-        pr.account_name AS accountName,
-        pr.account_no AS accountNo,
-        pr.remark,
-        pr.status,
-        pr.created_at AS createdAt,
-        pr.updated_at AS updatedAt
-      FROM payment_records pr
-      LEFT JOIN settlement_orders so ON so.id = pr.settlement_order_id
-      LEFT JOIN contract_orders co ON co.id = pr.contract_id
-      WHERE pr.id = ? AND pr.user_id = ?
-      LIMIT 1
-    `,
-    paymentRecordId,
-    userId
-  )) as PaymentRecordSqlRow[];
+  let rows: PaymentRecordSqlRow[] = [];
+  try {
+    rows = (await prisma.$queryRawUnsafe(
+      `
+        SELECT
+          pr.id,
+          pr.payment_no AS paymentNo,
+          pr.settlement_order_id AS settlementOrderId,
+          so.settlement_no AS settlementNo,
+          pr.contract_id AS contractId,
+          co.contract_no AS contractNo,
+          pr.customer_name AS customerName,
+          pr.payment_date AS paymentDate,
+          pr.payment_method AS paymentMethod,
+          pr.payment_type AS paymentType,
+          pr.amount,
+          pr.account_name AS accountName,
+          pr.account_no AS accountNo,
+          pr.remark,
+          pr.status,
+          pr.created_at AS createdAt,
+          pr.updated_at AS updatedAt
+        FROM payment_records pr
+        LEFT JOIN settlement_orders so ON so.id = pr.settlement_order_id
+        LEFT JOIN contract_orders co ON co.id = pr.contract_id
+        WHERE pr.id = ? AND pr.user_id = ?
+        LIMIT 1
+      `,
+      paymentRecordId,
+      userId
+    )) as PaymentRecordSqlRow[];
+  } catch (error) {
+    if (!isMissingPaymentTypeColumn(error)) throw error;
+    rows = (await prisma.$queryRawUnsafe(
+      `
+        SELECT
+          pr.id,
+          pr.payment_no AS paymentNo,
+          pr.settlement_order_id AS settlementOrderId,
+          so.settlement_no AS settlementNo,
+          pr.contract_id AS contractId,
+          co.contract_no AS contractNo,
+          pr.customer_name AS customerName,
+          pr.payment_date AS paymentDate,
+          pr.payment_method AS paymentMethod,
+          'GOODS' AS paymentType,
+          pr.amount,
+          pr.account_name AS accountName,
+          pr.account_no AS accountNo,
+          pr.remark,
+          pr.status,
+          pr.created_at AS createdAt,
+          pr.updated_at AS updatedAt
+        FROM payment_records pr
+        LEFT JOIN settlement_orders so ON so.id = pr.settlement_order_id
+        LEFT JOIN contract_orders co ON co.id = pr.contract_id
+        WHERE pr.id = ? AND pr.user_id = ?
+        LIMIT 1
+      `,
+      paymentRecordId,
+      userId
+    )) as PaymentRecordSqlRow[];
+  }
 
   const row = rows[0];
   if (!row) return null;
 
   const base = mapPaymentRecordRow(row);
-  const settlement = await getSettlementOrderDetailById(userId, base.settlementOrderId);
+  const contractSummary = base.contractId
+    ? await getContractPaymentSummary(userId, base.contractId)
+    : {
+        receivableAmount: 0,
+        paidAmount: 0,
+        unpaidAmount: 0,
+        paymentStatus: "UNPAID" as ContractPaymentStatus,
+      };
+  const settlement =
+    base.settlementOrderId != null
+      ? await getSettlementOrderDetailById(userId, base.settlementOrderId)
+      : null;
+
+  if (base.settlementOrderId != null && !settlement) {
+    return {
+      ...base,
+      settlementTotalAmount: 0,
+      settlementPaidAmount: 0,
+      settlementUnpaidAmount: 0,
+      settlementPaymentStatus: "UNPAID",
+      settlementPriceMode: null,
+      settlementPaymentProgress: 0,
+      settlementPendingAmount: 0,
+      acceptedShortfallAmount: 0,
+      isShortfallAccepted: false,
+      shortfallRemark: null,
+      isOverpaid: false,
+      overpaidAmount: 0,
+      salesInvoiceRequired: false,
+      salesInvoiceAmount: 0,
+      salesInvoiceCumulativeAmount: 0,
+      contractCustomerName: null,
+      contractReceivableAmount: contractSummary.receivableAmount,
+      contractPaidAmount: contractSummary.paidAmount,
+      contractUnpaidAmount: contractSummary.unpaidAmount,
+      contractPaymentStatus: contractSummary.paymentStatus,
+      isSettlementMissing: true,
+    };
+  }
 
   if (!settlement) {
     return {
@@ -298,7 +524,11 @@ export async function getPaymentRecordDetailById(
       salesInvoiceAmount: 0,
       salesInvoiceCumulativeAmount: 0,
       contractCustomerName: null,
-      isSettlementMissing: true,
+      contractReceivableAmount: contractSummary.receivableAmount,
+      contractPaidAmount: contractSummary.paidAmount,
+      contractUnpaidAmount: contractSummary.unpaidAmount,
+      contractPaymentStatus: contractSummary.paymentStatus,
+      isSettlementMissing: false,
     };
   }
 
@@ -326,20 +556,35 @@ export async function getPaymentRecordDetailById(
     salesInvoiceAmount,
     salesInvoiceCumulativeAmount,
     contractCustomerName: settlement.customerName,
+    contractReceivableAmount: contractSummary.receivableAmount,
+    contractPaidAmount: contractSummary.paidAmount,
+    contractUnpaidAmount: contractSummary.unpaidAmount,
+    contractPaymentStatus: contractSummary.paymentStatus,
     isSettlementMissing: false,
   };
 }
 
 export async function createPaymentRecord(userId: number, payload: CreatePaymentRecordPayload) {
-  const settlementOrderId = Number(payload.settlementOrderId);
-  if (!Number.isInteger(settlementOrderId) || settlementOrderId <= 0) {
-    throw new Error("结算单ID无效");
+  const settlementOrderId =
+    payload.settlementOrderId != null && Number(payload.settlementOrderId) > 0
+      ? Number(payload.settlementOrderId)
+      : null;
+  const contractId =
+    payload.contractId != null && Number(payload.contractId) > 0 ? Number(payload.contractId) : null;
+  if (!settlementOrderId && !contractId) {
+    throw new Error("请先选择合同或结算单");
   }
 
-  const settlement = await assertSettlementOrder(userId, settlementOrderId);
+  const settlement = settlementOrderId ? await assertSettlementOrder(userId, settlementOrderId) : null;
+  const effectiveContractId = settlement?.contractId || contractId;
+  if (!effectiveContractId) {
+    throw new Error("回款单缺少关联合同");
+  }
+  const contract = await assertContractOrder(userId, effectiveContractId);
   const paymentDate = parsePaymentDate(payload.paymentDate);
   const amount = parseAmount(payload.amount);
   const paymentMethod = normalizePaymentMethod(payload.paymentMethod);
+  const paymentType = normalizePaymentType(payload.paymentType);
   const status = normalizePaymentStatus(payload.status);
   const accountName = toNullableString(payload.accountName);
   const accountNo = toNullableString(payload.accountNo);
@@ -349,38 +594,76 @@ export async function createPaymentRecord(userId: number, payload: CreatePayment
   let paymentRecordId = 0;
   await prisma.$transaction(async (tx) => {
     const paymentNo = await generatePaymentNo(tx, now);
-    await tx.$executeRawUnsafe(
-      `
-        INSERT INTO payment_records (
-          payment_no,
-          settlement_order_id,
-          contract_id,
-          user_id,
-          customer_name,
-          payment_date,
-          payment_method,
-          amount,
-          account_name,
-          account_no,
-          remark,
-          status,
-          created_at,
-          updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
-      `,
-      paymentNo,
-      settlementOrderId,
-      settlement.contractId,
-      userId,
-      settlement.customerName,
-      paymentDate,
-      paymentMethod,
-      amount,
-      accountName,
-      accountNo,
-      remark,
-      status
-    );
+    try {
+      await tx.$executeRawUnsafe(
+        `
+          INSERT INTO payment_records (
+            payment_no,
+            settlement_order_id,
+            contract_id,
+            user_id,
+            customer_name,
+            payment_date,
+            payment_method,
+            payment_type,
+            amount,
+            account_name,
+            account_no,
+            remark,
+            status,
+            created_at,
+            updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        `,
+        paymentNo,
+        settlementOrderId,
+        effectiveContractId,
+        userId,
+        settlement?.customerName || contract.customerName || contract.buyerName,
+        paymentDate,
+        paymentMethod,
+        paymentType,
+        amount,
+        accountName,
+        accountNo,
+        remark,
+        status
+      );
+    } catch (error) {
+      if (!isMissingPaymentTypeColumn(error)) throw error;
+      await tx.$executeRawUnsafe(
+        `
+          INSERT INTO payment_records (
+            payment_no,
+            settlement_order_id,
+            contract_id,
+            user_id,
+            customer_name,
+            payment_date,
+            payment_method,
+            amount,
+            account_name,
+            account_no,
+            remark,
+            status,
+            created_at,
+            updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        `,
+        paymentNo,
+        settlementOrderId,
+        effectiveContractId,
+        userId,
+        settlement?.customerName || contract.customerName || contract.buyerName,
+        paymentDate,
+        paymentMethod,
+        amount,
+        accountName,
+        accountNo,
+        remark,
+        status
+      );
+    }
 
     const idRows = (await tx.$queryRawUnsafe(
       `
@@ -396,7 +679,9 @@ export async function createPaymentRecord(userId: number, payload: CreatePayment
       throw new Error("回款单创建失败");
     }
 
-    await reconcileSettlementPayments(userId, settlementOrderId, tx);
+    if (settlementOrderId) {
+      await reconcileSettlementPayments(userId, settlementOrderId, tx);
+    }
   });
 
   const created = await getPaymentRecordDetailById(userId, paymentRecordId);
@@ -425,6 +710,8 @@ export async function updatePaymentRecord(
     payload.paymentMethod === undefined
       ? existing.paymentMethod
       : normalizePaymentMethod(payload.paymentMethod);
+  const paymentType =
+    payload.paymentType === undefined ? existing.paymentType : normalizePaymentType(payload.paymentType);
   const status =
     payload.status === undefined ? existing.status : normalizePaymentStatus(payload.status);
   const accountName =
@@ -434,32 +721,64 @@ export async function updatePaymentRecord(
   const remark = payload.remark === undefined ? existing.remark : toNullableString(payload.remark);
 
   await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe(
-      `
-        UPDATE payment_records
-        SET
-          payment_date = ?,
-          payment_method = ?,
-          amount = ?,
-          account_name = ?,
-          account_no = ?,
-          remark = ?,
-          status = ?,
-          updated_at = NOW()
-        WHERE id = ? AND user_id = ?
-      `,
-      paymentDate,
-      paymentMethod,
-      amount,
-      accountName,
-      accountNo,
-      remark,
-      status,
-      paymentRecordId,
-      userId
-    );
+    try {
+      await tx.$executeRawUnsafe(
+        `
+          UPDATE payment_records
+          SET
+            payment_date = ?,
+            payment_method = ?,
+            payment_type = ?,
+            amount = ?,
+            account_name = ?,
+            account_no = ?,
+            remark = ?,
+            status = ?,
+            updated_at = NOW()
+          WHERE id = ? AND user_id = ?
+        `,
+        paymentDate,
+        paymentMethod,
+        paymentType,
+        amount,
+        accountName,
+        accountNo,
+        remark,
+        status,
+        paymentRecordId,
+        userId
+      );
+    } catch (error) {
+      if (!isMissingPaymentTypeColumn(error)) throw error;
+      await tx.$executeRawUnsafe(
+        `
+          UPDATE payment_records
+          SET
+            payment_date = ?,
+            payment_method = ?,
+            amount = ?,
+            account_name = ?,
+            account_no = ?,
+            remark = ?,
+            status = ?,
+            updated_at = NOW()
+          WHERE id = ? AND user_id = ?
+        `,
+        paymentDate,
+        paymentMethod,
+        amount,
+        accountName,
+        accountNo,
+        remark,
+        status,
+        paymentRecordId,
+        userId
+      );
+    }
 
-    await reconcileSettlementPayments(userId, existing.settlementOrderId, tx);
+    if (existing.settlementOrderId) {
+      await reconcileSettlementPayments(userId, existing.settlementOrderId, tx);
+    }
   });
 
   const updated = await getPaymentRecordDetailById(userId, paymentRecordId);
@@ -481,7 +800,7 @@ export async function deletePaymentRecord(userId: number, paymentRecordId: numbe
     `,
     paymentRecordId,
     userId
-  )) as Array<{ id: number; settlementOrderId: number }>;
+  )) as Array<{ id: number; settlementOrderId: number | null }>;
 
   const existing = rows[0];
   if (!existing) {
@@ -510,7 +829,7 @@ export async function deletePaymentRecord(userId: number, paymentRecordId: numbe
     )) as Array<{ id: number }>;
 
     if (settlementRows[0]?.id) {
-      await reconcileSettlementPayments(userId, existing.settlementOrderId, tx);
+      await reconcileSettlementPayments(userId, Number(existing.settlementOrderId), tx);
     }
   });
 
@@ -560,7 +879,7 @@ export async function reversePaymentRecord(userId: number, paymentRecordId: numb
     )) as Array<{ id: number }>;
 
     if (settlementRows[0]?.id) {
-      await reconcileSettlementPayments(userId, existing.settlementOrderId, tx);
+      await reconcileSettlementPayments(userId, Number(existing.settlementOrderId), tx);
     }
   });
 

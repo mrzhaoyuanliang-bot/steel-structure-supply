@@ -180,7 +180,10 @@ function parseThicknessFromSpec(spec: string | null) {
   return matched?.[1] || null;
 }
 
-function resolvePurchaseOrderSpec(params: { originalSpec?: string | null; currentSpec?: string | null }) {
+function resolvePurchaseOrderSpec(params: {
+  originalSpec?: string | null;
+  currentSpec?: string | null;
+}) {
   return toNullableString(params.originalSpec) || toNullableString(params.currentSpec);
 }
 
@@ -593,7 +596,9 @@ function summarizeItems(items: PurchaseOrderItemDetail[], fallbackTaxMode: strin
   );
   const totalAmount = round2(items.reduce((sum, item) => sum + Number(item.amount || 0), 0));
   const totalWeight = round3(items.reduce((sum, item) => sum + Number(item.weight || 0), 0));
-  const units = Array.from(new Set(items.map((item) => toNullableString(item.unit)).filter(Boolean))) as string[];
+  const units = Array.from(
+    new Set(items.map((item) => toNullableString(item.unit)).filter(Boolean))
+  ) as string[];
   const taxModes = Array.from(
     new Set(items.map((item) => toNullableString(item.taxMode)).filter(Boolean))
   ) as string[];
@@ -644,9 +649,15 @@ function computePurchaseOrderPaymentSummary(params: {
   const overpaidAmount =
     params.paidAmount > payableTotalAmount ? round2(params.paidAmount - payableTotalAmount) : 0;
   const paymentProgress =
-    payableTotalAmount > 0 ? Math.min(100, round2((effectivePaidAmount / payableTotalAmount) * 100)) : 0;
+    payableTotalAmount > 0
+      ? Math.min(100, round2((effectivePaidAmount / payableTotalAmount) * 100))
+      : 0;
   const paymentStatus =
-    effectivePaidAmount <= 0 ? "UNPAID" : effectivePaidAmount < payableTotalAmount ? "PARTIAL" : "PAID";
+    effectivePaidAmount <= 0
+      ? "UNPAID"
+      : effectivePaidAmount < payableTotalAmount
+        ? "PARTIAL"
+        : "PAID";
 
   return {
     effectivePaidAmount,
@@ -705,10 +716,11 @@ function normalizeFeeInput(input: PurchaseOrderFeeInput, index: number): Purchas
   };
 }
 
-function normalizePaymentAdjustmentInput(
-  input: PurchaseOrderUpdatePayload["paymentAdjustment"]
-) {
-  const acceptedShortfallAmount = Math.max(0, round2(Number(toNullableNumber(input?.acceptedShortfallAmount) || 0)));
+function normalizePaymentAdjustmentInput(input: PurchaseOrderUpdatePayload["paymentAdjustment"]) {
+  const acceptedShortfallAmount = Math.max(
+    0,
+    round2(Number(toNullableNumber(input?.acceptedShortfallAmount) || 0))
+  );
   const remark = toNullableString(input?.remark);
   const closedAtText = toNullableString(input?.closedAt);
   const parsedClosedAt = closedAtText ? new Date(closedAtText) : null;
@@ -742,7 +754,9 @@ async function validateSourceInventories(
   for (const item of items) {
     if (!item.sourceInventoryId) continue;
     const inventoryId = Number(item.sourceInventoryId);
-    const nextQuantity = round3((requestedByInventory.get(inventoryId) || 0) + Number(item.quantity || 0));
+    const nextQuantity = round3(
+      (requestedByInventory.get(inventoryId) || 0) + Number(item.quantity || 0)
+    );
     requestedByInventory.set(inventoryId, nextQuantity);
   }
 
@@ -750,7 +764,9 @@ async function validateSourceInventories(
   for (const item of existingItems) {
     if (!item.sourceInventoryId) continue;
     const inventoryId = Number(item.sourceInventoryId);
-    const nextQuantity = round3((existingByInventory.get(inventoryId) || 0) + Number(item.quantity || 0));
+    const nextQuantity = round3(
+      (existingByInventory.get(inventoryId) || 0) + Number(item.quantity || 0)
+    );
     existingByInventory.set(inventoryId, nextQuantity);
   }
 
@@ -765,7 +781,9 @@ async function validateSourceInventories(
     const allowedQuantity = round3(availableQuantity + existingQuantity);
 
     if (requestedQuantity - allowedQuantity > 0.0001) {
-      throw new Error(`明细数量不能超过来源库存可用量，库存 #${inventoryId} 最多 ${allowedQuantity}`);
+      throw new Error(
+        `明细数量不能超过来源库存可用量，库存 #${inventoryId} 最多 ${allowedQuantity}`
+      );
     }
   }
 
@@ -831,7 +849,7 @@ async function syncOrderSummaryFromItems(
     summary.totalQuantity,
     summary.totalWeight || null,
     summary.unit,
-    items.length === 1 ? primaryItem?.unitPrice ?? existing.unitPrice : null,
+    items.length === 1 ? (primaryItem?.unitPrice ?? existing.unitPrice) : null,
     summary.taxMode,
     summary.taxMode === "excl_tax" ? summary.totalAmount : null,
     summary.taxMode === "incl_tax" ? summary.totalAmount : null,
@@ -935,23 +953,27 @@ export async function getPurchaseOrderDetail(userId: number, purchaseOrderId: nu
 export async function createPurchaseOrderFromInventory(userId: number, inventoryId: number) {
   const columns = await getPurchaseOrderColumns();
   if (!columns.userId || !columns.inventoryId || !columns.contractId || !columns.holdOrderId) {
-    throw new Error("当前数据库中的 purchase_orders 仍是旧结构，请先补齐库存链路字段后再生成进货单");
+    throw new Error(
+      "当前数据库中的 purchase_orders 仍是旧结构，请先补齐库存链路字段后再生成进货单"
+    );
   }
 
-  const existingRows = (await prisma.$queryRawUnsafe(
-    `
+  const existingRows = (await prisma
+    .$queryRawUnsafe(
+      `
       SELECT id
       FROM purchase_orders
       WHERE user_id = ? AND inventory_id = ?
       ORDER BY id DESC
       LIMIT 1
     `,
-    userId,
-    inventoryId
-  ).catch((error) => {
-    if (isMissingColumnOrTable(error)) return [] as Array<{ id: number }>;
-    throw error;
-  })) as Array<{ id: number }>;
+      userId,
+      inventoryId
+    )
+    .catch((error) => {
+      if (isMissingColumnOrTable(error)) return [] as Array<{ id: number }>;
+      throw error;
+    })) as Array<{ id: number }>;
 
   if (existingRows[0]?.id) {
     const existing = await getPurchaseOrderById(userId, Number(existingRows[0].id));
@@ -1133,39 +1155,61 @@ export async function createPurchaseOrderFromInventory(userId: number, inventory
   return purchaseOrder;
 }
 
-export async function createPurchaseOrderFromLoadingOrder(userId: number, loadingOrderId: number) {
+export async function createPurchaseOrderFromLoadingOrder(
+  userId: number,
+  loadingOrderId: number,
+  options?: { itemIds?: number[] }
+) {
   const columns = await getPurchaseOrderColumns();
   if (!columns.userId || !columns.inventoryId || !columns.contractId || !columns.holdOrderId) {
-    throw new Error("当前数据库中的 purchase_orders 仍是旧结构，请先补齐库存链路字段后再生成进货单");
+    throw new Error(
+      "当前数据库中的 purchase_orders 仍是旧结构，请先补齐库存链路字段后再生成进货单"
+    );
   }
 
-  const existingRows = (await prisma.$queryRawUnsafe(
-    `
-      SELECT id
-      FROM purchase_orders
-      WHERE user_id = ? AND source_loading_order_id = ?
-      ORDER BY id DESC
-      LIMIT 1
-    `,
-    userId,
-    loadingOrderId
-  ).catch((error) => {
-    if (isMissingColumnOrTable(error)) return [] as Array<{ id: number }>;
-    throw error;
-  })) as Array<{ id: number }>;
+  const selectedItemIds = Array.from(
+    new Set(
+      (options?.itemIds || [])
+        .map((id) => Number(id))
+        .filter((id) => Number.isInteger(id) && id > 0)
+    )
+  );
+  const useSelectedItems = selectedItemIds.length > 0;
 
-  if (existingRows[0]?.id) {
-    const existing = await getPurchaseOrderById(userId, Number(existingRows[0].id));
-    if (!existing) throw new Error("进货单不存在");
-    return existing;
+  if (!useSelectedItems) {
+    const existingRows = (await prisma
+      .$queryRawUnsafe(
+        `
+        SELECT id
+        FROM purchase_orders
+        WHERE user_id = ? AND source_loading_order_id = ?
+        ORDER BY id DESC
+        LIMIT 1
+      `,
+        userId,
+        loadingOrderId
+      )
+      .catch((error) => {
+        if (isMissingColumnOrTable(error)) return [] as Array<{ id: number }>;
+        throw error;
+      })) as Array<{ id: number }>;
+
+    if (existingRows[0]?.id) {
+      const existing = await getPurchaseOrderById(userId, Number(existingRows[0].id));
+      if (!existing) throw new Error("进货单不存在");
+      return existing;
+    }
   }
 
   const loadingOrder = await getLoadingOrderDetailById(userId, loadingOrderId);
   if (!loadingOrder) throw new Error("装车单不存在");
-  if (!loadingOrder.items.length) throw new Error("装车单没有可生成进货单的明细");
+  const loadingItems = useSelectedItems
+    ? loadingOrder.items.filter((item) => selectedItemIds.includes(item.id))
+    : loadingOrder.items;
+  if (!loadingItems.length) throw new Error("装车单没有可生成进货单的明细");
 
   const inventoryRows = await Promise.all(
-    loadingOrder.items.map(async (item) => {
+    loadingItems.map(async (item) => {
       if (!item.sourceInventoryId) {
         throw new Error("装车明细缺少来源库存，不能生成进货单");
       }
@@ -1177,10 +1221,47 @@ export async function createPurchaseOrderFromLoadingOrder(userId: number, loadin
     })
   );
 
+  const supplierNames = Array.from(
+    new Set(
+      inventoryRows
+        .map((entry) => String(entry.inventory.supplierNameSnapshot || "").trim())
+        .filter(Boolean)
+    )
+  );
+  if (supplierNames.length > 1) {
+    throw new Error("请选择同一个供应商的商品生成进货单");
+  }
+
+  const contractIds = Array.from(
+    new Set(
+      inventoryRows
+        .map((entry) => entry.inventory.contractId)
+        .filter((value): value is number => Number.isInteger(value) && value > 0)
+    )
+  );
+  if (contractIds.length > 1) {
+    throw new Error("请选择同一个合同下的商品生成进货单");
+  }
+
   const primary = inventoryRows[0];
-  const supplierName = primary.inventory.supplierNameSnapshot || loadingOrder.factoryName || "待填写供应商";
+  const supplierName =
+    supplierNames[0] ||
+    primary.inventory.supplierNameSnapshot ||
+    loadingOrder.factoryName ||
+    "待填写供应商";
   const supplierId = await ensureSupplierIdByName(supplierName);
   const hasSettlementQuantity = await hasPurchaseOrderItemSettlementQuantityColumn();
+  const totalSelectedWeightTon = inventoryRows.reduce(
+    (sum, entry) => sum + Number(entry.item.lineWeightTon || 0),
+    0
+  );
+  const holdOrderIds = Array.from(
+    new Set(
+      inventoryRows
+        .map((entry) => entry.inventory.holdOrderId)
+        .filter((value): value is number => Number.isInteger(value) && value > 0)
+    )
+  );
   const createdId = await prisma.$transaction(async (tx) => {
     const primarySpec = resolvePurchaseOrderSpec({
       originalSpec: primary.inventory.originalSpec,
@@ -1222,14 +1303,14 @@ export async function createPurchaseOrderFromLoadingOrder(userId: number, loadin
       supplierId,
       loadingOrder.id,
       userId,
-      primary.inventory.contractId,
-      primary.inventory.holdOrderId,
+      contractIds.length === 1 ? contractIds[0] : primary.inventory.contractId,
+      holdOrderIds.length === 1 ? holdOrderIds[0] : primary.inventory.holdOrderId,
       primary.inventory.id,
       columns.supplierNameSnapshot ? supplierName : null,
       primary.inventory.productName,
       primarySpec,
-      loadingOrder.totalWeightTon,
-      loadingOrder.totalWeightTon,
+      totalSelectedWeightTon || null,
+      totalSelectedWeightTon || null,
       "吨",
       null,
       null,
@@ -1377,11 +1458,7 @@ export async function importInventoriesToPurchaseOrder(
   if (!existing) throw new Error("进货单不存在");
 
   const uniqueInventoryIds = Array.from(
-    new Set(
-      inventoryIds
-        .map((id) => Number(id))
-        .filter((id) => Number.isInteger(id) && id > 0)
-    )
+    new Set(inventoryIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))
   );
   if (uniqueInventoryIds.length === 0) {
     throw new Error("请选择要导入的库存");
@@ -1389,9 +1466,7 @@ export async function importInventoriesToPurchaseOrder(
 
   const currentItems = await listPurchaseOrderItems(purchaseOrderId);
   const importedInventoryIds = new Set(
-    currentItems
-      .map((item) => item.sourceInventoryId)
-      .filter((id): id is number => id != null)
+    currentItems.map((item) => item.sourceInventoryId).filter((id): id is number => id != null)
   );
 
   const inventories = await Promise.all(
@@ -1402,13 +1477,14 @@ export async function importInventoriesToPurchaseOrder(
     })
   );
 
-  const appendInventories = inventories.filter((inventory) => !importedInventoryIds.has(inventory.id));
+  const appendInventories = inventories.filter(
+    (inventory) => !importedInventoryIds.has(inventory.id)
+  );
   if (appendInventories.length === 0) {
     return getPurchaseOrderDetail(userId, purchaseOrderId);
   }
 
-  const nextLineBase =
-    currentItems.reduce((max, item) => Math.max(max, item.lineNo), 0) || 0;
+  const nextLineBase = currentItems.reduce((max, item) => Math.max(max, item.lineNo), 0) || 0;
   const hasSettlementQuantity = await hasPurchaseOrderItemSettlementQuantityColumn();
 
   await prisma.$transaction(async (tx) => {
@@ -1542,7 +1618,9 @@ export async function updatePurchaseOrder(
 ) {
   const columns = await getPurchaseOrderColumns();
   if (!columns.userId || !columns.inventoryId || !columns.contractId || !columns.holdOrderId) {
-    throw new Error("当前数据库中的 purchase_orders 仍是旧结构，请先补齐库存链路字段后再编辑进货单");
+    throw new Error(
+      "当前数据库中的 purchase_orders 仍是旧结构，请先补齐库存链路字段后再编辑进货单"
+    );
   }
 
   const existingDetail = await getPurchaseOrderDetail(userId, purchaseOrderId);
@@ -1559,7 +1637,9 @@ export async function updatePurchaseOrder(
   }
   const hasPaymentAdjustmentsTable = await hasPurchaseOrderPaymentAdjustmentsTable();
   if (payload.paymentAdjustment !== undefined && !hasPaymentAdjustmentsTable) {
-    throw new Error("当前数据库缺少 purchase_order_payment_adjustments 表，请先执行采购结清调整 DDL");
+    throw new Error(
+      "当前数据库缺少 purchase_order_payment_adjustments 表，请先执行采购结清调整 DDL"
+    );
   }
   const nextFeesSource =
     payload.fees === undefined
@@ -1584,7 +1664,9 @@ export async function updatePurchaseOrder(
       : normalizePaymentAdjustmentInput(payload.paymentAdjustment);
 
   if (hasItemsTable && Array.isArray(payload.items)) {
-    const normalizedItems = payload.items.map(normalizeItemPayload).filter((item) => item.productName);
+    const normalizedItems = payload.items
+      .map(normalizeItemPayload)
+      .filter((item) => item.productName);
     if (normalizedItems.length === 0) {
       throw new Error("进货单至少保留一条明细");
     }
@@ -1720,7 +1802,10 @@ export async function updatePurchaseOrder(
       }
 
       if (hasFeesTable) {
-        await tx.$executeRawUnsafe(`DELETE FROM purchase_order_fees WHERE purchase_order_id = ?`, purchaseOrderId);
+        await tx.$executeRawUnsafe(
+          `DELETE FROM purchase_order_fees WHERE purchase_order_id = ?`,
+          purchaseOrderId
+        );
         for (const fee of nextFees) {
           await tx.$executeRawUnsafe(
             `
@@ -1786,8 +1871,7 @@ export async function updatePurchaseOrder(
     existing.supplierNameSnapshot ||
     "待填写供应商";
   const supplierId = await ensureSupplierIdByName(supplierName);
-  const quantity =
-    payload.quantity == null ? existing.quantity : round3(Number(payload.quantity));
+  const quantity = payload.quantity == null ? existing.quantity : round3(Number(payload.quantity));
   const unit = toNullableString(payload.unit) || existing.unit;
   const realWeight =
     payload.realWeight === undefined ? existing.realWeight : toNullableNumber(payload.realWeight);
@@ -1838,7 +1922,10 @@ export async function updatePurchaseOrder(
 
   if (payload.fees !== undefined && hasFeesTable) {
     await prisma.$transaction(async (tx) => {
-      await tx.$executeRawUnsafe(`DELETE FROM purchase_order_fees WHERE purchase_order_id = ?`, purchaseOrderId);
+      await tx.$executeRawUnsafe(
+        `DELETE FROM purchase_order_fees WHERE purchase_order_id = ?`,
+        purchaseOrderId
+      );
       for (const fee of nextFees) {
         await tx.$executeRawUnsafe(
           `
@@ -1920,7 +2007,11 @@ export async function deletePurchaseOrder(userId: number, purchaseOrderId: numbe
   if (!existing) {
     throw new Error("进货单不存在");
   }
-  if (String(existing.status || "").trim().toUpperCase() !== "DRAFT") {
+  if (
+    String(existing.status || "")
+      .trim()
+      .toUpperCase() !== "DRAFT"
+  ) {
     throw new Error("仅草稿进货单允许删除");
   }
 

@@ -1,10 +1,6 @@
 // src/types/settlement-order.ts
 
-export type SettlementOrderStatus =
-  | "DRAFT"
-  | "PENDING_CONFIRMATION"
-  | "SETTLED"
-  | "ARCHIVED";
+export type SettlementOrderStatus = "DRAFT" | "PENDING_CONFIRMATION" | "SETTLED" | "ARCHIVED";
 
 export type SettlementPaymentStatus = "UNPAID" | "PARTIAL" | "PAID";
 export type SettlementPaymentWarning = "OVERPAID";
@@ -153,6 +149,7 @@ export type SettlementOrderListResult = {
 
 export type CreateSettlementOrderPayload = {
   deliveryOrderId: number;
+  contractId?: number | null;
 };
 
 export type SettlementFeeInput = {

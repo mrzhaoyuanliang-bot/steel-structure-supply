@@ -769,7 +769,7 @@ model SettlementOrder {
   id                Int              @id @default(autoincrement())
   settlementNo      String           @map("settlement_no") @db.VarChar(50)
   contractId        Int?             @map("contract_id")
-  deliveryOrderId   Int              @unique(map: "uq_settlement_orders_delivery_order") @map("delivery_order_id")
+  deliveryOrderId   Int              @map("delivery_order_id")
   userId            Int              @map("user_id")
   customerId        Int?             @map("customer_id")
   customerName      String?          @map("customer_name") @db.VarChar(100)
@@ -801,6 +801,7 @@ model SettlementOrder {
   salesInvoiceRecords SalesInvoiceRecord[]
 
   @@unique([settlementNo], map: "uq_settlement_orders_no")
+  @@unique([deliveryOrderId, contractId], map: "uq_settlement_orders_delivery_contract")
   @@index([userId, createdAt], map: "idx_settlement_orders_user_created")
   @@index([customerId], map: "idx_settlement_orders_customer")
   @@index([status], map: "idx_settlement_orders_status")
@@ -810,12 +811,13 @@ model SettlementOrder {
 model PaymentRecord {
   id                Int              @id @default(autoincrement())
   paymentNo         String           @map("payment_no") @db.VarChar(50)
-  settlementOrderId Int              @map("settlement_order_id")
+  settlementOrderId Int?             @map("settlement_order_id")
   contractId        Int?             @map("contract_id")
   userId            Int              @map("user_id")
   customerName      String?          @map("customer_name") @db.VarChar(100)
   paymentDate       DateTime         @map("payment_date")
   paymentMethod     String           @map("payment_method") @db.VarChar(30)
+  paymentType       String           @default("GOODS") @map("payment_type") @db.VarChar(20)
   amount            Decimal          @db.Decimal(12, 2)
   accountName       String?          @map("account_name") @db.VarChar(100)
   accountNo         String?          @map("account_no") @db.VarChar(100)
@@ -825,7 +827,7 @@ model PaymentRecord {
   updatedAt         DateTime         @updatedAt @map("updated_at")
 
   user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  settlementOrder   SettlementOrder  @relation(fields: [settlementOrderId], references: [id], onDelete: Cascade)
+  settlementOrder   SettlementOrder? @relation(fields: [settlementOrderId], references: [id], onDelete: Cascade)
 
   @@unique([paymentNo], map: "uq_payment_records_no")
   @@index([userId, createdAt], map: "idx_payment_records_user_created")

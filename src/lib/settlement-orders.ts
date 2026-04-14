@@ -155,7 +155,10 @@ function normalizeFeeType(value: unknown): SettlementFeeType {
   return "OTHER";
 }
 
-function getPaymentStatus(paidAmount: number | null, totalAmount: number | null): SettlementPaymentStatus {
+function getPaymentStatus(
+  paidAmount: number | null,
+  totalAmount: number | null
+): SettlementPaymentStatus {
   const paid = Math.max(0, Number(paidAmount || 0));
   const total = Math.max(0, Number(totalAmount || 0));
   if (paid <= 0) return "UNPAID";
@@ -181,7 +184,8 @@ function mapOrderRow(row: SettlementOrderSqlRow): SettlementOrderListRow {
   const totalAmount = toNullableNumber(row.totalAmount);
   const paidAmount = toNullableNumber(row.paidAmount) ?? 0;
   const unpaidAmountRaw = toNullableNumber(row.unpaidAmount);
-  const paymentStatus = normalizePaymentStatus(row.paymentStatus) || getPaymentStatus(paidAmount, totalAmount);
+  const paymentStatus =
+    normalizePaymentStatus(row.paymentStatus) || getPaymentStatus(paidAmount, totalAmount);
 
   return {
     id: Number(row.id),
@@ -333,7 +337,9 @@ function isMissingColumnOrTable(error: unknown) {
 }
 
 function normalizeProductLabel(productName?: string | null, specification?: string | null) {
-  return [String(productName || "").trim(), String(specification || "").trim()].filter(Boolean).join(" | ");
+  return [String(productName || "").trim(), String(specification || "").trim()]
+    .filter(Boolean)
+    .join(" | ");
 }
 
 function isWeightWithinTolerance(left: number | null, right: number | null, tolerance = 0.01) {
@@ -354,9 +360,13 @@ async function buildSettlementItemSnapshotsFromDelivery(userId: number, delivery
 
   const itemSnapshots = await Promise.all(
     delivery.items.map(async (item, index) => {
+      const resolvedContractId =
+        item.sourceContractId != null && item.sourceContractId > 0
+          ? item.sourceContractId
+          : delivery.contractOrderId;
       const snapshot = await resolveContractSnapshot({
         userId,
-        contractId: delivery.contractOrderId,
+        contractId: resolvedContractId,
         customerName: delivery.customerNameSnapshot,
         productId: item.productId,
         key: item.key,
@@ -459,7 +469,11 @@ function buildSettlementValidation(params: {
       normalizeProductLabel(settlementItem.productName, settlementItem.specification) ===
       normalizeProductLabel(expectedItem.productName, expectedItem.specification);
     const weightMatched = isWeightWithinTolerance(settlementItem.weight, expectedItem.weight, 0.01);
-    const exactWeightMatched = isWeightWithinTolerance(settlementItem.weight, expectedItem.weight, 0);
+    const exactWeightMatched = isWeightWithinTolerance(
+      settlementItem.weight,
+      expectedItem.weight,
+      0
+    );
     const unitPriceMatched =
       settlementItem.unitPrice != null &&
       expectedItem.unitPrice != null &&
@@ -496,12 +510,19 @@ function buildSettlementValidation(params: {
   }
 
   const totalDeliveryWeightRaw = expectedItems.reduce((sum, item) => sum + (item.weight || 0), 0);
-  const totalSettlementWeightRaw = settlementItems.reduce((sum, item) => sum + (item.weight || 0), 0);
+  const totalSettlementWeightRaw = settlementItems.reduce(
+    (sum, item) => sum + (item.weight || 0),
+    0
+  );
   const totalDeliveryWeight =
     totalDeliveryWeightRaw > 0 ? Math.round(totalDeliveryWeightRaw * 1000) / 1000 : null;
   const totalSettlementWeight =
     totalSettlementWeightRaw > 0 ? Math.round(totalSettlementWeightRaw * 1000) / 1000 : null;
-  const totalWeightMatched = isWeightWithinTolerance(totalSettlementWeight, totalDeliveryWeight, 0.01);
+  const totalWeightMatched = isWeightWithinTolerance(
+    totalSettlementWeight,
+    totalDeliveryWeight,
+    0.01
+  );
 
   if (!totalWeightMatched) {
     diffs.push({
@@ -515,7 +536,7 @@ function buildSettlementValidation(params: {
   }
 
   const amountByFormula = round2(
-    settlementItems.reduce((sum, item) => sum + ((item.weight || 0) * (item.unitPrice || 0)), 0)
+    settlementItems.reduce((sum, item) => sum + (item.weight || 0) * (item.unitPrice || 0), 0)
   );
   const amountMatched = cargoAmount != null ? Math.abs(amountByFormula - cargoAmount) <= 1 : true;
   if (!amountMatched) {
@@ -534,11 +555,7 @@ function buildSettlementValidation(params: {
 
   return {
     status: hasError ? "error" : hasWarning ? "warning" : "ok",
-    summaryText: hasError
-      ? "存在差异"
-      : hasWarning
-        ? "存在±0.01吨内误差"
-        : "发货数据一致",
+    summaryText: hasError ? "存在差异" : hasWarning ? "存在±0.01吨内误差" : "发货数据一致",
     canConfirm: !hasError,
     canExport: !hasError,
     lineCountMatched: settlementItems.length === expectedItems.length,
@@ -568,10 +585,7 @@ function buildFeeTotals(fees: SettlementFeeInput[]) {
   };
 }
 
-async function generateSettlementNo(
-  tx: Pick<typeof prisma, "$queryRawUnsafe">,
-  now: Date
-) {
+async function generateSettlementNo(tx: Pick<typeof prisma, "$queryRawUnsafe">, now: Date) {
   const prefix = `JS${formatDatePrefix(now)}`;
   const rows = (await tx.$queryRawUnsafe(
     `
@@ -886,7 +900,11 @@ async function resolveContractSnapshot(input: {
   };
 }
 
-async function getFlowRefs(settlementOrderId: number, deliveryOrderId: number, contractId: number | null): Promise<SettlementOrderFlowRefs> {
+async function getFlowRefs(
+  settlementOrderId: number,
+  deliveryOrderId: number,
+  contractId: number | null
+): Promise<SettlementOrderFlowRefs> {
   const delivery = await prisma.deliveryOrder.findUnique({
     where: { id: deliveryOrderId },
     select: {
@@ -969,7 +987,8 @@ function buildSettlementPaymentAggregate(params: {
   const unpaidAmount = round2(Math.max(0, totalAmount - effectivePaidAmount));
   const shortfallAmount = pendingAmount > 0 ? pendingAmount : 0;
   const overpaidAmount = paidAmount > totalAmount ? round2(paidAmount - totalAmount) : 0;
-  const paymentProgress = totalAmount > 0 ? Math.min(100, round2((effectivePaidAmount / totalAmount) * 100)) : 0;
+  const paymentProgress =
+    totalAmount > 0 ? Math.min(100, round2((effectivePaidAmount / totalAmount) * 100)) : 0;
 
   return {
     paidAmount,
@@ -1490,9 +1509,14 @@ export async function getSettlementOrderDetailById(
   let expectedItems: SettlementOrderItemDetail[] = [];
   if (mappedOrder.deliveryOrderId) {
     try {
+      const expectedSnapshots = (
+        await buildSettlementItemSnapshotsFromDelivery(userId, mappedOrder.deliveryOrderId)
+      ).itemSnapshots;
       expectedItems = mapSnapshotsToSettlementItems(
         settlementOrderId,
-        (await buildSettlementItemSnapshotsFromDelivery(userId, mappedOrder.deliveryOrderId)).itemSnapshots
+        mappedOrder.contractId != null
+          ? expectedSnapshots.filter((item) => item.contractId === mappedOrder.contractId)
+          : expectedSnapshots
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error || "");
@@ -1517,7 +1541,11 @@ export async function getSettlementOrderDetailById(
     settlementOrderId,
   };
   try {
-    flowRefs = await getFlowRefs(settlementOrderId, mappedOrder.deliveryOrderId, mappedOrder.contractId);
+    flowRefs = await getFlowRefs(
+      settlementOrderId,
+      mappedOrder.deliveryOrderId,
+      mappedOrder.contractId
+    );
   } catch (error) {
     if (!isMissingColumnOrTable(error)) {
       const message = error instanceof Error ? error.message : String(error || "");
@@ -1589,10 +1617,18 @@ export async function syncSettlementItemsFromDelivery(userId: number, settlement
   );
   const nextItems = mapSnapshotsToSettlementItems(settlementOrderId, itemSnapshots);
   const paymentAggregate = await getSettlementPaymentAggregate(settlementOrderId);
-  const summary = summarizeSettlement(nextItems, existing.fees, paymentAggregate.paidAmount, deliveryTotalWeight);
+  const summary = summarizeSettlement(
+    nextItems,
+    existing.fees,
+    paymentAggregate.paidAmount,
+    deliveryTotalWeight
+  );
 
   await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe(`DELETE FROM settlement_items WHERE settlement_order_id = ?`, settlementOrderId);
+    await tx.$executeRawUnsafe(
+      `DELETE FROM settlement_items WHERE settlement_order_id = ?`,
+      settlementOrderId
+    );
 
     for (const item of itemSnapshots) {
       await tx.$executeRawUnsafe(
@@ -1679,22 +1715,12 @@ export async function createSettlementOrder(userId: number, payload: CreateSettl
   if (!Number.isInteger(deliveryOrderId) || deliveryOrderId <= 0) {
     throw new Error("发货单ID无效");
   }
-
-  const existingRows = (await prisma.$queryRawUnsafe(
-    `
-      SELECT id
-      FROM settlement_orders
-      WHERE delivery_order_id = ?
-      LIMIT 1
-    `,
-    deliveryOrderId
-  )) as Array<{ id: number }>;
-
-  if (existingRows[0]?.id) {
-    const existing = await getSettlementOrderDetailById(userId, Number(existingRows[0].id));
-    if (existing) return existing;
-    throw new Error("该发货单已生成结算单");
-  }
+  const payloadContractId =
+    payload.contractId != null &&
+    Number.isInteger(Number(payload.contractId)) &&
+    Number(payload.contractId) > 0
+      ? Number(payload.contractId)
+      : null;
 
   const delivery = await getDeliveryOrderDetailById(userId, deliveryOrderId);
   if (!delivery) {
@@ -1703,7 +1729,10 @@ export async function createSettlementOrder(userId: number, payload: CreateSettl
 
   const customerPhone = await resolveCustomerPhone(delivery.customerId, delivery.consigneePhone);
 
-  const { itemSnapshots, deliveryTotalWeight } = await buildSettlementItemSnapshotsFromDelivery(userId, deliveryOrderId);
+  const { itemSnapshots, deliveryTotalWeight } = await buildSettlementItemSnapshotsFromDelivery(
+    userId,
+    deliveryOrderId
+  );
 
   const contractIds = Array.from(
     new Set(
@@ -1712,18 +1741,61 @@ export async function createSettlementOrder(userId: number, payload: CreateSettl
         .filter((value): value is number => Number.isInteger(value) && value > 0)
     )
   );
-  if (contractIds.length !== 1) {
-    throw new Error("当前发货单匹配到多个合同，暂不允许跨合同生成结算单，请先按合同拆分发货");
+  if (contractIds.length === 0) {
+    throw new Error("当前发货单未匹配到合同，无法生成结算单");
+  }
+  const contractId =
+    payloadContractId != null
+      ? payloadContractId
+      : contractIds.length === 1
+        ? contractIds[0]
+        : null;
+  if (contractId == null) {
+    throw new Error("当前发货单包含多个合同，请选择需要生成结算单的合同");
+  }
+  if (!contractIds.includes(contractId)) {
+    throw new Error("所选合同不属于当前发货单");
   }
 
-  const items = mapSnapshotsToSettlementItems(0, itemSnapshots);
+  const existingRows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT id
+      FROM settlement_orders
+      WHERE delivery_order_id = ?
+        AND contract_id = ?
+      LIMIT 1
+    `,
+    deliveryOrderId,
+    contractId
+  )) as Array<{ id: number }>;
+
+  if (existingRows[0]?.id) {
+    const existing = await getSettlementOrderDetailById(userId, Number(existingRows[0].id));
+    if (existing) return existing;
+    throw new Error("该合同在当前发货单下已生成结算单");
+  }
+
+  const contractItemSnapshots = itemSnapshots.filter((item) => item.contractId === contractId);
+  if (!contractItemSnapshots.length) {
+    throw new Error("当前合同在该发货单下没有可结算明细");
+  }
+
+  const contractDeliveryTotalWeight = contractItemSnapshots.reduce(
+    (sum, item) => sum + Number(item.weight || 0),
+    0
+  );
+  const items = mapSnapshotsToSettlementItems(0, contractItemSnapshots);
   const fees: SettlementFeeInput[] = [];
-  const summary = summarizeSettlement(items, fees, 0, deliveryTotalWeight);
+  const summary = summarizeSettlement(
+    items,
+    fees,
+    0,
+    contractDeliveryTotalWeight || deliveryTotalWeight
+  );
   const now = new Date();
-  const contractId = contractIds[0];
-  const priceMode = itemSnapshots.find((item) => item.priceMode)?.priceMode || null;
-  const taxRate = itemSnapshots.find((item) => item.taxRate != null)?.taxRate ?? null;
-  const salesperson = itemSnapshots.find((item) => item.salesperson)?.salesperson || null;
+  const priceMode = contractItemSnapshots.find((item) => item.priceMode)?.priceMode || null;
+  const taxRate = contractItemSnapshots.find((item) => item.taxRate != null)?.taxRate ?? null;
+  const salesperson = contractItemSnapshots.find((item) => item.salesperson)?.salesperson || null;
 
   await prisma.$transaction(async (tx) => {
     const settlementNo = await generateSettlementNo(tx, now);
@@ -1779,16 +1851,18 @@ export async function createSettlementOrder(userId: number, payload: CreateSettl
         SELECT id
         FROM settlement_orders
         WHERE delivery_order_id = ?
+          AND contract_id = ?
         LIMIT 1
       `,
-      deliveryOrderId
+      deliveryOrderId,
+      contractId
     )) as Array<{ id: number }>;
     const settlementOrderId = Number(insertedRows[0]?.id || 0);
     if (!settlementOrderId) {
       throw new Error("结算单创建失败");
     }
 
-    for (const item of itemSnapshots) {
+    for (const item of contractItemSnapshots) {
       await tx.$executeRawUnsafe(
         `
           INSERT INTO settlement_items (
@@ -1873,8 +1947,8 @@ export async function updateSettlementOrder(
     payload.settlementDate === undefined
       ? toNullableDate(existing.settlementDate)
       : payload.settlementDate
-      ? toNullableDate(payload.settlementDate)
-      : null;
+        ? toNullableDate(payload.settlementDate)
+        : null;
   const nextRemark =
     payload.remark === undefined ? existing.remark : toNullableString(payload.remark);
 
@@ -1928,7 +2002,10 @@ export async function updateSettlementOrder(
     );
 
     if (payload.fees !== undefined) {
-      await tx.$executeRawUnsafe(`DELETE FROM settlement_fees WHERE settlement_order_id = ?`, settlementOrderId);
+      await tx.$executeRawUnsafe(
+        `DELETE FROM settlement_fees WHERE settlement_order_id = ?`,
+        settlementOrderId
+      );
       for (const fee of nextFees) {
         await tx.$executeRawUnsafe(
           `
@@ -1979,8 +2056,14 @@ export async function deleteSettlementOrder(userId: number, settlementOrderId: n
   }
 
   await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe(`DELETE FROM settlement_fees WHERE settlement_order_id = ?`, settlementOrderId);
-    await tx.$executeRawUnsafe(`DELETE FROM settlement_items WHERE settlement_order_id = ?`, settlementOrderId);
+    await tx.$executeRawUnsafe(
+      `DELETE FROM settlement_fees WHERE settlement_order_id = ?`,
+      settlementOrderId
+    );
+    await tx.$executeRawUnsafe(
+      `DELETE FROM settlement_items WHERE settlement_order_id = ?`,
+      settlementOrderId
+    );
     await tx.$executeRawUnsafe(
       `DELETE FROM settlement_orders WHERE id = ? AND user_id = ?`,
       settlementOrderId,

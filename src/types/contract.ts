@@ -5,6 +5,7 @@ export type ContractCloseType = "NORMAL" | "TOLERANCE" | "MANUAL_SHORT_CLOSE";
 export type ContractPriceMode = "INCLUDED" | "EXCLUDED";
 export type ContractSourceType = "FAVORITE_LIST" | "MANUAL" | "MIXED";
 export type ContractItemSourceType = "FAVORITE_LIST" | "MANUAL";
+export type ContractPaymentStatus = "UNPAID" | "DEPOSIT_RECEIVED" | "PARTIAL" | "PAID";
 
 export type ContractListRow = {
   id: number;
@@ -60,6 +61,8 @@ export type ContractDetail = ContractListRow & {
   items: ContractItemDetail[];
   closure: ContractClosureDetail | null;
   closeCheck: ContractCloseCheck | null;
+  paymentSummary: ContractPaymentSummary;
+  cancelCheck: ContractCancelCheck;
 };
 
 export type ContractClosureDetail = {
@@ -96,6 +99,20 @@ export type ContractCloseCheck = {
   purchaseSettled: boolean;
   canNormalClose: boolean;
   canManualClose: boolean;
+  blockingReasons: string[];
+};
+
+export type ContractPaymentSummary = {
+  receivableAmount: number;
+  paidAmount: number;
+  unpaidAmount: number;
+  postedPaymentCount: number;
+  postedDepositAmount: number;
+  paymentStatus: ContractPaymentStatus;
+};
+
+export type ContractCancelCheck = {
+  canCancel: boolean;
   blockingReasons: string[];
 };
 

@@ -2,13 +2,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, Loader2, LockKeyhole, RotateCcw, X } from "lucide-react";
+import { ChevronLeft, Loader2, LockKeyhole, RotateCcw, Trash2, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import ContractEditor from "@/components/favorites/ContractEditor";
 import DocumentFlowSection from "@/components/pipeline/DocumentFlowSection";
 import { Button } from "@/components/ui/button";
 import { getContractCloseTypeLabel } from "@/lib/contract-format";
+import {
+  formatSettlementAmount,
+  getContractPaymentStatusLabel,
+  getContractPaymentStatusTone,
+} from "@/lib/settlement-order-format";
 import type { ContractCloseType, ContractDetail } from "@/types/contract";
 
 function formatAmount(value: number | null | undefined) {
@@ -30,6 +35,7 @@ export default function ContractDetailPage() {
   const [closeType, setCloseType] = useState<ContractCloseType>("NORMAL");
   const [closeRemark, setCloseRemark] = useState("");
   const [closing, setClosing] = useState(false);
+  const [canceling, setCanceling] = useState(false);
 
   useEffect(() => {
     const loadOrder = async () => {
@@ -108,6 +114,31 @@ export default function ContractDetailPage() {
     }
   };
 
+  const handleCancelContract = async () => {
+    if (!order || canceling) return;
+    const blockingReason = order.cancelCheck.blockingReasons[0];
+    if (!order.cancelCheck.canCancel) {
+      toast.error(blockingReason || "当前合同暂不允许撤销");
+      return;
+    }
+    if (!window.confirm(`确认撤销合同 ${order.contractNo} 吗？撤销后合同和明细将被删除。`)) return;
+
+    try {
+      setCanceling(true);
+      const res = await fetch(`/api/contracts/${order.id}`, { method: "DELETE" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false) {
+        throw new Error(json?.msg || "撤销合同失败");
+      }
+      toast.success("合同已撤销");
+      router.push("/favorites/contracts");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "撤销合同失败");
+    } finally {
+      setCanceling(false);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-gray-50 pb-16">
       <div className="border-b border-gray-200 bg-white">
@@ -135,6 +166,79 @@ export default function ContractDetailPage() {
         ) : (
           <div className="space-y-5">
             <DocumentFlowSection docType="contract" docId={order.id} />
+            <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="text-base font-bold text-gray-900">合同收款</div>
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${getContractPaymentStatusTone(
+                        order.paymentSummary.paymentStatus
+                      )}`}
+                    >
+                      {getContractPaymentStatusLabel(order.paymentSummary.paymentStatus)}
+                    </span>
+                  </div>
+                  <div className="mt-1 text-sm text-gray-500">
+                    定金计入累计已收金额，但不会提前点亮收款后续节点；后续仍按原结算链路开放。
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    onClick={() => router.push(`/favorites/payment-records/create?contractId=${order.id}`)}
+                    className="h-9 rounded-full px-4 text-sm font-semibold"
+                  >
+                    录入收款
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleCancelContract}
+                    disabled={canceling || !order.cancelCheck.canCancel}
+                    className="h-9 rounded-full border-red-200 px-4 text-sm font-semibold text-red-600 hover:bg-red-50"
+                  >
+                    <Trash2 className="mr-1.5 h-4 w-4" />
+                    {canceling ? "处理中..." : "撤销合同"}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-4">
+                  <div className="text-xs text-gray-500">合同应收</div>
+                  <div className="mt-2 text-base font-semibold text-gray-900">
+                    {formatSettlementAmount(order.paymentSummary.receivableAmount)}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-4">
+                  <div className="text-xs text-gray-500">累计已收</div>
+                  <div className="mt-2 text-base font-semibold text-gray-900">
+                    {formatSettlementAmount(order.paymentSummary.paidAmount)}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-4">
+                  <div className="text-xs text-gray-500">未收金额</div>
+                  <div className="mt-2 text-base font-semibold text-gray-900">
+                    {formatSettlementAmount(order.paymentSummary.unpaidAmount)}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-4">
+                  <div className="text-xs text-gray-500">累计定金/预付款</div>
+                  <div className="mt-2 text-base font-semibold text-gray-900">
+                    {formatSettlementAmount(order.paymentSummary.postedDepositAmount)}
+                  </div>
+                </div>
+              </div>
+
+              {!order.cancelCheck.canCancel && order.cancelCheck.blockingReasons.length > 0 ? (
+                <div className="mt-4 rounded-2xl border border-amber-100 bg-amber-50 px-4 py-4 text-sm text-amber-800">
+                  合同暂不可撤销：{order.cancelCheck.blockingReasons.join("；")}
+                </div>
+              ) : (
+                <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-4 text-sm text-emerald-800">
+                  当前无后续业务动作，可直接撤销合同。
+                </div>
+              )}
+            </section>
             <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>

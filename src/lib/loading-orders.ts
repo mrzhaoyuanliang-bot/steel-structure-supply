@@ -50,6 +50,10 @@ type LoadingOrderItemSqlRow = {
   productId: number | null;
   key: string;
   sourceInventoryId: number | null;
+  sourceContractId: number | null;
+  sourceContractNoSnapshot: string | null;
+  sourceBuyerNameSnapshot: string | null;
+  sourceSupplierNameSnapshot: string | null;
   holdOrderItemId: number | null;
   sourceItemKey: string | null;
   productNameSnapshot: string;
@@ -146,6 +150,21 @@ function toIsoString(value: SqlDateValue) {
 function toNullableString(value: unknown) {
   const text = String(value ?? "").trim();
   return text || null;
+}
+
+let holdOrderSupplierColumnExistsCache: boolean | null = null;
+
+async function hasHoldOrderSupplierColumn() {
+  if (holdOrderSupplierColumnExistsCache != null) return holdOrderSupplierColumnExistsCache;
+  try {
+    const rows = (await prisma.$queryRawUnsafe(
+      `SHOW COLUMNS FROM hold_orders LIKE 'supplier_name_snapshot'`
+    )) as Array<{ Field?: string }>;
+    holdOrderSupplierColumnExistsCache = rows.length > 0;
+  } catch {
+    holdOrderSupplierColumnExistsCache = false;
+  }
+  return holdOrderSupplierColumnExistsCache;
 }
 
 function toNullableNumber(value: unknown) {
@@ -256,16 +275,13 @@ function getItemInventoryQuantity(item: {
   );
 }
 
-function getItemWeightTon(item: {
-  lineWeightTon?: number | null;
-  quantityTon?: number | null;
-}) {
-  return normalizePositiveNumber(item.lineWeightTon) ?? normalizePositiveNumber(item.quantityTon) ?? 0;
+function getItemWeightTon(item: { lineWeightTon?: number | null; quantityTon?: number | null }) {
+  return (
+    normalizePositiveNumber(item.lineWeightTon) ?? normalizePositiveNumber(item.quantityTon) ?? 0
+  );
 }
 
-function getItemPieceCount(item: {
-  quantityPiece?: number | null;
-}) {
+function getItemPieceCount(item: { quantityPiece?: number | null }) {
   return toNullableInt(item.quantityPiece) ?? 0;
 }
 
@@ -319,7 +335,8 @@ async function applyInventoryAdjustment(
     return;
   }
 
-  const currentAvailable = normalizePositiveNumber(inventory.availableQuantity ?? inventory.quantity) ?? 0;
+  const currentAvailable =
+    normalizePositiveNumber(inventory.availableQuantity ?? inventory.quantity) ?? 0;
   const nextAvailable = round3(currentAvailable + deltaQuantity);
   if (nextAvailable < -0.0001) {
     throw new Error(`来源库存 #${inventory.id} 可用数量不足`);
@@ -370,7 +387,9 @@ async function loadReservedQuantityMapByKeys(
   contractOrderId: number,
   itemKeys: string[]
 ) {
-  const uniqueKeys = Array.from(new Set(itemKeys.map((item) => String(item || "").trim()).filter(Boolean)));
+  const uniqueKeys = Array.from(
+    new Set(itemKeys.map((item) => String(item || "").trim()).filter(Boolean))
+  );
   if (!uniqueKeys.length) {
     return new Map<string, HoldReservedQuantityRow>();
   }
@@ -407,7 +426,11 @@ async function buildSupplementHoldRequirement(
   if (!existing.contractOrderId) return null;
 
   const itemKeys = nextItems.map((item) => item.sourceItemKey || item.key);
-  const reservedMap = await loadReservedQuantityMapByKeys(userId, existing.contractOrderId, itemKeys);
+  const reservedMap = await loadReservedQuantityMapByKeys(
+    userId,
+    existing.contractOrderId,
+    itemKeys
+  );
 
   for (const item of nextItems) {
     const itemKey = String(item.sourceItemKey || item.key || "").trim();
@@ -430,12 +453,16 @@ async function buildSupplementHoldRequirement(
       continue;
     }
 
-    const diffTon = isGreaterThan(actualTon, reservedTon) ? round3((actualTon || 0) - (reservedTon || 0)) : null;
+    const diffTon = isGreaterThan(actualTon, reservedTon)
+      ? round3((actualTon || 0) - (reservedTon || 0))
+      : null;
     const diffCase = isGreaterThan(actualCase, reservedCase)
       ? round3((actualCase || 0) - (reservedCase || 0))
       : null;
     const diffPiece =
-      actualPiece != null && actualPiece > (reservedPiece || 0) ? actualPiece - (reservedPiece || 0) : null;
+      actualPiece != null && actualPiece > (reservedPiece || 0)
+        ? actualPiece - (reservedPiece || 0)
+        : null;
 
     const diffParts = [
       diffTon != null ? `${diffTon} 吨` : null,
@@ -443,8 +470,22 @@ async function buildSupplementHoldRequirement(
       diffPiece != null ? `${diffPiece} 支` : null,
     ].filter(Boolean);
 
-    const reservedText = reservedTon != null ? `${reservedTon} 吨` : reservedCase != null ? `${reservedCase} 件` : reservedPiece != null ? `${reservedPiece} 支` : "0";
-    const actualText = actualTon != null ? `${actualTon} 吨` : actualCase != null ? `${actualCase} 件` : actualPiece != null ? `${actualPiece} 支` : "0";
+    const reservedText =
+      reservedTon != null
+        ? `${reservedTon} 吨`
+        : reservedCase != null
+          ? `${reservedCase} 件`
+          : reservedPiece != null
+            ? `${reservedPiece} 支`
+            : "0";
+    const actualText =
+      actualTon != null
+        ? `${actualTon} 吨`
+        : actualCase != null
+          ? `${actualCase} 件`
+          : actualPiece != null
+            ? `${actualPiece} 支`
+            : "0";
 
     return new SupplementHoldRequiredError(
       `当前装车 ${actualText}，超出留货 ${reservedText}，差额 ${diffParts.join(" / ")}。请先补留货并建立库存。`,
@@ -503,6 +544,10 @@ function mapOrderItemRow(row: LoadingOrderItemSqlRow): LoadingOrderItemDetail {
     productId: row.productId == null ? null : Number(row.productId),
     key: String(row.key || "").trim(),
     sourceInventoryId: row.sourceInventoryId == null ? null : Number(row.sourceInventoryId),
+    sourceContractId: row.sourceContractId == null ? null : Number(row.sourceContractId),
+    sourceContractNoSnapshot: toNullableString(row.sourceContractNoSnapshot),
+    sourceBuyerNameSnapshot: toNullableString(row.sourceBuyerNameSnapshot),
+    sourceSupplierNameSnapshot: toNullableString(row.sourceSupplierNameSnapshot),
     holdOrderItemId: row.holdOrderItemId == null ? null : Number(row.holdOrderItemId),
     sourceItemKey: toNullableString(row.sourceItemKey),
     productNameSnapshot: String(row.productNameSnapshot || "").trim(),
@@ -685,7 +730,11 @@ async function buildInitialLoadingItemsFromContract(userId: number, contractOrde
     const caseMatch = quantityText.match(/(\d+)\s*件(?!\s*\+)/);
     const directCaseMatch = quantityText.match(/^(\d+)\s*件$/);
     const quantityPiece = pieceMatch ? Number(pieceMatch[1]) : null;
-    const quantityCase = directCaseMatch ? Number(directCaseMatch[1]) : caseMatch ? Number(caseMatch[1]) : null;
+    const quantityCase = directCaseMatch
+      ? Number(directCaseMatch[1])
+      : caseMatch
+        ? Number(caseMatch[1])
+        : null;
     const lineWeightTon = normalizePositiveNumber(item.weight);
 
     return {
@@ -777,9 +826,7 @@ async function buildInitialLoadingItemsFromInventories(userId: number, inventory
     const quantityTon = unit === "吨" ? availableQuantity : null;
     const quantityCase = unit === "件" ? availableQuantity : null;
     const quantityPiece =
-      unit === "支"
-        ? Math.max(1, Math.round(Number(row.pieceCount || availableQuantity)))
-        : null;
+      unit === "支" ? Math.max(1, Math.round(Number(row.pieceCount || availableQuantity))) : null;
     const fallbackWeightTon = normalizePositiveNumber(row.weight);
     const weightPerPieceKg =
       unit === "支" && quantityPiece != null && quantityPiece > 0 && fallbackWeightTon != null
@@ -796,10 +843,13 @@ async function buildInitialLoadingItemsFromInventories(userId: number, inventory
       weightPerPieceKg,
     });
     const lineWeightTon = lineWeight.lineWeightTon ?? fallbackWeightTon ?? null;
-    const lineWeightKg = lineWeightTon != null ? Math.round(lineWeightTon * 1000 * 1000) / 1000 : null;
+    const lineWeightKg =
+      lineWeightTon != null ? Math.round(lineWeightTon * 1000 * 1000) / 1000 : null;
 
     const sourceItemKey = toNullableString(row.sourceItemKey);
-    const loadingItemKey = sourceItemKey ? `inventory-${row.id}:${sourceItemKey}` : `inventory-${row.id}`;
+    const loadingItemKey = sourceItemKey
+      ? `inventory-${row.id}:${sourceItemKey}`
+      : `inventory-${row.id}`;
     return {
       key: loadingItemKey,
       productId: null,
@@ -820,12 +870,16 @@ async function buildInitialLoadingItemsFromInventories(userId: number, inventory
   });
 
   const contractIds = Array.from(
-    new Set(rows.map((row) => Number(row.contractOrderId || row.contractId || 0)).filter((id) => id > 0))
+    new Set(
+      rows.map((row) => Number(row.contractOrderId || row.contractId || 0)).filter((id) => id > 0)
+    )
   );
   const holdOrderIds = Array.from(
     new Set(rows.map((row) => Number(row.resolvedHoldOrderId || 0)).filter((id) => id > 0))
   );
-  const listIds = Array.from(new Set(rows.map((row) => Number(row.listId || 0)).filter((id) => id > 0)));
+  const listIds = Array.from(
+    new Set(rows.map((row) => Number(row.listId || 0)).filter((id) => id > 0))
+  );
 
   const headerContractId = contractIds.length === 1 ? contractIds[0] : null;
   const headerHoldOrderId = holdOrderIds.length === 1 ? holdOrderIds[0] : null;
@@ -845,16 +899,19 @@ async function buildInitialLoadingItemsFromInventories(userId: number, inventory
       buyerNameSnapshot:
         contractIds.length === 1 ? toNullableString(baseRow?.buyerNameSnapshot) : "多合同来源",
       factoryName:
-        rows.length === 1
-          ? String(baseRow?.factoryName || "").trim() || "待填写"
-          : "多库存来源",
+        rows.length === 1 ? String(baseRow?.factoryName || "").trim() || "待填写" : "多库存来源",
     },
   };
 }
 
 function recalculateExistingItems(
   existingItems: LoadingOrderItemDetail[],
-  updates: Array<{ id: number; quantityTon: number | null; quantityCase: number | null; quantityPiece: number | null }>
+  updates: Array<{
+    id: number;
+    quantityTon: number | null;
+    quantityCase: number | null;
+    quantityPiece: number | null;
+  }>
 ) {
   const updateMap = new Map(updates.map((item) => [item.id, item]));
 
@@ -906,6 +963,7 @@ export async function getLoadingOrderDetailById(userId: number, loadingOrderId: 
   const orderRow = orderRows[0];
   if (!orderRow) return null;
 
+  const hasSupplierColumn = await hasHoldOrderSupplierColumn();
   const itemRows = (await prisma.$queryRawUnsafe(
     `
       SELECT
@@ -914,6 +972,10 @@ export async function getLoadingOrderDetailById(userId: number, loadingOrderId: 
         loi.productId,
         loi.\`key\`,
         loi.source_inventory_id AS sourceInventoryId,
+        i.contract_id AS sourceContractId,
+        co.contract_no AS sourceContractNoSnapshot,
+        COALESCE(co.buyer_name, co.customer_name) AS sourceBuyerNameSnapshot,
+        ${hasSupplierColumn ? "ho.supplier_name_snapshot" : "NULL"} AS sourceSupplierNameSnapshot,
         loi.hold_order_item_id AS holdOrderItemId,
         loi.source_item_key AS sourceItemKey,
         loi.productNameSnapshot,
@@ -932,6 +994,9 @@ export async function getLoadingOrderDetailById(userId: number, loadingOrderId: 
         loi.updatedAt
       FROM loading_order_items loi
       LEFT JOIN product p ON p.id = loi.productId
+      LEFT JOIN inventories i ON i.id = loi.source_inventory_id
+      LEFT JOIN contract_orders co ON co.id = i.contract_id
+      LEFT JOIN hold_orders ho ON ho.id = i.hold_order_id
       WHERE loadingOrderId = ?
       ORDER BY loi.id ASC
     `,
@@ -1024,7 +1089,9 @@ export async function createOrGetLoadingOrderFromHoldOrder(userId: number, holdO
       holdOrder.remark
     );
 
-    const insertedRows = (await tx.$queryRawUnsafe(`SELECT LAST_INSERT_ID() AS id`)) as Array<{ id: number }>;
+    const insertedRows = (await tx.$queryRawUnsafe(`SELECT LAST_INSERT_ID() AS id`)) as Array<{
+      id: number;
+    }>;
     const createdId = Number(insertedRows[0]?.id || 0);
     if (!createdId) {
       throw new Error("创建装车单失败");
@@ -1103,7 +1170,9 @@ export async function createOrGetLoadingOrderFromContract(userId: number, contra
       contract.remark
     );
 
-    const insertedRows = (await tx.$queryRawUnsafe(`SELECT LAST_INSERT_ID() AS id`)) as Array<{ id: number }>;
+    const insertedRows = (await tx.$queryRawUnsafe(`SELECT LAST_INSERT_ID() AS id`)) as Array<{
+      id: number;
+    }>;
     const createdId = Number(insertedRows[0]?.id || 0);
     if (!createdId) {
       throw new Error("创建装车单失败");
@@ -1263,7 +1332,9 @@ export async function updateLoadingOrder(
     throw new Error("请至少保留一项商品");
   }
 
-  const nextItems = normalizedItems ? recalculateExistingItems(existing.items, normalizedItems) : existing.items;
+  const nextItems = normalizedItems
+    ? recalculateExistingItems(existing.items, normalizedItems)
+    : existing.items;
   const totals = calculateLoadingOrderTotals(nextItems);
   const supplementRequirement = await buildSupplementHoldRequirement(
     userId,
@@ -1321,7 +1392,9 @@ export async function updateLoadingOrder(
             throw new Error(`来源库存 #${item.sourceInventoryId} 不存在`);
           }
 
-          const deltaQuantity = round3(getItemInventoryQuantity(previous) - getItemInventoryQuantity(item));
+          const deltaQuantity = round3(
+            getItemInventoryQuantity(previous) - getItemInventoryQuantity(item)
+          );
           const deltaWeightTon = round3(getItemWeightTon(previous) - getItemWeightTon(item));
           const deltaPieceCount = getItemPieceCount(previous) - getItemPieceCount(item);
 

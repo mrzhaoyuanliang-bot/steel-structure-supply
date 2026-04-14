@@ -45,6 +45,10 @@ export type LoadingOrderItemDetail = {
   productId: number | null;
   key: string;
   sourceInventoryId: number | null;
+  sourceContractId: number | null;
+  sourceContractNoSnapshot: string | null;
+  sourceBuyerNameSnapshot: string | null;
+  sourceSupplierNameSnapshot: string | null;
   holdOrderItemId: number | null;
   sourceItemKey: string | null;
   productNameSnapshot: string;

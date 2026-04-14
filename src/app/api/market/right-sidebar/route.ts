@@ -18,6 +18,14 @@ function fmtDT(d: unknown): string | null {
   return toBusinessIsoString(d);
 }
 
+function fmtShortLabel(d: unknown): string {
+  const parsed = parseBusinessDate(d);
+  if (!parsed) return "";
+  const month = String(parsed.getMonth() + 1).padStart(2, "0");
+  const day = String(parsed.getDate()).padStart(2, "0");
+  return `${month}-${day}`;
+}
+
 function trendFromDelta(delta: number) {
   if (delta > 0) return "up";
   if (delta < 0) return "down";
@@ -305,11 +313,32 @@ export async function GET() {
       if (baseDate) indexBaseDay = baseDate;
     }
 
+    const seriesRows = await safeQuery(
+      db,
+      `
+      SELECT date, index_point AS indexPoint
+      FROM market_index_daily
+      ORDER BY date DESC
+      LIMIT 7
+      `
+    );
+
+    const series7d = Array.isArray(seriesRows)
+      ? [...seriesRows]
+          .reverse()
+          .map((row) => ({
+            label: fmtShortLabel((row as AnyRow).date),
+            value: safeNum((row as AnyRow).indexPoint, 0),
+          }))
+          .filter((point) => point.label && point.value > 0)
+      : [];
+
     const index = {
       baseDay: indexBaseDay,
       point: indexPoint,
       today: todayPct,
       components,
+      series7d,
     };
 
     return NextResponse.json({

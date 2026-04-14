@@ -36,7 +36,7 @@ const STAGE_LABELS: Record<PipelineStageKey, string> = {
   loading: "装车",
   delivery: "发货",
   settlement: "结算",
-  payment: "回款",
+  payment: "收款",
   salesInvoice: "应开发票",
   purchase: "进货单",
   payable: "应付货款",
@@ -112,7 +112,10 @@ type SettlementRef = {
 
 type PaymentRef = {
   id: number;
-  settlementOrderId: number;
+  settlementOrderId: number | null;
+  contractId: number | null;
+  paymentType: string | null;
+  status: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -541,7 +544,10 @@ async function getSettlementRef(
 async function getPaymentRef(userId: number, paymentId: number): Promise<PaymentRef | null> {
   let rows: Array<{
     id: number;
-    settlementOrderId: number;
+    settlementOrderId: number | null;
+    contractId: number | null;
+    paymentType: string | null;
+    status: string | null;
     createdAt: Date;
     updatedAt: Date;
   }> = [];
@@ -551,6 +557,9 @@ async function getPaymentRef(userId: number, paymentId: number): Promise<Payment
         SELECT
           id,
           settlement_order_id AS settlementOrderId,
+          contract_id AS contractId,
+          payment_type AS paymentType,
+          status,
           created_at AS createdAt,
           updated_at AS updatedAt
         FROM payment_records
@@ -561,14 +570,39 @@ async function getPaymentRef(userId: number, paymentId: number): Promise<Payment
       userId
     )) as typeof rows;
   } catch (error) {
-    if (isMissingColumnOrTable(error)) return null;
-    throw error;
+    const message = error instanceof Error ? error.message : String(error || "");
+    if (message.includes("payment_type")) {
+      rows = (await prisma.$queryRawUnsafe(
+        `
+          SELECT
+            id,
+            settlement_order_id AS settlementOrderId,
+            contract_id AS contractId,
+            'GOODS' AS paymentType,
+            status,
+            created_at AS createdAt,
+            updated_at AS updatedAt
+          FROM payment_records
+          WHERE id = ? AND user_id = ?
+          LIMIT 1
+        `,
+        paymentId,
+        userId
+      )) as typeof rows;
+    } else if (isMissingColumnOrTable(error)) {
+      return null;
+    } else {
+      throw error;
+    }
   }
   const row = rows[0];
   return row
-    ? {
+      ? {
         id: row.id,
         settlementOrderId: row.settlementOrderId,
+        contractId: row.contractId,
+        paymentType: row.paymentType,
+        status: row.status,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
       }
@@ -723,19 +757,59 @@ async function getContractChainRefs(userId: number, contractId: number) {
               SELECT
                 pr.id,
                 pr.settlement_order_id AS settlementOrderId,
+                pr.contract_id AS contractId,
+                pr.payment_type AS paymentType,
+                pr.status,
                 pr.created_at AS createdAt,
                 pr.updated_at AS updatedAt
               FROM payment_records pr
-              INNER JOIN settlement_orders so ON so.id = pr.settlement_order_id
               WHERE pr.user_id = ?
-                AND (pr.contract_id = ? OR so.contract_id = ?)
+                AND pr.contract_id = ?
+                AND pr.status = 'POSTED'
               ORDER BY pr.payment_date DESC, pr.id DESC
             `,
           userId,
-          contractId,
           contractId
-        )) as Array<{ id: number; settlementOrderId: number; createdAt: Date; updatedAt: Date }>;
+        )) as Array<{
+          id: number;
+          settlementOrderId: number | null;
+          contractId: number | null;
+          paymentType: string | null;
+          status: string | null;
+          createdAt: Date;
+          updatedAt: Date;
+        }>;
       } catch (error) {
+        const message = error instanceof Error ? error.message : String(error || "");
+        if (message.includes("payment_type")) {
+          return (await prisma.$queryRawUnsafe(
+            `
+                SELECT
+                  pr.id,
+                  pr.settlement_order_id AS settlementOrderId,
+                  pr.contract_id AS contractId,
+                  'GOODS' AS paymentType,
+                  pr.status,
+                  pr.created_at AS createdAt,
+                  pr.updated_at AS updatedAt
+                FROM payment_records pr
+                WHERE pr.user_id = ?
+                  AND pr.contract_id = ?
+                  AND pr.status = 'POSTED'
+                ORDER BY pr.payment_date DESC, pr.id DESC
+              `,
+            userId,
+            contractId
+          )) as Array<{
+            id: number;
+            settlementOrderId: number | null;
+            contractId: number | null;
+            paymentType: string | null;
+            status: string | null;
+            createdAt: Date;
+            updatedAt: Date;
+          }>;
+        }
         if (isMissingColumnOrTable(error)) return [];
         throw error;
       }
@@ -817,6 +891,9 @@ async function getContractChainRefs(userId: number, contractId: number) {
     payments: payments.map((row) => ({
       id: row.id,
       settlementOrderId: row.settlementOrderId,
+      contractId: row.contractId,
+      paymentType: row.paymentType,
+      status: row.status,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     })),
@@ -1302,9 +1379,41 @@ async function buildFlowContext({
   const settlement =
     docType === "payment"
       ? payment
-        ? await getSettlementRef(userId, payment.settlementOrderId)
+        ? payment.settlementOrderId
+          ? await getSettlementRef(userId, payment.settlementOrderId)
+          : null
         : null
       : await getSettlementRef(userId, docId);
+  if (docType === "payment" && payment && !settlement) {
+    if (!payment.contractId) return null;
+    const contract = await getContractRef(userId, payment.contractId);
+    if (!contract) return null;
+    const refs = await getContractChainRefs(userId, contract.id);
+    const delivery = latestByDate(refs.deliveries);
+    const loading =
+      delivery && delivery.loadingOrderIds.length > 0
+        ? refs.loadings.find((item) => item.id === delivery.loadingOrderIds[0]) || null
+        : latestByDate(refs.loadings);
+    const hold =
+      delivery?.holdOrderId != null
+        ? refs.holds.find((item) => item.id === delivery.holdOrderId) || null
+        : loading?.holdOrderId != null
+          ? refs.holds.find((item) => item.id === loading.holdOrderId) || null
+          : latestByDate(refs.holds);
+    return {
+      contract,
+      hold,
+      inventory: latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold?.id)) || null,
+      purchase: latestByDate(refs.purchases) || null,
+      loading,
+      delivery,
+      settlement: null,
+      payment,
+      purchasePayment: latestByDate(refs.purchasePayments),
+      currentStageKey: "payment",
+      previewTarget,
+    };
+  }
   if (!settlement) return null;
   const delivery = await getDeliveryRef(userId, settlement.deliveryOrderId);
   if (!delivery || !delivery.contractOrderId) return null;
@@ -1635,6 +1744,12 @@ function buildNodes(
               contractId: ctx.contract?.id || null,
               holdId: ctx.inventory?.holdOrderId || ctx.hold?.id || null,
             })
+          : key === "payment" && !ctx.payment?.id
+            ? ctx.settlement?.id
+              ? `/favorites/receivables?settlementOrderId=${ctx.settlement.id}`
+              : ctx.contract?.id
+                ? `/favorites/receivables?contractId=${ctx.contract.id}`
+                : null
           : key === "purchasePayment" && !ctx.purchasePayment?.id && ctx.purchase?.id
             ? `/favorites/purchase-payment-records/create?purchaseOrderId=${ctx.purchase.id}`
             : routeForStage(key, entityId);
@@ -1800,11 +1915,15 @@ export async function resolvePipelineFlow(
       ? ctx.settlement.paymentStatus === "PAID"
         ? acceptedShortfall > 0
           ? "抹零完结"
-          : "已回款"
+          : "已收款"
         : ctx.settlement.paymentStatus === "PARTIAL"
-          ? "部分回款"
-          : "未回款"
-      : null,
+          ? "部分收款"
+          : "未收款"
+      : ctx.payment
+        ? ctx.payment.paymentType === "DEPOSIT" || ctx.payment.paymentType === "ADVANCE"
+          ? "已收定金"
+          : "已收款"
+        : null,
     contractCloseStatusLabel: getContractCloseStatusLabel(ctx.contract.closeType),
   };
 }
@@ -1839,8 +1958,8 @@ export async function getPipelineBoardData(_viewerUserId: number) {
     return {
       topStats: [
         { label: "应收总额", value: "¥ 0.00", tone: "neutral" },
-        { label: "已回款金额", value: "¥ 0.00", tone: "emerald" },
-        { label: "未回款金额", value: "¥ 0.00", tone: "danger" },
+        { label: "已收款金额", value: "¥ 0.00", tone: "emerald" },
+        { label: "未收款金额", value: "¥ 0.00", tone: "danger" },
         { label: "逾期金额", value: "¥ 0.00", tone: "warning" },
       ],
       allContractStats: [
@@ -2034,11 +2153,11 @@ export async function getPipelineBoardData(_viewerUserId: number) {
         };
         const stageLabel =
           settlementAggregate.unpaidAmount > 0
-            ? "待回款"
+            ? "待收款"
             : settlementAggregate.receivableAmount > 0
               ? settlementAggregate.paymentStatus === "PAID"
-                ? "已回款"
-                : "回款"
+                ? "已收款"
+                : "收款"
               : flow.currentStageLabel;
 
         return {
@@ -2113,16 +2232,16 @@ export async function getPipelineBoardData(_viewerUserId: number) {
   return {
     topStats: [
       { label: "应收总额", value: formatCurrency(totalReceivableAmount), tone: "neutral" },
-      { label: "已回款金额", value: formatCurrency(totalPaidAmount), tone: "emerald" },
-      { label: "未回款金额", value: formatCurrency(totalUnpaidAmount), tone: "danger" },
+      { label: "已收款金额", value: formatCurrency(totalPaidAmount), tone: "emerald" },
+      { label: "未收款金额", value: formatCurrency(totalUnpaidAmount), tone: "danger" },
       { label: "逾期金额", value: formatCurrency(0), tone: "warning" },
     ],
     allContractStats: billingOverview.stats,
     statusOptions: [
-      { label: "全部回款状态", value: "all" },
-      { label: "未回款", value: "UNPAID" },
-      { label: "部分回款", value: "PARTIAL" },
-      { label: "已回款", value: "PAID" },
+      { label: "全部收款状态", value: "all" },
+      { label: "未收款", value: "UNPAID" },
+      { label: "部分收款", value: "PARTIAL" },
+      { label: "已收款", value: "PAID" },
     ],
     inProgressOrders,
     completedOrders,

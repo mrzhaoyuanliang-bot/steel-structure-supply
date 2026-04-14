@@ -167,7 +167,10 @@ function mapConversionRow(row: InventoryConversionSqlRow): InventoryConversionRo
   };
 }
 
-async function loadConversionRows(params: { field: "from_inventory_id" | "to_inventory_id"; inventoryId: number }) {
+async function loadConversionRows(params: {
+  field: "from_inventory_id" | "to_inventory_id";
+  inventoryId: number;
+}) {
   try {
     const rows = (await prisma.$queryRawUnsafe(
       `
@@ -264,8 +267,12 @@ function mergeSourceType(current: string, incoming: string) {
   return "mixed_inventory";
 }
 
-export async function listInventories(userId: number, params?: { contractId?: number | null; holdOrderId?: number | null }) {
+export async function listInventories(
+  userId: number,
+  params?: { contractId?: number | null; holdOrderId?: number | null }
+) {
   try {
+    const isGeneralInventoryView = !params?.contractId && !params?.holdOrderId;
     const rows = (await prisma.$queryRawUnsafe(
       `
         SELECT
@@ -299,13 +306,23 @@ export async function listInventories(userId: number, params?: { contractId?: nu
         WHERE i.user_id = ?
           AND (? IS NULL OR i.contract_id = ?)
           AND (? IS NULL OR i.hold_order_id = ?)
+          AND (
+            ? = 0
+            OR i.contract_id IS NULL
+            OR NOT EXISTS (
+              SELECT 1
+              FROM contract_closures cc
+              WHERE cc.contract_order_id = i.contract_id
+            )
+          )
         ORDER BY i.created_at DESC, i.id DESC
       `,
       userId,
       params?.contractId ?? null,
       params?.contractId ?? null,
       params?.holdOrderId ?? null,
-      params?.holdOrderId ?? null
+      params?.holdOrderId ?? null,
+      isGeneralInventoryView ? 1 : 0
     )) as InventorySqlRow[];
 
     return attachPurchaseOrderIds(userId, rows.map(mapInventoryRow));
@@ -319,7 +336,10 @@ export async function listInventoriesByContractId(userId: number, contractId?: n
   return listInventories(userId, { contractId });
 }
 
-export async function getInventoryById(userId: number, inventoryId: number): Promise<InventoryDetail | null> {
+export async function getInventoryById(
+  userId: number,
+  inventoryId: number
+): Promise<InventoryDetail | null> {
   try {
     const hasSupplierColumn = await hasHoldOrderSupplierColumn();
     const rows = (await prisma.$queryRawUnsafe(
@@ -391,7 +411,14 @@ export async function createInventoryFromHoldOrder(userId: number, holdOrderId: 
     let mergedCount = 0;
     for (const item of holdOrder.items) {
       if (!item.id || !item.key) continue;
-      const unit = item.quantityTon != null ? "吨" : item.quantityPiece != null ? "支" : item.quantityCase != null ? "件" : "吨";
+      const unit =
+        item.quantityTon != null
+          ? "吨"
+          : item.quantityPiece != null
+            ? "支"
+            : item.quantityCase != null
+              ? "件"
+              : "吨";
       const normalized = buildWeightAndPieceCount({
         unit,
         quantityTon: item.quantityTon,
@@ -403,7 +430,8 @@ export async function createInventoryFromHoldOrder(userId: number, holdOrderId: 
       const originalSpec = item.originalSpecSnapshot || item.specSnapshot;
       const currentSpec = item.specSnapshot || item.originalSpecSnapshot;
       const thickness =
-        item.thicknessSnapshot || parseThicknessFromSpec(item.originalSpecSnapshot || item.specSnapshot);
+        item.thicknessSnapshot ||
+        parseThicknessFromSpec(item.originalSpecSnapshot || item.specSnapshot);
       const sourceQuantity = normalized.quantity;
       const availableQuantity = normalized.quantity;
       const inventoryBatchNo = `H${holdOrder.id}-I${item.id}`;
@@ -509,10 +537,16 @@ export async function createInventoryFromHoldOrder(userId: number, holdOrderId: 
               : round3(Number(matched.weight || 0) + Number(normalized.weight || 0));
         const nextPieceCount =
           unit === "支"
-            ? Math.max(0, Math.round(Number(matched.pieceCount || 0) + Number(normalized.pieceCount || 0)))
+            ? Math.max(
+                0,
+                Math.round(Number(matched.pieceCount || 0) + Number(normalized.pieceCount || 0))
+              )
             : matched.pieceCount == null && normalized.pieceCount == null
               ? null
-              : Math.max(0, Math.round(Number(matched.pieceCount || 0) + Number(normalized.pieceCount || 0)));
+              : Math.max(
+                  0,
+                  Math.round(Number(matched.pieceCount || 0) + Number(normalized.pieceCount || 0))
+                );
 
         const nextCurrentSpec = toNullableString(matched.currentSpec) || currentSpec;
 
@@ -643,7 +677,11 @@ export async function listInventoriesByHoldOrder(userId: number, holdOrderId: nu
   return listInventories(userId, { holdOrderId });
 }
 
-export async function updateInventory(userId: number, inventoryId: number, payload: InventoryUpdatePayload) {
+export async function updateInventory(
+  userId: number,
+  inventoryId: number,
+  payload: InventoryUpdatePayload
+) {
   const existing = await getInventoryById(userId, inventoryId);
   if (!existing) throw new Error("库存不存在");
 
@@ -730,13 +768,21 @@ export async function deleteInventory(userId: number, inventoryId: number) {
   }
 
   await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe(`DELETE FROM inventories WHERE id = ? AND user_id = ?`, inventoryId, userId);
+    await tx.$executeRawUnsafe(
+      `DELETE FROM inventories WHERE id = ? AND user_id = ?`,
+      inventoryId,
+      userId
+    );
   });
 
   return { ok: true };
 }
 
-export async function revertInventoryConversion(userId: number, inventoryId: number, conversionId: number) {
+export async function revertInventoryConversion(
+  userId: number,
+  inventoryId: number,
+  conversionId: number
+) {
   if (!Number.isInteger(conversionId) || conversionId <= 0) {
     throw new Error("转换记录 ID 无效");
   }
@@ -832,7 +878,9 @@ export async function revertInventoryConversion(userId: number, inventoryId: num
 
   await prisma.$transaction(async (tx) => {
     const sourceQuantity = round3(source.quantity + convertQuantity);
-    const sourceAvailableQuantity = round3((source.availableQuantity ?? source.quantity) + convertQuantity);
+    const sourceAvailableQuantity = round3(
+      (source.availableQuantity ?? source.quantity) + convertQuantity
+    );
     const sourceWeight =
       source.weight == null ? null : round3(Number(source.weight || 0) + convertQuantity);
     const sourcePieceCount =
@@ -840,7 +888,9 @@ export async function revertInventoryConversion(userId: number, inventoryId: num
         ? null
         : Math.max(
             0,
-            Math.round(Number(source.pieceCount || 0) + (source.unit === "支" ? convertQuantity : 0))
+            Math.round(
+              Number(source.pieceCount || 0) + (source.unit === "支" ? convertQuantity : 0)
+            )
           );
 
     await tx.$executeRawUnsafe(
@@ -863,7 +913,9 @@ export async function revertInventoryConversion(userId: number, inventoryId: num
     );
 
     const targetQuantity = round3(target.quantity - targetRollbackQuantity);
-    const targetAvailableQuantity = round3((target.availableQuantity ?? target.quantity) - targetRollbackQuantity);
+    const targetAvailableQuantity = round3(
+      (target.availableQuantity ?? target.quantity) - targetRollbackQuantity
+    );
     const targetWeight =
       target.weight == null ? null : round3(Number(target.weight || 0) - targetRollbackQuantity);
     const targetPieceCount =
@@ -871,7 +923,9 @@ export async function revertInventoryConversion(userId: number, inventoryId: num
         ? null
         : Math.max(
             0,
-            Math.round(Number(target.pieceCount || 0) - (target.unit === "支" ? targetRollbackQuantity : 0))
+            Math.round(
+              Number(target.pieceCount || 0) - (target.unit === "支" ? targetRollbackQuantity : 0)
+            )
           );
 
     if (targetQuantity <= 0.0001 && targetAvailableQuantity <= 0.0001) {
@@ -956,7 +1010,10 @@ export async function convertInventory(userId: number, payload: InventoryConvert
     const sourceRemainingPieceCount =
       existing.pieceCount == null
         ? null
-        : Math.max(0, Math.round(existing.pieceCount - (existing.unit === "支" ? convertQuantity : 0)));
+        : Math.max(
+            0,
+            Math.round(existing.pieceCount - (existing.unit === "支" ? convertQuantity : 0))
+          );
 
     await tx.$executeRawUnsafe(
       `
@@ -1011,7 +1068,8 @@ export async function convertInventory(userId: number, payload: InventoryConvert
     }>;
 
     let toInventoryId = Number(targetRows[0]?.id || 0);
-    const convertedWeight = existing.unit === "吨" ? nextQuantity : existing.weight == null ? null : nextQuantity;
+    const convertedWeight =
+      existing.unit === "吨" ? nextQuantity : existing.weight == null ? null : nextQuantity;
     const convertedPieceCount = existing.unit === "支" ? Math.round(nextQuantity) : null;
 
     if (toInventoryId > 0) {
@@ -1031,10 +1089,16 @@ export async function convertInventory(userId: number, payload: InventoryConvert
             : round3(Number(target.weight || 0) + Number(convertedWeight || 0));
       const mergedPieceCount =
         existing.unit === "支"
-          ? Math.max(0, Math.round(Number(target.pieceCount || 0) + Number(convertedPieceCount || 0)))
+          ? Math.max(
+              0,
+              Math.round(Number(target.pieceCount || 0) + Number(convertedPieceCount || 0))
+            )
           : target.pieceCount == null && convertedPieceCount == null
             ? null
-            : Math.max(0, Math.round(Number(target.pieceCount || 0) + Number(convertedPieceCount || 0)));
+            : Math.max(
+                0,
+                Math.round(Number(target.pieceCount || 0) + Number(convertedPieceCount || 0))
+              );
 
       await tx.$executeRawUnsafe(
         `

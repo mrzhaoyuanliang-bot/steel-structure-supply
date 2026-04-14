@@ -64,9 +64,9 @@ const EMPTY_ALL_CONTRACT_STATS: SummaryStat[] = [
 ];
 
 const PAYMENT_STATUS_LABELS: Record<PipelinePaymentStatus, string> = {
-  UNPAID: "未回款",
-  PARTIAL: "部分回款",
-  PAID: "已回款",
+  UNPAID: "未收款",
+  PARTIAL: "部分收款",
+  PAID: "已收款",
   PENDING_SETTLEMENT: "未生成结算",
 };
 
@@ -170,7 +170,7 @@ export default function PipelineBoard({
               </p>
               <div>
                 <h1 className="text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">
-                  回款驱动看板
+                  收款驱动看板
                 </h1>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
                   用结算单真实应收、已收、未收金额重新组织交易流程。第一眼先看钱，再看流程。
@@ -183,7 +183,7 @@ export default function PipelineBoard({
                 </span>
                 <span className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 font-semibold text-rose-700">
                   <AlertTriangle className="h-4 w-4" />
-                  优先处理未回款金额最高的订单
+                  优先处理未收款金额最高的订单
                 </span>
               </div>
             </div>
@@ -271,9 +271,9 @@ export default function PipelineBoard({
               className="h-11 rounded-2xl border border-slate-200 bg-slate-50/90 px-4 text-sm text-slate-700 outline-none"
             >
               <option value="all">全部金额区间</option>
-              <option value="0-50000">未回款 5 万以下</option>
-              <option value="50000-200000">未回款 5 万 - 20 万</option>
-              <option value="200000+">未回款 20 万以上</option>
+              <option value="0-50000">未收款 5 万以下</option>
+              <option value="50000-200000">未收款 5 万 - 20 万</option>
+              <option value="200000+">未收款 20 万以上</option>
             </select>
           </div>
         </section>
@@ -286,10 +286,10 @@ export default function PipelineBoard({
                   COLLECTION PRIORITY
                 </p>
                 <h2 className="mt-1.5 text-xl font-black tracking-tight text-slate-950">
-                  待回款订单
+                  待收款订单
                 </h2>
                 <p className="mt-2 text-sm text-slate-500">
-                  只显示未回款或部分回款订单，按未回款金额从高到低排序。
+                  只显示未收款或部分收款订单，按未收款金额从高到低排序。
                 </p>
               </div>
               <span className="rounded-full border border-rose-200 bg-white px-3 py-1 text-sm font-semibold text-rose-700">
@@ -324,13 +324,13 @@ export default function PipelineBoard({
                       </div>
                     </div>
                     <div>
-                      <div className="text-xs font-semibold text-emerald-500">已回款</div>
+                      <div className="text-xs font-semibold text-emerald-500">已收款</div>
                       <div className="mt-1 whitespace-nowrap text-sm font-semibold tabular-nums text-emerald-700">
                         {formatCurrency(order.paidAmount)}
                       </div>
                     </div>
                     <div>
-                      <div className="text-xs font-semibold text-rose-500">未回款</div>
+                      <div className="text-xs font-semibold text-rose-500">未收款</div>
                       <div className="mt-1 whitespace-nowrap text-sm font-semibold tabular-nums text-rose-700">
                         {formatCurrency(order.unpaidAmount)}
                       </div>
@@ -363,7 +363,7 @@ export default function PipelineBoard({
                   进行中订单
                 </h2>
                 <p className="mt-2 text-sm text-slate-500">
-                  每张订单都直接展示应收、已收、未收和回款状态。
+                  每张订单都直接展示应收、已收、未收和收款状态。
                 </p>
               </div>
               <span className="rounded-full border border-sky-100 bg-sky-50 px-3 py-1 text-sm font-semibold text-sky-700">
@@ -426,10 +426,10 @@ export default function PipelineBoard({
                           应收：{formatCurrency(contract.totalReceivableAmount)}
                         </span>
                         <span className="whitespace-nowrap tabular-nums">
-                          已回：{formatCurrency(contract.paidAmount)}
+                          已收：{formatCurrency(contract.paidAmount)}
                         </span>
                         <span className="whitespace-nowrap font-medium tabular-nums text-rose-600">
-                          未回：{formatCurrency(contract.unpaidAmount)}
+                          未收：{formatCurrency(contract.unpaidAmount)}
                         </span>
                         <span>更新时间：{contract.updatedAt}</span>
                       </div>
@@ -458,8 +458,8 @@ export default function PipelineBoard({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-[11px] font-semibold tracking-[0.24em] text-slate-400">ARCHIVE</p>
-              <h2 className="mt-2 text-lg font-bold text-slate-700">已回款订单</h2>
-              <p className="mt-1 text-sm text-slate-400">已回款完成的订单会归档到这里</p>
+              <h2 className="mt-2 text-lg font-bold text-slate-700">已收款订单</h2>
+              <p className="mt-1 text-sm text-slate-400">已收款完成的订单会归档到这里</p>
             </div>
 
             <button
@@ -480,7 +480,7 @@ export default function PipelineBoard({
                 ))
               ) : (
                 <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
-                  当前筛选条件下没有已回款订单
+                  当前筛选条件下没有已收款订单
                 </div>
               )}
             </div>

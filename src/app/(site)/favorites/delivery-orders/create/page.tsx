@@ -25,6 +25,10 @@ type DraftItem = {
   id: string;
   sourceLoadingOrderItemId: number | null;
   productId: number | null;
+  sourceContractId: number | null;
+  sourceContractNoSnapshot: string | null;
+  sourceBuyerNameSnapshot: string | null;
+  sourceSupplierNameSnapshot: string | null;
   key: string;
   productNameSnapshot: string;
   productType: string | null;
@@ -59,16 +63,23 @@ function mergeLoadingOrders(orders: LoadingOrderDetail[]): DraftItem[] {
     order.items.forEach((item) => {
       const key = String(item.key || "").trim();
       if (!key) return;
-      const existing = merged.get(key);
+      const mergeKey = `${item.sourceContractId || 0}::${item.sourceSupplierNameSnapshot || ""}::${key}`;
+      const existing = merged.get(mergeKey);
       const quantityPiece =
         (existing ? Number(existing.quantityPiece || 0) : 0) + (item.quantityPiece || 0);
       const lineWeightTon =
-        (existing ? Number(existing.lineWeightTon || 0) : 0) + ((item.lineWeightKg || 0) / 1000);
+        (existing ? Number(existing.lineWeightTon || 0) : 0) + (item.lineWeightKg || 0) / 1000;
 
-      merged.set(key, {
+      merged.set(mergeKey, {
         id: existing?.id || `loading-${key}`,
         sourceLoadingOrderItemId: existing?.sourceLoadingOrderItemId || item.id,
         productId: existing?.productId ?? item.productId,
+        sourceContractId: existing?.sourceContractId ?? item.sourceContractId,
+        sourceContractNoSnapshot:
+          existing?.sourceContractNoSnapshot || item.sourceContractNoSnapshot,
+        sourceBuyerNameSnapshot: existing?.sourceBuyerNameSnapshot || item.sourceBuyerNameSnapshot,
+        sourceSupplierNameSnapshot:
+          existing?.sourceSupplierNameSnapshot || item.sourceSupplierNameSnapshot,
         key,
         productNameSnapshot: existing?.productNameSnapshot || item.productNameSnapshot,
         productType: existing?.productType || item.productType,
@@ -82,8 +93,11 @@ function mergeLoadingOrders(orders: LoadingOrderDetail[]): DraftItem[] {
             ? String(Math.round(item.quantityCase || 0))
             : isWeightOnlyMode(item)
               ? ""
-              : String(parsePackCountPerUnit(existing?.packCountPerUnit || item.packCountPerUnit) || "")),
-        quantityPiece: isPieceSplitMode(item) && quantityPiece > 0 ? String(Math.round(quantityPiece)) : "",
+              : String(
+                  parsePackCountPerUnit(existing?.packCountPerUnit || item.packCountPerUnit) || ""
+                )),
+        quantityPiece:
+          isPieceSplitMode(item) && quantityPiece > 0 ? String(Math.round(quantityPiece)) : "",
         weightPerPieceKg: existing?.weightPerPieceKg ?? item.weightPerPieceKg,
         lineWeightTon: lineWeightTon > 0 ? String(Math.round(lineWeightTon * 1000) / 1000) : "",
         remark: existing?.remark || "",
@@ -100,6 +114,10 @@ function createManualItem(index: number): DraftItem {
     id: `manual-${Date.now()}-${index}`,
     sourceLoadingOrderItemId: null,
     productId: null,
+    sourceContractId: null,
+    sourceContractNoSnapshot: null,
+    sourceBuyerNameSnapshot: null,
+    sourceSupplierNameSnapshot: null,
     key: `manual-${Date.now()}-${index}`,
     productNameSnapshot: "",
     productType: null,
@@ -135,13 +153,20 @@ function buildDraftItemsFromContract(contract: ContractDetail): DraftItem[] {
       id: `contract-${item.id || index + 1}`,
       sourceLoadingOrderItemId: null,
       productId: item.productId,
-      key: String(item.key || (item.id ? `contract-item-${item.id}` : `contract-${contract.id}-${index + 1}`)),
+      sourceContractId: contract.id,
+      sourceContractNoSnapshot: contract.contractNo,
+      sourceBuyerNameSnapshot: contract.buyerName || contract.customerName || null,
+      sourceSupplierNameSnapshot: null,
+      key: String(
+        item.key || (item.id ? `contract-item-${item.id}` : `contract-${contract.id}-${index + 1}`)
+      ),
       productNameSnapshot: item.productName,
       productType: null,
       measurementMode,
       specSnapshot: item.specDisplay || item.spec || "",
       warehouseSnapshot: "",
-      packCountPerUnit: measurementMode === "PIECE_SPLIT" ? quantityText.split("，")[0]?.trim() || null : null,
+      packCountPerUnit:
+        measurementMode === "PIECE_SPLIT" ? quantityText.split("，")[0]?.trim() || null : null,
       packCountInput: measurementMode === "CASE_AND_WEIGHT" ? String(caseMatch?.[1] || "") : "",
       quantityPiece: measurementMode === "PIECE_SPLIT" ? String(pieceMatch?.[1] || "") : "",
       weightPerPieceKg: null,
@@ -181,6 +206,16 @@ export default function CreateDeliveryOrderPage() {
     );
   }, [searchParams]);
 
+  const selectedItemIds = useMemo(() => {
+    const raw = searchParams.get("selectedItemIds") || "";
+    return new Set(
+      raw
+        .split(",")
+        .map((item) => Number(item))
+        .filter((item) => Number.isInteger(item) && item > 0)
+    );
+  }, [searchParams]);
+
   const contractId = useMemo(() => {
     const raw = Number(searchParams.get("contractId") || 0);
     return Number.isInteger(raw) && raw > 0 ? raw : null;
@@ -207,9 +242,17 @@ export default function CreateDeliveryOrderPage() {
             })
           );
 
-          setSourceOrders(rows);
+          const filteredRows =
+            selectedItemIds.size > 0
+              ? rows.map((row) => ({
+                  ...row,
+                  items: row.items.filter((item) => selectedItemIds.has(item.id)),
+                }))
+              : rows;
+
+          setSourceOrders(filteredRows);
           setSourceContract(null);
-          setItems(mergeLoadingOrders(rows));
+          setItems(mergeLoadingOrders(filteredRows));
           return;
         }
 
@@ -264,8 +307,27 @@ export default function CreateDeliveryOrderPage() {
     };
   }, [items]);
 
-  const resolvedContractId =
-    contractId || (sourceOrders.length > 0 ? sourceOrders[0]?.contractOrderId || null : null);
+  const resolvedContractId = useMemo(() => {
+    if (contractId) return contractId;
+    const contractIds = Array.from(
+      new Set(
+        items
+          .map((item) => item.sourceContractId)
+          .filter((value): value is number => Number.isInteger(value) && value > 0)
+      )
+    );
+    return contractIds.length === 1 ? contractIds[0] : null;
+  }, [contractId, items]);
+
+  const sourceContractNoSnapshot = useMemo(() => {
+    const contractNos = Array.from(
+      new Set(
+        items.map((item) => String(item.sourceContractNoSnapshot || "").trim()).filter(Boolean)
+      )
+    );
+    if (contractNos.length === 0) return sourceContract?.contractNo || null;
+    return contractNos.join("、");
+  }, [items, sourceContract]);
 
   const handleSubmit = async () => {
     if (saving) return;
@@ -273,11 +335,6 @@ export default function CreateDeliveryOrderPage() {
       toast.error("请先选择来源合同或装车单");
       return;
     }
-    if (!resolvedContractId) {
-      toast.error("当前来源未关联合同，无法生成发货单");
-      return;
-    }
-
     setSaving(true);
     try {
       const res = await fetch("/api/delivery-orders", {
@@ -288,7 +345,8 @@ export default function CreateDeliveryOrderPage() {
           holdOrderId,
           loadingOrderIds,
           contractNoSnapshot:
-            sourceContract?.contractNo || (sourceOrders.length > 0 ? sourceOrders[0]?.contractNoSnapshot || null : null),
+            sourceContract?.contractNo ||
+            (sourceOrders.length > 0 ? sourceContractNoSnapshot || null : null),
           buyerNameSnapshot:
             sourceContract?.buyerName ||
             sourceContract?.customerName ||
@@ -304,6 +362,9 @@ export default function CreateDeliveryOrderPage() {
           items: items.map((item) => ({
             sourceLoadingOrderItemId: item.sourceLoadingOrderItemId,
             productId: item.productId,
+            sourceContractId: item.sourceContractId,
+            sourceContractNoSnapshot: item.sourceContractNoSnapshot,
+            sourceBuyerNameSnapshot: item.sourceBuyerNameSnapshot,
             key: item.key,
             productNameSnapshot: item.productNameSnapshot,
             productType: item.productType,
@@ -394,7 +455,9 @@ export default function CreateDeliveryOrderPage() {
                   <div className="text-sm font-semibold text-gray-900">基础信息</div>
                   <div className="mt-4 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
                     <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
-                      <div className="text-xs font-semibold tracking-wide text-gray-500">单据信息</div>
+                      <div className="text-xs font-semibold tracking-wide text-gray-500">
+                        单据信息
+                      </div>
                       <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div className="rounded-2xl border border-gray-200 bg-white px-4 py-3">
                           <div className="text-xs text-gray-500">发货单位</div>
@@ -409,14 +472,24 @@ export default function CreateDeliveryOrderPage() {
                           </div>
                         </div>
                         <div className="rounded-2xl border border-gray-200 bg-white px-4 py-3 md:col-span-2">
+                          <div className="text-xs text-gray-500">合同编号</div>
+                          <div className="mt-1 text-sm font-medium text-gray-900">
+                            {sourceContractNoSnapshot || "—"}
+                          </div>
+                        </div>
+                        <div className="rounded-2xl border border-gray-200 bg-white px-4 py-3 md:col-span-2">
                           <div className="text-xs text-gray-500">发货时间</div>
-                          <div className="mt-1 text-sm font-medium text-gray-900">系统默认按创建时刻生成</div>
+                          <div className="mt-1 text-sm font-medium text-gray-900">
+                            系统默认按创建时刻生成
+                          </div>
                         </div>
                       </div>
                     </div>
 
                     <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
-                      <div className="text-xs font-semibold tracking-wide text-gray-500">客户信息</div>
+                      <div className="text-xs font-semibold tracking-wide text-gray-500">
+                        客户信息
+                      </div>
                       <label className="mt-3 block">
                         <div className="mb-1 text-xs text-gray-500">客户名称</div>
                         <input
@@ -434,7 +507,9 @@ export default function CreateDeliveryOrderPage() {
                   <div className="text-sm font-semibold text-gray-900">收货与运输</div>
                   <div className="mt-4 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
                     <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
-                      <div className="text-xs font-semibold tracking-wide text-gray-500">收货信息</div>
+                      <div className="text-xs font-semibold tracking-wide text-gray-500">
+                        收货信息
+                      </div>
                       <div className="mt-3 grid grid-cols-1 gap-3">
                         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                           <label className="block">
@@ -469,7 +544,9 @@ export default function CreateDeliveryOrderPage() {
                     </div>
 
                     <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
-                      <div className="text-xs font-semibold tracking-wide text-gray-500">运输信息</div>
+                      <div className="text-xs font-semibold tracking-wide text-gray-500">
+                        运输信息
+                      </div>
                       <div className="mt-3 grid grid-cols-1 gap-3">
                         <label className="block">
                           <div className="mb-1 text-xs text-gray-500">车号</div>
@@ -523,7 +600,9 @@ export default function CreateDeliveryOrderPage() {
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <div className="text-base font-bold text-gray-900">发货明细</div>
-                  <div className="mt-1 text-sm text-gray-500">来源装车明细可继续补行编辑，口径与详情页保持一致。</div>
+                  <div className="mt-1 text-sm text-gray-500">
+                    来源装车明细可继续补行编辑，口径与详情页保持一致。
+                  </div>
                 </div>
               </div>
               <div className="mt-4 space-y-3">
@@ -539,12 +618,16 @@ export default function CreateDeliveryOrderPage() {
                     packCountPerUnit: formatPackCountPerUnit(perCaseCount),
                     quantityPiece: isPieceSplit ? toPositiveInt(item.quantityPiece) : null,
                     quantityCase: isCaseAndWeight ? toPositiveInt(item.packCountInput) : null,
-                    quantityTon: (isCaseAndWeight || isWeightOnly) ? toPositiveNumber(item.lineWeightTon) : null,
+                    quantityTon:
+                      isCaseAndWeight || isWeightOnly ? toPositiveNumber(item.lineWeightTon) : null,
                     showTotalPiece: true,
                   });
 
                   return (
-                    <div key={item.id} className="rounded-2xl border border-gray-200 bg-gray-50/40 p-4">
+                    <div
+                      key={item.id}
+                      className="rounded-2xl border border-gray-200 bg-gray-50/40 p-4"
+                    >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           {item.isManual ? (
@@ -564,13 +647,17 @@ export default function CreateDeliveryOrderPage() {
                               />
                               <input
                                 value={item.specSnapshot || ""}
-                                onChange={(e) => updateItem(item.id, { specSnapshot: e.target.value })}
+                                onChange={(e) =>
+                                  updateItem(item.id, { specSnapshot: e.target.value })
+                                }
                                 placeholder="规格"
                                 className="h-10 rounded-2xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
                               />
                               <input
                                 value={item.warehouseSnapshot || ""}
-                                onChange={(e) => updateItem(item.id, { warehouseSnapshot: e.target.value })}
+                                onChange={(e) =>
+                                  updateItem(item.id, { warehouseSnapshot: e.target.value })
+                                }
                                 placeholder="仓库/备注来源，可空"
                                 className="h-10 rounded-2xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900 md:col-span-2"
                               />
@@ -580,7 +667,9 @@ export default function CreateDeliveryOrderPage() {
                               <div className="text-sm font-semibold text-gray-900">
                                 {item.productNameSnapshot}
                               </div>
-                              <div className="mt-1 text-sm text-gray-600">{item.specSnapshot || "—"}</div>
+                              <div className="mt-1 text-sm text-gray-600">
+                                {item.specSnapshot || "—"}
+                              </div>
                               <div className="mt-1 text-xs text-gray-500">
                                 {item.warehouseSnapshot || "—"}
                               </div>
@@ -600,7 +689,11 @@ export default function CreateDeliveryOrderPage() {
 
                       <div
                         className={`mt-3 grid grid-cols-1 gap-3 ${
-                          isWeightOnly ? "sm:grid-cols-1" : isCaseAndWeight ? "sm:grid-cols-2" : "sm:grid-cols-3"
+                          isWeightOnly
+                            ? "sm:grid-cols-1"
+                            : isCaseAndWeight
+                              ? "sm:grid-cols-2"
+                              : "sm:grid-cols-3"
                         }`}
                       >
                         {!isWeightOnly ? (

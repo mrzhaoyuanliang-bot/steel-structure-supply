@@ -55,6 +55,8 @@ type DeliveryOrderItemSqlRow = {
   deliveryOrderId: number;
   sourceLoadingOrderItemId: number | null;
   productId: number | null;
+  sourceContractId: number | null;
+  sourceContractNoSnapshot: string | null;
   key: string;
   productNameSnapshot: string;
   productType: string | null;
@@ -112,6 +114,9 @@ type DeliveryItemInput = {
   id?: number;
   sourceLoadingOrderItemId?: number | null;
   productId?: number | null;
+  sourceContractId?: number | null;
+  sourceContractNoSnapshot?: string | null;
+  sourceBuyerNameSnapshot?: string | null;
   key: string;
   productNameSnapshot: string;
   specSnapshot?: string | null;
@@ -170,7 +175,12 @@ function translateDeliveryOrderDeleteError(error: unknown) {
   return null;
 }
 
-function assertDecimalWithinRange(value: number | null, integerDigits: number, scale: number, label: string) {
+function assertDecimalWithinRange(
+  value: number | null,
+  integerDigits: number,
+  scale: number,
+  label: string
+) {
   if (value == null) return;
   const max = Math.pow(10, integerDigits) - Math.pow(10, -scale);
   if (Math.abs(value) > max) {
@@ -186,6 +196,20 @@ function toDateOrNow(value?: string | null) {
   return parseBusinessDate(value) || new Date();
 }
 
+function getUniquePositiveIds(values: Array<number | null | undefined>) {
+  return Array.from(
+    new Set(values.filter((value): value is number => Number.isInteger(value) && value > 0))
+  );
+}
+
+function joinSnapshots(values: Array<string | null | undefined>, fallback: string | null = null) {
+  const unique = Array.from(
+    new Set(values.map((value) => String(value || "").trim()).filter(Boolean))
+  );
+  if (unique.length === 0) return fallback;
+  return unique.join("、");
+}
+
 function formatDatePrefix(date: Date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -193,7 +217,9 @@ function formatDatePrefix(date: Date) {
   return `${year}${month}${day}`;
 }
 
-function mapOrderRow(row: DeliveryOrderSqlRow): DeliveryOrderListRow & { consigneeAddress: string | null } {
+function mapOrderRow(
+  row: DeliveryOrderSqlRow
+): DeliveryOrderListRow & { consigneeAddress: string | null } {
   return {
     id: Number(row.id),
     deliveryNo: String(row.deliveryNo || "").trim(),
@@ -233,6 +259,8 @@ function mapOrderItemRow(row: DeliveryOrderItemSqlRow): DeliveryOrderItemDetail 
     sourceLoadingOrderItemId:
       row.sourceLoadingOrderItemId == null ? null : Number(row.sourceLoadingOrderItemId),
     productId: row.productId == null ? null : Number(row.productId),
+    sourceContractId: row.sourceContractId == null ? null : Number(row.sourceContractId),
+    sourceContractNoSnapshot: toNullableString(row.sourceContractNoSnapshot),
     key: String(row.key || "").trim(),
     productNameSnapshot: String(row.productNameSnapshot || "").trim(),
     productType: toNullableString(row.productType),
@@ -346,7 +374,10 @@ function calculateDeliveryTotals(
   const totalQuantityCase = round3(
     items.reduce((sum, item) => sum + (toPositiveNumber(item.quantityCase) || 0), 0)
   );
-  const totalQuantityPiece = items.reduce((sum, item) => sum + (toPositiveInt(item.quantityPiece) || 0), 0);
+  const totalQuantityPiece = items.reduce(
+    (sum, item) => sum + (toPositiveInt(item.quantityPiece) || 0),
+    0
+  );
 
   return {
     itemCount: items.length,
@@ -358,17 +389,20 @@ function calculateDeliveryTotals(
   };
 }
 
-function assertDeliveryNumbersWithinRange(items: Array<{
-  quantityTon?: number | null;
-  quantityCase?: number | null;
-  lineWeightKg?: number | null;
-  lineWeightTon?: number | null;
-}>, totals: {
-  totalQuantityTon: number | null;
-  totalQuantityCase: number | null;
-  totalWeightKg: number | null;
-  totalWeightTon: number | null;
-}) {
+function assertDeliveryNumbersWithinRange(
+  items: Array<{
+    quantityTon?: number | null;
+    quantityCase?: number | null;
+    lineWeightKg?: number | null;
+    lineWeightTon?: number | null;
+  }>,
+  totals: {
+    totalQuantityTon: number | null;
+    totalQuantityCase: number | null;
+    totalWeightKg: number | null;
+    totalWeightTon: number | null;
+  }
+) {
   assertDecimalWithinRange(totals.totalQuantityTon, 7, 3, "总吨数");
   assertDecimalWithinRange(totals.totalQuantityCase, 7, 3, "总件数");
   assertDecimalWithinRange(totals.totalWeightKg, 9, 3, "总重量(kg)");
@@ -387,7 +421,9 @@ async function assertLoadingOrdersBelongToUser(userId: number, loadingOrderIds: 
     return [];
   }
 
-  const uniqueIds = Array.from(new Set(loadingOrderIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)));
+  const uniqueIds = Array.from(
+    new Set(loadingOrderIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))
+  );
   if (uniqueIds.length === 0) {
     throw new Error("装车单参数无效");
   }
@@ -414,14 +450,19 @@ async function assertLoadingOrdersBelongToUser(userId: number, loadingOrderIds: 
   return rows;
 }
 
-function buildItemsFromContract(contract: NonNullable<Awaited<ReturnType<typeof getContractDetailById>>>) {
+function buildItemsFromContract(
+  contract: NonNullable<Awaited<ReturnType<typeof getContractDetailById>>>
+) {
   return contract.items
     .map((item, index) =>
       normalizeDeliveryItemInput(
         {
           sourceLoadingOrderItemId: null,
           productId: item.productId,
-          key: String(item.key || (item.id ? `contract-item-${item.id}` : `contract-${contract.id}-${index + 1}`)),
+          key: String(
+            item.key ||
+              (item.id ? `contract-item-${item.id}` : `contract-${contract.id}-${index + 1}`)
+          ),
           productNameSnapshot: item.productName,
           specSnapshot: item.specDisplay || item.spec,
           warehouseSnapshot: null,
@@ -442,7 +483,9 @@ function buildItemsFromContract(contract: NonNullable<Awaited<ReturnType<typeof 
 
 async function buildMergedItemsFromLoadingOrders(userId: number, loadingOrderIds: number[]) {
   await assertLoadingOrdersBelongToUser(userId, loadingOrderIds);
-  const uniqueIds = Array.from(new Set(loadingOrderIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)));
+  const uniqueIds = Array.from(
+    new Set(loadingOrderIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))
+  );
 
   const itemRows = (await prisma.$queryRawUnsafe(
     `
@@ -472,7 +515,10 @@ async function buildMergedItemsFromLoadingOrders(userId: number, loadingOrderIds
         quantityPiece: toPositiveInt(row.quantityPiece),
         weightPerPieceKg: toPositiveNumber(row.weightPerPieceKg),
         lineWeightKg: toPositiveNumber(row.lineWeightKg),
-        lineWeightTon: row.lineWeightKg != null ? round3((toPositiveNumber(row.lineWeightKg) || 0) / 1000) : null,
+        lineWeightTon:
+          row.lineWeightKg != null
+            ? round3((toPositiveNumber(row.lineWeightKg) || 0) / 1000)
+            : null,
       },
       index
     );
@@ -505,10 +551,7 @@ async function buildMergedItemsFromLoadingOrders(userId: number, loadingOrderIds
   >;
 }
 
-async function generateDeliveryNo(
-  tx: Pick<typeof prisma, "$queryRawUnsafe">,
-  deliveryDate: Date
-) {
+async function generateDeliveryNo(tx: Pick<typeof prisma, "$queryRawUnsafe">, deliveryDate: Date) {
   const prefix = `FH${formatDatePrefix(deliveryDate)}`;
   const rows = (await tx.$queryRawUnsafe(
     `
@@ -528,19 +571,23 @@ async function generateDeliveryNo(
   return `${prefix}${String(nextSeq).padStart(4, "0")}`;
 }
 
-export async function listDeliveryOrdersByUser(userId: number, params: {
-  page?: number | null;
-  pageSize?: number | null;
-  keyword?: string | null;
-  status?: string | null;
-}): Promise<DeliveryOrderListResult> {
+export async function listDeliveryOrdersByUser(
+  userId: number,
+  params: {
+    page?: number | null;
+    pageSize?: number | null;
+    keyword?: string | null;
+    status?: string | null;
+  }
+): Promise<DeliveryOrderListResult> {
   const page = Math.max(1, Number(params.page || 1));
   const pageSize = Math.min(100, Math.max(1, Number(params.pageSize || 20)));
   const offset = (page - 1) * pageSize;
   const keyword = toNullableString(params.keyword);
-  const status = params.status === "confirmed" || params.status === "shipped" || params.status === "draft"
-    ? params.status
-    : null;
+  const status =
+    params.status === "confirmed" || params.status === "shipped" || params.status === "draft"
+      ? params.status
+      : null;
 
   const whereParts = ["user_id = ?"];
   const values: unknown[] = [userId];
@@ -697,6 +744,8 @@ export async function getDeliveryOrderDetailById(userId: number, deliveryOrderId
         doi.delivery_order_id AS deliveryOrderId,
         doi.source_loading_order_item_id AS sourceLoadingOrderItemId,
         doi.product_id AS productId,
+        i.contract_id AS sourceContractId,
+        co.contract_no AS sourceContractNoSnapshot,
         doi.\`key\`,
         doi.product_name_snapshot AS productNameSnapshot,
         p.productType AS productType,
@@ -716,6 +765,9 @@ export async function getDeliveryOrderDetailById(userId: number, deliveryOrderId
         doi.updated_at AS updatedAt
       FROM delivery_order_items doi
       LEFT JOIN product p ON p.id = doi.product_id
+      LEFT JOIN loading_order_items loi ON loi.id = doi.source_loading_order_item_id
+      LEFT JOIN inventories i ON i.id = loi.source_inventory_id
+      LEFT JOIN contract_orders co ON co.id = i.contract_id
       WHERE delivery_order_id = ?
       ORDER BY doi.sort_order ASC, doi.id ASC
     `,
@@ -756,40 +808,43 @@ export async function createDeliveryOrder(userId: number, payload: DeliveryOrder
     throw new Error("请填写司机电话（用于收货联系）");
   }
 
-  const contractId = Number(payload.contractId);
-  if (!Number.isInteger(contractId) || contractId <= 0) {
-    throw new Error("合同参数无效");
-  }
-
-  const contract = await getContractDetailById(userId, contractId);
-  if (!contract) {
-    throw new Error("来源合同不存在");
-  }
-  if (contract.status !== "CONFIRMED" || !contract.isPriceLocked) {
-    throw new Error("请先确认合同后再生成发货单");
-  }
+  const payloadContractId =
+    payload.contractId != null &&
+    Number.isInteger(Number(payload.contractId)) &&
+    Number(payload.contractId) > 0
+      ? Number(payload.contractId)
+      : null;
 
   const loadingOrderIds = Array.from(
-    new Set((payload.loadingOrderIds || []).map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))
+    new Set(
+      (payload.loadingOrderIds || [])
+        .map((id) => Number(id))
+        .filter((id) => Number.isInteger(id) && id > 0)
+    )
   );
   const loadingOrders = await assertLoadingOrdersBelongToUser(userId, loadingOrderIds);
-  const invalidLoadingLink = loadingOrders.find((row) => row.contractOrderId && row.contractOrderId !== contractId);
-  if (invalidLoadingLink) {
-    throw new Error("装车单合同号与当前合同不一致");
-  }
 
   const holdOrderId =
     payload.holdOrderId != null && Number(payload.holdOrderId) > 0
       ? Number(payload.holdOrderId)
-      : loadingOrders.length > 0 && loadingOrders.every((row) => row.holdOrderId === loadingOrders[0]?.holdOrderId)
-        ? loadingOrders[0]?.holdOrderId ?? null
+      : loadingOrders.length > 0 &&
+          loadingOrders.every((row) => row.holdOrderId === loadingOrders[0]?.holdOrderId)
+        ? (loadingOrders[0]?.holdOrderId ?? null)
         : null;
 
-  const rawItems = Array.isArray(payload.items) && payload.items.length > 0
-    ? payload.items
-    : loadingOrderIds.length > 0
-      ? ((await buildMergedItemsFromLoadingOrders(userId, loadingOrderIds)) as DeliveryOrderCreateItemInput[])
-      : buildItemsFromContract(contract);
+  let contract = null as Awaited<ReturnType<typeof getContractDetailById>> | null;
+  const rawItems =
+    Array.isArray(payload.items) && payload.items.length > 0
+      ? payload.items
+      : loadingOrderIds.length > 0
+        ? ((await buildMergedItemsFromLoadingOrders(
+            userId,
+            loadingOrderIds
+          )) as DeliveryOrderCreateItemInput[])
+        : payloadContractId
+          ? ((contract = await getContractDetailById(userId, payloadContractId)),
+            contract ? buildItemsFromContract(contract) : [])
+          : [];
   const items = rawItems
     .map((item, index) => normalizeDeliveryItemInput(item, index))
     .filter(Boolean) as Array<NonNullable<ReturnType<typeof normalizeDeliveryItemInput>>>;
@@ -798,9 +853,68 @@ export async function createDeliveryOrder(userId: number, payload: DeliveryOrder
     throw new Error("请至少保留一项发货商品");
   }
 
+  const itemContractIds = getUniquePositiveIds(
+    rawItems.map((item) =>
+      item.sourceContractId != null && Number.isInteger(Number(item.sourceContractId))
+        ? Number(item.sourceContractId)
+        : null
+    )
+  );
+  const effectiveContractId =
+    payloadContractId ?? (itemContractIds.length === 1 ? itemContractIds[0] : null);
+  const contractIdsToCheck = effectiveContractId ? [effectiveContractId] : itemContractIds;
+
+  for (const contractId of contractIdsToCheck) {
+    const current = await getContractDetailById(userId, contractId);
+    if (!current) {
+      throw new Error("来源合同不存在");
+    }
+    if (current.status !== "CONFIRMED" || !current.isPriceLocked) {
+      throw new Error("请先确认合同后再生成发货单");
+    }
+    if (effectiveContractId === contractId) {
+      contract = current;
+    }
+  }
+
+  if (
+    payloadContractId != null &&
+    itemContractIds.length > 0 &&
+    itemContractIds.some((id) => id !== payloadContractId)
+  ) {
+    throw new Error("所选装车商品包含多个合同，不能按单合同口径生成发货单");
+  }
+
+  const invalidLoadingLink =
+    effectiveContractId == null
+      ? null
+      : loadingOrders.find(
+          (row) => row.contractOrderId && row.contractOrderId !== effectiveContractId
+        );
+  if (invalidLoadingLink) {
+    throw new Error("装车单合同号与当前合同不一致");
+  }
+
   const deliveryDate = toDateOrNow(payload.deliveryDate);
   const totals = calculateDeliveryTotals(items);
   assertDeliveryNumbersWithinRange(items, totals);
+
+  const contractNoSnapshot =
+    effectiveContractId != null
+      ? (payload.contractNoSnapshot ?? contract?.contractNo ?? null)
+      : (payload.contractNoSnapshot ??
+        joinSnapshots(
+          rawItems.map((item) => item.sourceContractNoSnapshot),
+          "多合同来源"
+        ));
+  const buyerNameSnapshot =
+    effectiveContractId != null
+      ? (payload.buyerNameSnapshot ?? contract?.buyerName ?? contract?.customerName ?? null)
+      : (payload.buyerNameSnapshot ??
+        joinSnapshots(
+          rawItems.map((item) => item.sourceBuyerNameSnapshot),
+          "多合同来源"
+        ));
 
   const deliveryOrderId = await prisma.$transaction(async (tx) => {
     const deliveryNo = await generateDeliveryNo(tx, deliveryDate);
@@ -819,9 +933,9 @@ export async function createDeliveryOrder(userId: number, payload: DeliveryOrder
       `,
       deliveryNo,
       userId,
-      contract.id,
-      payload.contractNoSnapshot ?? contract.contractNo,
-      payload.buyerNameSnapshot ?? contract.buyerName ?? contract.customerName,
+      effectiveContractId,
+      contractNoSnapshot,
+      buyerNameSnapshot,
       holdOrderId,
       payload.customerId == null ? null : Number(payload.customerId),
       toNullableString(payload.customerNameSnapshot),
@@ -843,7 +957,9 @@ export async function createDeliveryOrder(userId: number, payload: DeliveryOrder
       toNullableString(payload.remark) ?? DEFAULT_DELIVERY_REMARK
     );
 
-    const insertedRows = (await tx.$queryRawUnsafe(`SELECT LAST_INSERT_ID() AS id`)) as Array<{ id: number }>;
+    const insertedRows = (await tx.$queryRawUnsafe(`SELECT LAST_INSERT_ID() AS id`)) as Array<{
+      id: number;
+    }>;
     const createdId = Number(insertedRows[0]?.id || 0);
     if (!createdId) {
       throw new Error("创建发货单失败");
@@ -912,7 +1028,7 @@ export async function updateDeliveryOrder(
   }
 
   const nextItems = Array.isArray(payload.items)
-    ? payload.items
+    ? (payload.items
         .map((item) => {
           const current = existing.items.find((row) => row.id === Number(item.id));
           if (!current) {
@@ -926,15 +1042,20 @@ export async function updateDeliveryOrder(
               productId: current.productId,
               key: current.key,
               productNameSnapshot:
-                item.productNameSnapshot == null ? current.productNameSnapshot : item.productNameSnapshot,
+                item.productNameSnapshot == null
+                  ? current.productNameSnapshot
+                  : item.productNameSnapshot,
               specSnapshot: item.specSnapshot == null ? current.specSnapshot : item.specSnapshot,
               warehouseSnapshot: current.warehouseSnapshot,
-              packCountPerUnit: item.packCountPerUnit == null ? current.packCountPerUnit : item.packCountPerUnit,
+              packCountPerUnit:
+                item.packCountPerUnit == null ? current.packCountPerUnit : item.packCountPerUnit,
               quantityTon: item.quantityTon == null ? current.quantityTon : item.quantityTon,
               quantityCase: item.quantityCase == null ? current.quantityCase : item.quantityCase,
-              quantityPiece: item.quantityPiece == null ? current.quantityPiece : item.quantityPiece,
+              quantityPiece:
+                item.quantityPiece == null ? current.quantityPiece : item.quantityPiece,
               weightPerPieceKg: current.weightPerPieceKg,
-              lineWeightTon: item.lineWeightTon == null ? current.lineWeightTon : item.lineWeightTon,
+              lineWeightTon:
+                item.lineWeightTon == null ? current.lineWeightTon : item.lineWeightTon,
               lineWeightKg: item.lineWeightKg == null ? current.lineWeightKg : item.lineWeightKg,
               remark: item.remark == null ? current.remark : item.remark,
               sortOrder: item.sortOrder == null ? current.sortOrder : item.sortOrder,
@@ -942,30 +1063,32 @@ export async function updateDeliveryOrder(
             current.sortOrder
           );
         })
-        .filter(Boolean) as Array<NonNullable<ReturnType<typeof normalizeDeliveryItemInput>>>
-    : existing.items.map((item) =>
-        normalizeDeliveryItemInput(
-          {
-            id: item.id,
-            sourceLoadingOrderItemId: item.sourceLoadingOrderItemId,
-            productId: item.productId,
-            key: item.key,
-            productNameSnapshot: item.productNameSnapshot,
-            specSnapshot: item.specSnapshot,
-            warehouseSnapshot: item.warehouseSnapshot,
-            packCountPerUnit: item.packCountPerUnit,
-            quantityTon: item.quantityTon,
-            quantityCase: item.quantityCase,
-            quantityPiece: item.quantityPiece,
-            weightPerPieceKg: item.weightPerPieceKg,
-            lineWeightTon: item.lineWeightTon,
-            lineWeightKg: item.lineWeightKg,
-            remark: item.remark,
-            sortOrder: item.sortOrder,
-          },
-          item.sortOrder
+        .filter(Boolean) as Array<NonNullable<ReturnType<typeof normalizeDeliveryItemInput>>>)
+    : (existing.items
+        .map((item) =>
+          normalizeDeliveryItemInput(
+            {
+              id: item.id,
+              sourceLoadingOrderItemId: item.sourceLoadingOrderItemId,
+              productId: item.productId,
+              key: item.key,
+              productNameSnapshot: item.productNameSnapshot,
+              specSnapshot: item.specSnapshot,
+              warehouseSnapshot: item.warehouseSnapshot,
+              packCountPerUnit: item.packCountPerUnit,
+              quantityTon: item.quantityTon,
+              quantityCase: item.quantityCase,
+              quantityPiece: item.quantityPiece,
+              weightPerPieceKg: item.weightPerPieceKg,
+              lineWeightTon: item.lineWeightTon,
+              lineWeightKg: item.lineWeightKg,
+              remark: item.remark,
+              sortOrder: item.sortOrder,
+            },
+            item.sortOrder
+          )
         )
-      ).filter(Boolean) as Array<NonNullable<ReturnType<typeof normalizeDeliveryItemInput>>>;
+        .filter(Boolean) as Array<NonNullable<ReturnType<typeof normalizeDeliveryItemInput>>>);
 
   if (nextItems.length === 0) {
     throw new Error("请至少保留一项发货商品");
@@ -974,9 +1097,13 @@ export async function updateDeliveryOrder(
   const totals = calculateDeliveryTotals(nextItems);
   assertDeliveryNumbersWithinRange(nextItems, totals);
   const consigneeName =
-    payload.consigneeName == null ? existing.consigneeName : String(payload.consigneeName || "").trim();
+    payload.consigneeName == null
+      ? existing.consigneeName
+      : String(payload.consigneeName || "").trim();
   const consigneePhone =
-    payload.consigneePhone == null ? existing.consigneePhone : String(payload.consigneePhone || "").trim();
+    payload.consigneePhone == null
+      ? existing.consigneePhone
+      : String(payload.consigneePhone || "").trim();
   const driverPhone =
     payload.driverPhone == null ? existing.driverPhone : String(payload.driverPhone || "").trim();
   const truckPlate =
@@ -1020,11 +1147,15 @@ export async function updateDeliveryOrder(
         : toNullableString(payload.customerNameSnapshot),
       consigneeName,
       consigneePhone,
-      payload.consigneeAddress == null ? existing.consigneeAddress : toNullableString(payload.consigneeAddress),
+      payload.consigneeAddress == null
+        ? existing.consigneeAddress
+        : toNullableString(payload.consigneeAddress),
       payload.driverName == null ? existing.driverName : toNullableString(payload.driverName),
       driverPhone,
       truckPlate,
-      payload.deliveryDate == null ? new Date(existing.deliveryDate) : toDateOrNow(payload.deliveryDate),
+      payload.deliveryDate == null
+        ? new Date(existing.deliveryDate)
+        : toDateOrNow(payload.deliveryDate),
       payload.status == null ? existing.status : normalizeStatus(payload.status),
       totals.itemCount,
       totals.totalQuantityTon,

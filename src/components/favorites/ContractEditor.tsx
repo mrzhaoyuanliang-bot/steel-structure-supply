@@ -951,6 +951,18 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
       listNameSnapshot: sourceFavoriteListName || order?.listNameSnapshot || null,
       closure: order?.closure || null,
       closeCheck: order?.closeCheck || null,
+      paymentSummary: order?.paymentSummary || {
+        receivableAmount: 0,
+        paidAmount: 0,
+        unpaidAmount: 0,
+        postedPaymentCount: 0,
+        postedDepositAmount: 0,
+        paymentStatus: "UNPAID",
+      },
+      cancelCheck: order?.cancelCheck || {
+        canCancel: true,
+        blockingReasons: [],
+      },
       customerName: toNullableString(customerName),
       customerPhone: toNullableString(customerPhone),
       signDate: signDate || null,

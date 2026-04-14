@@ -7,6 +7,9 @@ export type DeliveryOrderStatus = "draft" | "confirmed" | "shipped";
 export type DeliveryOrderCreateItemInput = {
   sourceLoadingOrderItemId?: number | null;
   productId?: number | null;
+  sourceContractId?: number | null;
+  sourceContractNoSnapshot?: string | null;
+  sourceBuyerNameSnapshot?: string | null;
   key: string;
   productNameSnapshot: string;
   specSnapshot?: string | null;
@@ -24,7 +27,7 @@ export type DeliveryOrderCreateItemInput = {
 };
 
 export type DeliveryOrderCreatePayload = {
-  contractId: number;
+  contractId?: number | null;
   holdOrderId?: number | null;
   loadingOrderIds?: number[];
   customerId?: number | null;
@@ -112,6 +115,8 @@ export type DeliveryOrderItemDetail = {
   deliveryOrderId: number;
   sourceLoadingOrderItemId: number | null;
   productId: number | null;
+  sourceContractId: number | null;
+  sourceContractNoSnapshot: string | null;
   key: string;
   productNameSnapshot: string;
   productType: string | null;

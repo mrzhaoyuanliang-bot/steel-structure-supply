@@ -44,7 +44,7 @@ import {
 // ✅ 新右侧栏：价格涨跌 + 指数（通用组件）
 import RightSidebarMarketPanel from "@/components/market/RightSidebarMarketPanel";
 import type { PriceDeltaGroup } from "@/components/market/PriceDeltaPanel";
-import type { SxtIndexData } from "@/components/market/SxtIndexPanel";
+import SxtIndexPanel, { type SxtIndexData } from "@/components/market/SxtIndexPanel";
 import { formatDateInShanghai } from "@/lib/date";
 
 /* ============================================================
@@ -414,6 +414,60 @@ function safeNum(v: unknown, fallback = 0) {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function filterUpdatedPriceGroups(groups?: PriceDeltaGroup[]): PriceDeltaGroup[] {
+  return (groups || [])
+    .map((group) => ({
+      ...group,
+      items: (group.items || [])
+        .filter((item) => Number(item.delta) !== 0)
+        .sort((a, b) => Math.abs(Number(b.delta) || 0) - Math.abs(Number(a.delta) || 0)),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+function buildMarketInsights(indexData?: SxtIndexData, priceGroups?: PriceDeltaGroup[]): string[] {
+  const activeGroups = filterUpdatedPriceGroups(priceGroups);
+  const movers = activeGroups
+    .flatMap((group) =>
+      (group.items || []).map((item) => ({
+        productName: group.productName,
+        warehouse: item.warehouse,
+        delta: Number(item.delta) || 0,
+      }))
+    )
+    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+
+  const lines: string[] = [];
+  const pct = Number(indexData?.changePct || 0);
+
+  if (!movers.length) {
+    lines.push("今天暂无新的仓库报价更新，右侧不再重复显示 0 涨跌，当前先以左侧主报价表为准。");
+  } else {
+    const topMover = movers[0];
+    const topProducts = Array.from(new Set(movers.slice(0, 3).map((item) => item.productName)));
+    lines.push(
+      `今天共有 ${activeGroups.length} 个品种出现报价更新，异动主要集中在 ${topProducts.join("、")}。`
+    );
+    lines.push(
+      `${topMover.productName}${topMover.warehouse} ${topMover.delta > 0 ? "上调" : "下调"} ${Math.abs(topMover.delta)} 元/吨，是当前最明显的仓库变动。`
+    );
+  }
+
+  if (indexData) {
+    if (pct > 0.2) {
+      lines.push(`钢信通指数日内上涨 ${pct.toFixed(1)}%，市场情绪偏强，但仍要继续核对真实成交跟进。`);
+    } else if (pct < -0.2) {
+      lines.push(
+        `钢信通指数日内回落 ${Math.abs(pct).toFixed(1)}%，短线偏谨慎，建议优先盯住实际有更新的仓库。`
+      );
+    } else {
+      lines.push("钢信通指数整体波动不大，当前更像局部仓库调整，而不是全面行情切换。");
+    }
+  }
+
+  return lines;
+}
+
 /* ============================================================
 ✅ 行情快照：左侧表格排序（默认按宽→厚）
 ============================================================ */
@@ -757,7 +811,17 @@ export default function HomeClient({
               startDate: String(idxRaw.baseDay || idxRaw.baseDate || "—"),
               value: safeNum(idxRaw.point, 1000),
               changePct: safeNum(idxRaw.today, 0),
-              series7d: [],
+              series7d: (Array.isArray(idxRaw.series7d) ? idxRaw.series7d : [])
+                .map((point) => {
+                  const row = point && typeof point === "object"
+                    ? (point as Record<string, unknown>)
+                    : {};
+                  return {
+                    label: String(row.label || ""),
+                    value: safeNum(row.value, 0),
+                  };
+                })
+                .filter((point) => point.label && point.value > 0),
               subIndexes: (Array.isArray(idxRaw.components) ? idxRaw.components : []).map((c) => {
                 const comp = c && typeof c === "object" ? (c as Record<string, unknown>) : {};
                 return {
@@ -931,8 +995,19 @@ export default function HomeClient({
   const DESKTOP_MARKET_PANEL_H = 680;
 
   const finalPriceUpdatedAt = rightState.priceUpdatedAt || "—";
-  const finalPriceGroups = rightState.priceGroups?.length ? rightState.priceGroups : [];
+  const finalPriceGroups = useMemo(
+    () => (rightState.priceGroups?.length ? rightState.priceGroups : []),
+    [rightState.priceGroups]
+  );
   const finalIndexData = rightState.indexData;
+  const activePriceGroups = useMemo(
+    () => filterUpdatedPriceGroups(finalPriceGroups),
+    [finalPriceGroups]
+  );
+  const marketInsights = useMemo(
+    () => buildMarketInsights(finalIndexData, finalPriceGroups),
+    [finalIndexData, finalPriceGroups]
+  );
 
   const heroPills = useMemo<HeroCategoryPill[]>(
     () =>
@@ -1533,11 +1608,11 @@ export default function HomeClient({
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <div className="h-5 w-1 rounded-full bg-yellow-400" />
-                    <div className="text-sm font-extrabold text-gray-900">市场数据</div>
+                    <div className="text-sm font-extrabold text-gray-900">今日更新</div>
                   </div>
                   <div className={`whitespace-nowrap ${UI.Meta}`}>{finalPriceUpdatedAt}</div>
                 </div>
-                <div className={`mt-1 ${UI.Meta}`}>仓库涨跌快照 · 钢信通指数</div>
+                <div className={`mt-1 ${UI.Meta}`}>只显示今天确实发生变化的仓库报价</div>
               </div>
 
               <div className="p-4 sm:p-5 flex-1 min-h-0 overflow-auto">
@@ -1545,10 +1620,9 @@ export default function HomeClient({
                   className="h-full"
                   heightClassName="h-full"
                   priceUpdatedAt={finalPriceUpdatedAt}
-                  priceGroups={finalPriceGroups}
-                  indexData={finalIndexData}
+                  priceGroups={activePriceGroups}
                 />
-                {!finalPriceGroups.length && rightState.note ? (
+                {!activePriceGroups.length && rightState.note ? (
                   <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
                     {rightState.note}
                   </div>
@@ -1558,6 +1632,34 @@ export default function HomeClient({
               <div className="px-4 sm:px-5 py-3 border-t bg-white shrink-0" />
             </div>
           </div>
+
+          {finalIndexData ? (
+            <div className="mt-5 grid grid-cols-1 lg:grid-cols-[minmax(280px,0.9fr)_minmax(0,1.1fr)] gap-5">
+              <div className={`${UI.Card} p-5 sm:p-6`}>
+                <div className="flex items-center gap-2">
+                  <div className="h-5 w-1 rounded-full bg-yellow-400" />
+                  <div className="text-sm font-extrabold text-gray-900">市场看法</div>
+                </div>
+                <div className="mt-2 text-sm text-gray-500">
+                  基于今日更新仓库与钢信通指数，先给首页一个快速判断。
+                </div>
+                <div className="mt-5 space-y-3">
+                  {marketInsights.map((line, index) => (
+                    <div
+                      key={`market-insight-${index}`}
+                      className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-3 text-sm leading-7 text-gray-700"
+                    >
+                      {line}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className={`${UI.Card} p-5 sm:p-6`}>
+                <SxtIndexPanel data={finalIndexData} />
+              </div>
+            </div>
+          ) : null}
         </div>
       </section>
 

@@ -35,9 +35,9 @@ const PAYMENT_STATUS_STYLES: Record<PipelinePaymentStatus, string> = {
 };
 
 const PAYMENT_STATUS_LABELS: Record<PipelinePaymentStatus, string> = {
-  UNPAID: "未回款",
-  PARTIAL: "部分回款",
-  PAID: "已回款",
+  UNPAID: "未收款",
+  PARTIAL: "部分收款",
+  PAID: "已收款",
   PENDING_SETTLEMENT: "未生成结算",
 };
 
@@ -106,7 +106,7 @@ export default function PipelineCard({ order }: PipelineCardProps) {
             </div>
             <div className="rounded-[24px] border border-emerald-200 bg-emerald-50/70 px-5 py-4 shadow-[0_8px_24px_rgba(16,185,129,0.08)]">
               <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-600/80">
-                已回款金额
+                已收款金额
               </div>
               <div className="mt-3 text-[28px] font-black leading-none tracking-tight text-emerald-700">
                 {formatCurrency(order.paidAmount)}
@@ -114,7 +114,7 @@ export default function PipelineCard({ order }: PipelineCardProps) {
             </div>
             <div className="rounded-[24px] border border-rose-200 bg-[linear-gradient(135deg,rgba(255,241,242,1),rgba(255,247,237,1))] px-5 py-4 shadow-[0_10px_28px_rgba(244,63,94,0.12)]">
               <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-600/80">
-                未回款金额
+                未收款金额
               </div>
               <div className="mt-3 text-[32px] font-black leading-none tracking-tight text-rose-700">
                 {formatCurrency(order.unpaidAmount)}

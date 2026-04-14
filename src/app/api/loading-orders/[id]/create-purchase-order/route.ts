@@ -30,7 +30,10 @@ export async function POST(_req: NextRequest, context: { params: Promise<{ id: s
       return NextResponse.json({ ok: false, msg: "装车单 ID 无效" }, { status: 400 });
     }
 
-    const order = await createPurchaseOrderFromLoadingOrder(user.id, loadingOrderId);
+    const body = (await _req.json().catch(() => null)) as { itemIds?: number[] } | null;
+    const order = await createPurchaseOrderFromLoadingOrder(user.id, loadingOrderId, {
+      itemIds: Array.isArray(body?.itemIds) ? body?.itemIds : [],
+    });
     return NextResponse.json({ ok: true, order });
   } catch (error) {
     const message = error instanceof Error ? error.message : "生成进货单失败";

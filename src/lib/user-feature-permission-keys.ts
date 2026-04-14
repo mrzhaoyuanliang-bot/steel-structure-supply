@@ -11,7 +11,7 @@ export type UserFeatureKey = (typeof USER_FEATURE_KEYS)[number];
 export const USER_FEATURE_LABELS: Record<UserFeatureKey, string> = {
   "sales.documents": "销售单据模块",
   "favorites.copy_wechat": "复制微信版",
-  "favorites.export_pdf": "生产采购清单",
+  "favorites.export_pdf": "报价单",
   "favorites.hold_order": "留货清单",
   customer_quote_list: "客户报价清单",
 };

@@ -4,6 +4,7 @@ import { parseBusinessDate, toBusinessIsoString } from "@/lib/date";
 import { findFavoriteListById } from "@/lib/favorite-lists";
 import { prisma } from "@/lib/prisma";
 import type {
+  ContractCancelCheck,
   ContractDetail,
   ContractCloseCheck,
   ContractCloseType,
@@ -12,6 +13,7 @@ import type {
   ContractItemInput,
   ContractListResult,
   ContractListRow,
+  ContractPaymentSummary,
   ContractPriceMode,
   ContractStatus,
   CreateContractPayload,
@@ -105,6 +107,25 @@ type ContractPurchaseAggregateRow = {
   acceptedShortfallAmount: string | number | null;
 };
 
+type ContractPaymentAggregateRow = {
+  receivableAmount: string | number | null;
+  paidAmount: string | number | null;
+  postedPaymentCount: string | number | null;
+  postedDepositAmount: string | number | null;
+};
+
+type ContractCancelAggregateRow = {
+  holdCount: string | number | null;
+  inventoryCount: string | number | null;
+  loadingCount: string | number | null;
+  deliveryCount: string | number | null;
+  settlementCount: string | number | null;
+  paymentCount: string | number | null;
+  purchaseCount: string | number | null;
+  salesInvoiceCount: string | number | null;
+  purchaseInvoiceCount: string | number | null;
+};
+
 function toIsoString(value: SqlDateValue | null) {
   return toBusinessIsoString(value);
 }
@@ -127,6 +148,23 @@ function toPositiveNumber(value: unknown) {
 
 function round2(value: number) {
   return Math.round(value * 100) / 100;
+}
+
+function normalizeContractPaymentStatus(
+  receivableAmount: number,
+  paidAmount: number,
+  postedDepositAmount: number
+): ContractPaymentSummary["paymentStatus"] {
+  const receivable = Math.max(0, receivableAmount);
+  const paid = Math.max(0, paidAmount);
+  const deposit = Math.max(0, postedDepositAmount);
+  if (paid <= 0) return "UNPAID";
+  if (receivable <= 0) {
+    return deposit > 0 ? "DEPOSIT_RECEIVED" : "PARTIAL";
+  }
+  if (paid >= receivable) return "PAID";
+  if (deposit > 0 && deposit >= paid) return "DEPOSIT_RECEIVED";
+  return "PARTIAL";
 }
 
 function normalizeStatus(value: unknown): ContractStatus {
@@ -534,7 +572,6 @@ async function buildContractCloseCheck(userId: number, contract: ContractListRow
         COUNT(DISTINCT so.id) AS settlementCount,
         COALESCE(SUM(so.total_weight), 0) AS settledWeightTon,
         COALESCE(SUM(so.total_amount), 0) AS totalAmount,
-        COALESCE(SUM(so.paid_amount), 0) AS paidAmount,
         COALESCE(SUM(so.accepted_shortfall_amount), 0) AS acceptedShortfallAmount
       FROM settlement_orders so
       LEFT JOIN delivery_orders d ON d.id = so.delivery_order_id
@@ -597,10 +634,30 @@ async function buildContractCloseCheck(userId: number, contract: ContractListRow
     settlementCount: 0,
     settledWeightTon: 0,
     totalAmount: 0,
-    paidAmount: 0,
     acceptedShortfallAmount: 0,
   };
   const purchase = purchaseRows[0] || { totalAmount: 0, paidAmount: 0, acceptedShortfallAmount: 0 };
+  const paymentRows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        COALESCE(SUM(CASE WHEN status = 'POSTED' THEN amount ELSE 0 END), 0) AS paidAmount
+      FROM payment_records
+      WHERE user_id = ? AND contract_id = ?
+    `,
+    userId,
+    contract.id
+  ).catch((error) => {
+    const message = error instanceof Error ? error.message : String(error || "");
+    if (
+      message.includes("Unknown column") ||
+      message.includes("doesn't exist") ||
+      message.includes("does not exist") ||
+      message.includes("Table")
+    ) {
+      return [{ paidAmount: 0 }];
+    }
+    throw error;
+  })) as Array<{ paidAmount: string | number | null }>;
   const contractWeightTon = contract.totalWeight ?? null;
   const deliveredWeightTon = round3(Math.max(0, toNullableNumber(delivery.deliveredWeightTon) || 0));
   const settledWeightTon = round3(Math.max(0, toNullableNumber(settlement.settledWeightTon) || 0));
@@ -610,7 +667,7 @@ async function buildContractCloseCheck(userId: number, contract: ContractListRow
   const toleranceWeightTon =
     contractWeightTon != null ? round3(Math.max(0.3, contractWeightTon * 0.01)) : null;
   const salesTotal = Math.max(0, toNullableNumber(settlement.totalAmount) || 0);
-  const salesPaid = Math.max(0, toNullableNumber(settlement.paidAmount) || 0);
+  const salesPaid = Math.max(0, toNullableNumber(paymentRows[0]?.paidAmount) || 0);
   const salesShortfall = Math.max(0, toNullableNumber(settlement.acceptedShortfallAmount) || 0);
   const purchaseTotal = Math.max(0, toNullableNumber(purchase.totalAmount) || 0);
   const purchasePaid = Math.max(0, toNullableNumber(purchase.paidAmount) || 0);
@@ -653,6 +710,174 @@ async function buildContractCloseCheck(userId: number, contract: ContractListRow
     purchaseSettled,
     canNormalClose,
     canManualClose,
+    blockingReasons,
+  };
+}
+
+async function buildContractPaymentSummary(
+  userId: number,
+  contractId: number
+): Promise<ContractPaymentSummary> {
+  const rows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        COALESCE((
+          SELECT SUM(so.total_amount)
+          FROM settlement_orders so
+          LEFT JOIN delivery_orders d ON d.id = so.delivery_order_id
+          WHERE so.user_id = ?
+            AND (so.contract_id = ? OR d.contract_order_id = ?)
+        ), 0) AS receivableAmount,
+        COALESCE((
+          SELECT SUM(CASE WHEN pr.status = 'POSTED' THEN pr.amount ELSE 0 END)
+          FROM payment_records pr
+          WHERE pr.user_id = ? AND pr.contract_id = ?
+        ), 0) AS paidAmount,
+        COALESCE((
+          SELECT COUNT(*)
+          FROM payment_records pr
+          WHERE pr.user_id = ? AND pr.contract_id = ? AND pr.status = 'POSTED'
+        ), 0) AS postedPaymentCount,
+        COALESCE((
+          SELECT SUM(CASE WHEN pr.status = 'POSTED' AND pr.payment_type IN ('DEPOSIT', 'ADVANCE') THEN pr.amount ELSE 0 END)
+          FROM payment_records pr
+          WHERE pr.user_id = ? AND pr.contract_id = ?
+        ), 0) AS postedDepositAmount
+    `,
+    userId,
+    contractId,
+    contractId,
+    userId,
+    contractId,
+    userId,
+    contractId,
+    userId,
+    contractId
+  ).catch((error) => {
+    const message = error instanceof Error ? error.message : String(error || "");
+    if (
+      message.includes("Unknown column") ||
+      message.includes("doesn't exist") ||
+      message.includes("does not exist") ||
+      message.includes("Table")
+    ) {
+      return [
+        {
+          receivableAmount: 0,
+          paidAmount: 0,
+          postedPaymentCount: 0,
+          postedDepositAmount: 0,
+        },
+      ] as ContractPaymentAggregateRow[];
+    }
+    throw error;
+  })) as ContractPaymentAggregateRow[];
+
+  const row = rows[0];
+  const receivableAmount = Math.max(0, toNullableNumber(row?.receivableAmount) || 0);
+  const paidAmount = Math.max(0, toNullableNumber(row?.paidAmount) || 0);
+  const postedPaymentCount = Math.max(0, Number(row?.postedPaymentCount || 0));
+  const postedDepositAmount = Math.max(0, toNullableNumber(row?.postedDepositAmount) || 0);
+
+  return {
+    receivableAmount: round2(receivableAmount),
+    paidAmount: round2(paidAmount),
+    unpaidAmount: round2(Math.max(0, receivableAmount - paidAmount)),
+    postedPaymentCount,
+    postedDepositAmount: round2(postedDepositAmount),
+    paymentStatus: normalizeContractPaymentStatus(
+      receivableAmount,
+      paidAmount,
+      postedDepositAmount
+    ),
+  };
+}
+
+async function buildContractCancelCheck(
+  userId: number,
+  contractId: number
+): Promise<ContractCancelCheck> {
+  const rows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        COALESCE((SELECT COUNT(*) FROM hold_orders ho WHERE ho.user_id = ? AND ho.contract_order_id = ?), 0) AS holdCount,
+        COALESCE((SELECT COUNT(*) FROM inventories i WHERE i.user_id = ? AND i.contract_id = ?), 0) AS inventoryCount,
+        COALESCE((SELECT COUNT(*) FROM loading_orders lo WHERE lo.user_id = ? AND lo.contract_order_id = ?), 0) AS loadingCount,
+        COALESCE((SELECT COUNT(*) FROM delivery_orders doo WHERE doo.user_id = ? AND doo.contract_order_id = ?), 0) AS deliveryCount,
+        COALESCE((
+          SELECT COUNT(*)
+          FROM settlement_orders so
+          LEFT JOIN delivery_orders d ON d.id = so.delivery_order_id
+          WHERE so.user_id = ? AND (so.contract_id = ? OR d.contract_order_id = ?)
+        ), 0) AS settlementCount,
+        COALESCE((
+          SELECT COUNT(*)
+          FROM payment_records pr
+          WHERE pr.user_id = ? AND pr.contract_id = ? AND pr.status <> 'REVERSED'
+        ), 0) AS paymentCount,
+        COALESCE((SELECT COUNT(*) FROM purchase_orders po WHERE po.user_id = ? AND po.contract_id = ?), 0) AS purchaseCount,
+        COALESCE((SELECT COUNT(*) FROM sales_invoice_records sir WHERE sir.user_id = ? AND sir.contract_id = ?), 0) AS salesInvoiceCount,
+        COALESCE((SELECT COUNT(*) FROM purchase_invoice_records pir WHERE pir.user_id = ? AND pir.contract_id = ?), 0) AS purchaseInvoiceCount
+    `,
+    userId,
+    contractId,
+    userId,
+    contractId,
+    userId,
+    contractId,
+    userId,
+    contractId,
+    userId,
+    contractId,
+    contractId,
+    userId,
+    contractId,
+    userId,
+    contractId,
+    userId,
+    contractId,
+    userId,
+    contractId
+  ).catch((error) => {
+    const message = error instanceof Error ? error.message : String(error || "");
+    if (
+      message.includes("Unknown column") ||
+      message.includes("doesn't exist") ||
+      message.includes("does not exist") ||
+      message.includes("Table")
+    ) {
+      return [
+        {
+          holdCount: 0,
+          inventoryCount: 0,
+          loadingCount: 0,
+          deliveryCount: 0,
+          settlementCount: 0,
+          paymentCount: 0,
+          purchaseCount: 0,
+          salesInvoiceCount: 0,
+          purchaseInvoiceCount: 0,
+        },
+      ] as ContractCancelAggregateRow[];
+    }
+    throw error;
+  })) as ContractCancelAggregateRow[];
+
+  const row = rows[0];
+  const blockingReasons = [
+    Number(row?.paymentCount || 0) > 0 ? "合同已有有效回款记录，请先处理回款后再撤销" : null,
+    Number(row?.holdCount || 0) > 0 ? "合同已生成留货单，请先处理留货单后再撤销" : null,
+    Number(row?.inventoryCount || 0) > 0 ? "合同已生成库存记录，请先处理库存后再撤销" : null,
+    Number(row?.loadingCount || 0) > 0 ? "合同已生成装车单，请先处理装车单后再撤销" : null,
+    Number(row?.deliveryCount || 0) > 0 ? "合同已生成发货单，请先处理发货单后再撤销" : null,
+    Number(row?.settlementCount || 0) > 0 ? "合同已生成结算单，请先处理结算单后再撤销" : null,
+    Number(row?.purchaseCount || 0) > 0 ? "合同已生成采购链单据，请先处理采购单后再撤销" : null,
+    Number(row?.salesInvoiceCount || 0) > 0 ? "合同已生成销售发票，请先处理发票后再撤销" : null,
+    Number(row?.purchaseInvoiceCount || 0) > 0 ? "合同已生成采购发票，请先处理发票后再撤销" : null,
+  ].filter(Boolean) as string[];
+
+  return {
+    canCancel: blockingReasons.length === 0,
     blockingReasons,
   };
 }
@@ -826,9 +1051,11 @@ export async function getContractDetailById(userId: number, contractId: number):
   const list = mapped.sourceFavoriteListId
     ? await findFavoriteListById(userId, mapped.sourceFavoriteListId)
     : null;
-  const [closure, closeCheck] = await Promise.all([
+  const [closure, closeCheck, paymentSummary, cancelCheck] = await Promise.all([
     getContractClosure(contractId),
     buildContractCloseCheck(userId, mapped),
+    buildContractPaymentSummary(userId, contractId),
+    buildContractCancelCheck(userId, contractId),
   ]);
 
   return {
@@ -837,6 +1064,8 @@ export async function getContractDetailById(userId: number, contractId: number):
     items: itemRows.map(mapItemRow),
     closure,
     closeCheck,
+    paymentSummary,
+    cancelCheck,
   };
 }
 
@@ -1212,6 +1441,9 @@ export async function reopenContract(userId: number, contractId: number) {
 export async function deleteContract(userId: number, contractId: number) {
   const existing = await getContractDetailById(userId, contractId);
   if (!existing) throw new Error("合同不存在");
+  if (!existing.cancelCheck.canCancel) {
+    throw new Error(existing.cancelCheck.blockingReasons[0] || "当前合同暂不允许撤销");
+  }
 
   await prisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe(`DELETE FROM contract_items WHERE contract_order_id = ?`, contractId);

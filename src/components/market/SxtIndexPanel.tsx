@@ -14,6 +14,11 @@ export type SxtIndexData = {
   sourceText?: string;
 };
 
+type SxtIndexPanelProps = {
+  data: SxtIndexData;
+  compact?: boolean;
+};
+
 function PctPill({ pct }: { pct: number }) {
   const sign = pct >= 0 ? "+" : "";
   const text = `${sign}${pct.toFixed(1)}%`;
@@ -74,7 +79,7 @@ function Sparkline({ points, height = 72 }: { points: number[]; height?: number 
   );
 }
 
-export default function SxtIndexPanel({ data }: { data: SxtIndexData }) {
+export default function SxtIndexPanel({ data, compact = false }: SxtIndexPanelProps) {
   const series = data.series7d || [];
   const points = series.map((p) => p.value);
 
@@ -94,23 +99,32 @@ export default function SxtIndexPanel({ data }: { data: SxtIndexData }) {
       <div className="mt-3 flex items-end justify-between gap-3">
         <div>
           <div className="text-xs text-gray-500">指数点位</div>
-          {/* ✅ 点位变小，避免压住下面 */}
-          <div className="mt-1 text-3xl md:text-4xl font-black text-gray-900 leading-none">
+          <div
+            className={`mt-1 font-black text-gray-900 leading-none ${
+              compact ? "text-3xl md:text-4xl" : "text-4xl md:text-5xl"
+            }`}
+          >
             {data.value.toFixed(1)}
           </div>
         </div>
         <PctPill pct={data.changePct} />
       </div>
 
-      <div className="mt-3 rounded-2xl bg-gray-50 px-4 py-3">
+      <div className={`mt-3 rounded-2xl bg-gray-50 px-4 ${compact ? "py-3" : "py-4"}`}>
         <div className="text-xs font-bold text-gray-600">近 7 日趋势</div>
         <div className="mt-2">
-          <Sparkline points={points} />
+          {points.length ? (
+            <Sparkline points={points} height={compact ? 72 : 96} />
+          ) : (
+            <div className="py-6 text-sm text-gray-400">暂无近 7 日指数曲线</div>
+          )}
         </div>
-        <div className="mt-2 flex items-center justify-between text-xs text-gray-400">
-          <span>{leftLabel}</span>
-          <span>{rightLabel}</span>
-        </div>
+        {points.length ? (
+          <div className="mt-2 flex items-center justify-between text-xs text-gray-400">
+            <span>{leftLabel}</span>
+            <span>{rightLabel}</span>
+          </div>
+        ) : null}
       </div>
 
       {data.subIndexes?.length ? (

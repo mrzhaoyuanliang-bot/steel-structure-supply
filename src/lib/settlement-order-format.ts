@@ -10,7 +10,12 @@ import type {
   SettlementOrderStatus,
   SettlementPaymentStatus,
 } from "@/types/settlement-order";
-import type { PaymentMethod, PaymentRecordStatus } from "@/types/payment-record";
+import type {
+  ContractPaymentStatus,
+  PaymentMethod,
+  PaymentRecordStatus,
+  PaymentRecordType,
+} from "@/types/payment-record";
 
 function formatNumber(value: number, digits: number) {
   return value.toLocaleString("zh-CN", {
@@ -66,9 +71,9 @@ export function getSettlementStatusTone(status: SettlementOrderStatus) {
 }
 
 export function getSettlementPaymentStatusLabel(status: SettlementPaymentStatus) {
-  if (status === "PARTIAL") return "部分回款";
-  if (status === "PAID") return "已回款";
-  return "未回款";
+  if (status === "PARTIAL") return "部分收款";
+  if (status === "PAID") return "已收款";
+  return "未收款";
 }
 
 export function getSettlementPaymentStatusTone(status: SettlementPaymentStatus) {
@@ -83,6 +88,28 @@ export function getPaymentMethodLabel(method: PaymentMethod | string) {
   if (method === "ALIPAY") return "支付宝";
   if (method === "CASH") return "现金";
   return "其他";
+}
+
+export function getPaymentTypeLabel(type: PaymentRecordType | string) {
+  if (type === "DEPOSIT") return "定金";
+  if (type === "ADVANCE") return "预付款";
+  if (type === "GOODS") return "货款";
+  if (type === "TAIL") return "尾款";
+  return "其他";
+}
+
+export function getContractPaymentStatusLabel(status: ContractPaymentStatus | string) {
+  if (status === "DEPOSIT_RECEIVED") return "已收定金";
+  if (status === "PARTIAL") return "部分收款";
+  if (status === "PAID") return "已收款";
+  return "未收款";
+}
+
+export function getContractPaymentStatusTone(status: ContractPaymentStatus | string) {
+  if (status === "DEPOSIT_RECEIVED") return "bg-sky-50 text-sky-700 border-sky-200";
+  if (status === "PARTIAL") return "bg-amber-50 text-amber-700 border-amber-200";
+  if (status === "PAID") return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  return "bg-rose-50 text-rose-700 border-rose-200";
 }
 
 export function getPaymentRecordStatusLabel(status: PaymentRecordStatus | string) {
@@ -103,7 +130,7 @@ export function getPaymentRecordStatusTone(status: PaymentRecordStatus | string)
 
 export function getSettlementPaymentWarningText(summary: SettlementOrderPaymentSummary) {
   if (!summary.isOverpaid) return null;
-  return `超额回款 ${formatSettlementAmount(summary.overpaidAmount)}`;
+  return `超额收款 ${formatSettlementAmount(summary.overpaidAmount)}`;
 }
 
 export function getSettlementPaymentCompletionText(summary: SettlementOrderPaymentSummary) {

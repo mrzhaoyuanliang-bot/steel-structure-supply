@@ -769,7 +769,7 @@ model SettlementOrder {
   id                Int              @id @default(autoincrement())
   settlementNo      String           @map("settlement_no") @db.VarChar(50)
   contractId        Int?             @map("contract_id")
-  deliveryOrderId   Int              @map("delivery_order_id")
+  deliveryOrderId   Int              @unique(map: "uq_settlement_orders_delivery_order_id") @map("delivery_order_id")
   userId            Int              @map("user_id")
   customerId        Int?             @map("customer_id")
   customerName      String?          @map("customer_name") @db.VarChar(100)

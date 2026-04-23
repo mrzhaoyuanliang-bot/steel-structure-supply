@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import {
+  formatContractTaxRate,
   formatChineseUppercaseAmount,
   formatContractAmountRaw,
   toContractBlank,
@@ -122,6 +123,18 @@ function parseDraftWeight(value: string) {
 function calculateDraftAmount(weight: number | null, unitPrice: number | null) {
   if (weight == null || unitPrice == null) return null;
   return round2(weight * unitPrice);
+}
+
+function getSettlementPriceModeDisplayText(
+  priceMode: SettlementOrderDetail["priceMode"],
+  taxRate: number | null | undefined
+) {
+  if (priceMode === "INCLUDED") {
+    const rateText = formatContractTaxRate(taxRate) || "13%";
+    return `含税：${rateText}专票`;
+  }
+  if (priceMode === "EXCLUDED") return "不含税";
+  return "—";
 }
 
 function StatusBadge({ status }: { status: SettlementOrderStatus }) {
@@ -240,6 +253,10 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
     };
   }, [order.paymentSummary, summary.totalAmount]);
   const validation = order.validation;
+  const settlementPriceModeText = useMemo(
+    () => getSettlementPriceModeDisplayText(order.priceMode, order.taxRate),
+    [order.priceMode, order.taxRate]
+  );
 
   const handleSave = async (nextStatus?: SettlementOrderStatus) => {
     if (saving) return;
@@ -381,6 +398,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
       const infoCardY = dividerY + 4;
       const infoCardHeight = 25;
       drawSectionBox(sideMargin, infoCardY, contentWidth, infoCardHeight);
+      const pdfSettlementPriceModeText = getSettlementPriceModeDisplayText(order.priceMode, order.taxRate);
 
       let infoY = infoCardY + 7;
       drawPair(
@@ -401,7 +419,13 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
         toContractBlank(order.deliveryNo)
       );
       infoY += 6;
-      drawPair(infoY, "客户名称：", toContractBlank(order.customerName), "", "");
+      drawPair(
+        infoY,
+        "客户名称：",
+        toContractBlank(order.customerName),
+        "税票口径：",
+        toContractBlank(pdfSettlementPriceModeText)
+      );
 
       autoTable(doc, {
         startY: infoCardY + infoCardHeight + 4,
@@ -950,7 +974,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                   <StatusBadge status={status} />
                 </div>
                 <div className="mt-5 rounded-3xl border border-gray-200 bg-gray-50/80 p-5">
-                  <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-3">
                     <div className="min-w-0">
                       <div className="text-[11px] tracking-wide text-gray-400">结算单号</div>
                       <div className="mt-1 truncate text-xs font-semibold text-gray-900">
@@ -977,14 +1001,40 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                         {order.contractNo || "—"}
                       </div>
                     </button>
+                  </div>
+                  <div className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-gray-200 pt-4 md:grid-cols-2">
                     <div className="min-w-0">
                       <div className="text-[11px] tracking-wide text-gray-400">客户名称</div>
                       <div className="mt-1 truncate text-sm font-semibold text-gray-900">
                         {order.customerName || "—"}
                       </div>
                     </div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] tracking-wide text-gray-400">税票口径</div>
+                      <div className="mt-1 truncate text-sm font-semibold text-gray-900">
+                        {settlementPriceModeText}
+                      </div>
+                    </div>
                   </div>
                   <div className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-gray-200 pt-4 md:grid-cols-2">
+                    <div className="min-w-0">
+                      <div className="text-[11px] tracking-wide text-gray-400">业务员</div>
+                      <div className="mt-2 truncate text-sm font-semibold text-gray-900">
+                        {order.salesperson || "—"}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] tracking-wide text-gray-400">创建时间</div>
+                      <div className="mt-2 truncate text-sm font-semibold text-gray-900">
+                        {formatSettlementDate(order.createdAt)}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] tracking-wide text-gray-400">收款状态</div>
+                      <div className="mt-2 truncate text-sm font-semibold text-gray-900">
+                        {getSettlementPaymentStatusLabel(paymentSummary.paymentStatus)}
+                      </div>
+                    </div>
                     <label className="block min-w-0">
                       <div className="mb-1 text-[11px] tracking-wide text-gray-400">结算日期</div>
                       <input
@@ -995,24 +1045,6 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                         className="h-10 w-full rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-100"
                       />
                     </label>
-                    <div className="min-w-0">
-                      <div className="text-[11px] tracking-wide text-gray-400">业务员</div>
-                      <div className="mt-2 truncate text-sm font-semibold text-gray-900">
-                        {order.salesperson || "—"}
-                      </div>
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] tracking-wide text-gray-400">收款状态</div>
-                      <div className="mt-2 truncate text-sm font-semibold text-gray-900">
-                        {getSettlementPaymentStatusLabel(paymentSummary.paymentStatus)}
-                      </div>
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] tracking-wide text-gray-400">创建时间</div>
-                      <div className="mt-2 truncate text-sm font-semibold text-gray-900">
-                        {formatSettlementDate(order.createdAt)}
-                      </div>
-                    </div>
                   </div>
                   <div className="mt-4 border-t border-gray-200 pt-4">
                     <label className="block">

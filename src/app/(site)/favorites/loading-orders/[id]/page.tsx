@@ -386,6 +386,7 @@ export default function LoadingOrderDetailPage() {
       setCreatingPurchaseOrder(true);
       const res = await fetch(`/api/loading-orders/${order.id}/create-purchase-order`, {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ itemIds: selectedPurchaseItemIds }),
       });

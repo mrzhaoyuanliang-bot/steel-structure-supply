@@ -472,7 +472,7 @@ function resolvePdfQuantityText(item: {
 
   if (isCaseType) {
     if (numberText) return `${numberText}件`;
-    return quantityText ? formatContractQuantityCell(quantityText) : "待定";
+    return quantityText ? formatContractQuantityCell(quantityText) : "—";
   }
 
   if (isRollType) {
@@ -497,11 +497,7 @@ function resolvePdfQuantityText(item: {
     return `${Math.round(Number(item.quantityPiece))}支`;
   }
 
-  if (item.weight != null && Number(item.weight) > 0) {
-    return formatContractWeight(item.weight) || "待定";
-  }
-
-  return "待定";
+  return "—";
 }
 
 function isPdfRollQuantityType(row?: { productType?: string | null; productName?: string | null }) {
@@ -1810,7 +1806,7 @@ export default function ContractEditor({
           0: { cellWidth: 9, halign: "center" },
           1: { cellWidth: 29, halign: "left" },
           2: { cellWidth: 24, halign: "left" },
-          3: { cellWidth: 40, halign: "left" },
+          3: { cellWidth: 40, halign: "center" },
           4: { cellWidth: 16, halign: "center" },
           5: { cellWidth: 16, halign: "right" },
           6: { cellWidth: 44, halign: "right" },

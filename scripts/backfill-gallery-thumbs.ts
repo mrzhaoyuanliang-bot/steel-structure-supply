@@ -35,7 +35,10 @@ function toArray(raw: any): string[] {
         return [];
       }
     }
-    return s.split(",").map((x) => x.trim()).filter(Boolean);
+    return s
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean);
   }
   return [];
 }
@@ -52,7 +55,9 @@ function isRasterImage(url: string) {
 }
 
 function buildThumbUrl(url: string) {
-  const clean = String(url || "").split("?")[0].split("#")[0];
+  const clean = String(url || "")
+    .split("?")[0]
+    .split("#")[0];
   if (!clean || !clean.startsWith("/")) return null;
   const dir = path.posix.dirname(clean);
   const base = path.posix.basename(clean, path.posix.extname(clean));

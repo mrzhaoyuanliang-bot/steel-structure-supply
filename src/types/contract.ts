@@ -46,6 +46,7 @@ export type ContractItemDetail = {
   thickness: string | null;
   specDisplay: string | null;
   quantityText: string | null;
+  quantityPiece: number | null;
   weight: number | null;
   mappedPrice: number | null;
   contractPrice: number | null;
@@ -134,6 +135,7 @@ export type ContractItemInput = {
   thickness?: string | null;
   specDisplay?: string | null;
   quantityText?: string | null;
+  quantityPiece?: number | null;
   weight?: number | null;
   mappedPrice?: number | null;
   contractPrice?: number | null;

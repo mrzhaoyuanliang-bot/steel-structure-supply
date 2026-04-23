@@ -31,7 +31,6 @@ export default function MobileProductCard({
   // 主图优先级：main_image -> thumb -> 默认图
   const thumb = getProductImageUrl(product);
 
-
   // 更新时间格式化
   const updatedLabel = product.updatedAt
     ? typeof product.updatedAt === "string"

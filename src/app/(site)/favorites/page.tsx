@@ -1076,14 +1076,18 @@ export default function FavoritesPage() {
 
       const now = new Date();
       const exportedAt = formatDateTime(now);
+      const quoteNo = `BJ${formatDateTime(now).replace(/[-: ]/g, "").slice(0, 12)}`;
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
-      const topMargin = 18;
-      const bottomMargin = 18;
-      const leftX = 16;
-      const rightX = 108;
-      const labelWidth = 24;
-      const rowHeight = 7;
+      const topMargin = 12;
+      const bottomMargin = 14;
+      const sideMargin = 16;
+      const contentWidth = pageWidth - sideMargin * 2;
+      const cardPadding = 6;
+      const labelColor = [102, 122, 152] as const;
+      const textColor = [43, 61, 91] as const;
+      const borderColor = [225, 232, 242] as const;
+      const darkHead = [35, 45, 66] as const;
       const quoteTargetName = currentList?.name || "收藏报价清单";
 
       const ensureSpace = (currentY: number, requiredHeight: number) => {
@@ -1093,58 +1097,116 @@ export default function FavoritesPage() {
         return topMargin;
       };
 
-      const drawPair = (
-        y: number,
-        leftLabel: string,
-        leftValue: string,
-        rightLabel: string,
-        rightValue: string
-      ) => {
-        doc.setFontSize(10.5);
-        doc.setTextColor(31, 41, 55);
-        doc.text(leftLabel, leftX, y);
-        doc.text(leftValue, leftX + labelWidth, y);
-        doc.text(rightLabel, rightX, y);
-        doc.text(rightValue, rightX + labelWidth, y);
+      const drawSectionBox = (x: number, y: number, width: number, height: number) => {
+        doc.setDrawColor(...borderColor);
+        doc.setLineWidth(0.35);
+        doc.rect(x, y, width, height, "S");
       };
 
-      doc.setFontSize(13);
-      doc.setTextColor(75, 85, 99);
-      doc.text(FAVORITES_QUOTE_COMPANY_NAME, pageWidth / 2, 20, { align: "center" });
-      doc.setFontSize(20);
-      doc.setTextColor(17, 24, 39);
-      doc.text("钢材报价清单", pageWidth / 2, 30, { align: "center" });
+      const drawInfoLine = (
+        x: number,
+        y: number,
+        label: string,
+        value: string,
+        options?: {
+          labelWidth?: number;
+          valueWidth?: number;
+          fontSize?: number;
+        }
+      ) => {
+        const labelWidth = options?.labelWidth ?? 20;
+        const valueWidth = options?.valueWidth ?? 52;
+        const fontSize = options?.fontSize ?? 9.7;
+        doc.setFontSize(fontSize);
+        doc.setTextColor(...labelColor);
+        doc.text(label, x, y);
+        doc.setTextColor(...textColor);
+        doc.text(doc.splitTextToSize(value, valueWidth), x + labelWidth, y);
+      };
 
-      doc.setDrawColor(160, 160, 160);
-      doc.line(16, 36, 194, 36);
+      const headerCardY = topMargin;
+      const headerCardHeight = 18;
 
-      let headerY = 44;
-      drawPair(headerY, "客户名称：", quoteTargetName, "报价时间：", exportedAt);
-      headerY += rowHeight;
-      drawPair(
-        headerY,
+      doc.setTextColor(...textColor);
+      doc.setFontSize(16.5);
+      doc.text(FAVORITES_QUOTE_COMPANY_NAME, pageWidth / 2, headerCardY + 4.5, {
+        align: "center",
+      });
+      doc.setFontSize(13.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text("钢材报价清单", pageWidth / 2, headerCardY + 13.5, { align: "center" });
+      doc.setFontSize(10);
+      doc.setTextColor(95, 119, 155);
+      doc.text(`报价单号：${quoteNo}`, pageWidth / 2, headerCardY + 18, { align: "center" });
+
+      const dividerY = headerCardY + headerCardHeight + 5;
+      doc.setDrawColor(226, 233, 243);
+      doc.setLineWidth(0.45);
+      doc.line(sideMargin, dividerY, pageWidth - sideMargin, dividerY);
+
+      const infoCardY = dividerY + 4;
+      const infoCardHeight = 24;
+      drawSectionBox(sideMargin, infoCardY, contentWidth, infoCardHeight);
+
+      const leftInfoX = sideMargin + cardPadding;
+      const rightInfoX = sideMargin + contentWidth / 2 + 4;
+      const infoStartY = infoCardY + 6.5;
+      const infoRowHeight = 5.5;
+      const leftValueWidth = 58;
+      const rightValueWidth = 44;
+
+      drawInfoLine(leftInfoX, infoStartY, "客户名称：", quoteTargetName, {
+        valueWidth: leftValueWidth,
+      });
+      drawInfoLine(rightInfoX, infoStartY, "报价时间：", exportedAt, {
+        valueWidth: rightValueWidth,
+      });
+      drawInfoLine(
+        leftInfoX,
+        infoStartY + infoRowHeight,
         "报价单位：",
         FAVORITES_QUOTE_COMPANY_NAME,
-        "报价有效期：",
-        FAVORITES_QUOTE_VALIDITY
+        {
+          valueWidth: leftValueWidth,
+        }
       );
-      headerY += rowHeight;
-      drawPair(headerY, "交货方式：", "供方厂内自提/协商配送", "税费口径：", "含税/不含税并列展示");
+      drawInfoLine(
+        rightInfoX,
+        infoStartY + infoRowHeight,
+        "报价有效期：",
+        FAVORITES_QUOTE_VALIDITY,
+        {
+          valueWidth: rightValueWidth,
+        }
+      );
+      drawInfoLine(
+        leftInfoX,
+        infoStartY + infoRowHeight * 2,
+        "交货方式：",
+        "供方厂内自提/协商配送",
+        {
+          valueWidth: leftValueWidth,
+        }
+      );
+      drawInfoLine(
+        rightInfoX,
+        infoStartY + infoRowHeight * 2,
+        "税费口径：",
+        "含税/不含税并列展示",
+        {
+          valueWidth: rightValueWidth,
+        }
+      );
 
       const body = rows.map((row) => {
-        const draft = draftByKey[row.key] || { tons: "", meters: "", pieces: "" };
-        const quoteMetrics = resolveRowQuoteMetrics(row, draft, weightFallbackByKey[row.key]);
         return [
           String(row.index),
           row.productName || "",
           buildWechatSpecText(row.spec, row.thickness),
           row.warehouseName || "",
           normalizeDisplayText(row.pack),
-          quoteMetrics.quantityText || "",
           row.taxPrice != null ? formatMoney(row.taxPrice) : "",
           row.netPrice != null ? formatMoney(row.netPrice) : "",
-          quoteMetrics.taxTotal != null ? formatMoney(quoteMetrics.taxTotal) : "",
-          quoteMetrics.netTotal != null ? formatMoney(quoteMetrics.netTotal) : "",
         ];
       });
 
@@ -1165,63 +1227,42 @@ export default function FavoritesPage() {
       };
 
       const weightedColumns = [
-        { index: 1, min: 22, max: 26, weight: 1.3 },
-        { index: 2, min: 24, max: 34, weight: 1.4 },
-        { index: 3, min: 16, max: 20, weight: 1.0 },
-        { index: 4, min: 18, max: 22, weight: 1.1 },
-        { index: 5, min: 16, max: 20, weight: 1.0 },
+        { index: 1, min: 22, weight: 1.3 },
+        { index: 2, min: 34, weight: 1.9 },
+        { index: 3, min: 18, weight: 1.0 },
+        { index: 4, min: 18, weight: 1.1 },
       ] as const;
       const fixedColumnStyles: Record<number, { cellWidth: number; halign: "center" | "right" }> = {
         0: { cellWidth: 10, halign: "center" },
+        5: {
+          cellWidth: measureColumnWidth(
+            ["含税价", ...body.map((row) => String(row[5] || ""))],
+            18,
+            26,
+            8.8,
+            2.5
+          ),
+          halign: "right",
+        },
         6: {
           cellWidth: measureColumnWidth(
-            ["含税价", ...body.map((row) => String(row[6] || ""))],
-            14,
-            22,
-            8.8,
-            2.5
-          ),
-          halign: "right",
-        },
-        7: {
-          cellWidth: measureColumnWidth(
-            ["未税价", ...body.map((row) => String(row[7] || ""))],
-            14,
-            22,
-            8.8,
-            2.5
-          ),
-          halign: "right",
-        },
-        8: {
-          cellWidth: measureColumnWidth(
-            ["含税额", ...body.map((row) => String(row[8] || ""))],
-            16,
-            28,
-            8.8,
-            2.5
-          ),
-          halign: "right",
-        },
-        9: {
-          cellWidth: measureColumnWidth(
-            ["未税额", ...body.map((row) => String(row[9] || ""))],
-            16,
-            28,
+            ["未税价", ...body.map((row) => String(row[6] || ""))],
+            18,
+            26,
             8.8,
             2.5
           ),
           halign: "right",
         },
       };
-      const totalTableWidth = pageWidth - 28;
+      const totalTableWidth = contentWidth;
       const fixedWidthTotal = Object.values(fixedColumnStyles).reduce(
         (sum, item) => sum + item.cellWidth,
         0
       );
       const availableFlexibleWidth = totalTableWidth - fixedWidthTotal;
       const flexibleScores = weightedColumns.map((column) => {
-        const headLength = ["", "产品", "规格", "仓库", "包装", "报价数量"][column.index].length;
+        const headLength = ["", "产品", "规格", "仓库", "包装"][column.index].length;
         const maxBodyLength = body.reduce((max, row) => {
           const value = String(row[column.index] || "").replace(/\s+/g, "");
           return Math.max(max, value.length);
@@ -1230,47 +1271,56 @@ export default function FavoritesPage() {
         return { ...column, score };
       });
       const scoreTotal = flexibleScores.reduce((sum, item) => sum + item.score, 0);
-      const dynamicColumnStyles = flexibleScores.reduce<
+      const flexibleMinWidthTotal = flexibleScores.reduce((sum, column) => sum + column.min, 0);
+      const flexibleExtraWidth = Math.max(0, availableFlexibleWidth - flexibleMinWidthTotal);
+      const dynamicWidths = flexibleScores.map((column) => {
+        const extraWidth = scoreTotal > 0 ? (flexibleExtraWidth * column.score) / scoreTotal : 0;
+        return {
+          index: column.index,
+          cellWidth: column.min + extraWidth,
+        };
+      });
+      const roundedDynamicWidths = dynamicWidths.map((column) => ({
+        ...column,
+        cellWidth: Number(column.cellWidth.toFixed(2)),
+      }));
+      const roundedWidthTotal = roundedDynamicWidths.reduce(
+        (sum, column) => sum + column.cellWidth,
+        0
+      );
+      const widthRemainder = Number((availableFlexibleWidth - roundedWidthTotal).toFixed(2));
+      if (roundedDynamicWidths.length > 0 && Math.abs(widthRemainder) > 0) {
+        roundedDynamicWidths[roundedDynamicWidths.length - 1].cellWidth = Number(
+          (
+            roundedDynamicWidths[roundedDynamicWidths.length - 1].cellWidth + widthRemainder
+          ).toFixed(2)
+        );
+      }
+      const dynamicColumnStyles = roundedDynamicWidths.reduce<
         Record<number, { cellWidth: number; halign: "center" }>
       >((acc, column) => {
-        const rawWidth =
-          scoreTotal > 0 ? (availableFlexibleWidth * column.score) / scoreTotal : column.min;
-        const cellWidth = Math.max(column.min, Math.min(column.max, rawWidth));
-        acc[column.index] = { cellWidth, halign: "center" };
+        acc[column.index] = { cellWidth: column.cellWidth, halign: "center" };
         return acc;
       }, {});
 
       autoTable(doc, {
-        startY: headerY + 8,
-        head: [
-          [
-            "序号",
-            "产品",
-            "规格",
-            "仓库",
-            "包装",
-            "报价数量",
-            "含税价",
-            "未税价",
-            "含税额",
-            "未税额",
-          ],
-        ],
+        startY: infoCardY + infoCardHeight + 4,
+        head: [["序号", "产品", "规格", "仓库", "包装", "含税价", "未税价"]],
         body,
         theme: "grid",
         styles: {
           font: "ArialUnicodeMS",
           fontStyle: "normal",
           fontSize: 8.8,
-          cellPadding: 2.5,
-          lineColor: [180, 180, 180],
-          lineWidth: 0.1,
-          textColor: [31, 41, 55],
+          cellPadding: { top: 2.5, right: 2.2, bottom: 2.5, left: 2.2 },
+          lineColor: [206, 214, 226],
+          lineWidth: 0.15,
+          textColor: [44, 62, 92],
           overflow: "linebreak",
           valign: "middle",
         },
         headStyles: {
-          fillColor: [17, 24, 39],
+          fillColor: [...darkHead],
           textColor: [255, 255, 255],
           font: "ArialUnicodeMS",
           fontStyle: "normal",
@@ -1279,78 +1329,96 @@ export default function FavoritesPage() {
           halign: "center",
           valign: "middle",
         },
+        alternateRowStyles: {
+          fillColor: [250, 252, 255],
+        },
+        bodyStyles: {
+          fillColor: [255, 255, 255],
+        },
         columnStyles: {
           ...dynamicColumnStyles,
           ...fixedColumnStyles,
         },
-        margin: { left: 14, right: 14 },
+        margin: { left: sideMargin, right: sideMargin },
+        tableWidth: contentWidth,
       });
 
       const finalY =
-        (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ??
-        headerY + 8;
+        (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 112;
       let currentY = finalY + 12;
-      currentY = ensureSpace(currentY, 62);
 
+      const summaryTexts =
+        totals.tax > 0 || totals.net > 0
+          ? [
+              `共 ${rows.length} 项`,
+              `含税合计 ${formatMoney(totals.tax) || "0"} 元`,
+              `不含税合计 ${formatMoney(totals.net) || "0"} 元`,
+            ]
+          : [`共 ${rows.length} 项`, "本次报价按单项价格执行", "金额按实际下单为准"];
+      const summaryHeight = 16;
+      const remarkLines = doc.splitTextToSize(
+        [
+          "1. 本报价单为本次交易报价依据，报价当日有效，最终以双方签订合同或确认订单信息为准。",
+          "2. 数量、税率、交货方式如有调整，请以双方最终确认信息为准。",
+          "3. 如需锁价、留货或指定交付，请另行确认书面约定。",
+        ].join("\n"),
+        contentWidth - cardPadding * 2
+      );
+      const remarksHeight = 8 + remarkLines.length * 4.4 + 4;
+      const signatureHeight = 26;
+      const tailBlockHeight = summaryHeight + remarksHeight + signatureHeight;
+
+      if (currentY + tailBlockHeight > pageHeight - bottomMargin) {
+        doc.addPage();
+        doc.setFont("ArialUnicodeMS", "normal");
+        currentY = topMargin;
+      }
+
+      currentY = ensureSpace(currentY, summaryHeight);
+      drawSectionBox(sideMargin, currentY, contentWidth, summaryHeight);
       doc.setFont("ArialUnicodeMS", "normal");
       doc.setFontSize(10.5);
-      const summaryTexts = [
-        `共 ${rows.length} 项`,
-        `含税合计 ${formatMoney(totals.tax) || "0"} 元`,
-        `不含税合计 ${formatMoney(totals.net) || "0"} 元`,
-      ];
-      const summaryTextWidths = summaryTexts.map((text) => doc.getTextWidth(text));
-      const summaryGap = 14;
-      const summaryContentWidth =
-        summaryTextWidths.reduce((sum, width) => sum + width, 0) + summaryGap * 2 + 20;
-      const summaryBoxWidth = Math.max(108, Math.min(150, summaryContentWidth));
+      doc.setTextColor(...labelColor);
+      doc.text("报价小结：", sideMargin + cardPadding, currentY + 7);
+      doc.setTextColor(...textColor);
+      const firstSummaryX = sideMargin + cardPadding;
+      const secondSummaryX = sideMargin + 52;
+      const thirdSummaryX = sideMargin + 116;
+      doc.text(summaryTexts[0] || "", firstSummaryX, currentY + 13);
+      doc.text(summaryTexts[1] || "", secondSummaryX, currentY + 13);
+      doc.text(summaryTexts[2] || "", thirdSummaryX, currentY + 13);
 
-      doc.setDrawColor(205, 212, 224);
-      doc.setFillColor(248, 250, 252);
-      doc.roundedRect(14, currentY - 4, summaryBoxWidth, 16, 2, 2, "FD");
-      doc.setFontSize(9);
-      doc.setTextColor(107, 114, 128);
-      doc.text("报价小结", 18, currentY + 2);
-      doc.setFontSize(10.5);
-      doc.setTextColor(31, 41, 55);
-      let summaryX = 18;
-      summaryTexts.forEach((text, index) => {
-        doc.text(text, summaryX, currentY + 9);
-        summaryX += summaryTextWidths[index] + summaryGap;
-      });
+      currentY += summaryHeight;
+      currentY = ensureSpace(currentY, remarksHeight);
+      drawSectionBox(sideMargin, currentY, contentWidth, remarksHeight);
+      doc.setFontSize(9.6);
+      doc.setTextColor(...labelColor);
+      doc.text("备注条款：", sideMargin + cardPadding, currentY + 7);
+      doc.setTextColor(...textColor);
+      doc.text(remarkLines, sideMargin + cardPadding, currentY + 12);
 
-      const leftColumnX = 14;
-      const rightColumnX = 126;
-      const detailsTopY = currentY + 18;
-      const stampY = detailsTopY + 2;
-      const stampWidth = 48;
-      const stampHeight = 48;
+      currentY += remarksHeight;
+      currentY = ensureSpace(currentY, signatureHeight);
+      drawSectionBox(sideMargin, currentY, contentWidth, signatureHeight);
 
-      doc.setFontSize(8.8);
-      doc.setTextColor(107, 114, 128);
-      doc.text(
-        "备注：1. 报价随市场波动可能调整，最终以下单确认价格为准。",
-        leftColumnX,
-        detailsTopY + 2
-      );
-      doc.text(
-        "2. 数量、税率、交货方式如有调整，请以双方最终确认信息为准。",
-        leftColumnX,
-        detailsTopY + 8
-      );
+      const signatureLeftX = sideMargin + cardPadding;
+      const signatureRightX = sideMargin + 106;
+      const stampWidth = 36;
+      const stampHeight = 36;
+      const stampX = pageWidth - sideMargin - cardPadding - stampWidth;
+      const stampY = currentY + 2.5;
 
-      doc.setFontSize(10.5);
-      doc.setTextColor(31, 41, 55);
-      doc.text(`报价人：${FAVORITES_QUOTE_CONTACT_PERSON}`, leftColumnX, detailsTopY + 22);
-      doc.text(`联系电话：${FAVORITES_QUOTE_CONTACT_PHONE}`, leftColumnX, detailsTopY + 30);
-      doc.text(`报价有效期：${FAVORITES_QUOTE_VALIDITY}`, leftColumnX, detailsTopY + 38);
-
-      doc.addImage(validityStampDataUrl, "PNG", rightColumnX, stampY, stampWidth, stampHeight);
+      doc.setFontSize(9.2);
+      doc.setTextColor(...textColor);
+      doc.text(`报价单位：${FAVORITES_QUOTE_COMPANY_NAME}`, signatureLeftX, currentY + 8);
+      doc.text(`客户名称：${quoteTargetName}`, signatureRightX, currentY + 8);
 
       doc.setFontSize(8.5);
-      doc.text(`第 ${doc.getCurrentPageInfo().pageNumber} 页`, pageWidth - 14, pageHeight - 10, {
-        align: "right",
-      });
+      doc.text(`报价人：${FAVORITES_QUOTE_CONTACT_PERSON}`, signatureLeftX, currentY + 15);
+      doc.text(`联系电话：${FAVORITES_QUOTE_CONTACT_PHONE}`, signatureLeftX, currentY + 21);
+      doc.text(`报价有效期：${FAVORITES_QUOTE_VALIDITY}`, signatureRightX, currentY + 21);
+
+      doc.addImage(validityStampDataUrl, "PNG", stampX, stampY, stampWidth, stampHeight);
 
       doc.save(`报价清单-${formatDateTime(now).replace(/[: ]/g, "-")}.pdf`);
     } catch (error) {
@@ -1989,7 +2057,96 @@ export default function FavoritesPage() {
                         </div>
                       </div>
 
-                      <div className="shrink-0 text-right">
+                      <div className="hidden shrink-0 items-start gap-3 md:flex">
+                        <div className="flex items-end gap-2">
+                          <div
+                            className={`min-w-0 ${showMeterInput || showPieceInput ? "w-[120px]" : "w-[140px]"}`}
+                          >
+                            <div className="text-[11px] text-gray-500">吨数</div>
+                            <input
+                              value={draft.tons}
+                              onChange={(e) =>
+                                setDraftByKey((prev) => ({
+                                  ...prev,
+                                  [row.key]: {
+                                    tons: e.target.value,
+                                    meters: "",
+                                    pieces: "",
+                                  },
+                                }))
+                              }
+                              inputMode="decimal"
+                              placeholder="输入吨数"
+                              className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-blue-500"
+                            />
+                          </div>
+                          {showMeterInput && (
+                            <div className="w-[120px] shrink-0">
+                              <div className="text-[11px] text-gray-500">米数</div>
+                              <input
+                                value={draft.meters}
+                                onChange={(e) =>
+                                  setDraftByKey((prev) => ({
+                                    ...prev,
+                                    [row.key]: {
+                                      tons: "",
+                                      meters: e.target.value,
+                                      pieces: "",
+                                    },
+                                  }))
+                                }
+                                inputMode="decimal"
+                                placeholder="输入米数"
+                                className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-blue-500"
+                              />
+                            </div>
+                          )}
+                          {showPieceInput && (
+                            <div className="w-[120px] shrink-0">
+                              <div className="text-[11px] text-gray-500">支数</div>
+                              <input
+                                value={draft.pieces}
+                                onChange={(e) =>
+                                  setDraftByKey((prev) => ({
+                                    ...prev,
+                                    [row.key]: {
+                                      tons: "",
+                                      meters: "",
+                                      pieces: e.target.value,
+                                    },
+                                  }))
+                                }
+                                inputMode="decimal"
+                                placeholder="输入支数"
+                                className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-blue-500"
+                              />
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-start gap-2">
+                          <div className="shrink-0 text-right">
+                            <div className="text-[11px] text-gray-500">含税</div>
+                            <div className="text-lg font-extrabold tabular-nums text-red-600">
+                              {row.taxPrice != null ? `¥${formatMoney(row.taxPrice)}` : ""}
+                            </div>
+                            {row.netPrice != null && (
+                              <div className="mt-1 text-[11px] tabular-nums text-gray-600">
+                                不含税：{formatMoney(row.netPrice)}
+                              </div>
+                            )}
+                          </div>
+                          <button
+                            onClick={() => removeFavorite(row.item.productId, row.item.key)}
+                            className="mt-5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100"
+                            title="删除收藏"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 text-right md:hidden">
                         <div className="text-[11px] text-gray-500">含税</div>
                         <div className="text-lg font-extrabold tabular-nums text-red-600">
                           {row.taxPrice != null ? `¥${formatMoney(row.taxPrice)}` : ""}
@@ -2002,7 +2159,7 @@ export default function FavoritesPage() {
                       </div>
                     </div>
 
-                    <div className="mt-3 flex items-end justify-between gap-2 md:ml-auto md:max-w-[360px]">
+                    <div className="mt-3 flex items-end justify-between gap-2 md:hidden">
                       <div
                         className={`min-w-0 ${showMeterInput || showPieceInput ? "w-[120px]" : "flex-1"}`}
                       >

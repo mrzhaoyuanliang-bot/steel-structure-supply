@@ -140,8 +140,7 @@ export async function POST(req: NextRequest) {
     return noStoreJson({ ok: true, basePriceId: result.id, message: "保存成功" });
   } catch (err) {
     console.error("保存基础价失败:", err);
-    const errorMessage =
-      err instanceof Error ? err.message : "服务器错误";
+    const errorMessage = err instanceof Error ? err.message : "服务器错误";
     return noStoreJson({ ok: false, error: errorMessage }, { status: 500 });
   }
 }
@@ -250,8 +249,7 @@ export async function PATCH(req: NextRequest) {
     return noStoreJson({ ok: true, basePriceId: updated.id, message: "修改成功" });
   } catch (err) {
     console.error("修改基础价失败:", err);
-    const errorMessage =
-      err instanceof Error ? err.message : "服务器错误";
+    const errorMessage = err instanceof Error ? err.message : "服务器错误";
     return noStoreJson({ ok: false, error: errorMessage }, { status: 500 });
   }
 }
@@ -355,8 +353,7 @@ export async function GET(req: NextRequest) {
     return noStoreJson({ ok: true, items: formattedItems });
   } catch (err) {
     console.error("获取列表失败:", err);
-    const errorMessage =
-      err instanceof Error ? err.message : "获取列表失败";
+    const errorMessage = err instanceof Error ? err.message : "获取列表失败";
     return noStoreJson({ ok: false, error: errorMessage }, { status: 500 });
   }
 }
@@ -394,8 +391,7 @@ export async function DELETE(req: NextRequest) {
     return noStoreJson({ ok: true });
   } catch (err) {
     console.error("删除失败:", err);
-    const errorMessage =
-      err instanceof Error ? err.message : "删除失败";
+    const errorMessage = err instanceof Error ? err.message : "删除失败";
     return noStoreJson({ ok: false, error: errorMessage }, { status: 500 });
   }
 }

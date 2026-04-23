@@ -7,7 +7,11 @@ import {
 } from "@/lib/productCatalog";
 import { readUnifiedSnapshotRows } from "@/lib/pricing/snapshotReader";
 import { prisma } from "@/lib/prisma";
-import { buildSteelHashRangeCandidates, parseSteelHashRangeSpec, getSteelHashRangeWeight } from "@/lib/specParser";
+import {
+  buildSteelHashRangeCandidates,
+  parseSteelHashRangeSpec,
+  getSteelHashRangeWeight,
+} from "@/lib/specParser";
 import { resolveSteelWeight } from "@/lib/steelWeight";
 
 export const runtime = "nodejs";
@@ -18,9 +22,7 @@ function normStr(v: unknown) {
 }
 
 function normSpec(v: unknown) {
-  return normStr(v)
-    .replace(/[×xX]/g, "*")
-    .replace(/\s+/g, "");
+  return normStr(v).replace(/[×xX]/g, "*").replace(/\s+/g, "");
 }
 
 function toNum(v: unknown): number | null {
@@ -240,8 +242,13 @@ async function findPipeWeightFromMatrix(params: {
   const nearRows = await prisma.pipeWeightMatrix.findMany(nearArgs);
   if (!nearRows.length) return null;
   const best = nearRows
-    .filter((r) => Number.isFinite(Number(r.weightPerMeter)) && Number.isFinite(Number(r.thickness)))
-    .sort((a, b) => Math.abs(Number(a.thickness) - thickness) - Math.abs(Number(b.thickness) - thickness))[0];
+    .filter(
+      (r) => Number.isFinite(Number(r.weightPerMeter)) && Number.isFinite(Number(r.thickness))
+    )
+    .sort(
+      (a, b) =>
+        Math.abs(Number(a.thickness) - thickness) - Math.abs(Number(b.thickness) - thickness)
+    )[0];
   if (!best) return null;
   return {
     spec: normSpec(spec),
@@ -399,7 +406,11 @@ async function findSteelProfileWeight(params: {
         if (!exact && !modelExact && !modelPrefix) continue;
 
         const thkPenalty =
-          q.qThk == null || rThk == null ? 1 : sameNum(rThk, q.qThk, 1e-3) ? 0 : Math.abs(rThk - q.qThk);
+          q.qThk == null || rThk == null
+            ? 1
+            : sameNum(rThk, q.qThk, 1e-3)
+              ? 0
+              : Math.abs(rThk - q.qThk);
         const specPenalty = exact ? 0 : modelExact ? 10 : 20;
         const score = specPenalty * 10_000 + thkPenalty * 100;
         if (bestScore == null || score < bestScore) bestScore = score;
@@ -454,7 +465,7 @@ export async function GET(req: NextRequest) {
     const qThk =
       thkFromParam != null && thkFromParam > 0
         ? thkFromParam
-        : split.thickness ?? parseThicknessLooseFromSpec(specRaw);
+        : (split.thickness ?? parseThicknessLooseFromSpec(specRaw));
 
     const unified = resolveSteelWeight({
       productType,

@@ -229,7 +229,7 @@ export default function AiFloatingButton({
               {/* 输入区 */}
               <div className="p-4 border-t mt-2">
                 {/* 图片预览 */}
-                  {filePreview && (
+                {filePreview && (
                   <div className="relative mb-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img

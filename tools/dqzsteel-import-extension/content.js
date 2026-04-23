@@ -87,27 +87,35 @@
 
   function readCellRichText(cell) {
     if (!cell) return "";
-    const text = [
-      cell.getAttribute && cell.getAttribute("title"),
-      cell.innerText,
-      cell.textContent,
-    ]
-      .map((x) => String(x || "").replace(/\s+/g, " ").trim())
+    const text = [cell.getAttribute && cell.getAttribute("title"), cell.innerText, cell.textContent]
+      .map((x) =>
+        String(x || "")
+          .replace(/\s+/g, " ")
+          .trim()
+      )
       .filter(Boolean)
       .join(" ");
     return text.replace(/\s+/g, " ").trim();
   }
 
   function extractMaterial(text) {
-    const s = String(text || "").replace(/\s+/g, " ").trim();
+    const s = String(text || "")
+      .replace(/\s+/g, " ")
+      .trim();
     if (!s) return null;
     const match = s.match(/材质[:：]?\s*([A-Za-z0-9]+(?:\/[A-Za-z0-9]+)?)/i);
-    return match ? String(match[1] || "").trim().toUpperCase() || null : null;
+    return match
+      ? String(match[1] || "")
+          .trim()
+          .toUpperCase() || null
+      : null;
   }
 
   function parseNumber(text) {
     if (!text) return null;
-    const normalized = String(text).replace(/,/g, "").replace(/[^0-9.\-]/g, "");
+    const normalized = String(text)
+      .replace(/,/g, "")
+      .replace(/[^0-9.\-]/g, "");
     if (!normalized) return null;
     const n = Number(normalized);
     return Number.isFinite(n) ? n : null;
@@ -183,7 +191,9 @@
           priceYesterday: parseNumber(cleanText(cells[7])),
           pack: cleanText(cells[8]),
           remark: remarkText,
-          updatedAt: normalizeUpdatedAt((cells[10] && (cells[10].innerText || cells[10].textContent)) || ""),
+          updatedAt: normalizeUpdatedAt(
+            (cells[10] && (cells[10].innerText || cells[10].textContent)) || ""
+          ),
         });
       });
     });
@@ -300,13 +310,7 @@
     await saveRowHistory(history);
   }
 
-  async function enforceRowThreshold({
-    rows,
-    parser,
-    waitConfig,
-    historyKey,
-    sourceName,
-  }) {
+  async function enforceRowThreshold({ rows, parser, waitConfig, historyKey, sourceName }) {
     const list = Array.isArray(rows) ? rows : [];
     const history = await readRowHistory();
     const prev = history[historyKey] || {};
@@ -388,7 +392,15 @@
     return { token, apiBaseUrl };
   }
 
-  async function postRows({ rows, factoryId, factoryName, warehouseName, sourceUrl, token, apiBaseUrl }) {
+  async function postRows({
+    rows,
+    factoryId,
+    factoryName,
+    warehouseName,
+    sourceUrl,
+    token,
+    apiBaseUrl,
+  }) {
     const payload = {
       factoryId,
       factoryName,
@@ -492,7 +504,9 @@
             const reason = String(item.reason || "").trim();
             const spec = String(item.spec || "").trim();
             const index =
-              typeof item.index === "number" && Number.isFinite(item.index) ? `#${item.index + 1}` : "";
+              typeof item.index === "number" && Number.isFinite(item.index)
+                ? `#${item.index + 1}`
+                : "";
             return [index, spec, reason].filter(Boolean).join(" ");
           })
           .filter(Boolean)

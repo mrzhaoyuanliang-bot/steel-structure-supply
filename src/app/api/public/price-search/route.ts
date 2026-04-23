@@ -190,11 +190,7 @@ function findCandidateRows(
 
     if (options.strategy === "WT") {
       const rowWidth = extractFirstNum(rowSpec);
-      if (
-        inferredFirstNum != null &&
-        rowWidth != null &&
-        !sameNum(inferredFirstNum, rowWidth)
-      ) {
+      if (inferredFirstNum != null && rowWidth != null && !sameNum(inferredFirstNum, rowWidth)) {
         return false;
       }
       if (inferredThickness && rowThickness && !sameNum(inferredThickness, rowThickness)) {
@@ -266,11 +262,17 @@ export async function GET(req: NextRequest) {
     const rawMaterial = normalizeText(req.nextUrl.searchParams.get("material"));
 
     if (!productName) {
-      return NextResponse.json({ ok: false, ambiguous: false, error: "缺少 productName" }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, ambiguous: false, error: "缺少 productName" },
+        { status: 400 }
+      );
     }
 
     if (!rawSpec) {
-      return NextResponse.json({ ok: false, ambiguous: false, error: "缺少 spec" }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, ambiguous: false, error: "缺少 spec" },
+        { status: 400 }
+      );
     }
 
     const productType = resolveProductCode(productName);
@@ -363,9 +365,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (error) {
     console.error("GET /api/public/price-search error:", error);
-    return NextResponse.json(
-      { ok: false, ambiguous: false, error: "查询失败" },
-      { status: 500 }
-    );
+    return NextResponse.json({ ok: false, ambiguous: false, error: "查询失败" }, { status: 500 });
   }
 }

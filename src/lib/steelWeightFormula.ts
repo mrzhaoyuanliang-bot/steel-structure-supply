@@ -5,7 +5,10 @@ export function calcRoundBarKgPerMeter(diameterMm: number): number | null {
   return 0.00617 * diameterMm * diameterMm;
 }
 
-export function calcRoundPipeKgPerMeter(outerDiameterMm: number, thicknessMm: number): number | null {
+export function calcRoundPipeKgPerMeter(
+  outerDiameterMm: number,
+  thicknessMm: number
+): number | null {
   if (!(outerDiameterMm > thicknessMm && thicknessMm > 0)) return null;
   return 0.02466 * (outerDiameterMm - thicknessMm) * thicknessMm;
 }

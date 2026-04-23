@@ -33,4 +33,3 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, msg: message }, { status: 400 });
   }
 }
-

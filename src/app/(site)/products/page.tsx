@@ -6,7 +6,6 @@ import ProductsClient from "./ProductsClient";
 // 强制页面为动态渲染，确保报价和关键词实时
 export const dynamic = "force-dynamic";
 
-
 function getSiteBaseUrl() {
   const raw = process.env.NEXT_PUBLIC_BASE_URL || "https://www.gangxintong.com";
   try {

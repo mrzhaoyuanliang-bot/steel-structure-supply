@@ -65,16 +65,8 @@ export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
     const bodyRecord = asRecord(body) || {};
-    const {
-      productId,
-      thickness,
-      width,
-      material,
-      usage,
-      snapshotType,
-      snapshotId,
-      basePriceId,
-    } = bodyRecord;
+    const { productId, thickness, width, material, usage, snapshotType, snapshotId, basePriceId } =
+      bodyRecord;
 
     let product: unknown = null;
     let typeCode: string | null = null;
@@ -123,8 +115,14 @@ export async function POST(req: Request) {
     const spec = {
       thickness: toNumberOrNull(thickness) ?? thickness,
       width: toNumberOrNull(width) ?? width,
-      material: String(material || asRecord(product)?.material || "").toString().trim() || null,
-      usage: String(usage || "").toString().trim() || null,
+      material:
+        String(material || asRecord(product)?.material || "")
+          .toString()
+          .trim() || null,
+      usage:
+        String(usage || "")
+          .toString()
+          .trim() || null,
     };
 
     // ⑤ 规则

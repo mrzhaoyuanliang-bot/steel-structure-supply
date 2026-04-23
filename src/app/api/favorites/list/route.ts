@@ -85,10 +85,13 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   const listId = Number.isInteger(rawListId) && rawListId > 0 ? rawListId : null;
 
   const listResult = listId
-      ? await (async () => {
-          const allowed = await userHasFeaturePermission(u.id, "customer_quote_list");
+    ? await (async () => {
+        const allowed = await userHasFeaturePermission(u.id, "customer_quote_list");
         if (!allowed) {
-          return NextResponse.json({ ok: false, msg: "当前账号未开通客户报价清单" }, { status: 403 });
+          return NextResponse.json(
+            { ok: false, msg: "当前账号未开通客户报价清单" },
+            { status: 403 }
+          );
         }
         return listFavoriteListItems(u.id, listId);
       })()
@@ -99,7 +102,13 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   }
 
   if (listId && !listResult?.list) {
-    return NextResponse.json({ ok: true, data: [], msg: "获取客户报价清单成功", list: null, mode: "list" });
+    return NextResponse.json({
+      ok: true,
+      data: [],
+      msg: "获取客户报价清单成功",
+      list: null,
+      mode: "list",
+    });
   }
 
   const favs = listResult

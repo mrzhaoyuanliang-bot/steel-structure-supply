@@ -283,32 +283,33 @@ export function QwenHealthCheckExample() {
           {healthStatus.success ? (
             <div className="p-3 bg-green-100 border border-green-400 text-green-700 rounded">
               <strong>✅ 模型状态正常</strong>
-              {healthStatus.data && typeof (healthStatus as { data?: unknown }).data === "object" && (
-                <div className="mt-2 text-sm">
-                  <p>
-                    模型：
-                    {
-                      (
-                        (healthStatus as { data?: unknown }).data as {
-                          model?: string;
-                          latency?: number;
-                        }
-                      )?.model
-                    }
-                  </p>
-                  {(
-                    (healthStatus as { data?: unknown }).data as { latency?: number }
-                  )?.latency && (
+              {healthStatus.data &&
+                typeof (healthStatus as { data?: unknown }).data === "object" && (
+                  <div className="mt-2 text-sm">
                     <p>
-                      延迟：
-                      {(
-                        (healthStatus as { data?: unknown }).data as { latency?: number }
-                      )?.latency}
-                      ms
+                      模型：
+                      {
+                        (
+                          (healthStatus as { data?: unknown }).data as {
+                            model?: string;
+                            latency?: number;
+                          }
+                        )?.model
+                      }
                     </p>
-                  )}
-                </div>
-              )}
+                    {((healthStatus as { data?: unknown }).data as { latency?: number })
+                      ?.latency && (
+                      <p>
+                        延迟：
+                        {
+                          ((healthStatus as { data?: unknown }).data as { latency?: number })
+                            ?.latency
+                        }
+                        ms
+                      </p>
+                    )}
+                  </div>
+                )}
             </div>
           ) : (
             <div className="p-3 bg-red-100 border border-red-400 text-red-700 rounded">

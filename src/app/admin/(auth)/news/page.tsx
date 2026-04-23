@@ -259,10 +259,7 @@ export default function NewsPage() {
                   </td>
                   <td className="flex justify-center gap-3 py-2">
                     {/* 📝 编辑按钮 */}
-                    <button
-                      className="text-blue-600 hover:underline"
-                      onClick={() => openEdit(n)}
-                    >
+                    <button className="text-blue-600 hover:underline" onClick={() => openEdit(n)}>
                       编辑
                     </button>
 

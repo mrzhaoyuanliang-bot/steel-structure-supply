@@ -117,7 +117,8 @@ function compareProducts(left: ProductItem, right: ProductItem) {
     PRODUCT_LABEL_ORDER_MAP.get(String(right.name || "").trim()) ?? Number.MAX_SAFE_INTEGER;
   if (leftLabelRank !== rightLabelRank) return leftLabelRank - rightLabelRank;
 
-  const updatedDiff = toTimestamp((right as ProductItem & { updatedAt?: string | null }).updatedAt) -
+  const updatedDiff =
+    toTimestamp((right as ProductItem & { updatedAt?: string | null }).updatedAt) -
     toTimestamp((left as ProductItem & { updatedAt?: string | null }).updatedAt);
   if (updatedDiff !== 0) return updatedDiff;
 
@@ -222,7 +223,7 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
   const filteredProducts = useMemo(() => {
     return initialProducts
       .filter((p) => {
-      // 防止 null.id 错误：先过滤掉无效数据
+        // 防止 null.id 错误：先过滤掉无效数据
         if (!p || p == null) {
           return false;
         }
@@ -318,7 +319,9 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
                 </button>
               ))}
             </div>
-          ) : <div className="hidden flex-1 md:block" />}
+          ) : (
+            <div className="hidden flex-1 md:block" />
+          )}
         </div>
       </div>
 

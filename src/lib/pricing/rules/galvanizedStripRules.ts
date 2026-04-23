@@ -14,8 +14,7 @@ export default function galvanizedStripRules(spec: unknown, rules: PriceRuleRow[
   let total = 0;
   const hits: unknown[] = [];
 
-  const specRecord =
-    spec && typeof spec === "object" ? (spec as Record<string, unknown>) : {};
+  const specRecord = spec && typeof spec === "object" ? (spec as Record<string, unknown>) : {};
 
   // ✅ 数值化（兼容 "2." / "375" / 375）
   const t = toNumLoose(specRecord.thickness);
@@ -166,8 +165,7 @@ function matchNumberCondition(value: number, cond: string): boolean {
  * 2) 一旦失败，直接打印可复制的 JSON（包含 rule/expr/id）
  */
 function matchExpression(spec: unknown, rule: string, row?: PriceRuleRow): boolean {
-  const specRecord =
-    spec && typeof spec === "object" ? (spec as Record<string, unknown>) : {};
+  const specRecord = spec && typeof spec === "object" ? (spec as Record<string, unknown>) : {};
   const t = Number(specRecord.t);
   const w = Number(specRecord.w);
   const mat = String(specRecord.mat ?? "");
@@ -211,11 +209,7 @@ function matchExpression(spec: unknown, rule: string, row?: PriceRuleRow): boole
   if (!allowed.test(expr)) {
     console.error(
       "❌ 镀锌带钢 custom 含非法字符(JSON):\n" +
-        JSON.stringify(
-          { id: row?.id, rule, expr, reason: "contains illegal chars" },
-          null,
-          2
-        )
+        JSON.stringify({ id: row?.id, rule, expr, reason: "contains illegal chars" }, null, 2)
     );
     return false;
   }

@@ -47,8 +47,7 @@ export async function GET() {
     return NextResponse.json(
       {
         ok: false,
-        msg:
-          err instanceof Error ? err.message : "统计接口错误",
+        msg: err instanceof Error ? err.message : "统计接口错误",
         today_uploads: 0,
         product_count: 0,
         favorite_count: 0,

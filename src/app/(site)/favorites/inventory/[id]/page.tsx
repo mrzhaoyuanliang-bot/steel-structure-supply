@@ -10,7 +10,10 @@ import DocumentFlowSection from "@/components/pipeline/DocumentFlowSection";
 import { Button } from "@/components/ui/button";
 import type { InventoryDetail } from "@/types/inventory";
 
-function buildInventoryListHref(payload: { contractId?: number | null; holdOrderId?: number | null }) {
+function buildInventoryListHref(payload: {
+  contractId?: number | null;
+  holdOrderId?: number | null;
+}) {
   const query = new URLSearchParams();
   if (payload.contractId) query.set("contractId", String(payload.contractId));
   if (payload.holdOrderId) query.set("holdOrderId", String(payload.holdOrderId));
@@ -167,11 +170,14 @@ export default function InventoryDetailPage() {
 
     try {
       setRevertingConversionId(params.conversionId);
-      const res = await fetch(`/api/inventory/${params.sourceInventoryId}?action=revert-conversion`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ conversionId: params.conversionId }),
-      });
+      const res = await fetch(
+        `/api/inventory/${params.sourceInventoryId}?action=revert-conversion`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ conversionId: params.conversionId }),
+        }
+      );
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json?.ok === false) {
         throw new Error(json?.msg || "撤销转入记录失败");
@@ -201,7 +207,9 @@ export default function InventoryDetailPage() {
         <div className="gxt-container flex items-center justify-between px-4 py-6 md:px-8">
           <div>
             <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">库存详情</h1>
-            <p className="mt-1 text-sm text-gray-500">详情页与列表页统一按总库存、已装占用、剩余可装口径展示。</p>
+            <p className="mt-1 text-sm text-gray-500">
+              详情页与列表页统一按总库存、已装占用、剩余可装口径展示。
+            </p>
           </div>
           <div className="flex items-center gap-3">
             <Button
@@ -231,9 +239,12 @@ export default function InventoryDetailPage() {
         <section className="rounded-[28px] border border-gray-200 bg-white p-6 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="text-2xl font-extrabold tracking-tight text-gray-900">{inventory.productName}</div>
+              <div className="text-2xl font-extrabold tracking-tight text-gray-900">
+                {inventory.productName}
+              </div>
               <div className="mt-2 text-sm text-gray-500">
-                批次 {inventory.inventoryBatchNo || `#${inventory.id}`} · {formatSourceLabel(inventory.sourceType)}
+                批次 {inventory.inventoryBatchNo || `#${inventory.id}`} ·{" "}
+                {formatSourceLabel(inventory.sourceType)}
               </div>
             </div>
             <div className="rounded-2xl bg-gray-50 px-4 py-3 text-right">
@@ -264,7 +275,9 @@ export default function InventoryDetailPage() {
               <div className="text-xs font-medium tracking-wide text-emerald-500">剩余可装</div>
               <div className="mt-2 text-xl font-bold text-emerald-700">
                 {formatNumber(summary.availableQuantity)}
-                <span className="ml-1 text-sm font-semibold text-emerald-500">{inventory.unit}</span>
+                <span className="ml-1 text-sm font-semibold text-emerald-500">
+                  {inventory.unit}
+                </span>
               </div>
             </div>
           </div>
@@ -274,35 +287,51 @@ export default function InventoryDetailPage() {
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <div>
               <div className="text-xs font-medium tracking-wide text-gray-400">原始采购规格</div>
-              <div className="mt-2 text-sm font-semibold text-gray-900">{inventory.originalSpec || "-"}</div>
+              <div className="mt-2 text-sm font-semibold text-gray-900">
+                {inventory.originalSpec || "-"}
+              </div>
             </div>
             <div>
               <div className="text-xs font-medium tracking-wide text-gray-400">当前规格</div>
-              <div className="mt-2 text-sm font-semibold text-gray-900">{inventory.currentSpec || "-"}</div>
+              <div className="mt-2 text-sm font-semibold text-gray-900">
+                {inventory.currentSpec || "-"}
+              </div>
             </div>
             <div>
               <div className="text-xs font-medium tracking-wide text-gray-400">合同号</div>
-              <div className="mt-2 text-sm font-semibold text-gray-900">{inventory.contractNoSnapshot || "-"}</div>
+              <div className="mt-2 text-sm font-semibold text-gray-900">
+                {inventory.contractNoSnapshot || "-"}
+              </div>
             </div>
             <div>
               <div className="text-xs font-medium tracking-wide text-gray-400">客户</div>
-              <div className="mt-2 text-sm font-semibold text-gray-900">{inventory.buyerNameSnapshot || "-"}</div>
+              <div className="mt-2 text-sm font-semibold text-gray-900">
+                {inventory.buyerNameSnapshot || "-"}
+              </div>
             </div>
             <div>
               <div className="text-xs font-medium tracking-wide text-gray-400">留货地点</div>
-              <div className="mt-2 text-sm font-semibold text-gray-900">{inventory.holdFactoryName || "-"}</div>
+              <div className="mt-2 text-sm font-semibold text-gray-900">
+                {inventory.holdFactoryName || "-"}
+              </div>
             </div>
             <div>
               <div className="text-xs font-medium tracking-wide text-gray-400">供应商</div>
-              <div className="mt-2 text-sm font-semibold text-gray-900">{inventory.supplierNameSnapshot || "-"}</div>
+              <div className="mt-2 text-sm font-semibold text-gray-900">
+                {inventory.supplierNameSnapshot || "-"}
+              </div>
             </div>
             <div>
               <div className="text-xs font-medium tracking-wide text-gray-400">来源留货单</div>
-              <div className="mt-2 text-sm font-semibold text-gray-900">{inventory.holdOrderId ? `#${inventory.holdOrderId}` : "-"}</div>
+              <div className="mt-2 text-sm font-semibold text-gray-900">
+                {inventory.holdOrderId ? `#${inventory.holdOrderId}` : "-"}
+              </div>
             </div>
             <div>
               <div className="text-xs font-medium tracking-wide text-gray-400">更新时间</div>
-              <div className="mt-2 text-sm font-semibold text-gray-900">{formatDate(inventory.updatedAt)}</div>
+              <div className="mt-2 text-sm font-semibold text-gray-900">
+                {formatDate(inventory.updatedAt)}
+              </div>
             </div>
           </div>
         </section>
@@ -318,7 +347,10 @@ export default function InventoryDetailPage() {
             </div>
             <div className="mt-4 grid gap-3">
               {inventory.conversionsFrom.map((item) => (
-                <div key={`from-${item.id}`} className="rounded-2xl border border-gray-200 bg-gray-50/70 px-4 py-4 text-sm">
+                <div
+                  key={`from-${item.id}`}
+                  className="rounded-2xl border border-gray-200 bg-gray-50/70 px-4 py-4 text-sm"
+                >
                   <div className="flex items-center justify-between gap-3">
                     <div className="font-semibold text-gray-900">转出</div>
                     <Button
@@ -332,13 +364,17 @@ export default function InventoryDetailPage() {
                     </Button>
                   </div>
                   <div className="mt-1 text-gray-600">
-                    {item.sourceSpec || "-"} → {item.targetSpec || "-"}，转换 {formatNumber(item.convertQuantity)}，损耗 {formatNumber(item.lossQuantity)}
+                    {item.sourceSpec || "-"} → {item.targetSpec || "-"}，转换{" "}
+                    {formatNumber(item.convertQuantity)}，损耗 {formatNumber(item.lossQuantity)}
                   </div>
                   <div className="mt-1 text-xs text-gray-400">{formatDate(item.createdAt)}</div>
                 </div>
               ))}
               {inventory.conversionsTo.map((item) => (
-                <div key={`to-${item.id}`} className="rounded-2xl border border-gray-200 bg-gray-50/70 px-4 py-4 text-sm">
+                <div
+                  key={`to-${item.id}`}
+                  className="rounded-2xl border border-gray-200 bg-gray-50/70 px-4 py-4 text-sm"
+                >
                   <div className="flex items-center justify-between gap-3">
                     <div className="font-semibold text-gray-900">转入</div>
                     <Button
@@ -357,7 +393,8 @@ export default function InventoryDetailPage() {
                     </Button>
                   </div>
                   <div className="mt-1 text-gray-600">
-                    {item.sourceSpec || "-"} → {item.targetSpec || "-"}，转换 {formatNumber(item.convertQuantity)}，损耗 {formatNumber(item.lossQuantity)}
+                    {item.sourceSpec || "-"} → {item.targetSpec || "-"}，转换{" "}
+                    {formatNumber(item.convertQuantity)}，损耗 {formatNumber(item.lossQuantity)}
                   </div>
                   <div className="mt-1 text-xs text-gray-400">{formatDate(item.createdAt)}</div>
                 </div>

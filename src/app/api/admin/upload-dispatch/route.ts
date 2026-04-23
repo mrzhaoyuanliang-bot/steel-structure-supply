@@ -5,7 +5,10 @@ import { Prisma } from "@prisma/client";
 import * as XLSX from "xlsx";
 import { PRODUCT_CATALOG_MAP } from "@/lib/productCatalog";
 import { resolveDqzsteelProductCodeWithSpec } from "@/lib/importers/dqzsteelProductMap";
-import { normalizeDqzsteelImportSpec, normalizeDqzsteelRawSpec } from "@/lib/importers/dqzsteelSpec";
+import {
+  normalizeDqzsteelImportSpec,
+  normalizeDqzsteelRawSpec,
+} from "@/lib/importers/dqzsteelSpec";
 
 export const runtime = "nodejs";
 
@@ -48,7 +51,13 @@ const toStringSafe = (value: unknown, fallback = "") =>
 
 const toNullableNumber = (value: unknown): number | null => {
   const n =
-    typeof value === "number" ? value : Number(String(value ?? "").replace(/[,\s]/g, "").trim());
+    typeof value === "number"
+      ? value
+      : Number(
+          String(value ?? "")
+            .replace(/[,\s]/g, "")
+            .trim()
+        );
   return Number.isFinite(n) ? n : null;
 };
 
@@ -169,9 +178,7 @@ export async function POST(req: Request) {
         const updatedAt = readCell(rowTyped, ["更新时间", "更新", "time", "update_time"]) || null;
         const productNameFromRow = readCell(rowTyped, ["产品类型", "品类", "product", "产品"]);
         const material =
-          toStringSafe(
-            readCell(rowTyped, ["材质", "Material", "material", "牌号", "钢种"])
-          )
+          toStringSafe(readCell(rowTyped, ["材质", "Material", "material", "牌号", "钢种"]))
             .trim()
             .toUpperCase() ||
           extractMaterial(remarkBase) ||
@@ -223,7 +230,8 @@ export async function POST(req: Request) {
           factoryName: factory,
           sourceKey,
           productType: resolvedType,
-          dqzProductName: productNameFromRow || PRODUCT_CATALOG_MAP[resolvedType]?.label || "Excel导入",
+          dqzProductName:
+            productNameFromRow || PRODUCT_CATALOG_MAP[resolvedType]?.label || "Excel导入",
           spec: specNormalized,
           basePrice: priceTaxNum,
           finalPriceTax: null,

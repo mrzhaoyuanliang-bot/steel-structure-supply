@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { resolveDqzsteelProductCodeWithSpec } from "@/lib/importers/dqzsteelProductMap";
-import { normalizeDqzsteelImportSpec, normalizeDqzsteelRawSpec } from "@/lib/importers/dqzsteelSpec";
+import {
+  normalizeDqzsteelImportSpec,
+  normalizeDqzsteelRawSpec,
+} from "@/lib/importers/dqzsteelSpec";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,7 +38,14 @@ function toStr(v: unknown): string {
 }
 
 function toNum(v: unknown): number | null {
-  const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g, "").trim());
+  const n =
+    typeof v === "number"
+      ? v
+      : Number(
+          String(v ?? "")
+            .replace(/,/g, "")
+            .trim()
+        );
   return Number.isFinite(n) ? n : null;
 }
 
@@ -105,7 +115,9 @@ function normalizeProductTypeHint(value: string) {
   return PRODUCT_TYPE_HINT_ALIASES[key] || null;
 }
 
-function normalizeSourceProductTypes(source: Pick<SourceConfigLite, "productTypeHint" | "productTypes">) {
+function normalizeSourceProductTypes(
+  source: Pick<SourceConfigLite, "productTypeHint" | "productTypes">
+) {
   const productTypes = Array.from(
     new Set(
       [
@@ -302,7 +314,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (preparedRows.length === 0) {
-      return jsonWithCors({ ok: false, msg: "没有可导入的有效数据", skipped, errors }, { status: 400 });
+      return jsonWithCors(
+        { ok: false, msg: "没有可导入的有效数据", skipped, errors },
+        { status: 400 }
+      );
     }
 
     const grouped = new Map<string, Omit<Prisma.DqzsteelRawPriceCreateManyInput, "batchId">[]>();

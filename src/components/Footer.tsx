@@ -14,14 +14,12 @@ export default function Footer() {
   const ICP = "津ICP备2025039822号-1";
   const { settings } = useSiteSettings();
 
-  const companyName =
-    settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
+  const companyName = settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
   const phones = settings?.phone_list?.length ? settings.phone_list : ["15620702717"];
   const wechatId = settings?.email || "TJ-GXT";
-  const wechatQrUrls =
-    settings?.wechat_qrcode_urls?.length
-      ? settings.wechat_qrcode_urls
-      : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
+  const wechatQrUrls = settings?.wechat_qrcode_urls?.length
+    ? settings.wechat_qrcode_urls
+    : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
   const email = "info@gangxintong.com";
   const phoneDisplay = phones.map(formatPhoneDisplay).join(", ");
   const friendLinks = [
@@ -127,7 +125,9 @@ export default function Footer() {
         </div>
 
         <div className="hidden text-center space-y-4 sm:block">
-          <p className="text-base font-medium">© {currentYear} 钢信通 | {companyName}</p>
+          <p className="text-base font-medium">
+            © {currentYear} 钢信通 | {companyName}
+          </p>
 
           <p className="text-sm opacity-80">
             电话：

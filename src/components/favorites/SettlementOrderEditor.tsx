@@ -52,6 +52,8 @@ type SettlementOrderEditorProps = {
   onSaved: (order: SettlementOrderDetail) => void;
 };
 
+type SettlementItemDraft = Record<number, string>;
+
 const FEE_TYPE_OPTIONS: SettlementFeeType[] = [
   "FREIGHT",
   "UNPACKING",
@@ -77,14 +79,16 @@ function buildSummary(
   fees: SettlementFeeInput[],
   paidAmount: number
 ) {
+  const totalWeightRaw = items.reduce((sum, item) => sum + (item.weight || 0), 0);
   const cargoAmountRaw = items.reduce((sum, item) => sum + (item.amount || 0), 0);
   const totalFeesRaw = fees.reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
+  const totalWeight = totalWeightRaw > 0 ? Math.round(totalWeightRaw * 1000) / 1000 : null;
   const cargoAmount = cargoAmountRaw > 0 ? round2(cargoAmountRaw) : 0;
   const totalFees = totalFeesRaw > 0 ? round2(totalFeesRaw) : 0;
   const totalAmount = round2(cargoAmount + totalFees);
   const unpaidAmount = round2(Math.max(0, totalAmount - paidAmount));
   const paymentStatus = getPaymentStatus(paidAmount, totalAmount);
-  return { cargoAmount, totalFees, totalAmount, unpaidAmount, paymentStatus };
+  return { totalWeight, cargoAmount, totalFees, totalAmount, unpaidAmount, paymentStatus };
 }
 
 function createEmptyFeeDraft(): SettlementFeeInput {
@@ -98,6 +102,26 @@ function createEmptyFeeDraft(): SettlementFeeInput {
 
 function formatSettlementTotalWeight(value?: number | null) {
   return formatSettlementWeight(value);
+}
+
+function toDraftWeightMap(items: SettlementOrderDetail["items"]): SettlementItemDraft {
+  return items.reduce<SettlementItemDraft>((acc, item) => {
+    acc[item.id] = item.weight == null ? "" : String(item.weight);
+    return acc;
+  }, {});
+}
+
+function parseDraftWeight(value: string) {
+  const text = value.trim();
+  if (!text) return null;
+  const num = Number(text);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return Math.round(num * 1000) / 1000;
+}
+
+function calculateDraftAmount(weight: number | null, unitPrice: number | null) {
+  if (weight == null || unitPrice == null) return null;
+  return round2(weight * unitPrice);
 }
 
 function StatusBadge({ status }: { status: SettlementOrderStatus }) {
@@ -142,6 +166,9 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
   const [status, setStatus] = useState<SettlementOrderStatus>(order.status);
   const [fees, setFees] = useState<SettlementFeeInput[]>([]);
   const [draftFee, setDraftFee] = useState<SettlementFeeInput>(createEmptyFeeDraft);
+  const [itemDrafts, setItemDrafts] = useState<SettlementItemDraft>(() =>
+    toDraftWeightMap(order.items)
+  );
   const [isEditingFees, setIsEditingFees] = useState(false);
 
   useEffect(() => {
@@ -149,6 +176,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
     setRemark(order.remark || "");
     setStatus(order.status);
     setDraftFee(createEmptyFeeDraft());
+    setItemDrafts(toDraftWeightMap(order.items));
     setIsEditingFees(false);
     setFees(
       order.fees.map((fee) => ({
@@ -166,10 +194,31 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
   const canEditFees = canStartEditFees && isEditingFees;
   const shouldShowFeesSection = canStartEditFees || fees.length > 0;
   const paidAmount = Number(order.paidAmount || 0);
+  const currentItems = useMemo(
+    () =>
+      order.items.map((item) => {
+        const draftValue = itemDrafts[item.id];
+        if (draftValue === undefined) return item;
+        const nextWeight = parseDraftWeight(draftValue);
+        return {
+          ...item,
+          weight: nextWeight,
+          amount: calculateDraftAmount(nextWeight, item.unitPrice),
+        };
+      }),
+    [itemDrafts, order.items]
+  );
 
   const summary = useMemo(
-    () => buildSummary(order.items, fees, paidAmount),
-    [fees, order.items, paidAmount]
+    () => buildSummary(currentItems, fees, paidAmount),
+    [currentItems, fees, paidAmount]
+  );
+  const hasInvalidItemWeight = useMemo(
+    () =>
+      Object.values(itemDrafts).some(
+        (value) => value.trim() !== "" && parseDraftWeight(value) == null
+      ),
+    [itemDrafts]
   );
   const paymentSummary = useMemo(() => {
     const nextPaidAmount = Number(order.paymentSummary?.paidAmount || 0);
@@ -202,6 +251,10 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
       setShowValidationDiffs(true);
       return;
     }
+    if (hasInvalidItemWeight) {
+      toast.error("请先修正无效的结算重量");
+      return;
+    }
 
     try {
       setSaving(true);
@@ -212,6 +265,10 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
           settlementDate: settlementDate || null,
           status: nextStatus || status,
           remark: remark.trim() || null,
+          items: currentItems.map((item) => ({
+            id: item.id,
+            weight: item.weight,
+          })),
           fees: fees.map((fee, index) => ({
             id: fee.id,
             feeType: fee.feeType,
@@ -253,12 +310,15 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
 
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
-      const leftX = 16;
-      const rightX = 108;
-      const labelWidth = 22;
-      const rowHeight = 7;
-      const topMargin = 18;
-      const bottomMargin = 18;
+      const sideMargin = 16;
+      const contentWidth = pageWidth - sideMargin * 2;
+      const topMargin = 12;
+      const bottomMargin = 14;
+      const cardPadding = 6;
+      const labelColor = [102, 122, 152] as const;
+      const textColor = [43, 61, 91] as const;
+      const borderColor = [225, 232, 242] as const;
+      const darkHead = [35, 45, 66] as const;
 
       const ensureSpace = (currentY: number, requiredHeight: number) => {
         if (currentY + requiredHeight <= pageHeight - bottomMargin) {
@@ -269,6 +329,12 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
         return topMargin;
       };
 
+      const drawSectionBox = (x: number, y: number, width: number, height: number) => {
+        doc.setDrawColor(...borderColor);
+        doc.setLineWidth(0.35);
+        doc.rect(x, y, width, height, "S");
+      };
+
       const drawPair = (
         y: number,
         leftLabel: string,
@@ -276,26 +342,49 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
         rightLabel: string,
         rightValue: string
       ) => {
-        doc.setFontSize(9.5);
+        const leftX = sideMargin + cardPadding;
+        const rightX = sideMargin + contentWidth / 2 + 4;
+        const labelWidth = 18;
+        doc.setFontSize(10);
+        doc.setTextColor(...labelColor);
         doc.text(leftLabel, leftX, y);
-        doc.text(leftValue, leftX + labelWidth, y);
-        doc.text(rightLabel, rightX, y);
-        doc.text(rightValue, rightX + labelWidth, y);
+        doc.setTextColor(...textColor);
+        doc.text(doc.splitTextToSize(leftValue || "—", 62), leftX + labelWidth, y);
+
+        if (rightLabel) {
+          doc.setTextColor(...labelColor);
+          doc.text(rightLabel, rightX, y);
+          doc.setTextColor(...textColor);
+          doc.text(doc.splitTextToSize(rightValue || "—", 46), rightX + labelWidth, y);
+        }
       };
 
-      doc.setFontSize(13);
-      doc.setTextColor(75, 85, 99);
-      doc.text("天津市钢信通商贸有限公司", pageWidth / 2, 20, { align: "center" });
-      doc.setFontSize(20);
-      doc.setTextColor(17, 24, 39);
-      doc.text("结算单", pageWidth / 2, 30, { align: "center" });
+      const headerY = topMargin;
+      const headerHeight = 18;
+      doc.setFontSize(16.5);
+      doc.setTextColor(...textColor);
+      doc.text("天津市钢信通商贸有限公司", pageWidth / 2, headerY + 4.5, { align: "center" });
+      doc.setFontSize(13.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text("结算单", pageWidth / 2, headerY + 13.5, { align: "center" });
+      doc.setFontSize(10);
+      doc.setTextColor(95, 119, 155);
+      doc.text(`结算单号：${toContractBlank(order.settlementNo)}`, pageWidth / 2, headerY + 18, {
+        align: "center",
+      });
 
-      doc.setDrawColor(160, 160, 160);
-      doc.line(16, 36, 194, 36);
+      const dividerY = headerY + headerHeight + 5;
+      doc.setDrawColor(226, 233, 243);
+      doc.setLineWidth(0.45);
+      doc.line(sideMargin, dividerY, pageWidth - sideMargin, dividerY);
 
-      let headerY = 44;
+      const infoCardY = dividerY + 4;
+      const infoCardHeight = 25;
+      drawSectionBox(sideMargin, infoCardY, contentWidth, infoCardHeight);
+
+      let infoY = infoCardY + 7;
       drawPair(
-        headerY,
+        infoY,
         "结算单号：",
         toContractBlank(order.settlementNo),
         "结算日期：",
@@ -303,21 +392,22 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
           formatSettlementDate(settlementDate || order.settlementDate || order.createdAt)
         )
       );
-      headerY += rowHeight;
+      infoY += 6;
       drawPair(
-        headerY,
+        infoY,
         "合同编号：",
         toContractBlank(order.contractNo),
         "发货单号：",
         toContractBlank(order.deliveryNo)
       );
-      headerY += rowHeight;
-      drawPair(headerY, "客户名称：", toContractBlank(order.customerName), "", "");
+      infoY += 6;
+      drawPair(infoY, "客户名称：", toContractBlank(order.customerName), "", "");
 
       autoTable(doc, {
-        startY: headerY + 8,
+        startY: infoCardY + infoCardHeight + 4,
+        tableWidth: contentWidth,
         head: [["No.", "产品名称", "规格", "重量", "单价", "金额"]],
-        body: order.items.map((item, index) => [
+        body: currentItems.map((item, index) => [
           String(index + 1),
           item.productName,
           item.specification || "—",
@@ -329,38 +419,47 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
           font: "ArialUnicodeMS",
           fontStyle: "normal",
           fontSize: 8.8,
-          cellPadding: 2.2,
-          textColor: [31, 41, 55],
-          lineColor: [180, 180, 180],
-          lineWidth: 0.1,
+          cellPadding: { top: 2.5, right: 2.2, bottom: 2.5, left: 2.2 },
+          textColor: [44, 62, 92],
+          lineColor: [206, 214, 226],
+          lineWidth: 0.15,
         },
         headStyles: {
-          fillColor: [55, 65, 81],
+          fillColor: [...darkHead],
           textColor: [255, 255, 255],
           font: "ArialUnicodeMS",
           fontStyle: "normal",
           halign: "center",
           valign: "middle",
         },
-        margin: { left: 14, right: 14 },
+        alternateRowStyles: {
+          fillColor: [250, 252, 255],
+        },
+        bodyStyles: {
+          fillColor: [255, 255, 255],
+        },
+        margin: { left: sideMargin, right: sideMargin },
         columnStyles: {
           0: { cellWidth: 10, halign: "center" },
           1: { cellWidth: 36 },
-          2: { cellWidth: 38 },
-          3: { cellWidth: 22, halign: "center" },
-          4: { cellWidth: 20, halign: "right" },
-          5: { cellWidth: 32, halign: "right" },
+          2: { cellWidth: 36 },
+          3: { cellWidth: 24, halign: "center" },
+          4: { cellWidth: 26, halign: "right" },
+          5: { cellWidth: 46, halign: "right" },
         },
       });
 
       let currentY =
         (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ||
-        headerY + 60;
+        infoCardY + infoCardHeight + 60;
 
       const positiveFees = fees.filter((fee) => Number(fee.amount || 0) > 0);
 
       if (positiveFees.length > 0) {
-        currentY = ensureSpace(currentY + 10, 20 + fees.length * 8);
+        currentY = ensureSpace(currentY + 10, 20 + positiveFees.length * 8);
+        doc.setFontSize(9.5);
+        doc.setTextColor(...labelColor);
+        doc.text("费用明细", sideMargin, currentY + 4);
         autoTable(doc, {
           startY: currentY + 6,
           head: [["费用类型", "金额", "备注"]],
@@ -373,22 +472,30 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
             font: "ArialUnicodeMS",
             fontStyle: "normal",
             fontSize: 8.8,
-            cellPadding: 2.2,
-            textColor: [31, 41, 55],
-            lineColor: [180, 180, 180],
-            lineWidth: 0.1,
+            cellPadding: { top: 2.5, right: 2.2, bottom: 2.5, left: 2.2 },
+            textColor: [44, 62, 92],
+            lineColor: [206, 214, 226],
+            lineWidth: 0.15,
           },
           headStyles: {
-            fillColor: [75, 85, 99],
+            fillColor: [...darkHead],
             textColor: [255, 255, 255],
             font: "ArialUnicodeMS",
             fontStyle: "normal",
+            halign: "center",
+            valign: "middle",
           },
-          margin: { left: 14, right: 14 },
+          alternateRowStyles: {
+            fillColor: [250, 252, 255],
+          },
+          bodyStyles: {
+            fillColor: [255, 255, 255],
+          },
+          margin: { left: sideMargin, right: sideMargin },
           columnStyles: {
             0: { cellWidth: 32 },
             1: { cellWidth: 24, halign: "right" },
-            2: { cellWidth: 120 },
+            2: { cellWidth: 122 },
           },
         });
         currentY =
@@ -398,49 +505,53 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
 
       const totalAmountRaw = formatContractAmountRaw(summary.totalAmount);
       const totalAmountText = totalAmountRaw ? `￥ ${totalAmountRaw} 元` : "￥ __________ 元";
-      const summaryHeight = summary.totalFees > 0 ? 40 : 32;
-      const dividerTopGap = 14;
-      const dividerBottomGap = 10;
-      const remarkLines = doc.splitTextToSize(`备注：${CUSTOMER_PDF_REMARK}`, 176);
-      const remarkHeight = 8 + remarkLines.length * 5;
-      const contactHeight = 16;
-      const tailBlockHeight =
-        summaryHeight + dividerTopGap + dividerBottomGap + remarkHeight + 10 + contactHeight;
+      const hasFees = summary.totalFees > 0;
+      const summaryHeight = hasFees ? 40 : 30;
+      const contactHeight = 12;
+      const tailBlockHeight = summaryHeight + 6 + contactHeight;
 
-      currentY = ensureSpace(currentY + 12, tailBlockHeight);
-      currentY += 12;
+      currentY = ensureSpace(currentY + 6, tailBlockHeight);
+      currentY += 6;
+      drawSectionBox(sideMargin, currentY, contentWidth, summaryHeight);
       doc.setFontSize(10);
-      doc.text(`货款金额：${formatSettlementAmount(summary.cargoAmount)}`, 14, currentY);
-      let summaryY = currentY + 8;
-      doc.text(`总重量：${formatSettlementTotalWeight(order.totalWeight)}`, 14, summaryY);
+      doc.setTextColor(...labelColor);
+      let summaryY = currentY + 7;
+      if (hasFees) {
+        doc.text(
+          `货款金额：${formatSettlementAmount(summary.cargoAmount)}`,
+          sideMargin + cardPadding,
+          summaryY
+        );
+        summaryY += 8;
+      }
+      doc.text(
+        `总重量：${formatSettlementTotalWeight(summary.totalWeight)}`,
+        sideMargin + cardPadding,
+        summaryY
+      );
       summaryY += 8;
-      if (summary.totalFees > 0) {
-        doc.text(`费用合计：${formatSettlementAmount(summary.totalFees)}`, 14, summaryY);
+      if (hasFees) {
+        doc.text(
+          `费用合计：${formatSettlementAmount(summary.totalFees)}`,
+          sideMargin + cardPadding,
+          summaryY
+        );
         summaryY += 8;
       }
       doc.text(
         `应收总额（大写）：${formatChineseUppercaseAmount(summary.totalAmount)}`,
-        14,
+        sideMargin + cardPadding,
         summaryY
       );
-      doc.text(`小写：${totalAmountText}`, 14, summaryY + 8);
+      doc.text(`小写：${totalAmountText}`, sideMargin + cardPadding, summaryY + 8);
       currentY += summaryHeight;
 
-      currentY = ensureSpace(
-        currentY,
-        dividerTopGap + dividerBottomGap + remarkHeight + 10 + contactHeight
-      );
-      doc.setDrawColor(221, 221, 221);
-      doc.setLineWidth(0.2);
-      doc.line(14, currentY + dividerTopGap, pageWidth - 14, currentY + dividerTopGap);
-      currentY += dividerTopGap + dividerBottomGap;
-
       doc.setFontSize(9.5);
-      doc.setTextColor(107, 114, 128);
-      doc.text(remarkLines, 14, currentY);
-      currentY += remarkHeight + 10;
-      doc.text(`联系人：${sellerContactName}`, 14, currentY);
-      doc.text(`电话：${sellerContactPhone}`, 14, currentY + 6);
+      doc.setTextColor(...labelColor);
+      currentY = ensureSpace(currentY + 6, contactHeight);
+      currentY += 6;
+      doc.text(`联系人：${sellerContactName}`, sideMargin + cardPadding, currentY);
+      doc.text(`电话：${sellerContactPhone}`, sideMargin + cardPadding, currentY + 6);
 
       doc.save(`结算单-${order.settlementNo}.pdf`);
     } catch (error) {
@@ -461,6 +572,8 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
           settlementDate: settlementDate || order.settlementDate,
           remark: remark || null,
           status,
+          totalWeight: summary.totalWeight,
+          items: currentItems,
           fees: fees.map((fee, index) => ({
             id: fee.id || index + 1,
             settlementOrderId: order.id,
@@ -537,6 +650,11 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
   const removeFee = (index: number) => {
     if (!canEditFees) return;
     setFees((prev) => prev.filter((_, feeIndex) => feeIndex !== index));
+  };
+
+  const updateItemWeight = (itemId: number, value: string) => {
+    if (isLocked) return;
+    setItemDrafts((prev) => ({ ...prev, [itemId]: value }));
   };
 
   const openContract = () => {
@@ -703,7 +821,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
             </Button>
             <Button
               onClick={() => void handleSave()}
-              disabled={saving}
+              disabled={saving || hasInvalidItemWeight}
               className="h-9 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black"
             >
               {saving ? (
@@ -915,79 +1033,121 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
               <section className="print-card rounded-3xl border border-gray-200 bg-white p-5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-base font-bold text-gray-900">结算明细</div>
+                    <div className="text-base font-bold text-gray-900">结算明细表</div>
                     <div className="mt-1 text-xs text-gray-500">
-                      单价来自合同，数量和重量来自发货单，产品金额自动计算。
+                      单价来自合同，重量默认取发货单，可按结算口径调整；产品金额自动计算。
                     </div>
                   </div>
                   <div className="inline-flex items-center gap-2 rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600">
                     <Lock className="h-3.5 w-3.5" />
-                    明细锁定
+                    产品/单价锁定
                   </div>
                 </div>
 
-                <div className="mt-4 overflow-x-auto rounded-2xl border border-gray-200">
-                  <table className="min-w-[720px] border-collapse text-sm">
+                <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200">
+                  <div className="overflow-x-auto">
+                  <table className="min-w-full table-fixed border-collapse text-sm">
+                    <colgroup>
+                      <col className="w-[8%]" />
+                      <col className="w-[22%]" />
+                      <col className="w-[20%]" />
+                      <col className="w-[18%]" />
+                      <col className="w-[14%]" />
+                      <col className="w-[18%]" />
+                    </colgroup>
                     <thead>
-                      <tr className="bg-gray-800 text-white">
-                        <th className="w-12 whitespace-nowrap px-3 py-3 text-center font-semibold">
-                          No.
+                      <tr className="bg-slate-100 text-left text-sm text-slate-700">
+                        <th className="border-b border-slate-200 px-4 py-3 text-center font-semibold">
+                          行号
                         </th>
-                        <th className="min-w-[120px] px-4 py-3 text-left font-semibold">
-                          产品名称
+                        <th className="border-b border-slate-200 px-4 py-3 font-semibold">
+                          产品
                         </th>
-                        <th className="min-w-[120px] px-4 py-3 text-left font-semibold">规格</th>
-                        <th className="w-32 whitespace-nowrap px-4 py-3 text-center font-semibold">
+                        <th className="border-b border-slate-200 px-4 py-3 font-semibold">规格</th>
+                        <th className="border-b border-slate-200 px-4 py-3 text-right font-semibold">
                           重量
                         </th>
-                        <th className="w-28 whitespace-nowrap px-4 py-3 text-right font-semibold">
+                        <th className="border-b border-slate-200 px-4 py-3 text-right font-semibold">
                           单价
                         </th>
-                        <th className="w-36 whitespace-nowrap px-4 py-3 text-right font-semibold">
+                        <th className="border-b border-slate-200 px-4 py-3 text-right font-semibold">
                           金额
                         </th>
                       </tr>
                     </thead>
                     <tbody>
-                      {order.items.map((item, index) => (
-                        <tr
-                          key={item.id}
-                          className="border-b border-gray-200 align-top last:border-b-0"
-                        >
-                          <td className="whitespace-nowrap px-3 py-3 text-center text-sm font-medium text-gray-500">
-                            {index + 1}
-                          </td>
-                          <td
-                            className="px-4 py-3 font-semibold text-gray-900"
-                            title="产品来源：发货单"
+                      {currentItems.map((item, index) => {
+                        const draftValue = itemDrafts[item.id] ?? "";
+                        const draftWeight = parseDraftWeight(draftValue);
+                        const isWeightInvalid = draftValue.trim() !== "" && draftWeight == null;
+                        return (
+                          <tr
+                            key={item.id}
+                            className="border-b border-slate-100 bg-white text-slate-700 transition-colors hover:bg-slate-50/80 last:border-b-0"
                           >
-                            {item.productName}
-                          </td>
-                          <td className="px-4 py-3 text-gray-700" title="规格来源：发货单">
-                            {item.specification || "—"}
-                          </td>
-                          <td
-                            className="whitespace-nowrap px-4 py-3 text-center text-gray-700"
-                            title="重量来源：发货单"
-                          >
-                            {formatSettlementWeight(item.weight)}
-                          </td>
-                          <td
-                            className="whitespace-nowrap px-4 py-3 text-right text-gray-700"
-                            title="单价来源：合同"
-                          >
-                            {formatSettlementMoney(item.unitPrice)}
-                          </td>
-                          <td
-                            className="whitespace-nowrap px-4 py-3 text-right font-semibold text-gray-900"
-                            title="产品金额自动计算，不可修改"
-                          >
-                            {formatSettlementMoney(item.amount)}
-                          </td>
-                        </tr>
-                      ))}
+                            <td className="border-b border-slate-100 px-4 py-4 text-center align-top font-semibold text-slate-900">
+                              {index + 1}
+                            </td>
+                            <td
+                              className="border-b border-slate-100 px-4 py-4 align-top font-semibold text-slate-950"
+                              title="产品来源：发货单"
+                            >
+                              {item.productName}
+                            </td>
+                            <td
+                              className="border-b border-slate-100 px-4 py-4 align-top text-slate-700"
+                              title="规格来源：发货单"
+                            >
+                              {item.specification || "—"}
+                            </td>
+                            <td
+                              className="border-b border-slate-100 px-4 py-4 text-right align-top text-slate-700"
+                              title="默认来源：发货单，可手动调整结算重量"
+                            >
+                              <div className="space-y-2">
+                                <input
+                                  type="number"
+                                  inputMode="decimal"
+                                  step="0.001"
+                                  min="0.001"
+                                  value={draftValue}
+                                  disabled={isLocked}
+                                  onChange={(e) => updateItemWeight(item.id, e.target.value)}
+                                  className={`h-11 w-full rounded-2xl border bg-white px-4 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-100 ${
+                                    isWeightInvalid
+                                      ? "border-rose-300 text-rose-600"
+                                      : "border-slate-200"
+                                  }`}
+                                />
+                                <div className="text-xs text-slate-400">
+                                  {isWeightInvalid
+                                    ? "请输入有效吨数"
+                                    : `结算 ${formatSettlementWeight(item.weight)}`}
+                                </div>
+                              </div>
+                            </td>
+                            <td
+                              className="border-b border-slate-100 px-4 py-4 text-right align-top text-slate-700"
+                              title="单价来源：合同"
+                            >
+                              <span className="font-semibold text-slate-900">
+                                {formatSettlementMoney(item.unitPrice)}
+                              </span>
+                            </td>
+                            <td
+                              className="border-b border-slate-100 px-4 py-4 text-right align-top"
+                              title="产品金额自动计算，不可修改"
+                            >
+                              <span className="text-lg font-black tracking-tight text-slate-950">
+                                {formatSettlementMoney(item.amount)}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               </section>
 
@@ -1179,7 +1339,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                     <div className="flex items-center justify-between gap-3">
                       <span className="shrink-0">总重量</span>
                       <span className="whitespace-nowrap text-right font-semibold tabular-nums">
-                        {formatSettlementTotalWeight(order.totalWeight)}
+                        {formatSettlementTotalWeight(summary.totalWeight)}
                       </span>
                     </div>
                     {summary.totalFees > 0 ? (
@@ -1338,22 +1498,8 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
 
           <div className="no-print mt-6 flex flex-wrap justify-start gap-3 border-t border-gray-200 pt-6">
             <Button
-              variant="outline"
-              onClick={openDelivery}
-              className="h-10 rounded-full px-5 text-sm font-semibold"
-            >
-              查看发货单
-            </Button>
-            <Button
-              variant="outline"
-              onClick={openContract}
-              className="h-10 rounded-full px-5 text-sm font-semibold"
-            >
-              查看合同
-            </Button>
-            <Button
               onClick={() => void handleSave()}
-              disabled={saving}
+              disabled={saving || hasInvalidItemWeight}
               className="h-10 rounded-full bg-gray-900 px-5 text-sm font-semibold text-white hover:bg-black"
             >
               保存草稿
@@ -1374,14 +1520,21 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
             </Button>
             <Button
               onClick={() => void handleSave("PENDING_CONFIRMATION")}
-              disabled={saving || status !== "DRAFT" || !validation.canConfirm}
+              disabled={
+                saving || hasInvalidItemWeight || status !== "DRAFT" || !validation.canConfirm
+              }
               className="h-10 rounded-full bg-emerald-600 px-5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:bg-gray-300"
             >
               提交结算确认
             </Button>
             <Button
               onClick={() => void handleSave("SETTLED")}
-              disabled={saving || status !== "PENDING_CONFIRMATION" || !validation.canConfirm}
+              disabled={
+                saving ||
+                hasInvalidItemWeight ||
+                status !== "PENDING_CONFIRMATION" ||
+                !validation.canConfirm
+              }
               className="h-10 rounded-full bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-gray-300"
             >
               标记结算完成

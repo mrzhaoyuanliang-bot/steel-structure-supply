@@ -224,9 +224,7 @@ export default function AdminSettingsPage() {
             onClick={handleSubmit}
             disabled={saving}
             className={`w-full mt-4 py-2.5 rounded-lg text-white font-semibold transition ${
-              saving
-                ? "bg-gray-400 cursor-not-allowed"
-                : "bg-green-600 hover:bg-green-700"
+              saving ? "bg-gray-400 cursor-not-allowed" : "bg-green-600 hover:bg-green-700"
             }`}
           >
             {saving ? "保存中..." : "💾 保存设置"}

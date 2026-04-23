@@ -39,7 +39,9 @@ export default function SettlementOrdersPage() {
       }
 
       const json = await res.json().catch(() => ({}));
-      setRows(json?.ok && Array.isArray(json?.items) ? (json.items as SettlementOrderListRow[]) : []);
+      setRows(
+        json?.ok && Array.isArray(json?.items) ? (json.items as SettlementOrderListRow[]) : []
+      );
     } catch {
       setRows([]);
     } finally {
@@ -98,7 +100,10 @@ export default function SettlementOrdersPage() {
               placeholder="搜索单号 / 客户 / 来源发货单"
               className="h-11 flex-1 rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900"
             />
-            <Button onClick={() => void loadRows()} className="h-11 rounded-full px-5 text-sm font-semibold">
+            <Button
+              onClick={() => void loadRows()}
+              className="h-11 rounded-full px-5 text-sm font-semibold"
+            >
               查询
             </Button>
           </div>
@@ -127,7 +132,10 @@ export default function SettlementOrdersPage() {
                 </div>
                 <div className="divide-y divide-gray-100">
                   {rows.map((row) => (
-                    <div key={row.id} className="grid gap-4 px-5 py-4 transition-colors hover:bg-slate-50/80 md:grid-cols-[1.1fr_120px_140px_140px_140px_190px] md:items-center">
+                    <div
+                      key={row.id}
+                      className="grid gap-4 px-5 py-4 transition-colors hover:bg-slate-50/80 md:grid-cols-[1.1fr_120px_140px_140px_140px_190px] md:items-center"
+                    >
                       <div className="min-w-0">
                         <div className="text-base font-bold text-gray-900">{row.settlementNo}</div>
                         <div className="mt-1 text-sm text-gray-600">{row.customerName || "—"}</div>
@@ -140,7 +148,9 @@ export default function SettlementOrdersPage() {
                       </div>
                       <div className="text-sm text-gray-600">
                         <div>{row.contractNo || "—"}</div>
-                        <div className="mt-1 text-xs text-gray-400">发货：{row.deliveryNo || "—"}</div>
+                        <div className="mt-1 text-xs text-gray-400">
+                          发货：{row.deliveryNo || "—"}
+                        </div>
                       </div>
                       <div className="text-sm tabular-nums text-gray-700 md:text-right">
                         {formatSettlementWeight(row.totalWeight)}
@@ -152,7 +162,11 @@ export default function SettlementOrdersPage() {
                         <span className="inline-flex items-center rounded-full border border-gray-200 px-2.5 py-1 text-xs font-bold text-gray-700">
                           {getSettlementStatusLabel(row.status)}
                         </span>
-                        <Button asChild variant="outline" className="h-8 rounded-full px-3 text-xs font-semibold">
+                        <Button
+                          asChild
+                          variant="outline"
+                          className="h-8 rounded-full px-3 text-xs font-semibold"
+                        >
                           <Link href={`/favorites/settlement-orders/${row.id}`}>查看</Link>
                         </Button>
                         <Button

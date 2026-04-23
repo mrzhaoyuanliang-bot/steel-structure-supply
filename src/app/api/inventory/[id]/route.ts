@@ -2,7 +2,12 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import { deleteInventory, getInventoryById, revertInventoryConversion, updateInventory } from "@/lib/inventory";
+import {
+  deleteInventory,
+  getInventoryById,
+  revertInventoryConversion,
+  updateInventory,
+} from "@/lib/inventory";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
 import type { InventoryUpdatePayload } from "@/types/inventory";
 

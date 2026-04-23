@@ -22,7 +22,9 @@ const PIPE_PRODUCTS = PRODUCT_CATALOG.filter((p) => p.category === "管材");
 const COMMON_PIPE_MATERIALS = ["Q195", "Q215B", "Q235B", "Q355B", "DX51D", "SGCC"];
 
 function parseSide(spec: string): number | null {
-  const head = String(spec || "").split(/[×xX*]/)[0].trim();
+  const head = String(spec || "")
+    .split(/[×xX*]/)[0]
+    .trim();
   const roundMap: Record<string, number> = {
     "4分": 21.3,
     "6分": 26.9,
@@ -97,7 +99,9 @@ function normalizePipeSpecForWeight(productType: string, spec: string): string {
 const calculateTheoreticalWeight = (productType: string, spec: string, thickness: number) => {
   const t = thickness;
   if (!t || t <= 0) return "";
-  const head = String(spec || "").split(/[×xX*]/)[0].trim();
+  const head = String(spec || "")
+    .split(/[×xX*]/)[0]
+    .trim();
   const roundPipeMap: Record<string, number> = {
     "4分": 21.3,
     "6分": 26.9,
@@ -282,7 +286,11 @@ export default function PipeMatrixCard() {
           const side = Number(r.side);
           const side2Raw = r.side2;
           const side2 =
-            side2Raw == null || side2Raw === "" ? null : Number.isFinite(Number(side2Raw)) ? Number(side2Raw) : null;
+            side2Raw == null || side2Raw === ""
+              ? null
+              : Number.isFinite(Number(side2Raw))
+                ? Number(side2Raw)
+                : null;
           const th = String(r.thickness ?? "");
           if (!Number.isFinite(side) || !th) return;
           const key = weightKeyOf(side, th, side2);
@@ -420,8 +428,7 @@ export default function PipeMatrixCard() {
   }
 
   const handleLoadConfig = (data: unknown) => {
-    const record =
-      data && typeof data === "object" ? (data as Record<string, unknown>) : {};
+    const record = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
     if (!confirm(`当前编辑内容将被覆盖，确定加载【${record.factory || ""}】吗？`)) return;
 
     if (record.productType && record.productType !== productType) {
@@ -552,8 +559,7 @@ export default function PipeMatrixCard() {
                             placeholder={calculateTheoreticalWeight(productType, spec, Number(th))}
                             value={(key && weightMatrix[key]) || ""}
                             onChange={(e) =>
-                              key &&
-                              setWeightMatrix((prev) => ({ ...prev, [key]: e.target.value }))
+                              key && setWeightMatrix((prev) => ({ ...prev, [key]: e.target.value }))
                             }
                           />
                         </td>
@@ -1161,7 +1167,13 @@ export default function PipeMatrixCard() {
               className={`flex items-center gap-2 px-6 py-2.5 rounded text-white text-sm font-medium shadow transition ${saving ? "bg-gray-400 cursor-not-allowed" : isEditMode ? "bg-orange-500 hover:bg-orange-600 hover:shadow-lg" : "bg-emerald-600 hover:bg-emerald-700 hover:shadow-lg"}`}
             >
               <Save className="w-4 h-4" />{" "}
-              {saving ? "保存中..." : draftBatchId ? "审核并入库" : isEditMode ? "更新配置" : "保存配置 (含支重)"}
+              {saving
+                ? "保存中..."
+                : draftBatchId
+                  ? "审核并入库"
+                  : isEditMode
+                    ? "更新配置"
+                    : "保存配置 (含支重)"}
             </button>
           </div>
         </div>

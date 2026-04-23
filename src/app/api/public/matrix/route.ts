@@ -77,7 +77,12 @@ function compareSquareRectSpec(aRaw: unknown, bRaw: unknown) {
   const aNums = aParts.map((part) => toNum(part, null));
   const bNums = bParts.map((part) => toNum(part, null));
 
-  if (aNums.length < 2 || bNums.length < 2 || aNums.some((n) => n === null) || bNums.some((n) => n === null)) {
+  if (
+    aNums.length < 2 ||
+    bNums.length < 2 ||
+    aNums.some((n) => n === null) ||
+    bNums.some((n) => n === null)
+  ) {
     return 0;
   }
 
@@ -208,20 +213,16 @@ function matchSpec(strategy: string, rowSpecRaw: unknown, querySpecRaw: string) 
   const qSpec = normSpecSep(querySpecRaw);
   if (!qSpec) return true;
   const aliases = Array.isArray(rowSpecRaw)
-    ? rowSpecRaw
-        .map((item) => normSpecSep(item))
-        .filter(Boolean)
+    ? rowSpecRaw.map((item) => normSpecSep(item)).filter(Boolean)
     : [normSpecSep(rowSpecRaw)].filter(Boolean);
   if (!aliases.length) return false;
 
-  return aliases.some((alias) => alias === qSpec || alias.startsWith(`${qSpec}*`) || alias.startsWith(qSpec));
+  return aliases.some(
+    (alias) => alias === qSpec || alias.startsWith(`${qSpec}*`) || alias.startsWith(qSpec)
+  );
 }
 
-function shouldTreatTwoPartRoundPipeQueryAsSpec(
-  rawQuery: string,
-  strategy: string,
-  code: string
-) {
+function shouldTreatTwoPartRoundPipeQueryAsSpec(rawQuery: string, strategy: string, code: string) {
   if (strategy !== "MAX_MIN" || !isRoundPipeSearchProduct(code)) return false;
   const normalized = normSpecSep(rawQuery);
   if (!normalized.includes("*")) return false;
@@ -232,11 +233,7 @@ function shouldTreatTwoPartRoundPipeQueryAsSpec(
   return !isLikelyThickness(a) && isLikelyThickness(b);
 }
 
-function shouldSplitQueryTailAsThickness(
-  qSpec: string,
-  strategy: string,
-  code: string
-) {
+function shouldSplitQueryTailAsThickness(qSpec: string, strategy: string, code: string) {
   if (!qSpec || strategy === "STEEL_HASH_RANGE") return false;
 
   const segs = qSpec.split("*").filter(Boolean);
@@ -423,12 +420,7 @@ function parseQ(qRaw: string, strategy: string, code = "") {
 function shapeRow(code: string, r: unknown, productId: number | null, productSlug: string | null) {
   const rr = asRecord(r) || {};
   const warehouseName =
-    rr.warehouseName ||
-    rr.warehouse ||
-    rr.source ||
-    rr.factory ||
-    rr.warehouse_name ||
-    null;
+    rr.warehouseName || rr.warehouse || rr.source || rr.factory || rr.warehouse_name || null;
 
   const thickness = normStr(rr.thickness || "");
   const material = normStr(rr.material || rr.mat || "");
@@ -484,12 +476,7 @@ function shapeRow(code: string, r: unknown, productId: number | null, productSlu
         weightPerPiece: toNum(rr.weightPerPiece || rr.weight_per_piece || rr.wpp),
         pieceLengthM: toNum(rr.pieceLengthM || rr.piece_length_m || rr.lengthM || rr.length_m),
       }) || null,
-    updatedAt:
-      rr.updatedAt ||
-      rr.updateTime ||
-      rr.update_time ||
-      rr.time ||
-      null,
+    updatedAt: rr.updatedAt || rr.updateTime || rr.update_time || rr.time || null,
 
     latitude,
     longitude,
@@ -543,9 +530,7 @@ function pickRecommendedRow(rows: MatrixRow[], userPos: { lat: number; lng: numb
 
   // 无定位：兜底按含税最低
   if (!userPos) {
-    const sorted = [...valid].sort(
-      (a, b) => (a.priceTax as number) - (b.priceTax as number)
-    );
+    const sorted = [...valid].sort((a, b) => (a.priceTax as number) - (b.priceTax as number));
     const best = sorted[0] || null;
     return { recommendedRow: best, recommendedKey: best?.key || null };
   }
@@ -634,7 +619,8 @@ export async function GET(req: NextRequest) {
     });
 
     const strategy = getParseStrategy(code);
-    const isSteelProfileOnly = getProductCategory(code) === "型钢" && code !== "c_steel" && code !== "z_steel";
+    const isSteelProfileOnly =
+      getProductCategory(code) === "型钢" && code !== "c_steel" && code !== "z_steel";
     const pq = q ? parseQ(q, strategy, code) : { spec: "", thickness: "", material: "" };
     let qSpec = normSpecSep(pq.spec);
     let qThk = normStr(pq.thickness);
@@ -664,7 +650,9 @@ export async function GET(req: NextRequest) {
     }
 
     // 型钢（非 C/Z）只走型钢快照/表，避免扁平表丢失支重字段与价格口径被抹平
-    const totalFlat = isSteelProfileOnly ? 0 : await prisma.productpriceflat.count({ where: flatWhere });
+    const totalFlat = isSteelProfileOnly
+      ? 0
+      : await prisma.productpriceflat.count({ where: flatWhere });
     let filtered: MatrixRow[] = [];
 
     if (totalFlat > 0) {

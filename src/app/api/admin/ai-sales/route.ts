@@ -26,8 +26,7 @@ async function getPreviewPrice(productId: number, ctx: Record<string, unknown>) 
     });
 
     const data = (await res.json().catch(() => null)) as unknown;
-    const dataRecord =
-      data && typeof data === "object" ? (data as Record<string, unknown>) : null;
+    const dataRecord = data && typeof data === "object" ? (data as Record<string, unknown>) : null;
     if (!dataRecord?.ok) return null;
     const result =
       dataRecord.result && typeof dataRecord.result === "object"
@@ -52,8 +51,7 @@ async function getPreviewPrice(productId: number, ctx: Record<string, unknown>) 
 export async function POST(req: Request) {
   try {
     const body = (await req.json().catch(() => ({}))) as unknown;
-    const bodyRecord =
-      body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+    const bodyRecord = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
     const question = typeof bodyRecord.question === "string" ? bodyRecord.question : "";
     const context =
       bodyRecord.context && typeof bodyRecord.context === "object"
@@ -97,7 +95,7 @@ export async function POST(req: Request) {
     }
 
     const taxed = pv.taxed ?? 0;
-    const net = loggedIn ? pv.net ?? null : null;
+    const net = loggedIn ? (pv.net ?? null) : null;
 
     // 3) 文案
     const spec = product.spec ? ` ${product.spec}` : "";

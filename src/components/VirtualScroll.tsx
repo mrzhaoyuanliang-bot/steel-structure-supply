@@ -318,7 +318,9 @@ export function PerformancePanel({ visible = false, onClose }: PerformancePanelP
   const { getAverageMetrics, clearMetrics } = usePerformanceMonitor();
   const [metrics, setMetrics] = useState<
     { name: string; count: number; avg: number; min: number; max: number }[]
-  >(getAverageMetrics() as { name: string; count: number; avg: number; min: number; max: number }[]);
+  >(
+    getAverageMetrics() as { name: string; count: number; avg: number; min: number; max: number }[]
+  );
 
   if (!visible || process.env.NODE_ENV !== "development") {
     return null;

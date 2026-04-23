@@ -353,9 +353,10 @@ export async function GET() {
         : "今日无更新，展示最近快照",
     });
   } catch (e: unknown) {
+    console.error("right-sidebar GET error:", e);
     return NextResponse.json({
       ok: false,
-      error: e instanceof Error ? e.message : String(e),
+      error: "右侧栏数据暂不可用",
     });
   }
 }

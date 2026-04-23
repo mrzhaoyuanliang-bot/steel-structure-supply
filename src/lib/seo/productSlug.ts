@@ -66,7 +66,9 @@ export function sanitizeSlug(input: string): string {
 }
 
 function normalizeSpec(spec?: string | null): string {
-  const raw = String(spec || "").trim().toLowerCase();
+  const raw = String(spec || "")
+    .trim()
+    .toLowerCase();
   if (!raw) return "";
   return sanitizeSlug(raw.replace(/\s+/g, ""));
 }

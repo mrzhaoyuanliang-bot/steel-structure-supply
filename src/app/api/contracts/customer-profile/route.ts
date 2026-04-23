@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import {
-  deleteContractCustomerProfile,
-  getContractCustomerProfile,
-} from "@/lib/contracts";
+import { deleteContractCustomerProfile, getContractCustomerProfile } from "@/lib/contracts";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
 
 export const runtime = "nodejs";

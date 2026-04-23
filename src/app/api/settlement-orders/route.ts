@@ -2,10 +2,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import {
-  createSettlementOrder,
-  listSettlementOrdersByUser,
-} from "@/lib/settlement-orders";
+import { createSettlementOrder, listSettlementOrdersByUser } from "@/lib/settlement-orders";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
 import type { CreateSettlementOrderPayload } from "@/types/settlement-order";
 
@@ -39,7 +36,8 @@ export async function GET(req: NextRequest) {
     const pageSize = parsePositiveInt(req.nextUrl.searchParams.get("pageSize"), 20);
     const keyword = req.nextUrl.searchParams.get("keyword");
     const status = req.nextUrl.searchParams.get("status");
-    const deliveryOrderId = parsePositiveInt(req.nextUrl.searchParams.get("deliveryOrderId"), 0) || null;
+    const deliveryOrderId =
+      parsePositiveInt(req.nextUrl.searchParams.get("deliveryOrderId"), 0) || null;
     const result = await listSettlementOrdersByUser(user.id, {
       page,
       pageSize,

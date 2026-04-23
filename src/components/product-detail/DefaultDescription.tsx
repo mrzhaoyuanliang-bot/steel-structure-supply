@@ -15,10 +15,8 @@ export default function DefaultDescription({
   materialDisplay: string;
 }) {
   const { settings } = useSiteSettings();
-  const companyName =
-    settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
-  const record =
-    product && typeof product === "object" ? (product as Record<string, unknown>) : {};
+  const companyName = settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
+  const record = product && typeof product === "object" ? (product as Record<string, unknown>) : {};
   const productName = String(record.name || "");
   const standardText = String(record.standard || "GB/T 国标");
   return (

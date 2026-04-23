@@ -92,7 +92,7 @@ function buildSpecThicknessPairs(rows: unknown[], specKey: "spec" | "width"): Sp
     const rr = r && typeof r === "object" ? (r as Record<string, unknown>) : {};
     if (!hasPricedValue(rr)) continue;
 
-    const rawSpec = specKey === "width" ? rr.width ?? rr.stripWidth : rr.spec;
+    const rawSpec = specKey === "width" ? (rr.width ?? rr.stripWidth) : rr.spec;
     const rawThk = rr.thickness;
 
     const spec = canonicalOptionValue(rawSpec);
@@ -116,7 +116,7 @@ function buildSpecMaterialPairs(rows: unknown[], specKey: "spec" | "width"): Spe
     const rr = r && typeof r === "object" ? (r as Record<string, unknown>) : {};
     if (!hasPricedValue(rr)) continue;
 
-    const rawSpec = specKey === "width" ? rr.width ?? rr.stripWidth : rr.spec;
+    const rawSpec = specKey === "width" ? (rr.width ?? rr.stripWidth) : rr.spec;
     const spec = canonicalOptionValue(rawSpec);
     const material = normStr(rr.material);
     if (!spec || !material) continue;
@@ -197,7 +197,14 @@ export async function GET(req: Request) {
       const specMaterialPairs = buildSpecMaterialPairs(rows as unknown[], "width");
 
       return NextResponse.json(
-        { ok: true, code, label: item?.label || code, fields, specThicknessPairs, specMaterialPairs },
+        {
+          ok: true,
+          code,
+          label: item?.label || code,
+          fields,
+          specThicknessPairs,
+          specMaterialPairs,
+        },
         { headers: NO_STORE_HEADERS }
       );
     }
@@ -218,7 +225,14 @@ export async function GET(req: Request) {
       const specMaterialPairs = buildSpecMaterialPairs(rows as unknown[], "spec");
 
       return NextResponse.json(
-        { ok: true, code, label: item?.label || code, fields, specThicknessPairs, specMaterialPairs },
+        {
+          ok: true,
+          code,
+          label: item?.label || code,
+          fields,
+          specThicknessPairs,
+          specMaterialPairs,
+        },
         { headers: NO_STORE_HEADERS }
       );
     }
@@ -243,7 +257,14 @@ export async function GET(req: Request) {
       const specThicknessPairs = buildSpecThicknessPairs(rows as unknown[], "spec");
       const specMaterialPairs = buildSpecMaterialPairs(rows as unknown[], "spec");
       return NextResponse.json(
-        { ok: true, code, label: item?.label || code, fields, specThicknessPairs, specMaterialPairs },
+        {
+          ok: true,
+          code,
+          label: item?.label || code,
+          fields,
+          specThicknessPairs,
+          specMaterialPairs,
+        },
         { headers: NO_STORE_HEADERS }
       );
     }

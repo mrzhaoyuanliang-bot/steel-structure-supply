@@ -70,7 +70,10 @@ function extractMaterial(input: unknown): string | null {
 const extractTailThickness = (specRaw: unknown): number => {
   const s = toStringSafe(specRaw, "").trim().replace(/[×xX]/g, "*");
   if (!s) return 0;
-  const segs = s.split("*").map((x) => x.trim()).filter(Boolean);
+  const segs = s
+    .split("*")
+    .map((x) => x.trim())
+    .filter(Boolean);
   if (!segs.length) return 0;
   const tail = Number(segs[segs.length - 1]);
   return Number.isFinite(tail) ? tail : 0;
@@ -314,23 +317,19 @@ export async function GET(req: NextRequest) {
           rows: rows.map((r) => ({
             spec: r.spec,
             specRaw: r.spec,
-          material:
-            extractMaterial(asRecord(r.rawJson)?.material) ||
-            extractMaterial(r.remark) ||
-            null,
-          pack: r.pack,
-          thickness: extractTailThickness(r.spec),
-          priceTax: Number(r.basePrice),
-        })),
-        rawRows: rows.map((r) => ({
-          spec: r.spec,
-          specRaw: r.spec,
-          material:
-            extractMaterial(asRecord(r.rawJson)?.material) ||
-            extractMaterial(r.remark) ||
-            null,
-          thickness: extractTailThickness(r.spec),
-          priceTax: Number(r.basePrice),
+            material:
+              extractMaterial(asRecord(r.rawJson)?.material) || extractMaterial(r.remark) || null,
+            pack: r.pack,
+            thickness: extractTailThickness(r.spec),
+            priceTax: Number(r.basePrice),
+          })),
+          rawRows: rows.map((r) => ({
+            spec: r.spec,
+            specRaw: r.spec,
+            material:
+              extractMaterial(asRecord(r.rawJson)?.material) || extractMaterial(r.remark) || null,
+            thickness: extractTailThickness(r.spec),
+            priceTax: Number(r.basePrice),
             dqzUpdatedAt: r.dqzUpdatedAt,
             pack: r.pack,
             remark: r.remark,
@@ -455,8 +454,7 @@ export async function GET(req: NextRequest) {
             rowCount: null,
             productType: r.productType,
             factory: r.supplier.name,
-            sourceName:
-              latestSnapshotSourceMap.get(`${r.productType}__${r.supplier.name}`) || null,
+            sourceName: latestSnapshotSourceMap.get(`${r.productType}__${r.supplier.name}`) || null,
             warehouseName: r.supplier.warehouseName,
             discountRate: r.discountRateOverride,
             profitWithTax: r.profitWithTaxOverride,

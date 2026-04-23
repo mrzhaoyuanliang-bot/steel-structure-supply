@@ -115,8 +115,7 @@ const SteelMatrixList = forwardRef((props: Props, ref) => {
       item.mode === "draft"
         ? `确定删除待审核草稿【${item.factory}】的【${profileLabel}】吗？`
         : `确定删除【${item.factory}】的【${profileLabel}】配置吗？`;
-    if (!confirm(prompt))
-      return;
+    if (!confirm(prompt)) return;
     try {
       const url =
         item.mode === "draft" && item.batchId

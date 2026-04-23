@@ -203,7 +203,7 @@ export default function CustomerBillingBoard({ stats, customers }: CustomerBilli
                                       <td className="px-4 py-3 font-semibold text-gray-900">
                                         <Link
                                           className="hover:text-emerald-700"
-                                          href={`/favorites/contracts/${contract.contractId}`}
+                                          href={`/admin/contracts/${contract.contractId}`}
                                         >
                                           {contract.contractNo}
                                         </Link>

@@ -91,8 +91,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          err instanceof Error ? err.message : "未知错误",
+        error: err instanceof Error ? err.message : "未知错误",
       },
       { status: 500 }
     );

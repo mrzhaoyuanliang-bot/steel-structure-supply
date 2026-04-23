@@ -1,6 +1,7 @@
 // src/lib/loading-order-format.ts
 
 import { formatDateTimeInShanghai } from "@/lib/date";
+import { resolveEffectivePackCountPerUnitText } from "@/lib/delivery-order-format";
 import { calculateLoadingOrderItemWeight } from "@/lib/loading-order-weight";
 import type { LoadingOrderDetail, LoadingOrderItemDetail } from "@/types/loading-order";
 
@@ -20,6 +21,10 @@ export function buildLoadingOrderFactoryLine(factoryName: string) {
   return `装货地点：${String(factoryName || "").trim()}`;
 }
 
+export function resolveLoadingOrderPackCountText(item: LoadingOrderItemDetail) {
+  return resolveEffectivePackCountPerUnitText(item.packCountPerUnit, item);
+}
+
 export function buildLoadingOrderQuantityText(item: LoadingOrderItemDetail) {
   if (item.quantityPiece != null && item.quantityPiece > 0) {
     return `装${formatNumber(item.quantityPiece, 0)}支`;
@@ -35,24 +40,40 @@ export function buildLoadingOrderQuantityText(item: LoadingOrderItemDetail) {
 
 export function buildLoadingOrderWeightText(item: LoadingOrderItemDetail) {
   const lineWeightTon = item.lineWeightTon;
-  if (lineWeightTon != null) {
+  const calculated = calculateLoadingOrderItemWeight(item);
+  const plannedWeightTon = calculated.lineWeightTon;
+  const hasManualSavedWeight =
+    item.updatedAt !== item.createdAt ||
+    plannedWeightTon == null ||
+    lineWeightTon == null ||
+    Math.abs(lineWeightTon - plannedWeightTon) > 0.0001;
+
+  if (lineWeightTon != null && hasManualSavedWeight) {
     return `重量${formatNumber(lineWeightTon, 3)}吨`;
   }
-  return "重量待补充";
+  return "";
 }
 
 export function buildLoadingOrderItemLine(item: LoadingOrderItemDetail) {
   const name = String(item.productNameSnapshot || "").trim() || "未命名商品";
   const spec = String(item.specSnapshot || "").trim() || "—";
-  const pack = String(item.packCountPerUnit || "").trim();
+  const pack = resolveLoadingOrderPackCountText(item);
   const parts = [`${name}：${spec}`];
   if (pack) parts.push(pack);
   parts.push(buildLoadingOrderQuantityText(item));
-  parts.push(buildLoadingOrderWeightText(item));
+  const weightText = buildLoadingOrderWeightText(item);
+  if (weightText) parts.push(weightText);
   return parts.join("  ");
 }
 
 export function buildLoadingOrderCopyText(order: LoadingOrderDetail) {
+  const plannedTotalWeightTon = order.items.reduce((sum, item) => {
+    const calculated = calculateLoadingOrderItemWeight(item);
+    return sum + (calculated.lineWeightTon || 0);
+  }, 0);
+  const resolvedTotalWeightTon =
+    plannedTotalWeightTon > 0 ? Number(plannedTotalWeightTon.toFixed(3)) : null;
+
   const lines = [
     "天津市钢信通装车单",
     "",
@@ -66,13 +87,10 @@ export function buildLoadingOrderCopyText(order: LoadingOrderDetail) {
   order.items.forEach((item, index) => {
     const name = String(item.productNameSnapshot || "").trim() || "未命名商品";
     const spec = String(item.specSnapshot || "").trim() || "—";
+    const pack = resolveLoadingOrderPackCountText(item);
     lines.push(`${index + 1}. ${name} ${spec}`);
 
-    const secondLineParts = [
-      String(item.packCountPerUnit || "").trim(),
-      buildLoadingOrderQuantityText(item),
-      buildLoadingOrderWeightText(item),
-    ].filter(Boolean);
+    const secondLineParts = [pack, buildLoadingOrderQuantityText(item)].filter(Boolean);
 
     lines.push(`   ${secondLineParts.join("，")}`);
     lines.push("");
@@ -80,24 +98,16 @@ export function buildLoadingOrderCopyText(order: LoadingOrderDetail) {
 
   lines.push("——————————");
   lines.push(`共${formatNumber(order.itemCount, 0)}项`);
-  if (order.totalWeightTon != null && order.totalWeightTon > 0) {
-    lines.push(`总重量：${formatNumber(order.totalWeightTon, 3)}吨`);
+  if (resolvedTotalWeightTon != null && resolvedTotalWeightTon > 0) {
+    lines.push(`总重量：${formatNumber(resolvedTotalWeightTon, 3)}吨`);
   }
   lines.push(buildLoadingOrderFactoryLine(order.factoryName));
   return lines.join("\n");
 }
 
 export function buildLoadingOrderPreviewItem(item: LoadingOrderItemDetail) {
-  const calculated = calculateLoadingOrderItemWeight(item);
   return {
     quantityText: buildLoadingOrderQuantityText(item),
-    weightText:
-      calculated.lineWeightKg != null || calculated.lineWeightTon != null
-        ? buildLoadingOrderWeightText({
-            ...item,
-            lineWeightKg: calculated.lineWeightKg,
-            lineWeightTon: calculated.lineWeightTon,
-          })
-        : buildLoadingOrderWeightText(item),
+    weightText: buildLoadingOrderWeightText(item),
   };
 }

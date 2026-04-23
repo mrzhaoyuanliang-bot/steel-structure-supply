@@ -6,11 +6,13 @@ import { useSiteSettings } from "@/hooks/useSiteSettings";
 
 export default function About() {
   const { settings } = useSiteSettings();
-  const companyName =
-    settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
+  const companyName = settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
   const aboutText = (settings?.seo_desc || "").trim();
   const aboutLines = aboutText
-    ? aboutText.split(/\n+/).map((line) => line.trim()).filter(Boolean)
+    ? aboutText
+        .split(/\n+/)
+        .map((line) => line.trim())
+        .filter(Boolean)
     : [];
 
   return (
@@ -63,8 +65,7 @@ export default function About() {
               <>
                 <p className="text-gray-700 leading-relaxed mb-5 text-[15px] md:text-base">
                   {companyName}是一家专注于钢铁销售与加工配送的企业，主营方管、镀锌管、
-                  角钢、槽钢、带钢等系列产品。公司依托天津大邱庄钢铁产业集群，
-                  库存充足，发货高效。
+                  角钢、槽钢、带钢等系列产品。公司依托天津大邱庄钢铁产业集群， 库存充足，发货高效。
                 </p>
                 <p className="text-gray-700 leading-relaxed text-[15px] md:text-base">
                   我们致力于为客户提供“一站式钢材采购解决方案”，从选材、加工到运输全流程可追溯，

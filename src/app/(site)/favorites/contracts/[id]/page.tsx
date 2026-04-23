@@ -143,11 +143,29 @@ export default function ContractDetailPage() {
     <main className="min-h-screen bg-gray-50 pb-16">
       <div className="border-b border-gray-200 bg-white">
         <div className="gxt-container px-4 py-6 md:px-8">
+          <div className="space-y-3 md:hidden">
+            <div>
+              <h1 className="text-2xl font-extrabold text-gray-900">合同详情</h1>
+              <div className="mt-1 text-sm text-gray-500">查看合同状态、回款和后续单据流转。</div>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() => router.push("/favorites/contracts")}
+              className="h-10 w-full rounded-full px-4 text-sm font-semibold"
+            >
+              <ChevronLeft className="mr-1.5 h-4 w-4" />
+              返回合同列表
+            </Button>
+          </div>
           <div className="hidden items-center justify-between gap-3 md:flex">
             <h1 className="text-3xl font-extrabold text-gray-900">合同详情</h1>
-            <Button variant="outline" onClick={() => router.push("/favorites/contracts")} className="h-8 rounded-full px-3 text-xs font-semibold">
-                <ChevronLeft className="mr-1 h-3 w-3" />
-                返回合同列表
+            <Button
+              variant="outline"
+              onClick={() => router.push("/favorites/contracts")}
+              className="h-8 rounded-full px-3 text-xs font-semibold"
+            >
+              <ChevronLeft className="mr-1 h-3 w-3" />
+              返回合同列表
             </Button>
           </div>
         </div>
@@ -185,7 +203,9 @@ export default function ContractDetailPage() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    onClick={() => router.push(`/favorites/payment-records/create?contractId=${order.id}`)}
+                    onClick={() =>
+                      router.push(`/favorites/payment-records/create?contractId=${order.id}`)
+                    }
                     className="h-9 rounded-full px-4 text-sm font-semibold"
                   >
                     录入收款
@@ -247,10 +267,14 @@ export default function ContractDetailPage() {
                     <span
                       className={[
                         "rounded-full px-2.5 py-1 text-xs font-semibold",
-                        order.closure ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700",
+                        order.closure
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-amber-50 text-amber-700",
                       ].join(" ")}
                     >
-                      {order.closure ? getContractCloseTypeLabel(order.closure.closeType) : "未完结"}
+                      {order.closure
+                        ? getContractCloseTypeLabel(order.closure.closeType)
+                        : "未完结"}
                     </span>
                   </div>
                   <div className="mt-1 text-sm text-gray-500">
@@ -286,10 +310,12 @@ export default function ContractDetailPage() {
                   <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-4">
                     <div className="text-xs text-gray-500">合同 / 履约重量</div>
                     <div className="mt-2 text-base font-semibold text-gray-900">
-                      {formatWeight(order.closeCheck.contractWeightTon)} / {formatWeight(order.closeCheck.fulfilledWeightTon)} 吨
+                      {formatWeight(order.closeCheck.contractWeightTon)} /{" "}
+                      {formatWeight(order.closeCheck.fulfilledWeightTon)} 吨
                     </div>
                     <div className="mt-1 text-xs text-gray-500">
-                      差额 {formatWeight(order.closeCheck.diffWeightTon)} 吨，容差 {formatWeight(order.closeCheck.toleranceWeightTon)} 吨
+                      差额 {formatWeight(order.closeCheck.diffWeightTon)} 吨，容差{" "}
+                      {formatWeight(order.closeCheck.toleranceWeightTon)} 吨
                     </div>
                   </div>
                   <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-4">

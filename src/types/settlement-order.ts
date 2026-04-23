@@ -160,9 +160,15 @@ export type SettlementFeeInput = {
   sortOrder?: number | null;
 };
 
+export type SettlementOrderItemInput = {
+  id: number;
+  weight?: number | null;
+};
+
 export type UpdateSettlementOrderPayload = {
   settlementDate?: string | null;
   status?: SettlementOrderStatus;
   remark?: string | null;
+  items?: SettlementOrderItemInput[];
   fees?: SettlementFeeInput[];
 };

@@ -174,10 +174,8 @@ export async function POST(req: Request) {
       return buildFavoriteKey({
         productType: String(metaKeyRecord.productType),
         spec: String(metaKeyRecord.spec),
-        thickness:
-          toStrOrNull(metaKeyRecord.thickness),
-        material:
-          toStrOrNull(metaKeyRecord.material),
+        thickness: toStrOrNull(metaKeyRecord.thickness),
+        material: toStrOrNull(metaKeyRecord.material),
         warehouseName: rawWarehouse,
       });
     })();

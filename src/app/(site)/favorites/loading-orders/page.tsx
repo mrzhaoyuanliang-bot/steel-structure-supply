@@ -14,6 +14,7 @@ export default function LoadingOrdersPage() {
   const router = useRouter();
   const [rows, setRows] = useState<LoadingOrderListRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
   const loadRows = useCallback(async () => {
     try {
@@ -41,6 +42,49 @@ export default function LoadingOrdersPage() {
   useEffect(() => {
     void loadRows();
   }, [loadRows]);
+
+  useEffect(() => {
+    setSelectedIds((prev) =>
+      prev.filter((id) => rows.some((row) => row.id === id && !row.isDelivered))
+    );
+  }, [rows]);
+
+  const selectedRows = rows.filter((row) => selectedIds.includes(row.id));
+
+  const toggleRow = (id: number) => {
+    const row = rows.find((item) => item.id === id);
+    if (!row || row.isDelivered) return;
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleAll = () => {
+    const selectableIds = rows.filter((row) => !row.isDelivered).map((row) => row.id);
+    setSelectedIds((prev) => (prev.length === selectableIds.length ? [] : selectableIds));
+  };
+
+  const handleCreateMergedDelivery = () => {
+    if (selectedIds.length === 0) {
+      toast.error("请先勾选装车单");
+      return;
+    }
+
+    const selectedContractIds = Array.from(
+      new Set(
+        selectedRows
+          .map((row) => Number(row.contractOrderId || 0))
+          .filter((id) => Number.isInteger(id) && id > 0)
+      )
+    );
+
+    if (selectedContractIds.length > 1) {
+      toast.error("严格单合同发货：请勾选同一合同下的装车单");
+      return;
+    }
+
+    router.push(`/favorites/delivery-orders/create?loadingOrderIds=${selectedIds.join(",")}`);
+  };
 
   return (
     <main className="min-h-screen bg-gray-50 pb-16">
@@ -85,6 +129,21 @@ export default function LoadingOrdersPage() {
       <div className="gxt-container px-4 py-6 md:px-8">
         <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
           <div className="p-4 md:p-5">
+            {!loading && rows.length > 0 ? (
+              <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-gray-200 bg-gray-50/80 p-4 md:flex-row md:items-center md:justify-between">
+                <div className="text-sm text-gray-500">
+                  已勾选 {selectedIds.length} 张装车单
+                  {selectedIds.length > 0 ? "，仅支持同一合同合并生成一张发货单" : ""}
+                </div>
+                <Button
+                  onClick={handleCreateMergedDelivery}
+                  disabled={selectedIds.length === 0}
+                  className="h-10 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black disabled:bg-gray-300"
+                >
+                  所选生成发货单
+                </Button>
+              </div>
+            ) : null}
             {loading ? (
               <div className="flex items-center justify-center gap-3 py-16 text-sm text-gray-500">
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -96,7 +155,19 @@ export default function LoadingOrdersPage() {
               </div>
             ) : (
               <div className="overflow-hidden rounded-2xl border border-gray-200">
-                <div className="hidden grid-cols-[1.1fr_1fr_150px_160px_140px_120px] bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-700 md:grid">
+                <div className="hidden grid-cols-[44px_1.1fr_1fr_150px_160px_140px_120px] bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-700 md:grid">
+                  <div className="flex items-center">
+                    <input
+                      type="checkbox"
+                      checked={
+                        rows.some((row) => !row.isDelivered) &&
+                        selectedIds.length === rows.filter((row) => !row.isDelivered).length
+                      }
+                      onChange={toggleAll}
+                      disabled={!rows.some((row) => !row.isDelivered)}
+                      className="h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-900"
+                    />
+                  </div>
                   <div>装车单号 / 合同</div>
                   <div>需方 / 来源</div>
                   <div>装货厂家</div>
@@ -106,10 +177,32 @@ export default function LoadingOrdersPage() {
                 </div>
                 <div className="divide-y divide-gray-100">
                   {rows.map((row) => (
-                    <div key={row.id} className="grid gap-4 px-5 py-4 transition-colors hover:bg-slate-50/80 md:grid-cols-[1.1fr_1fr_150px_160px_140px_120px] md:items-center">
+                    <div
+                      key={row.id}
+                      className={[
+                        "grid gap-4 px-5 py-4 transition-colors md:grid-cols-[44px_1.1fr_1fr_150px_160px_140px_120px] md:items-center",
+                        row.isDelivered ? "bg-gray-50/70 text-gray-400" : "hover:bg-slate-50/80",
+                      ].join(" ")}
+                    >
+                      <div className="flex items-center">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(row.id)}
+                          disabled={row.isDelivered}
+                          onChange={() => toggleRow(row.id)}
+                          className="h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-900"
+                        />
+                      </div>
                       <div className="min-w-0">
                         <div className="text-base font-bold text-gray-900">装车单 #{row.id}</div>
-                        <div className="mt-1 text-sm text-gray-600">{row.contractNoSnapshot || "—"}</div>
+                        <div className="mt-1 text-sm text-gray-600">
+                          {row.contractNoSnapshot || "—"}
+                        </div>
+                        {row.isDelivered ? (
+                          <div className="mt-1 text-xs text-emerald-600">
+                            已生成发货单{row.deliveryOrderId ? ` #${row.deliveryOrderId}` : ""}
+                          </div>
+                        ) : null}
                       </div>
                       <div className="text-sm text-gray-600">
                         <div>{row.buyerNameSnapshot || "—"}</div>
@@ -119,12 +212,18 @@ export default function LoadingOrdersPage() {
                         </div>
                       </div>
                       <div className="text-sm text-gray-600">{row.factoryName || "—"}</div>
-                      <div className="text-sm text-gray-600">{formatLoadingOrderDateTime(row.createdAt)}</div>
+                      <div className="text-sm text-gray-600">
+                        {formatLoadingOrderDateTime(row.createdAt)}
+                      </div>
                       <div className="text-sm font-semibold tabular-nums text-gray-900 md:text-right">
                         {row.totalWeightTon != null ? `${row.totalWeightTon}吨` : "—"}
                       </div>
                       <div className="flex items-center md:justify-end">
-                        <Button asChild variant="outline" className="h-8 rounded-full px-3 text-xs font-semibold">
+                        <Button
+                          asChild
+                          variant="outline"
+                          className="h-8 rounded-full px-3 text-xs font-semibold"
+                        >
                           <Link href={`/favorites/loading-orders/${row.id}`}>查看</Link>
                         </Button>
                       </div>

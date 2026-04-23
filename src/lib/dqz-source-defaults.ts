@@ -85,7 +85,10 @@ function toSourceDefaults(row: {
   } satisfies DqzSourceDefaults;
 }
 
-export function readDraftSourceLookup(rawJson: unknown, fallback?: Partial<DraftSourceLookupInput>) {
+export function readDraftSourceLookup(
+  rawJson: unknown,
+  fallback?: Partial<DraftSourceLookupInput>
+) {
   const raw = rawJson && typeof rawJson === "object" ? (rawJson as LooseRecord) : {};
   return {
     productType: toStr(raw.productType || fallback?.productType),
@@ -97,7 +100,9 @@ export function readDraftSourceLookup(rawJson: unknown, fallback?: Partial<Draft
   } satisfies DraftSourceLookupInput;
 }
 
-export async function findDqzSourceDefaults(input: DraftSourceLookupInput): Promise<DqzSourceDefaults | null> {
+export async function findDqzSourceDefaults(
+  input: DraftSourceLookupInput
+): Promise<DqzSourceDefaults | null> {
   const productType = toStr(input.productType);
   const sourceId = toStr(input.sourceId);
   const sourceUrl = normalizeUrl(input.sourceUrl);
@@ -211,23 +216,26 @@ export function applySourceDefaultsToDraft<T extends Record<string, unknown>>(
     };
   }
 
-  const hasValue = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== "";
+  const hasValue = (value: unknown) =>
+    value !== null && value !== undefined && String(value).trim() !== "";
 
   return {
     ...draft,
     // 草稿审核场景下，厂家优先使用采集源配置里的默认厂家名；
     // 草稿原始值常常是“自助采购/页面名”，不适合直接作为矩阵厂家。
     factory: defaults.factoryName || (hasValue(draft.factory) ? draft.factory : ""),
-    warehouseName: hasValue(draft.warehouseName) ? draft.warehouseName : defaults.warehouseName || "",
+    warehouseName: hasValue(draft.warehouseName)
+      ? draft.warehouseName
+      : defaults.warehouseName || "",
     latitude: hasValue(draft.latitude) ? draft.latitude : defaults.latitude,
     longitude: hasValue(draft.longitude) ? draft.longitude : defaults.longitude,
-    discountRate: hasValue(draft.discountRate) ? draft.discountRate : defaults.taxRate ?? 0.08,
+    discountRate: hasValue(draft.discountRate) ? draft.discountRate : (defaults.taxRate ?? 0.08),
     profitWithTax: hasValue(draft.profitWithTax)
       ? draft.profitWithTax
-      : defaults.profitWithTax ?? 60,
+      : (defaults.profitWithTax ?? 60),
     profitWithoutTax: hasValue(draft.profitWithoutTax)
       ? draft.profitWithoutTax
-      : defaults.profitWithoutTax ?? 40,
+      : (defaults.profitWithoutTax ?? 40),
     includeTax:
       draft.includeTax !== undefined && draft.includeTax !== null
         ? draft.includeTax

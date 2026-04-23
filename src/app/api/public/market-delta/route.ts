@@ -44,15 +44,19 @@ function asRecord(v: unknown): LooseRecord {
 }
 
 function toNum(v: unknown): number | null {
-  const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g, "").trim());
+  const n =
+    typeof v === "number"
+      ? v
+      : Number(
+          String(v ?? "")
+            .replace(/,/g, "")
+            .trim()
+        );
   return Number.isFinite(n) ? n : null;
 }
 
 function normSpec(v: unknown) {
-  return toStr(v)
-    .replace(/[×xX]/g, "*")
-    .replace(/\s+/g, "")
-    .toLowerCase();
+  return toStr(v).replace(/[×xX]/g, "*").replace(/\s+/g, "").toLowerCase();
 }
 
 function normMaterial(v: unknown) {
@@ -93,10 +97,7 @@ function matchPipeRow(
     factory: string;
   }
 ) {
-  const rowSpecCandidates = [
-    normSpec(row.specRaw),
-    normSpec(row.spec),
-  ].filter(Boolean);
+  const rowSpecCandidates = [normSpec(row.specRaw), normSpec(row.spec)].filter(Boolean);
   if (!rowSpecCandidates.includes(params.spec)) return false;
 
   const rowWarehouse = toStr(row.warehouseName) || fallback.warehouseName;
@@ -183,9 +184,7 @@ async function getStructuredTrend(params: {
     };
     const rows = getSnapshotRows(snapshot.snapshotJson);
     const matched = rows.find((row) =>
-      isPipe
-        ? matchPipeRow(row, fallback, params)
-        : matchProfileRow(row, fallback, params)
+      isPipe ? matchPipeRow(row, fallback, params) : matchProfileRow(row, fallback, params)
     );
     if (!matched) continue;
 

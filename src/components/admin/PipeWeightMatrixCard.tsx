@@ -47,25 +47,28 @@ export default function PipeWeightMatrixCard() {
     });
   }, [rows]);
 
-  const fetchRows = useCallback(async (pt: PipeTypeKey = productType) => {
-    try {
-      setLoading(true);
-      setMessage(null);
-      // 加时间戳防缓存
-      const res = await fetch(`/api/admin/pipe-weight-matrix?productType=${pt}&t=${Date.now()}`);
-      const data = await res.json();
-      if (!data.ok) {
-        setMessage("❌ 读取支重矩阵失败");
-        return;
+  const fetchRows = useCallback(
+    async (pt: PipeTypeKey = productType) => {
+      try {
+        setLoading(true);
+        setMessage(null);
+        // 加时间戳防缓存
+        const res = await fetch(`/api/admin/pipe-weight-matrix?productType=${pt}&t=${Date.now()}`);
+        const data = await res.json();
+        if (!data.ok) {
+          setMessage("❌ 读取支重矩阵失败");
+          return;
+        }
+        setRows(data.items || []);
+      } catch (e) {
+        console.error(e);
+        setMessage("❌ 网络错误");
+      } finally {
+        setLoading(false);
       }
-      setRows(data.items || []);
-    } catch (e) {
-      console.error(e);
-      setMessage("❌ 网络错误");
-    } finally {
-      setLoading(false);
-    }
-  }, [productType]);
+    },
+    [productType]
+  );
 
   useEffect(() => {
     fetchRows();

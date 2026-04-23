@@ -20,17 +20,15 @@ export default function ContactPage() {
   const [showQR, setShowQR] = useState(false);
   const [showPhone, setShowPhone] = useState(false);
 
-  const companyName =
-    settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
+  const companyName = settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
   const companyNameEn =
     settings?.company_name_en ||
     settings?.site_name_en ||
     "Tianjin Steel Xintong Trading Co., Ltd.";
   const logoSrc = settings?.logo_url || "/images/logo.webp";
-  const wechatQrUrls =
-    settings?.wechat_qrcode_urls?.length
-      ? settings.wechat_qrcode_urls
-      : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
+  const wechatQrUrls = settings?.wechat_qrcode_urls?.length
+    ? settings.wechat_qrcode_urls
+    : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
   const phoneList = settings?.phone_list?.length ? settings.phone_list : ["15620702717"];
 
   return (
@@ -47,9 +45,7 @@ export default function ContactPage() {
               className="opacity-90 shrink-0 mx-auto sm:mx-0"
             />
             <div className="leading-tight">
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
-                {companyName}
-              </h1>
+              <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{companyName}</h1>
               <p className="text-sm text-gray-500 mt-1">{companyNameEn}</p>
               <p className="text-sm text-gray-500 mt-2">
                 专注带钢 · 管材 · 型材 · 镀锌 · 十年服务经验

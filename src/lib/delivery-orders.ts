@@ -860,6 +860,9 @@ export async function createDeliveryOrder(userId: number, payload: DeliveryOrder
         : null
     )
   );
+  if (itemContractIds.length > 1) {
+    throw new Error("严格单合同发货：所选装车商品包含多个合同，请按合同分别生成发货单");
+  }
   const effectiveContractId =
     payloadContractId ?? (itemContractIds.length === 1 ? itemContractIds[0] : null);
   const contractIdsToCheck = effectiveContractId ? [effectiveContractId] : itemContractIds;
@@ -883,6 +886,15 @@ export async function createDeliveryOrder(userId: number, payload: DeliveryOrder
     itemContractIds.some((id) => id !== payloadContractId)
   ) {
     throw new Error("所选装车商品包含多个合同，不能按单合同口径生成发货单");
+  }
+
+  if (loadingOrders.length > 0) {
+    const loadingContractIds = getUniquePositiveIds(
+      loadingOrders.map((row) => (row.contractOrderId == null ? null : Number(row.contractOrderId)))
+    );
+    if (loadingContractIds.length > 1) {
+      throw new Error("严格单合同发货：所选装车单包含多个合同，请按合同分别生成发货单");
+    }
   }
 
   const invalidLoadingLink =
@@ -915,6 +927,12 @@ export async function createDeliveryOrder(userId: number, payload: DeliveryOrder
           rawItems.map((item) => item.sourceBuyerNameSnapshot),
           "多合同来源"
         ));
+  const customerNameSnapshot =
+    effectiveContractId != null
+      ? (payload.customerNameSnapshot ?? contract?.customerName ?? contract?.buyerName ?? null)
+      : (payload.customerNameSnapshot ?? buyerNameSnapshot);
+  const shipperNameSnapshot =
+    (effectiveContractId != null ? contract?.sellerName : null) || "天津市钢信通";
 
   const deliveryOrderId = await prisma.$transaction(async (tx) => {
     const deliveryNo = await generateDeliveryNo(tx, deliveryDate);
@@ -938,8 +956,8 @@ export async function createDeliveryOrder(userId: number, payload: DeliveryOrder
       buyerNameSnapshot,
       holdOrderId,
       payload.customerId == null ? null : Number(payload.customerId),
-      toNullableString(payload.customerNameSnapshot),
-      "天津市钢信通",
+      toNullableString(customerNameSnapshot),
+      shipperNameSnapshot,
       consigneeName,
       consigneePhone,
       toNullableString(payload.consigneeAddress),

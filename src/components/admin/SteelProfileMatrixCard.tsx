@@ -73,7 +73,7 @@ function inferWeightPerMeter(spec: string, profileType?: string): string {
   const b = Number(last[2]);
   if (!Number.isFinite(a) || !Number.isFinite(b)) return "";
 
-  return String(Number((((a + b) / 2).toFixed(3))));
+  return String(Number(((a + b) / 2).toFixed(3)));
 }
 
 export default function SteelProfileMatrixCard() {
@@ -155,8 +155,7 @@ export default function SteelProfileMatrixCard() {
   };
 
   const handleLoadConfig = (data: unknown) => {
-    const record =
-      data && typeof data === "object" ? (data as Record<string, unknown>) : {};
+    const record = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
     if (!confirm(`当前编辑内容将被覆盖，确定加载【${record.factory || ""}】吗？`)) return;
 
     if (record.productType || record.profileType) {

@@ -66,15 +66,15 @@ export default function PaymentRecordDetailPage() {
       : `确认冲销收款单 ${record.paymentNo} 吗？冲销后该金额不再计入已收款。`;
     if (!window.confirm(confirmText)) return;
     const reason =
-      shouldDelete || record.status !== "POSTED"
-        ? null
-        : window.prompt("请填写冲销原因：", "");
+      shouldDelete || record.status !== "POSTED" ? null : window.prompt("请填写冲销原因：", "");
     if (!shouldDelete && reason === null) return;
 
     try {
       setDeleting(true);
       const res = await fetch(
-        shouldDelete ? `/api/payment-records/${record.id}` : `/api/payment-records/${record.id}?action=reverse`,
+        shouldDelete
+          ? `/api/payment-records/${record.id}`
+          : `/api/payment-records/${record.id}?action=reverse`,
         shouldDelete
           ? { method: "DELETE" }
           : {
@@ -137,7 +137,9 @@ export default function PaymentRecordDetailPage() {
           <div className="hidden items-center justify-between gap-3 md:flex">
             <div>
               <h1 className="text-3xl font-extrabold text-gray-900">收款单</h1>
-              <p className="mt-2 text-sm text-gray-500">查看本次收款信息，以及自动对账后的结算状态。</p>
+              <p className="mt-2 text-sm text-gray-500">
+                查看本次收款信息，以及自动对账后的结算状态。
+              </p>
             </div>
             <div className="flex gap-3">
               <Button
@@ -194,7 +196,9 @@ export default function PaymentRecordDetailPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="text-sm text-gray-500">收款单号</div>
-                  <div className="mt-1 text-xl font-black text-gray-900 md:text-2xl">{record.paymentNo}</div>
+                  <div className="mt-1 text-xl font-black text-gray-900 md:text-2xl">
+                    {record.paymentNo}
+                  </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <span
@@ -212,8 +216,8 @@ export default function PaymentRecordDetailPage() {
                     {record.isSettlementMissing
                       ? "关联结算单已缺失"
                       : record.isShortfallAccepted
-                      ? "结算单抹零完结"
-                      : `结算单${getSettlementPaymentStatusLabel(record.settlementPaymentStatus)}`}
+                        ? "结算单抹零完结"
+                        : `结算单${getSettlementPaymentStatusLabel(record.settlementPaymentStatus)}`}
                   </span>
                 </div>
               </div>
@@ -225,47 +229,69 @@ export default function PaymentRecordDetailPage() {
                 <div className="mt-5 grid gap-4 md:grid-cols-2">
                   <div className="rounded-2xl bg-gray-50 px-4 py-3">
                     <div className="text-xs text-gray-500">收款单号</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{record.paymentNo}</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {record.paymentNo}
+                    </div>
                   </div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3">
                     <div className="text-xs text-gray-500">关联结算单号</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{record.settlementNo || "—"}</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {record.settlementNo || "—"}
+                    </div>
                   </div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3">
                     <div className="text-xs text-gray-500">合同编号</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{record.contractNo || "—"}</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {record.contractNo || "—"}
+                    </div>
                   </div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3">
                     <div className="text-xs text-gray-500">客户名称</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{record.customerName || "—"}</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {record.customerName || "—"}
+                    </div>
                   </div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3">
                     <div className="text-xs text-gray-500">收款日期</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{formatSettlementDate(record.paymentDate)}</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {formatSettlementDate(record.paymentDate)}
+                    </div>
                   </div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3">
                     <div className="text-xs text-gray-500">收款方式</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{getPaymentMethodLabel(record.paymentMethod)}</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {getPaymentMethodLabel(record.paymentMethod)}
+                    </div>
                   </div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3">
                     <div className="text-xs text-gray-500">款项类型</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{getPaymentTypeLabel(record.paymentType)}</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {getPaymentTypeLabel(record.paymentType)}
+                    </div>
                   </div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3">
                     <div className="text-xs text-gray-500">收款金额</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{formatSettlementAmount(record.amount)}</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {formatSettlementAmount(record.amount)}
+                    </div>
                   </div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3">
                     <div className="text-xs text-gray-500">收款账户名称</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{record.accountName || "—"}</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {record.accountName || "—"}
+                    </div>
                   </div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3">
                     <div className="text-xs text-gray-500">收款账号</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{record.accountNo || "—"}</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {record.accountNo || "—"}
+                    </div>
                   </div>
                   <div className="rounded-2xl bg-gray-50 px-4 py-3 md:col-span-2">
                     <div className="text-xs text-gray-500">备注</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{record.remark || "—"}</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {record.remark || "—"}
+                    </div>
                   </div>
                 </div>
               </section>
@@ -308,7 +334,9 @@ export default function PaymentRecordDetailPage() {
                       <>
                         <div className="flex items-center justify-between gap-3">
                           <span>收款进度</span>
-                          <span className="font-semibold">{record.settlementPaymentProgress.toFixed(2)}%</span>
+                          <span className="font-semibold">
+                            {record.settlementPaymentProgress.toFixed(2)}%
+                          </span>
                         </div>
                         <div className="h-2 rounded-full bg-gray-100">
                           <div
@@ -383,12 +411,14 @@ export default function PaymentRecordDetailPage() {
                   ) : null}
                   {record.isShortfallAccepted ? (
                     <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-                      本单已按抹零完结，核销金额 {formatSettlementAmount(record.acceptedShortfallAmount)}。
+                      本单已按抹零完结，核销金额{" "}
+                      {formatSettlementAmount(record.acceptedShortfallAmount)}。
                       {record.shortfallRemark ? ` ${record.shortfallRemark}` : ""}
                     </div>
                   ) : record.settlementPendingAmount > 0 ? (
                     <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-                      仍有 {formatSettlementAmount(record.settlementPendingAmount)} 零头挂账，当前不会视为完结。
+                      仍有 {formatSettlementAmount(record.settlementPendingAmount)}{" "}
+                      零头挂账，当前不会视为完结。
                     </div>
                   ) : null}
                 </section>

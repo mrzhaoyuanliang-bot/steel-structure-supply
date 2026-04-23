@@ -38,8 +38,7 @@ export async function POST(req: Request) {
 
   // 构造 Set-Cookie 标头字符串
   // 仅在 https 场景下设置 Secure，避免 http 环境下 Cookie 被浏览器丢弃
-  const proto =
-    req.headers.get("x-forwarded-proto") || new URL(req.url).protocol.replace(":", "");
+  const proto = req.headers.get("x-forwarded-proto") || new URL(req.url).protocol.replace(":", "");
   const isHttps = proto === "https";
   const secure = isHttps ? " Secure;" : "";
   const setCookieHeader = `${cookieName}=${cookieValue}; Max-Age=${maxAge}; Path=/; HttpOnly; SameSite=Lax;${secure}`;

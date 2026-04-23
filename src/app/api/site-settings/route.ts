@@ -25,9 +25,7 @@ function safeJsonParse<T>(raw: string): T | null {
 
 function parseTextList(input: unknown): string[] {
   if (Array.isArray(input)) {
-    return input
-      .map((item) => String(item || "").trim())
-      .filter(Boolean);
+    return input.map((item) => String(item || "").trim()).filter(Boolean);
   }
 
   const raw = String(input || "").trim();

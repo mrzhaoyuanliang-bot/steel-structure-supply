@@ -120,7 +120,11 @@ export function resolveDqzsteelProductCodeWithSpec(
   const name = (dqzProductName || "").trim();
   const normalized = normalizeName(name);
   const directCode = resolveDqzsteelProductCode(dqzProductName);
-  const normalizedSpec = normalizeDqzsteelImportSpec({ spec, productName: name, productType: directCode });
+  const normalizedSpec = normalizeDqzsteelImportSpec({
+    spec,
+    productName: name,
+    productType: directCode,
+  });
 
   if (directCode && (isFlatBarProductType(directCode) || isRoundSteelProductType(directCode))) {
     return directCode;

@@ -14,7 +14,11 @@ export default function BudgetSummary({ summary }: { summary: BudgetSummaryData 
     { label: "总行数", value: `${summary.totalRows}`, tone: "text-gray-900" },
     { label: "总重量", value: `${fmtNumber(summary.totalWeightTon, 3)} 吨`, tone: "text-gray-900" },
     { label: "含税总价", value: `¥ ${fmtNumber(summary.totalAmount, 2)}`, tone: "text-gray-900" },
-    { label: "不含税总价", value: `¥ ${fmtNumber(summary.totalAmountNoTax, 2)}`, tone: "text-emerald-700" },
+    {
+      label: "不含税总价",
+      value: `¥ ${fmtNumber(summary.totalAmountNoTax, 2)}`,
+      tone: "text-emerald-700",
+    },
   ];
 
   return (
@@ -22,7 +26,7 @@ export default function BudgetSummary({ summary }: { summary: BudgetSummaryData 
       <div className="mb-3 text-sm font-bold tracking-[0.16em] text-gray-400">汇总</div>
       <div className="overflow-hidden rounded-2xl border border-gray-200/80 bg-gradient-to-br from-white via-slate-50 to-white">
         <div className="grid divide-y divide-gray-100 sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">
-        {items.map((item) => (
+          {items.map((item) => (
             <div key={item.label} className="px-5 py-4">
               <div className="text-sm font-medium text-gray-500">{item.label}</div>
               <div className={`mt-3 text-2xl font-bold tracking-tight ${item.tone}`}>

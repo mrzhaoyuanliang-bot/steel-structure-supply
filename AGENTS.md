@@ -228,3 +228,62 @@ src/
   - If current branch is `main`, stop immediately
   - Remind user to switch to `dev`
   - Refuse to modify code until branch is switched
+
+---
+
+## 📋 Development Progress Tracking
+
+### 文档系统结构
+
+```
+.sisyphus/
+├── INDEX.md                    # 总索引，只保留导航/状态/下一步
+├── business-model.md           # 长期稳定业务背景
+├── templates/
+│   ├── feature-plan.md         # 功能摘要模板
+│   └── notes.md                # 可选排障记录模板
+└── plans/
+    ├── feature-a.md            # 单功能摘要，不写流水账
+    └── feature-b.md
+```
+
+### 文档写法规则
+
+- `INDEX.md` 只写索引、状态、最后更新、当前下一步，不写长篇过程
+- `plans/*.md` 统一写成摘要版，默认控制在 200 行内，优先保持 40-80 行
+- 功能文档固定结构：
+  - 目标
+  - 当前结论
+  - 涉及文件
+  - 已完成
+  - 下一步
+  - 风险与禁止项
+- 如确实需要保留排障过程，单独写到 `notes.md` 或同名附属 notes，默认续开发时不主动读取
+- 已完成功能保留最终结论，不持续追加聊天式修复过程
+- 研究类文档与开发类文档分开索引，避免“继续开发”时误读研究材料
+
+### 自动化规则 (写入代码)
+
+| 时机           | 操作                                                    |
+| -------------- | ------------------------------------------------------- |
+| **新功能开始** | 基于 `templates/feature-plan.md` 创建 `plans/功能名.md` |
+| **开发中**     | 只更新摘要结论、涉及文件、下一步、风险                  |
+| **需要排障**   | 另写 `templates/notes.md` 对应的 notes 文件             |
+| **开发完成**   | 将功能文件压缩成最终摘要，并同步 `INDEX.md`             |
+| **换窗口继续** | 先读 `INDEX.md`，再按需读当前功能文件                   |
+
+### 文档执行清单 (必须落实)
+
+- 新功能开始时，必须直接复制 `templates/feature-plan.md` 创建 `plans/功能名.md`
+- 功能状态一旦变化，必须同步更新 `.sisyphus/INDEX.md`
+- `plans/*.md` 只保留摘要结论，不得回退成聊天式开发流水账
+- 排障过程必须单独写到 notes，不得堆进功能摘要正文
+- 功能完成后必须压缩为最终结论版，再继续下一个功能
+
+### 继续开发
+
+换窗口后直接说"继续开发"，我会：
+
+1. 读取 `AGENTS.md` 了解稳定约束
+2. 读取 `.sisyphus/INDEX.md` 获取当前入口
+3. 只打开当前功能文档；若被明确卡住，再按需读 notes 或研究文档

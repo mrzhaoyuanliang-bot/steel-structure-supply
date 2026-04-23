@@ -427,6 +427,27 @@ export async function createInventoryFromHoldOrder(userId: number, holdOrderId: 
       });
       if (normalized.quantity <= 0) continue;
 
+      const exactRows = (await tx.$queryRawUnsafe(
+        `
+          SELECT id
+          FROM inventories
+          WHERE user_id = ?
+            AND hold_order_id = ?
+            AND hold_order_item_id = ?
+          ORDER BY id DESC
+          LIMIT 1
+        `,
+        userId,
+        holdOrder.id,
+        item.id
+      )) as Array<{ id: number }>;
+
+      const exactInventoryId = Number(exactRows[0]?.id || 0);
+      if (exactInventoryId > 0) {
+        ids.push(exactInventoryId);
+        continue;
+      }
+
       const originalSpec = item.originalSpecSnapshot || item.specSnapshot;
       const currentSpec = item.specSnapshot || item.originalSpecSnapshot;
       const thickness =

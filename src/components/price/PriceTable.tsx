@@ -90,9 +90,10 @@ async function apiCheckFavoriteBatch(keys: string[]): Promise<Record<string, tru
       cache: "no-store",
     });
     if (res.status === 401) return null;
-    const json = (await res.json().catch(() => null)) as
-      | { ok: boolean; set?: Record<string, true> }
-      | null;
+    const json = (await res.json().catch(() => null)) as {
+      ok: boolean;
+      set?: Record<string, true>;
+    } | null;
     if (!json?.ok || !json.set) return {};
     return json.set;
   } catch {
@@ -280,9 +281,7 @@ export default function PriceTable({
     const cur = !!row.is_favorite;
 
     setRows((prev) =>
-      prev.map((r) =>
-        String(r?.key || "") === rowKey ? { ...r, is_favorite: !cur } : r
-      )
+      prev.map((r) => (String(r?.key || "") === rowKey ? { ...r, is_favorite: !cur } : r))
     );
 
     const res = await apiToggleFavorite({
@@ -301,9 +300,7 @@ export default function PriceTable({
     }
     if (!res.ok) {
       setRows((prev) =>
-        prev.map((r) =>
-          String(r?.key || "") === rowKey ? { ...r, is_favorite: cur } : r
-        )
+        prev.map((r) => (String(r?.key || "") === rowKey ? { ...r, is_favorite: cur } : r))
       );
     }
   };

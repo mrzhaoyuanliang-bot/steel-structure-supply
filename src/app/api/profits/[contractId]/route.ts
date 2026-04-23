@@ -11,10 +11,7 @@ function parseId(value: string) {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-export async function GET(
-  _req: NextRequest,
-  context: { params: Promise<{ contractId: string }> }
-) {
+export async function GET(_req: NextRequest, context: { params: Promise<{ contractId: string }> }) {
   try {
     const user = await getUserFromRequest();
     if (!user?.id) {

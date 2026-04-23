@@ -38,4 +38,3 @@ export async function POST(_req: NextRequest, context: { params: Promise<{ id: s
     return NextResponse.json({ ok: false, msg: message }, { status: 400 });
   }
 }
-

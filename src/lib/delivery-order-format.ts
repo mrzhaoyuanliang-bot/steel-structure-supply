@@ -1,7 +1,13 @@
 // src/lib/delivery-order-format.ts
 
 import { formatDateTimeInShanghai } from "@/lib/date";
-import { getMeasurementMode, isCaseAndWeightMode, isWeightOnlyMode } from "@/lib/measurement-mode";
+import {
+  getMeasurementMode,
+  isCaseAndWeightMode,
+  isPieceSplitMode,
+  isWeightOnlyMode,
+} from "@/lib/measurement-mode";
+import { isPipeType, isProfileType } from "@/lib/steelWeight";
 import type { DeliveryOrderDetail, DeliveryOrderItemDetail } from "@/types/delivery-order";
 
 function formatNumber(value: number, digits: number) {
@@ -47,6 +53,116 @@ export function formatPackCountPerUnit(count?: number | null) {
   return value != null ? `${value}支/件` : null;
 }
 
+function isCOrZProfile(input?: {
+  measurementMode?: string | null;
+  productType?: string | null;
+  productName?: string | null;
+}) {
+  const productType = String(input?.productType || "")
+    .trim()
+    .toLowerCase();
+  const productName = String(input?.productName || "")
+    .trim()
+    .toLowerCase();
+  return (
+    productType === "c_steel" ||
+    productType === "z_steel" ||
+    productName.includes("c型钢") ||
+    productName.includes("z型钢")
+  );
+}
+
+function isPipeLike(input?: {
+  measurementMode?: string | null;
+  productType?: string | null;
+  productName?: string | null;
+}) {
+  const productType = String(input?.productType || "")
+    .trim()
+    .toLowerCase();
+  const productName = String(input?.productName || "").trim();
+  return isPipeType(productType) || productType.includes("pipe") || productName.includes("管");
+}
+
+function isProfileLike(input?: {
+  measurementMode?: string | null;
+  productType?: string | null;
+  productName?: string | null;
+}) {
+  const productType = String(input?.productType || "")
+    .trim()
+    .toLowerCase();
+  const productName = String(input?.productName || "").trim();
+  return (
+    (!isCOrZProfile(input) && isProfileType(productType)) ||
+    productName.includes("角钢") ||
+    productName.includes("槽钢") ||
+    productName.includes("工字钢") ||
+    productName.includes("H型钢")
+  );
+}
+
+export function resolveCaseQuantityUnit(input?: {
+  measurementMode?: string | null;
+  productType?: string | null;
+  productName?: string | null;
+}) {
+  return isCaseAndWeightMode(input) && !isCOrZProfile(input) ? "卷" : "件";
+}
+
+export function resolvePackCountPerUnitSuffix(input?: {
+  measurementMode?: string | null;
+  productType?: string | null;
+  productName?: string | null;
+}) {
+  if (isPieceSplitMode(input)) return "支/件";
+  if (isCaseAndWeightMode(input) && !isCOrZProfile(input)) return "卷";
+  return "";
+}
+
+export function resolveDefaultPackCountPerUnitText(input?: {
+  measurementMode?: string | null;
+  productType?: string | null;
+  productName?: string | null;
+}) {
+  if (!isPieceSplitMode(input)) return "";
+  if (isPipeLike(input)) return "100支/件";
+  if (isProfileLike(input)) return "50支/件";
+  return "";
+}
+
+export function normalizePackCountPerUnitText(
+  value?: string | number | null,
+  input?: {
+    measurementMode?: string | null;
+    productType?: string | null;
+    productName?: string | null;
+  }
+) {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+
+  const suffix = resolvePackCountPerUnitSuffix(input);
+  if (!suffix) return text;
+
+  const matched = text.match(/^(\d+(?:\.\d+)?)\s*(支\s*\/\s*件|件|卷)?$/);
+  if (!matched) return text;
+  return `${matched[1]}${suffix}`;
+}
+
+export function resolveEffectivePackCountPerUnitText(
+  value?: string | number | null,
+  input?: {
+    measurementMode?: string | null;
+    productType?: string | null;
+    productName?: string | null;
+  }
+) {
+  const normalized = normalizePackCountPerUnitText(value, input);
+  if (normalized) return normalized;
+  return resolveDefaultPackCountPerUnitText(input);
+}
+
 export function splitPieceToCaseAndPiece(totalPiece?: number | null, packCount?: number | null) {
   const piece = toPositiveInt(totalPiece);
   const pack = toPositiveInt(packCount);
@@ -86,7 +202,7 @@ export function formatShipmentQuantity(params: {
 
   if (isCaseAndWeightMode(modeInput)) {
     if (quantityCase != null) {
-      return `${formatNumber(quantityCase, 3)}件`;
+      return `${formatNumber(quantityCase, 3)}${resolveCaseQuantityUnit(modeInput)}`;
     }
     if (quantityTon != null) {
       return `重量 ${formatNumber(quantityTon, 3)} 吨`;
@@ -135,7 +251,7 @@ export function formatShipmentQuantity(params: {
   }
 
   if (quantityCase != null) {
-    return `发${formatNumber(quantityCase, 3)}件`;
+    return `发${formatNumber(quantityCase, 3)}${resolveCaseQuantityUnit(modeInput)}`;
   }
 
   return "数量未填写";
@@ -200,13 +316,17 @@ export function formatShipmentLine(params: {
 
   const weightTon = toPositiveNumber(params.lineWeightTon);
   if (weightTon != null) {
+    const weightText = `重量 ${formatWeightTon(weightTon)}`;
+    if (quantityText === weightText) {
+      return weightText;
+    }
     if (mode === "CASE_AND_WEIGHT" && quantityText !== "数量未填写") {
-      return `${quantityText}，重量 ${formatWeightTon(weightTon)}`;
+      return `${quantityText}，${weightText}`;
     }
     if (quantityText === "数量未填写") {
-      return `重量 ${formatWeightTon(weightTon)}`;
+      return weightText;
     }
-    return `${quantityText}，重量 ${formatWeightTon(weightTon)}`;
+    return `${quantityText}，${weightText}`;
   }
 
   return quantityText;
@@ -313,7 +433,7 @@ export function calculateDeliveryOrderCopyCheck(order: DeliveryOrderDetail) {
         order.totalWeightTon != null ? Math.round(order.totalWeightTon * 1000) / 1000 : null,
       totalWeightMatches:
         order.totalWeightTon != null &&
-        Math.abs((Math.round(totalWeightTon * 1000) / 1000) - order.totalWeightTon) < 0.001,
+        Math.abs(Math.round(totalWeightTon * 1000) / 1000 - order.totalWeightTon) < 0.001,
     },
   ];
   return lines[0];

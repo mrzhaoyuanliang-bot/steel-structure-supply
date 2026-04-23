@@ -83,10 +83,24 @@ type PurchaseRef = {
   holdOrderId: number | null;
   sourceLoadingOrderId: number | null;
   inventoryId: number | null;
+  status: string | null;
   taxMode: string | null;
+  totalAmount: number | null;
   paidAmount: number | null;
+  paymentStatus: "UNPAID" | "PARTIAL" | "PAID";
   createdAt: Date;
   updatedAt: Date;
+};
+
+type PurchaseSummaryRef = {
+  orderCount: number;
+  paymentRecordCount: number;
+  totalAmount: number;
+  paidAmount: number;
+  unpaidAmount: number;
+  paymentStatus: "UNPAID" | "PARTIAL" | "PAID";
+  invoiceRequiredOrderCount: number;
+  invoiceRequiredAmount: number;
 };
 
 type DeliveryRef = {
@@ -102,6 +116,7 @@ type SettlementRef = {
   id: number;
   deliveryOrderId: number;
   contractId: number | null;
+  status: string | null;
   priceMode: string | null;
   paymentStatus: string;
   paidAmount: number | null;
@@ -134,6 +149,7 @@ type FlowContext = {
   hold: HoldRef | null;
   inventory: InventoryRef | null;
   purchase: PurchaseRef | null;
+  purchaseSummary: PurchaseSummaryRef | null;
   loading: LoadingRef | null;
   delivery: DeliveryRef | null;
   settlement: SettlementRef | null;
@@ -154,6 +170,10 @@ function toNumber(value: unknown) {
   if (value == null) return null;
   const num = Number(value);
   return Number.isFinite(num) ? num : null;
+}
+
+function round2(value: number) {
+  return Math.round(value * 100) / 100;
 }
 
 function formatPipelineAmount(value: number | null) {
@@ -201,7 +221,7 @@ function routeForStage(key: PipelineStageKey, id: number | null) {
 function buildInventoryListHref(params: { contractId?: number | null; holdId?: number | null }) {
   const query = new URLSearchParams();
   if (params.contractId) query.set("contractId", String(params.contractId));
-  if (params.holdId) query.set("holdOrderId", String(params.holdId));
+  if (!params.contractId && params.holdId) query.set("holdOrderId", String(params.holdId));
   const queryText = query.toString();
   return queryText ? `/favorites/inventory?${queryText}` : "/favorites/inventory";
 }
@@ -241,6 +261,9 @@ function isSalesInvoiceRequired(ctx: FlowContext) {
 }
 
 function isPurchaseInvoiceRequired(ctx: FlowContext) {
+  if (ctx.purchaseSummary) {
+    return ctx.purchaseSummary.invoiceRequiredOrderCount > 0;
+  }
   return ctx.purchase?.taxMode === "incl_tax";
 }
 
@@ -250,6 +273,53 @@ function hasPaymentProgress(ctx: FlowContext) {
     (!!ctx.settlement &&
       (ctx.settlement.paymentStatus !== "UNPAID" || (ctx.settlement.paidAmount || 0) > 0))
   );
+}
+
+function isSettlementReadyForPayment(status?: string | null) {
+  const normalized = String(status || "")
+    .trim()
+    .toUpperCase();
+  return normalized === "PENDING_CONFIRMATION" || normalized === "SETTLED" || normalized === "ARCHIVED";
+}
+
+function getPurchasePaymentStatus(paidAmount: number | null, totalAmount: number | null) {
+  const paid = Number(paidAmount || 0);
+  const total = Number(totalAmount || 0);
+  if (paid <= 0) return "UNPAID" as const;
+  if (total <= 0) return "PARTIAL" as const;
+  return paid < total ? ("PARTIAL" as const) : ("PAID" as const);
+}
+
+function isPurchaseReadyForPayable(status?: string | null) {
+  const normalized = String(status || "")
+    .trim()
+    .toUpperCase();
+  return normalized === "CONFIRMED" || normalized === "COMPLETED";
+}
+
+function buildPurchaseSummary(
+  purchases: PurchaseRef[],
+  purchasePayments: PurchasePaymentRef[]
+): PurchaseSummaryRef | null {
+  if (purchases.length === 0) return null;
+  const invoiceEligiblePurchases = purchases.filter((item) => item.taxMode === "incl_tax");
+  const totalAmount = round2(
+    purchases.reduce((sum, item) => sum + Number(item.totalAmount || 0), 0)
+  );
+  const paidAmount = round2(purchases.reduce((sum, item) => sum + Number(item.paidAmount || 0), 0));
+  const unpaidAmount = round2(Math.max(0, totalAmount - paidAmount));
+  return {
+    orderCount: purchases.length,
+    paymentRecordCount: purchasePayments.length,
+    totalAmount,
+    paidAmount,
+    unpaidAmount,
+    paymentStatus: getPurchasePaymentStatus(paidAmount, totalAmount),
+    invoiceRequiredOrderCount: invoiceEligiblePurchases.length,
+    invoiceRequiredAmount: round2(
+      invoiceEligiblePurchases.reduce((sum, item) => sum + Number(item.paidAmount || 0), 0)
+    ),
+  };
 }
 
 function latestByDate<T extends { updatedAt?: Date; createdAt?: Date }>(rows: T[]) {
@@ -386,7 +456,9 @@ async function getPurchaseRef(userId: number, purchaseId: number): Promise<Purch
           hold_order_id AS holdOrderId,
           source_loading_order_id AS sourceLoadingOrderId,
           inventory_id AS inventoryId,
+          status,
           tax_mode AS taxMode,
+          COALESCE(amount_incl_tax, amount_excl_tax, 0) AS totalAmount,
           (
             SELECT COALESCE(SUM(CASE WHEN status = 'POSTED' THEN amount ELSE 0 END), 0)
             FROM purchase_payment_records
@@ -406,7 +478,9 @@ async function getPurchaseRef(userId: number, purchaseId: number): Promise<Purch
       holdOrderId: number | null;
       sourceLoadingOrderId: number | null;
       inventoryId: number | null;
+      status: string | null;
       taxMode: string | null;
+      totalAmount: string | number | null;
       paidAmount: string | number | null;
       createdAt: Date;
       updatedAt: Date;
@@ -419,8 +493,14 @@ async function getPurchaseRef(userId: number, purchaseId: number): Promise<Purch
           holdOrderId: row.holdOrderId,
           sourceLoadingOrderId: row.sourceLoadingOrderId,
           inventoryId: row.inventoryId,
+          status: row.status,
           taxMode: row.taxMode,
+          totalAmount: toNumber(row.totalAmount),
           paidAmount: toNumber(row.paidAmount),
+          paymentStatus: getPurchasePaymentStatus(
+            toNumber(row.paidAmount),
+            toNumber(row.totalAmount)
+          ),
           createdAt: row.createdAt,
           updatedAt: row.updatedAt,
         }
@@ -471,6 +551,7 @@ async function getSettlementRef(
           id,
           delivery_order_id AS deliveryOrderId,
           contract_id AS contractId,
+          status,
           price_mode AS priceMode,
           payment_status AS paymentStatus,
           paid_amount AS paidAmount,
@@ -487,6 +568,7 @@ async function getSettlementRef(
       id: number;
       deliveryOrderId: number;
       contractId: number | null;
+      status: string | null;
       priceMode: "INCLUDED" | "EXCLUDED" | null;
       paymentStatus: string;
       paidAmount: string | number | null;
@@ -497,11 +579,12 @@ async function getSettlementRef(
     const row = rows[0];
     return row
       ? {
-          id: row.id,
-          deliveryOrderId: row.deliveryOrderId,
-          contractId: row.contractId,
-          priceMode:
-            row.priceMode === "INCLUDED" || row.priceMode === "EXCLUDED" ? row.priceMode : null,
+        id: row.id,
+        deliveryOrderId: row.deliveryOrderId,
+        contractId: row.contractId,
+        status: row.status,
+        priceMode:
+          row.priceMode === "INCLUDED" || row.priceMode === "EXCLUDED" ? row.priceMode : null,
           paymentStatus: row.paymentStatus,
           paidAmount: toNumber(row.paidAmount),
           totalAmount: toNumber(row.totalAmount),
@@ -517,6 +600,7 @@ async function getSettlementRef(
         id: true,
         deliveryOrderId: true,
         contractId: true,
+        status: true,
         priceMode: true,
         paymentStatus: true,
         paidAmount: true,
@@ -526,11 +610,12 @@ async function getSettlementRef(
     });
     return row
       ? {
-          id: row.id,
-          deliveryOrderId: row.deliveryOrderId,
-          contractId: row.contractId,
-          priceMode:
-            row.priceMode === "INCLUDED" || row.priceMode === "EXCLUDED" ? row.priceMode : null,
+        id: row.id,
+        deliveryOrderId: row.deliveryOrderId,
+        contractId: row.contractId,
+        status: row.status,
+        priceMode:
+          row.priceMode === "INCLUDED" || row.priceMode === "EXCLUDED" ? row.priceMode : null,
           paymentStatus: row.paymentStatus,
           paidAmount: toNumber(row.paidAmount),
           totalAmount: toNumber(row.totalAmount),
@@ -597,7 +682,7 @@ async function getPaymentRef(userId: number, paymentId: number): Promise<Payment
   }
   const row = rows[0];
   return row
-      ? {
+    ? {
         id: row.id,
         settlementOrderId: row.settlementOrderId,
         contractId: row.contractId,
@@ -696,7 +781,9 @@ async function getContractChainRefs(userId: number, contractId: number) {
                 hold_order_id AS holdOrderId,
                 source_loading_order_id AS sourceLoadingOrderId,
                 inventory_id AS inventoryId,
+                status,
                 tax_mode AS taxMode,
+                COALESCE(amount_incl_tax, amount_excl_tax, 0) AS totalAmount,
                 (
                   SELECT COALESCE(SUM(CASE WHEN status = 'POSTED' THEN amount ELSE 0 END), 0)
                   FROM purchase_payment_records
@@ -742,6 +829,7 @@ async function getContractChainRefs(userId: number, contractId: number) {
         id: true,
         deliveryOrderId: true,
         contractId: true,
+        status: true,
         priceMode: true,
         paymentStatus: true,
         paidAmount: true,
@@ -857,8 +945,11 @@ async function getContractChainRefs(userId: number, contractId: number) {
       holdOrderId: row.holdOrderId,
       sourceLoadingOrderId: row.sourceLoadingOrderId,
       inventoryId: row.inventoryId,
+      status: row.status,
       taxMode: row.taxMode,
+      totalAmount: toNumber(row.totalAmount),
       paidAmount: toNumber(row.paidAmount),
+      paymentStatus: getPurchasePaymentStatus(toNumber(row.paidAmount), toNumber(row.totalAmount)),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     })),
@@ -880,6 +971,7 @@ async function getContractChainRefs(userId: number, contractId: number) {
       id: row.id,
       deliveryOrderId: row.deliveryOrderId,
       contractId: row.contractId,
+      status: row.status,
       priceMode:
         row.priceMode === "INCLUDED" || row.priceMode === "EXCLUDED" ? row.priceMode : null,
       paymentStatus: row.paymentStatus,
@@ -916,6 +1008,7 @@ async function buildFlowContext({
     const contract = await getContractRef(userId, docId);
     if (!contract) return null;
     const refs = await getContractChainRefs(userId, contract.id);
+    const purchaseSummary = buildPurchaseSummary(refs.purchases, refs.purchasePayments);
 
     const settlement = latestByDate(refs.settlements);
     const payment =
@@ -952,6 +1045,7 @@ async function buildFlowContext({
       hold,
       inventory,
       purchase,
+      purchaseSummary,
       loading,
       delivery,
       settlement,
@@ -971,6 +1065,7 @@ async function buildFlowContext({
     const contract = await getContractRef(userId, docId);
     if (!contract) return null;
     const refs = await getContractChainRefs(userId, contract.id);
+    const purchaseSummary = buildPurchaseSummary(refs.purchases, refs.purchasePayments);
 
     const settlement = latestByDate(refs.settlements);
     const payment =
@@ -1004,6 +1099,7 @@ async function buildFlowContext({
       hold,
       inventory,
       purchase,
+      purchaseSummary,
       loading,
       delivery,
       settlement,
@@ -1025,6 +1121,7 @@ async function buildFlowContext({
     const contract = await getContractRef(userId, hold.contractOrderId);
     if (!contract) return null;
     const refs = await getContractChainRefs(userId, contract.id);
+    const purchaseSummary = buildPurchaseSummary(refs.purchases, refs.purchasePayments);
     const inventory =
       latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold.id)) ||
       latestByDate(refs.inventories);
@@ -1056,6 +1153,7 @@ async function buildFlowContext({
       hold,
       inventory,
       purchase,
+      purchaseSummary,
       loading,
       delivery,
       settlement,
@@ -1077,10 +1175,11 @@ async function buildFlowContext({
     const contract = await getContractRef(userId, loading.contractOrderId);
     if (!contract) return null;
     const refs = await getContractChainRefs(userId, contract.id);
+    const purchaseSummary = buildPurchaseSummary(refs.purchases, refs.purchasePayments);
     const hold =
       loading.holdOrderId != null
         ? refs.holds.find((item) => item.id === loading.holdOrderId) || null
-        : null;
+        : latestByDate(refs.holds);
     const delivery =
       latestByDate(refs.deliveries.filter((item) => item.loadingOrderIds.includes(loading.id))) ||
       null;
@@ -1097,11 +1196,14 @@ async function buildFlowContext({
       contract,
       hold,
       inventory:
-        latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold?.id)) || null,
+        latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold?.id)) ||
+        latestByDate(refs.inventories) ||
+        null,
       purchase:
         latestByDate(refs.purchases.filter((item) => item.sourceLoadingOrderId === loading.id)) ||
         latestByDate(refs.purchases) ||
         null,
+      purchaseSummary,
       loading,
       delivery,
       settlement,
@@ -1126,6 +1228,7 @@ async function buildFlowContext({
     const contract = await getContractRef(userId, delivery.contractOrderId);
     if (!contract) return null;
     const refs = await getContractChainRefs(userId, contract.id);
+    const purchaseSummary = buildPurchaseSummary(refs.purchases, refs.purchasePayments);
     const loading =
       delivery.loadingOrderIds.length > 0
         ? refs.loadings.find((item) => item.id === delivery.loadingOrderIds[0]) || null
@@ -1135,7 +1238,7 @@ async function buildFlowContext({
         ? refs.holds.find((item) => item.id === delivery.holdOrderId) || null
         : loading?.holdOrderId != null
           ? refs.holds.find((item) => item.id === loading.holdOrderId) || null
-          : null;
+          : latestByDate(refs.holds);
     const settlement =
       refs.settlements.find((item) => item.deliveryOrderId === delivery.id) || null;
     const payment =
@@ -1147,13 +1250,16 @@ async function buildFlowContext({
       contract,
       hold,
       inventory:
-        latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold?.id)) || null,
+        latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold?.id)) ||
+        latestByDate(refs.inventories) ||
+        null,
       purchase:
         loading != null
           ? latestByDate(
               refs.purchases.filter((item) => item.sourceLoadingOrderId === loading.id)
             ) || latestByDate(refs.purchases)
           : latestByDate(refs.purchases) || null,
+      purchaseSummary,
       loading,
       delivery,
       settlement,
@@ -1182,6 +1288,7 @@ async function buildFlowContext({
     const contract = await getContractRef(userId, inventory.contractId);
     if (!contract) return null;
     const refs = await getContractChainRefs(userId, contract.id);
+    const purchaseSummary = buildPurchaseSummary(refs.purchases, refs.purchasePayments);
     const hold =
       inventory.holdOrderId != null
         ? refs.holds.find((item) => item.id === inventory.holdOrderId) || null
@@ -1210,6 +1317,7 @@ async function buildFlowContext({
       hold,
       inventory,
       purchase,
+      purchaseSummary,
       loading,
       delivery,
       settlement,
@@ -1229,6 +1337,7 @@ async function buildFlowContext({
     const contract = await getContractRef(userId, purchase.contractId);
     if (!contract) return null;
     const refs = await getContractChainRefs(userId, contract.id);
+    const purchaseSummary = buildPurchaseSummary(refs.purchases, refs.purchasePayments);
     const hold =
       purchase.holdOrderId != null
         ? refs.holds.find((item) => item.id === purchase.holdOrderId) || null
@@ -1261,6 +1370,7 @@ async function buildFlowContext({
       hold,
       inventory,
       purchase,
+      purchaseSummary,
       loading,
       delivery,
       settlement,
@@ -1280,6 +1390,7 @@ async function buildFlowContext({
     const contract = await getContractRef(userId, purchase.contractId);
     if (!contract) return null;
     const refs = await getContractChainRefs(userId, contract.id);
+    const purchaseSummary = buildPurchaseSummary(refs.purchases, refs.purchasePayments);
     const hold =
       purchase.holdOrderId != null
         ? refs.holds.find((item) => item.id === purchase.holdOrderId) || null
@@ -1312,6 +1423,7 @@ async function buildFlowContext({
       hold,
       inventory,
       purchase,
+      purchaseSummary,
       loading,
       delivery,
       settlement,
@@ -1333,6 +1445,7 @@ async function buildFlowContext({
     const contract = await getContractRef(userId, purchase.contractId);
     if (!contract) return null;
     const refs = await getContractChainRefs(userId, contract.id);
+    const purchaseSummary = buildPurchaseSummary(refs.purchases, refs.purchasePayments);
     const hold =
       purchase.holdOrderId != null
         ? refs.holds.find((item) => item.id === purchase.holdOrderId) || null
@@ -1365,6 +1478,7 @@ async function buildFlowContext({
       hold,
       inventory,
       purchase,
+      purchaseSummary,
       loading,
       delivery,
       settlement,
@@ -1403,8 +1517,10 @@ async function buildFlowContext({
     return {
       contract,
       hold,
-      inventory: latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold?.id)) || null,
+      inventory:
+        latestByDate(refs.inventories.filter((item) => item.holdOrderId === hold?.id)) || null,
       purchase: latestByDate(refs.purchases) || null,
+      purchaseSummary: buildPurchaseSummary(refs.purchases, refs.purchasePayments),
       loading,
       delivery,
       settlement: null,
@@ -1441,6 +1557,7 @@ async function buildFlowContext({
         ? latestByDate(refs.purchases.filter((item) => item.sourceLoadingOrderId === loading.id)) ||
           latestByDate(refs.purchases)
         : latestByDate(refs.purchases) || null,
+    purchaseSummary: buildPurchaseSummary(refs.purchases, refs.purchasePayments),
     loading,
     delivery,
     settlement,
@@ -1460,14 +1577,24 @@ function buildActualPathKeys(ctx: FlowContext) {
   if (ctx.loading) keys.push("loading");
   if (ctx.delivery) keys.push("delivery");
   if (ctx.settlement) keys.push("settlement");
-  if (hasPaymentProgress(ctx)) {
+  if (hasPaymentProgress(ctx) || isSettlementReadyForPayment(ctx.settlement?.status)) {
     keys.push("payment");
   }
   if (ctx.purchase) keys.push("purchase");
   if (isSalesInvoiceRequired(ctx) && hasPaymentProgress(ctx)) keys.push("salesInvoice");
-  if (ctx.purchase) keys.push("payable");
+  if (
+    ctx.purchase &&
+    (ctx.currentStageKey === "payable" ||
+      ctx.currentStageKey === "purchasePayment" ||
+      isPurchaseReadyForPayable(ctx.purchase.status))
+  ) {
+    keys.push("payable");
+  }
   if (ctx.purchasePayment) keys.push("purchasePayment");
-  if (isPurchaseInvoiceRequired(ctx) && Number(ctx.purchase?.paidAmount || 0) > 0) {
+  if (
+    isPurchaseInvoiceRequired(ctx) &&
+    Number(ctx.purchaseSummary?.invoiceRequiredAmount || 0) > 0
+  ) {
     keys.push("invoice");
   }
   const salesSideReadyForProfit =
@@ -1715,9 +1842,10 @@ function buildNodes(
   const salesInvoiceJudged = Boolean(ctx.settlement);
   const salesInvoiceRequired = isSalesInvoiceRequired(ctx);
   const salesInvoiceAmount = Math.max(0, Number(ctx.settlement?.paidAmount || 0));
-  const purchaseInvoiceJudged = Boolean(ctx.purchase);
+  const purchaseInvoiceJudged = Boolean(ctx.purchaseSummary?.orderCount || ctx.purchase);
   const purchaseInvoiceRequired = isPurchaseInvoiceRequired(ctx);
-  const purchaseInvoiceAmount = Math.max(0, Number(ctx.purchase?.paidAmount || 0));
+  const purchaseSummary = ctx.purchaseSummary;
+  const purchaseInvoiceAmount = Math.max(0, Number(purchaseSummary?.invoiceRequiredAmount || 0));
 
   const stageIds: Record<PipelineStageKey, number | null> = {
     contract: ctx.contract?.id || null,
@@ -1744,15 +1872,23 @@ function buildNodes(
               contractId: ctx.contract?.id || null,
               holdId: ctx.inventory?.holdOrderId || ctx.hold?.id || null,
             })
-          : key === "payment" && !ctx.payment?.id
-            ? ctx.settlement?.id
-              ? `/favorites/receivables?settlementOrderId=${ctx.settlement.id}`
-              : ctx.contract?.id
-                ? `/favorites/receivables?contractId=${ctx.contract.id}`
-                : null
-          : key === "purchasePayment" && !ctx.purchasePayment?.id && ctx.purchase?.id
-            ? `/favorites/purchase-payment-records/create?purchaseOrderId=${ctx.purchase.id}`
-            : routeForStage(key, entityId);
+          : key === "payment" && hasPaymentProgress(ctx)
+            ? ctx.contract?.id
+              ? `/favorites/payment-records?contractId=${ctx.contract.id}`
+              : routeForStage(key, entityId)
+            : key === "purchasePayment" && Number(purchaseSummary?.paymentRecordCount || 0) > 0
+              ? ctx.contract?.id
+                ? `/favorites/purchase-payment-records?contractId=${ctx.contract.id}`
+                : routeForStage(key, entityId)
+              : key === "payment" && !ctx.payment?.id
+                ? ctx.settlement?.id
+                  ? `/favorites/receivables?settlementOrderId=${ctx.settlement.id}`
+                  : ctx.contract?.id
+                    ? `/favorites/receivables?contractId=${ctx.contract.id}`
+                    : null
+                : key === "purchasePayment" && !ctx.purchasePayment?.id && ctx.purchase?.id
+                  ? `/favorites/purchase-payment-records/create?purchaseOrderId=${ctx.purchase.id}`
+                  : routeForStage(key, entityId);
       const state = buildNodeState({
         key,
         ctx,
@@ -1761,6 +1897,14 @@ function buildNodes(
         sequence,
         optionalKeys,
       });
+      const purchasePaymentState =
+        key === "purchasePayment" &&
+        purchaseSummary &&
+        purchaseSummary.orderCount > 0 &&
+        purchaseSummary.paymentStatus !== "PAID" &&
+        (ctx.currentStageKey === "purchasePayment" || Boolean(ctx.purchasePayment?.id))
+          ? ("current" satisfies PipelineNodeState)
+          : state;
       const metaText =
         key === "salesInvoice"
           ? !salesInvoiceJudged
@@ -1792,19 +1936,38 @@ function buildNodes(
                     ? `映射节点：按已付含税货款计算应收发票金额，当前应收 ¥${formatPipelineAmount(purchaseInvoiceAmount)}`
                     : "本单为不含税进货，无需向供应商收票"
                 : "该环节暂未接入实体单据"
-            : key === "purchasePayment"
+            : key === "payable"
               ? ctx.purchase?.id
-                ? "进入供应商付款单"
-                : "需先生成应付货款"
-              : key === "hold" || key === "inventory" || key === "purchase" || key === "loading"
-                ? "该可选环节未使用"
-                : "该环节尚未生成";
+                ? "进入应付货款"
+                : "需先生成进货单"
+              : key === "purchasePayment"
+                ? ctx.purchase?.id
+                  ? "进入供应商付款单"
+                  : "需先生成应付货款"
+                : key === "hold" || key === "inventory" || key === "purchase" || key === "loading"
+                  ? "该可选环节未使用"
+                  : "该环节尚未生成";
 
       return {
         key,
         label: STAGE_LABELS[key],
-        state,
-        metaText,
+        state: purchasePaymentState,
+        metaText:
+          key === "payable"
+            ? purchaseSummary && purchaseSummary.orderCount > 0
+              ? `${purchaseSummary.orderCount}张 · 应付 ¥${formatPipelineAmount(purchaseSummary.totalAmount)}`
+              : null
+            : key === "purchasePayment"
+              ? purchaseSummary && purchaseSummary.orderCount > 0
+                ? purchaseSummary.paymentStatus === "PAID"
+                  ? "完成付款"
+                  : purchaseSummary.paymentStatus === "PARTIAL"
+                    ? `部分付款 · ${purchaseSummary.paymentRecordCount}笔`
+                    : purchaseSummary.paymentRecordCount > 0
+                      ? `未付 · ${purchaseSummary.paymentRecordCount}笔`
+                      : "未付"
+                : null
+              : metaText,
         href,
         entityId,
         isClickable: Boolean(href),
@@ -1882,7 +2045,7 @@ export async function resolvePipelineFlow(
   const shouldDisplayPurchaseInvoice =
     ctx.currentStageKey === "purchasePayment" &&
     isPurchaseInvoiceRequired(ctx) &&
-    Number(ctx.purchase?.paidAmount || 0) > 0;
+    Number(ctx.purchaseSummary?.invoiceRequiredAmount || 0) > 0;
   const displayStageKey =
     ctx.currentStageKey === "payment" && isSalesInvoiceRequired(ctx) && hasPaymentProgress(ctx)
       ? "salesInvoice"
@@ -1928,31 +2091,30 @@ export async function resolvePipelineFlow(
   };
 }
 
-export async function getPipelineBoardData(_viewerUserId: number) {
-  void _viewerUserId;
-  const authorizedUsers = await prisma.userFeaturePermission.findMany({
-    where: {
-      featureKey: "sales.documents",
-      enabled: true,
-    },
-    select: {
-      userId: true,
-      user: {
-        select: {
-          phone: true,
-        },
-      },
-    },
-    orderBy: [{ userId: "desc" }],
-  });
+export async function getPipelineBoardData(viewerUserId: number) {
+  const normalizedViewerId = Number(viewerUserId);
+  const isViewerScoped = Number.isInteger(normalizedViewerId) && normalizedViewerId > 0;
 
-  const authorizedUserIds = Array.from(
-    new Set(
-      authorizedUsers
-        .map((row) => Number(row.userId))
-        .filter((value) => Number.isInteger(value) && value > 0)
-    )
-  );
+  const authorizedUserIds = isViewerScoped
+    ? [normalizedViewerId]
+    : Array.from(
+        new Set(
+          (
+            await prisma.userFeaturePermission.findMany({
+              where: {
+                featureKey: "sales.documents",
+                enabled: true,
+              },
+              select: {
+                userId: true,
+              },
+              orderBy: [{ userId: "desc" }],
+            })
+          )
+            .map((row) => Number(row.userId))
+            .filter((value) => Number.isInteger(value) && value > 0)
+        )
+      );
 
   if (authorizedUserIds.length === 0) {
     return {

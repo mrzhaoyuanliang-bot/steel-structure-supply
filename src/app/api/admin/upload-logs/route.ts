@@ -17,8 +17,7 @@ export async function GET() {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          err instanceof Error ? err.message : typeof err === "string" ? err : "查询失败",
+        error: err instanceof Error ? err.message : typeof err === "string" ? err : "查询失败",
       },
       { status: 500 }
     );

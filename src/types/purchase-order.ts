@@ -18,6 +18,8 @@ export type PurchaseOrderItemDetail = {
   quantity: number | null;
   settlementQuantity: number | null;
   unit: string | null;
+  sourceQuantity?: number | null;
+  sourceUnit?: string | null;
   weight: number | null;
   pieceCount: number | null;
   unitPrice: number | null;
@@ -27,6 +29,7 @@ export type PurchaseOrderItemDetail = {
   currentSpec: string | null;
   isConvertedFromInventory: boolean;
   conversionId: number | null;
+  loadingPlace: string | null;
   remark: string | null;
   sortOrder: number;
   createdAt: string;
@@ -80,6 +83,7 @@ export type PurchaseOrderDetail = {
   taxAmount: number | null;
   amountInclTax: number | null;
   totalAmount: number | null;
+  loadingPlace: string | null;
   remark: string | null;
   status: string;
   fees: PurchaseOrderFeeDetail[];
@@ -137,6 +141,7 @@ export type PurchaseOrderItemUpdatePayload = {
   currentSpec?: string | null;
   isConvertedFromInventory?: boolean | null;
   conversionId?: number | null;
+  loadingPlace?: string | null;
   remark?: string | null;
   sortOrder?: number | null;
 };

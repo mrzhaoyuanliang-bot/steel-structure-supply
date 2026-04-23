@@ -45,8 +45,17 @@ else
     echo -e "${GREEN}✅ 代码格式已自动修复${NC}"
 fi
 
-# 4. 检查文件大小
-echo -e "\n${YELLOW}4. 检查文件大小${NC}"
+# 4. 检查 .sisyphus 文档一致性
+echo -e "\n${YELLOW}4. .sisyphus 文档一致性检查${NC}"
+if npm run sisyphus:check; then
+    echo -e "${GREEN}✅ .sisyphus 文档一致性检查通过${NC}"
+else
+    echo -e "${RED}❌ .sisyphus 文档一致性检查失败${NC}"
+    exit 1
+fi
+
+# 5. 检查文件大小
+echo -e "\n${YELLOW}5. 检查文件大小${NC}"
 LARGE_FILES=$(find src -name "*.ts" -o -name "*.tsx" -o -name "*.js" -o -name "*.jsx" | xargs ls -la | awk '$5 > 1048576 {print $9, "("$5" bytes)"}')
 
 if [ -n "$LARGE_FILES" ]; then
@@ -56,8 +65,8 @@ else
     echo -e "${GREEN}✅ 没有超过 1MB 的文件${NC}"
 fi
 
-# 5. 检查依赖安全漏洞
-echo -e "\n${YELLOW}5. 检查依赖安全漏洞${NC}"
+# 6. 检查依赖安全漏洞
+echo -e "\n${YELLOW}6. 检查依赖安全漏洞${NC}"
 if npm audit --audit-level=high; then
     echo -e "${GREEN}✅ 没有高危安全漏洞${NC}"
 else
@@ -65,8 +74,8 @@ else
     echo -e "${YELLOW}请运行 'npm audit fix' 修复${NC}"
 fi
 
-# 6. 检查未提交的文件
-echo -e "\n${YELLOW}6. 检查未提交的文件${NC}"
+# 7. 检查未提交的文件
+echo -e "\n${YELLOW}7. 检查未提交的文件${NC}"
 UNCOMMITTED=$(git status --porcelain 2>/dev/null | wc -l)
 if [ "$UNCOMMITTED" -gt 0 ]; then
     echo -e "${YELLOW}⚠️ 发现 $UNCOMMITTED 个未提交的文件${NC}"
@@ -75,8 +84,8 @@ else
     echo -e "${GREEN}✅ 没有未提交的文件${NC}"
 fi
 
-# 7. 检查分支名称规范
-echo -e "\n${YELLOW}7. 检查分支名称规范${NC}"
+# 8. 检查分支名称规范
+echo -e "\n${YELLOW}8. 检查分支名称规范${NC}"
 BRANCH_NAME=$(git branch --show-current 2>/dev/null)
 if [[ "$BRANCH_NAME" =~ ^(feature|fix|hotfix|release)/.+ ]]; then
     echo -e "${GREEN}✅ 分支名称符合规范: $BRANCH_NAME${NC}"
@@ -86,9 +95,9 @@ else
     fi
 fi
 
-# 8. 检查提交消息规范（仅在有新提交时）
+# 9. 检查提交消息规范（仅在有新提交时）
 if [ "$UNCOMMITTED" -gt 0 ]; then
-    echo -e "\n${YELLOW}8. 检查提交消息规范${NC}"
+    echo -e "\n${YELLOW}9. 检查提交消息规范${NC}"
     COMMITS=$(git log --oneline -n 5 2>/dev/null || echo "")
     
     if [ -n "$COMMITS" ]; then
@@ -103,8 +112,8 @@ if [ "$UNCOMMITTED" -gt 0 ]; then
     fi
 fi
 
-# 9. 性能预算检查
-echo -e "\n${YELLOW}9. 性能预算检查${NC}"
+# 10. 性能预算检查
+echo -e "\n${YELLOW}10. 性能预算检查${NC}"
 if [ -f "package.json" ] && grep -q "bundlesize" package.json; then
     echo -e "${BLUE}检查打包大小...${NC}"
     if npm run build:analyze 2>/dev/null; then
@@ -116,7 +125,7 @@ else
     echo -e "${GREEN}✅ 未配置打包大小检查${NC}"
 fi
 
-# 10. 生成检查报告
+# 11. 生成检查报告
 echo -e "\n${BLUE}📋 生成检查报告...${NC}"
 REPORT_DIR="code-quality-reports"
 mkdir -p "$REPORT_DIR"
@@ -133,6 +142,7 @@ cat > "$REPORT_FILE" << EOF
 - [x] TypeScript 类型检查
 - [x] ESLint 代码规范检查  
 - [x] 代码格式检查
+- [x] .sisyphus 文档一致性检查
 - [x] 文件大小检查
 - [x] 依赖安全漏洞检查
 - [x] Git 状态检查

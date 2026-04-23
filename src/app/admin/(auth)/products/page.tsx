@@ -354,7 +354,10 @@ export default function AdminProductsPage() {
     // ✅ spec_json：用 parseSpec 解析 + raw 保底
     // 你的 unifiedSnapshot.ts 将来可以优先读 raw，再按需解析
     const parsed = parseSpec(finalSpecString);
-    const specJson: ParsedSpec & { raw?: string | null } = { ...parsed, raw: finalSpecString || null };
+    const specJson: ParsedSpec & { raw?: string | null } = {
+      ...parsed,
+      raw: finalSpecString || null,
+    };
 
     const formData = new FormData();
     const nextForm = { ...form, category: categoryCode, spec: finalSpecString };
@@ -978,7 +981,6 @@ export default function AdminProductsPage() {
           </div>
         </div>
       </div>
-
     </div>
   );
 }

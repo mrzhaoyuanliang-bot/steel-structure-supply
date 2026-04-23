@@ -38,7 +38,6 @@ function clampDescription(s: string, minLen = 150, maxLen = 300) {
   return t;
 }
 
-
 /* --------------------------------------------------
  * 解析路径里的 “slug 或 id”
  * -------------------------------------------------- */
@@ -259,7 +258,9 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
 
     // 确保图片路径规范化且thumb有兜底
     const finalMainImage = normalizePath(getStringValue(data.main_image) || product.main_image);
-    let finalThumb = normalizePath(getStringValue(data.main_image_thumb) || product.main_image_thumb);
+    let finalThumb = normalizePath(
+      getStringValue(data.main_image_thumb) || product.main_image_thumb
+    );
     if (!finalThumb && finalMainImage) {
       finalThumb = finalMainImage; // thumb为空时使用main_image
     }

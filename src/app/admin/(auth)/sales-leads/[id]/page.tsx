@@ -144,7 +144,11 @@ export default function SalesLeadDetailPage() {
       </div>
 
       <div className="grid md:grid-cols-2 gap-4">
-        <Field label="姓名" value={lead.name || ""} onChange={(v) => setLead({ ...lead, name: v })} />
+        <Field
+          label="姓名"
+          value={lead.name || ""}
+          onChange={(v) => setLead({ ...lead, name: v })}
+        />
         <Field
           label="手机号"
           value={lead.phone || ""}
@@ -196,7 +200,9 @@ export default function SalesLeadDetailPage() {
           <div className="space-y-2 text-sm">
             {tasks.map((t) => (
               <div key={t.id} className="border rounded-xl p-3">
-                <div>产品：{t.productName || "—"} {t.productSpec || ""}</div>
+                <div>
+                  产品：{t.productName || "—"} {t.productSpec || ""}
+                </div>
                 <div className="text-xs text-gray-500">
                   状态：{t.status} · 创建：{formatDateTimeInShanghai(t.createdAt)}
                 </div>
@@ -278,7 +284,9 @@ export default function SalesLeadDetailPage() {
           <div className="space-y-2 text-sm">
             {actions.map((a) => (
               <div key={a.id} className="border rounded-xl p-3">
-                <div>动作：{a.actionType || "—"} · 渠道：{a.channel || "—"}</div>
+                <div>
+                  动作：{a.actionType || "—"} · 渠道：{a.channel || "—"}
+                </div>
                 <div className="text-xs text-gray-500">
                   时间：{formatDateTimeInShanghai(a.createdAt)}
                 </div>

@@ -1,0 +1,74 @@
+# 开发文档总索引
+
+- 最后更新：2026-04-23
+- 默认读取顺序：`AGENTS.md` -> `INDEX.md` -> 当前功能文档
+- 原则：只在需要时打开单个 `plans/*.md`；研究文档和排障 notes 默认不读
+
+## 当前进行中
+
+| 功能                              | 文件                                                        | 状态   | 下一步                                                               |
+| --------------------------------- | ----------------------------------------------------------- | ------ | -------------------------------------------------------------------- |
+| 结算单明细样式与确认后收款入口    | `plans/settlement-detail-style-and-payment-entry.md`        | 已完成 | 手工验证结算确认后收款节点点亮，以及结算明细表桌面端列宽与输入体验   |
+| 进货确认后点亮应付货款并对齐应付明细表 | `plans/purchase-confirm-payable-and-detail-align.md`        | 已完成 | 手工验证进货单确认后采购链点亮与应付页明细列口径                     |
+| 进货单来源数量改为留货映射        | `plans/purchase-order-source-quantity-from-hold-mapping.md` | 已完成 | 手工验证带钢/方矩管场景，确认来源数量与合同下一步悬浮窗一致         |
+| 装车转进货详情读取修复            | `plans/loading-to-purchase-detail-fetch-fix.md`             | 已完成 | 手工从装车单再次生成进货单，确认详情页不再报“未找到进货单”           |
+| 进货单详情页 UI 重设计            | `plans/purchase-order-detail-ui-redesign.md`               | 已完成 | 手工验证桌面端与窄屏下阅读/编辑体验，确认导入、保存和付款入口正常     |
+| 装车单计划装车数量 / 过磅重量重构 | `plans/loading-order-planned-vs-weighed-refactor.md`        | 待开始 | 明确字段与页面映射表，再按“详情页/编辑页 -> PDF -> 复制文案”顺序改造 |
+| 发货单创建页 UI 与收货映射修复    | `plans/delivery-order-create-ui-and-consignee-mapping.md`   | 已完成 | 手工验证合同直发/装车转发货两条入口，确认创建页映射与 PDF 保持分离   |
+| 发货单复制文案重量重复修复        | `plans/delivery-order-copy-text-weight-dup-fix.md`          | 已完成 | 手工验证重量型明细复制文本，确认只保留一份重量描述                   |
+| 发货单编辑区 UI 收敛              | `plans/delivery-order-editor-ui-polish.md`                  | 开发中 | 手工验证详情区与编辑区“卷/件”口径一致后，继续收敛编辑区布局         |
+| 装车单编辑区 UI 收敛              | `plans/loading-order-editor-ui-polish.md`                   | 已完成 | 手工验证桌面端与手机端装车单编辑页，确认输入保存与补差提示正常       |
+| 装车单复制文案实际重量对齐        | `plans/loading-order-copy-text-actual-weight-align.md`      | 已完成 | 手工验证复制文案明细与总重量都按实际重量口径展示                     |
+| 装车单复制文案按司机装货口径      | `plans/loading-order-copy-text-driver-instruction-align.md` | 已完成 | 手工验证复制文案只显示装货数量，不带过磅重量                         |
+| 装车单 PDF 明细数量与重量口径调整 | `plans/loading-order-pdf-quantity-weight-label-align.md`    | 已完成 | 手工重新导出装车单 PDF，确认明细表改为留货数量和过磅重量             |
+| 装车单编辑区件支列错位修复       | `plans/loading-order-editor-packcount-column-fix.md`        | 已完成 | 手工验证吨/件/支三种装车场景，确认件支列只显示自动映射信息          |
+| 留货单中间信息卡片表格化         | `plans/hold-order-related-cards-table-ui.md`                | 已完成 | 手工验证列表区对齐、当前页高亮与跳转行为                             |
+| 合同页链路看板按当前账号隔离修复 | `plans/contracts-pipeline-viewer-scope-fix.md`              | 已完成 | 手工验证切换账号后链路卡片与合同列表一致，节点可进入                 |
+
+## 已完成功能
+
+| 功能                                 | 文件                                              | 日期       |
+| ------------------------------------ | ------------------------------------------------- | ---------- |
+| 合同数量输入规则                     | `plans/contract-quantity-input-rules.md`          | 2026-04-17 |
+| Admin 合同看板鉴权修复               | `plans/admin-contract-pipeline-auth-fix.md`       | 2026-04-18 |
+| 严格单合同发货                       | `plans/strict-single-contract-delivery.md`        | 2026-04-18 |
+| 合同重量单行展示                     | `plans/contract-weight-ui-single-line.md`         | 2026-04-18 |
+| 合同留货自动入库                     | `plans/contract-hold-auto-inventory.md`           | 2026-04-18 |
+| 装车单件支信息默认映射               | `plans/loading-order-packcount-defaults.md`       | 2026-04-19 |
+| 结算单重量继承装车实际重量并允许修改 | `plans/settlement-weight-from-loading-actual.md`  | 2026-04-20 |
+| 进货单合同列表联动                   | `plans/purchase-order-contract-list.md`           | 2026-04-19 |
+| 进货单装车映射口径修复               | `plans/purchase-order-loading-mapping-fix.md`     | 2026-04-20 |
+| 应付款列表与详情样式统一             | `plans/payable-list-and-ui-align.md`              | 2026-04-19 |
+| 进货单付款入口与付款单页面统一       | `plans/purchase-payment-entry-ui-align.md`        | 2026-04-19 |
+| 采购链应付汇总与付款状态             | `plans/pipeline-purchase-payment-status.md`       | 2026-04-20 |
+| 采购链应收发票聚合口径               | `plans/pipeline-purchase-invoice-aggregate.md`    | 2026-04-20 |
+| 付款节点付款单列表                   | `plans/purchase-payment-record-list.md`           | 2026-04-20 |
+| 付款节点聚合列表入口                 | `plans/pipeline-purchase-payment-list-entry.md`   | 2026-04-20 |
+| 销售链收款节点聚合列表入口           | `plans/pipeline-sales-payment-list-entry.md`      | 2026-04-20 |
+| `.sisyphus` 一致性检查脚本           | `plans/sisyphus-index-consistency-check.md`       | 2026-04-20 |
+| 合同 PDF 样式优化                    | `plans/contract-pdf-style-refresh.md`             | 2026-04-21 |
+| 装车单 PDF 样式对齐                  | `plans/loading-order-pdf-style-align.md`          | 2026-04-21 |
+| 收藏报价清单 PDF 样式对齐            | `plans/favorites-quote-pdf-style-align.md`        | 2026-04-21 |
+| 合同链路手机端 UI 检查               | `plans/contract-mobile-ui-checklist.md`           | 2026-04-22 |
+| 发货单抬头合同映射                   | `plans/delivery-order-header-contract-mapping.md` | 2026-04-22 |
+
+## 研究与背景
+
+| 类型     | 文件                                    | 说明                     |
+| -------- | --------------------------------------- | ------------------------ |
+| 业务背景 | `business-model.md`                     | 长期稳定背景，可按需读取 |
+| 研究文档 | `plans/personal-jarvis-architecture.md` | 研究材料，默认续开发不读 |
+
+## 模板
+
+| 用途         | 文件                        |
+| ------------ | --------------------------- |
+| 功能摘要模板 | `templates/feature-plan.md` |
+| 排障记录模板 | `templates/notes.md`        |
+
+## 使用约定
+
+- 新功能：直接基于 `templates/feature-plan.md` 创建 `plans/功能名.md`
+- 开发中：只更新结论、涉及文件、下一步、风险
+- 需要排障：另写 notes，避免把过程堆进功能摘要
+- 功能完成：把文档压缩成最终结论，避免持续追加流水账

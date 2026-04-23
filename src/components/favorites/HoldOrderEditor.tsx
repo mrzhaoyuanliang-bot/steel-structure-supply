@@ -114,16 +114,22 @@ function createDraftRows(order: HoldOrderDetail): DraftRow[] {
   }));
 }
 
-function deriveDisplayUnit(row: DraftRow) {
-  if (normalizeNumberText(row.quantityTon)) return "吨";
-  if (normalizeNumberText(row.quantityCase)) return "件";
-  if (normalizeNumberText(row.quantityPiece)) return "支";
-  return "吨";
-}
-
 function formatSummaryNumber(value: number) {
   if (!Number.isFinite(value)) return "0";
   return value.toFixed(3).replace(/\.?0+$/, "");
+}
+
+function formatRowQuantity(row: DraftRow) {
+  const quantityTon = normalizeNumberText(row.quantityTon);
+  if (quantityTon) return `${quantityTon}吨`;
+
+  const quantityCase = normalizeNumberText(row.quantityCase);
+  if (quantityCase) return `${quantityCase}件`;
+
+  const quantityPiece = normalizeNumberText(row.quantityPiece);
+  if (quantityPiece) return `${quantityPiece}支`;
+
+  return "—";
 }
 
 export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps) {
@@ -133,7 +139,9 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
   const [selectingContractItems, setSelectingContractItems] = useState(false);
   const [loadingContractItems, setLoadingContractItems] = useState(false);
   const [factoryName, setFactoryName] = useState(order.factoryName);
-  const [supplierNameSnapshot, setSupplierNameSnapshot] = useState(order.supplierNameSnapshot || "");
+  const [supplierNameSnapshot, setSupplierNameSnapshot] = useState(
+    order.supplierNameSnapshot || ""
+  );
   const [remark, setRemark] = useState(order.remark || "");
   const [rows, setRows] = useState<DraftRow[]>([]);
   const [contractItems, setContractItems] = useState<SelectableContractItem[]>([]);
@@ -195,32 +203,34 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
         throw new Error(json?.msg || "合同明细加载失败");
       }
 
-      const existingKeySet = new Set(rows.map((row) => String(row.key || "").trim()).filter(Boolean));
+      const existingKeySet = new Set(
+        rows.map((row) => String(row.key || "").trim()).filter(Boolean)
+      );
       const heldItemKeySet = new Set(
-        Array.isArray(json.heldItemKeys) ? json.heldItemKeys.map((item) => String(item || "").trim()) : []
+        Array.isArray(json.heldItemKeys)
+          ? json.heldItemKeys.map((item) => String(item || "").trim())
+          : []
       );
 
       const nextItems = json.order.items.map((item) => {
         const itemKey = String(item.key || "").trim();
+        const resolvedItemKey = itemKey || `contract-item-${item.id}`;
         const draft = parseContractItemDraft(item.quantityText, item.weight);
-        const heldUsage =
-          Array.isArray(json.heldItemUsages)
-            ? json.heldItemUsages.find((usage) => String(usage.key || "").trim() === itemKey)
-            : null;
+        const heldUsage = Array.isArray(json.heldItemUsages)
+          ? json.heldItemUsages.find((usage) => String(usage.key || "").trim() === resolvedItemKey)
+          : null;
         const heldQuantityTon = Number(heldUsage?.heldQuantityTon || 0);
         const heldQuantityCase = Number(heldUsage?.heldQuantityCase || 0);
         const heldQuantityPiece = Number(heldUsage?.heldQuantityPiece || 0);
         const remainingQuantityTon = Math.max(0, draft.tons - heldQuantityTon);
         const remainingQuantityCase = Math.max(0, draft.cases - heldQuantityCase);
         const remainingQuantityPiece = Math.max(0, draft.pieces - heldQuantityPiece);
-        const inCurrentOrder = itemKey ? existingKeySet.has(itemKey) : false;
+        const inCurrentOrder = existingKeySet.has(resolvedItemKey);
         const completed =
-          itemKey
-            ? heldItemKeySet.has(itemKey) &&
-              remainingQuantityTon <= 0 &&
-              remainingQuantityCase <= 0 &&
-              remainingQuantityPiece <= 0
-            : false;
+          heldItemKeySet.has(resolvedItemKey) &&
+          remainingQuantityTon <= 0 &&
+          remainingQuantityCase <= 0 &&
+          remainingQuantityPiece <= 0;
         const hasHeld = heldQuantityTon > 0 || heldQuantityCase > 0 || heldQuantityPiece > 0;
         const hasRemaining =
           remainingQuantityTon > 0 || remainingQuantityCase > 0 || remainingQuantityPiece > 0;
@@ -234,7 +244,7 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
 
         return {
           id: item.id,
-          key: itemKey || `contract-item-${item.id}`,
+          key: resolvedItemKey,
           productId: item.productId,
           productName: item.productName,
           spec: item.specDisplay || item.spec,
@@ -280,7 +290,9 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
 
   const toggleContractItem = (key: string) => {
     setContractItems((prev) =>
-      prev.map((item) => (item.key === key && !item.disabled ? { ...item, selected: !item.selected } : item))
+      prev.map((item) =>
+        item.key === key && !item.disabled ? { ...item, selected: !item.selected } : item
+      )
     );
   };
 
@@ -303,9 +315,12 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
         productCategorySnapshot: item.productName,
         originalSpecSnapshot: item.spec || "",
         specSnapshot: item.spec || "",
-        quantityTon: item.remainingQuantityTon > 0 ? formatSummaryNumber(item.remainingQuantityTon) : "",
-        quantityCase: item.remainingQuantityCase > 0 ? formatSummaryNumber(item.remainingQuantityCase) : "",
-        quantityPiece: item.remainingQuantityPiece > 0 ? formatSummaryNumber(item.remainingQuantityPiece) : "",
+        quantityTon:
+          item.remainingQuantityTon > 0 ? formatSummaryNumber(item.remainingQuantityTon) : "",
+        quantityCase:
+          item.remainingQuantityCase > 0 ? formatSummaryNumber(item.remainingQuantityCase) : "",
+        quantityPiece:
+          item.remainingQuantityPiece > 0 ? formatSummaryNumber(item.remainingQuantityPiece) : "",
         packCountPerUnit: "",
       })),
     ]);
@@ -383,7 +398,12 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={addRow} disabled={isVoid} className="h-9 rounded-full px-3 text-xs font-semibold">
+          <Button
+            variant="outline"
+            onClick={addRow}
+            disabled={isVoid}
+            className="h-9 rounded-full px-3 text-xs font-semibold"
+          >
             <Plus className="mr-1 h-3.5 w-3.5" />
             {loadingContractItems ? "加载明细..." : "新增明细"}
           </Button>
@@ -461,23 +481,30 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
           <table className="min-w-full border-collapse text-sm">
             <thead>
               <tr className="bg-slate-100/90 text-left text-sm text-slate-700">
-                <th className="border-b border-slate-200 px-3 py-3 text-center font-semibold">行号</th>
+                <th className="border-b border-slate-200 px-3 py-3 text-center font-semibold">
+                  行号
+                </th>
                 <th className="border-b border-slate-200 px-3 py-3 font-semibold">品种</th>
                 <th className="border-b border-slate-200 px-3 py-3 font-semibold">合同规格</th>
                 <th className="border-b border-slate-200 px-3 py-3 font-semibold">原始采购规格</th>
-                <th className="border-b border-slate-200 px-3 py-3 text-right font-semibold">数量</th>
-                <th className="border-b border-slate-200 px-3 py-3 text-center font-semibold">单位</th>
-                <th className="border-b border-slate-200 px-3 py-3 text-right font-semibold">件数</th>
-                <th className="border-b border-slate-200 px-3 py-3 text-right font-semibold">支数</th>
                 <th className="border-b border-slate-200 px-3 py-3 font-semibold">件支信息</th>
-                <th className="border-b border-slate-200 px-3 py-3 text-center font-semibold">操作</th>
+                <th className="border-b border-slate-200 px-3 py-3 text-right font-semibold">
+                  数量
+                </th>
+                {editing ? (
+                  <th className="border-b border-slate-200 px-3 py-3 text-center font-semibold">
+                    操作
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
               {rows.map((row, index) => {
-                const unitLabel = deriveDisplayUnit(row);
                 return (
-                  <tr key={row.localId} className="border-b border-slate-100 text-gray-700 hover:bg-slate-50">
+                  <tr
+                    key={row.localId}
+                    className="border-b border-slate-100 text-gray-700 hover:bg-slate-50"
+                  >
                     <td className="border-b border-slate-100 px-3 py-3 text-center font-semibold text-gray-900">
                       {index + 1}
                     </td>
@@ -485,11 +512,15 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
                       {editing ? (
                         <input
                           value={row.productNameSnapshot}
-                          onChange={(e) => updateRow(row.localId, { productNameSnapshot: e.target.value })}
+                          onChange={(e) =>
+                            updateRow(row.localId, { productNameSnapshot: e.target.value })
+                          }
                           className="h-10 w-40 rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
                         />
                       ) : (
-                        <div className="font-semibold text-gray-900">{row.productNameSnapshot || "—"}</div>
+                        <div className="font-semibold text-gray-900">
+                          {row.productNameSnapshot || "—"}
+                        </div>
                       )}
                     </td>
                     <td className="border-b border-slate-100 px-3 py-3">
@@ -507,67 +538,53 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
                       {editing ? (
                         <input
                           value={row.originalSpecSnapshot}
-                          onChange={(e) => updateRow(row.localId, { originalSpecSnapshot: e.target.value })}
+                          onChange={(e) =>
+                            updateRow(row.localId, { originalSpecSnapshot: e.target.value })
+                          }
                           className="h-10 w-32 rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
                         />
                       ) : (
                         row.originalSpecSnapshot || "—"
                       )}
                     </td>
-                    <td className="border-b border-slate-100 px-3 py-3 text-right">
-                      {editing ? (
-                        <input
-                          value={row.quantityTon}
-                          onChange={(e) =>
-                            updateRow(row.localId, { quantityTon: normalizeNumberText(e.target.value) })
-                          }
-                          className="h-10 w-24 rounded-xl border border-gray-200 px-3 text-right text-sm outline-none focus:border-gray-900"
-                        />
-                      ) : (
-                        row.quantityTon || "—"
-                      )}
-                    </td>
-                    <td className="border-b border-slate-100 px-3 py-3 text-center">{unitLabel}</td>
-                    <td className="border-b border-slate-100 px-3 py-3 text-right">
-                      {editing ? (
-                        <input
-                          value={row.quantityCase}
-                          onChange={(e) =>
-                            updateRow(row.localId, { quantityCase: normalizeNumberText(e.target.value) })
-                          }
-                          className="h-10 w-24 rounded-xl border border-gray-200 px-3 text-right text-sm outline-none focus:border-gray-900"
-                        />
-                      ) : (
-                        row.quantityCase || "—"
-                      )}
-                    </td>
-                    <td className="border-b border-slate-100 px-3 py-3 text-right">
-                      {editing ? (
-                        <input
-                          value={row.quantityPiece}
-                          onChange={(e) =>
-                            updateRow(row.localId, { quantityPiece: normalizeNumberText(e.target.value) })
-                          }
-                          className="h-10 w-24 rounded-xl border border-gray-200 px-3 text-right text-sm outline-none focus:border-gray-900"
-                        />
-                      ) : (
-                        row.quantityPiece || "—"
-                      )}
-                    </td>
                     <td className="border-b border-slate-100 px-3 py-3">
                       {editing ? (
                         <input
                           value={row.packCountPerUnit}
-                          onChange={(e) => updateRow(row.localId, { packCountPerUnit: e.target.value })}
-                          placeholder="备注"
+                          onChange={(e) =>
+                            updateRow(row.localId, { packCountPerUnit: e.target.value })
+                          }
+                          placeholder="如：100支/件"
                           className="h-10 w-36 rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
                         />
                       ) : (
                         row.packCountPerUnit || "—"
                       )}
                     </td>
-                    <td className="border-b border-slate-100 px-3 py-3 text-center">
+                    <td className="border-b border-slate-100 px-3 py-3 text-right">
                       {editing ? (
+                        <input
+                          value={row.quantityTon || row.quantityCase || row.quantityPiece}
+                          onChange={(e) => {
+                            const nextValue = normalizeNumberText(e.target.value);
+                            if (row.quantityTon) {
+                              updateRow(row.localId, { quantityTon: nextValue });
+                              return;
+                            }
+                            if (row.quantityCase) {
+                              updateRow(row.localId, { quantityCase: nextValue });
+                              return;
+                            }
+                            updateRow(row.localId, { quantityPiece: nextValue });
+                          }}
+                          className="h-10 w-24 rounded-xl border border-gray-200 px-3 text-right text-sm outline-none focus:border-gray-900"
+                        />
+                      ) : (
+                        formatRowQuantity(row)
+                      )}
+                    </td>
+                    {editing ? (
+                      <td className="border-b border-slate-100 px-3 py-3 text-center">
                         <button
                           type="button"
                           onClick={() => removeRow(row.localId)}
@@ -575,10 +592,8 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
                         >
                           删除
                         </button>
-                      ) : (
-                        <span className="text-xs text-slate-300">—</span>
-                      )}
-                    </td>
+                      </td>
+                    ) : null}
                   </tr>
                 );
               })}
@@ -615,7 +630,11 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
 
       <div className="mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-gray-100 pt-5">
         {editing && (
-          <Button variant="outline" onClick={handleCancel} className="h-10 rounded-2xl px-4 text-sm font-semibold">
+          <Button
+            variant="outline"
+            onClick={handleCancel}
+            className="h-10 rounded-2xl px-4 text-sm font-semibold"
+          >
             取消编辑
           </Button>
         )}
@@ -629,10 +648,16 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
         </Button>
       </div>
 
-      <Modal isOpen={selectingContractItems} onClose={() => setSelectingContractItems(false)} className="max-w-3xl p-0 text-left">
+      <Modal
+        isOpen={selectingContractItems}
+        onClose={() => setSelectingContractItems(false)}
+        className="max-w-3xl p-0 text-left"
+      >
         <div className="border-b border-gray-100 px-6 py-5">
           <div className="text-lg font-bold text-gray-900">选择合同明细</div>
-          <div className="mt-1 text-sm text-gray-500">新增明细按合同项追加，已在本单或已留完的项不可重复选择。</div>
+          <div className="mt-1 text-sm text-gray-500">
+            新增明细按合同项追加，已在本单或已留完的项不可重复选择。
+          </div>
         </div>
         <div className="max-h-[60vh] overflow-y-auto px-5 py-4">
           {loadingContractItems ? (
@@ -642,84 +667,105 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
             </div>
           ) : (
             <div className="space-y-3">
-            {contractItems.map((item) => (
-              <label
-                key={item.key}
-                className={[
-                  "flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3 transition",
-                  item.disabled
-                    ? "cursor-not-allowed border-gray-100 bg-gray-50 text-gray-400"
-                    : item.selected
-                      ? "border-gray-900 bg-gray-50"
-                      : "border-gray-200 bg-white hover:border-gray-300",
-                ].join(" ")}
-              >
-                <input
-                  type="checkbox"
-                  checked={item.selected}
-                  disabled={item.disabled}
-                  onChange={() => toggleContractItem(item.key)}
-                  className="mt-1 h-4 w-4 rounded border-gray-300"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="font-semibold text-gray-900">{item.productName}</div>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
-                      {item.spec || "—"}
-                    </span>
-                    <span
-                      className={[
-                        "rounded-full px-2 py-0.5 text-xs font-semibold",
-                        item.status === "completed"
-                          ? "bg-gray-100 text-gray-400"
+              {contractItems.map((item) => (
+                <label
+                  key={item.key}
+                  className={[
+                    "flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3 transition",
+                    item.disabled
+                      ? "cursor-not-allowed border-gray-100 bg-gray-50 text-gray-400"
+                      : item.selected
+                        ? "border-gray-900 bg-gray-50"
+                        : "border-gray-200 bg-white hover:border-gray-300",
+                  ].join(" ")}
+                >
+                  <input
+                    type="checkbox"
+                    checked={item.selected}
+                    disabled={item.disabled}
+                    onChange={() => toggleContractItem(item.key)}
+                    className="mt-1 h-4 w-4 rounded border-gray-300"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="font-semibold text-gray-900">{item.productName}</div>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
+                        {item.spec || "—"}
+                      </span>
+                      <span
+                        className={[
+                          "rounded-full px-2 py-0.5 text-xs font-semibold",
+                          item.status === "completed"
+                            ? "bg-gray-100 text-gray-400"
+                            : item.status === "partial"
+                              ? "bg-amber-50 text-amber-700"
+                              : item.status === "in_order"
+                                ? "bg-slate-100 text-slate-500"
+                                : "bg-emerald-50 text-emerald-700",
+                        ].join(" ")}
+                      >
+                        {item.status === "completed"
+                          ? "已留完"
                           : item.status === "partial"
-                            ? "bg-amber-50 text-amber-700"
+                            ? "部分留货"
                             : item.status === "in_order"
-                              ? "bg-slate-100 text-slate-500"
-                              : "bg-emerald-50 text-emerald-700",
-                      ].join(" ")}
-                    >
-                      {item.status === "completed"
-                        ? "已留完"
-                        : item.status === "partial"
-                          ? "部分留货"
-                          : item.status === "in_order"
-                            ? "已在本单"
-                            : "未留"}
-                    </span>
+                              ? "已在本单"
+                              : "未留"}
+                      </span>
+                    </div>
+                    <div className="mt-2 text-xs text-gray-500">
+                      原始：
+                      {item.quantityTon > 0 ? ` ${formatSummaryNumber(item.quantityTon)} 吨` : ""}
+                      {item.quantityCase > 0 ? ` ${formatSummaryNumber(item.quantityCase)} 件` : ""}
+                      {item.quantityPiece > 0
+                        ? ` ${formatSummaryNumber(item.quantityPiece)} 支`
+                        : ""}
+                      <span className="mx-2 text-gray-300">|</span>
+                      已留：
+                      {item.heldQuantityTon > 0
+                        ? ` ${formatSummaryNumber(item.heldQuantityTon)} 吨`
+                        : " 0 吨"}
+                      {item.heldQuantityCase > 0
+                        ? ` ${formatSummaryNumber(item.heldQuantityCase)} 件`
+                        : ""}
+                      {item.heldQuantityPiece > 0
+                        ? ` ${formatSummaryNumber(item.heldQuantityPiece)} 支`
+                        : ""}
+                      <span className="mx-2 text-gray-300">|</span>
+                      剩余：
+                      {item.remainingQuantityTon > 0
+                        ? ` ${formatSummaryNumber(item.remainingQuantityTon)} 吨`
+                        : " 0 吨"}
+                      {item.remainingQuantityCase > 0
+                        ? ` ${formatSummaryNumber(item.remainingQuantityCase)} 件`
+                        : ""}
+                      {item.remainingQuantityPiece > 0
+                        ? ` ${formatSummaryNumber(item.remainingQuantityPiece)} 支`
+                        : ""}
+                    </div>
                   </div>
-                  <div className="mt-2 text-xs text-gray-500">
-                    原始：
-                    {item.quantityTon > 0 ? ` ${formatSummaryNumber(item.quantityTon)} 吨` : ""}
-                    {item.quantityCase > 0 ? ` ${formatSummaryNumber(item.quantityCase)} 件` : ""}
-                    {item.quantityPiece > 0 ? ` ${formatSummaryNumber(item.quantityPiece)} 支` : ""}
-                    <span className="mx-2 text-gray-300">|</span>
-                    已留：
-                    {item.heldQuantityTon > 0 ? ` ${formatSummaryNumber(item.heldQuantityTon)} 吨` : " 0 吨"}
-                    {item.heldQuantityCase > 0 ? ` ${formatSummaryNumber(item.heldQuantityCase)} 件` : ""}
-                    {item.heldQuantityPiece > 0 ? ` ${formatSummaryNumber(item.heldQuantityPiece)} 支` : ""}
-                    <span className="mx-2 text-gray-300">|</span>
-                    剩余：
-                    {item.remainingQuantityTon > 0 ? ` ${formatSummaryNumber(item.remainingQuantityTon)} 吨` : " 0 吨"}
-                    {item.remainingQuantityCase > 0 ? ` ${formatSummaryNumber(item.remainingQuantityCase)} 件` : ""}
-                    {item.remainingQuantityPiece > 0 ? ` ${formatSummaryNumber(item.remainingQuantityPiece)} 支` : ""}
-                  </div>
+                </label>
+              ))}
+              {!contractItems.length ? (
+                <div className="rounded-2xl border border-dashed border-gray-200 px-4 py-10 text-center text-sm text-gray-400">
+                  当前合同暂无可追加明细。
                 </div>
-              </label>
-            ))}
-            {!contractItems.length ? (
-              <div className="rounded-2xl border border-dashed border-gray-200 px-4 py-10 text-center text-sm text-gray-400">
-                当前合同暂无可追加明细。
-              </div>
-            ) : null}
+              ) : null}
             </div>
           )}
         </div>
         <div className="flex items-center justify-end gap-3 border-t border-gray-100 px-6 py-4">
-          <Button variant="outline" onClick={() => setSelectingContractItems(false)} className="h-10 rounded-2xl px-4 text-sm font-semibold">
+          <Button
+            variant="outline"
+            onClick={() => setSelectingContractItems(false)}
+            className="h-10 rounded-2xl px-4 text-sm font-semibold"
+          >
             取消
           </Button>
-          <Button onClick={handleImportContractItems} className="h-10 rounded-2xl px-4 text-sm font-semibold">
+          <Button
+            onClick={handleImportContractItems}
+            className="h-10 rounded-2xl px-4 text-sm font-semibold"
+          >
             导入所选明细
           </Button>
         </div>

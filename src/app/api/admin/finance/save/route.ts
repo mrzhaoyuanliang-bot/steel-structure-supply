@@ -8,20 +8,10 @@ const prisma = new PrismaClient();
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const bodyRecord =
-      body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+    const bodyRecord = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
 
-    const {
-      category,
-      type,
-      amount,
-      currency,
-      record_date,
-      remark,
-      file_url,
-      source,
-      productId,
-    } = bodyRecord;
+    const { category, type, amount, currency, record_date, remark, file_url, source, productId } =
+      bodyRecord;
 
     if (!category || !amount) {
       return NextResponse.json({ error: "缺少必要字段（category 或 amount）" }, { status: 400 });

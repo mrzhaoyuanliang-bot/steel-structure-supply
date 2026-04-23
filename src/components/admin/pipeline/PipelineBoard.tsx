@@ -437,7 +437,7 @@ export default function PipelineBoard({
                     <button
                       type="button"
                       onClick={() =>
-                        window.open(`/favorites/contracts/${contract.contractId}`, "_blank")
+                        window.open(`/admin/contracts/${contract.contractId}`, "_blank")
                       }
                       className="inline-flex h-10 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-700 transition hover:border-sky-200 hover:bg-sky-50"
                     >

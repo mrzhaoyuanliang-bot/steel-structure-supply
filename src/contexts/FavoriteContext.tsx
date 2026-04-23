@@ -176,39 +176,60 @@ export function useFavorites() {
   );
 
   // 设置收藏状态
-  const setFavorite = useCallback((key: string, isFavorite: boolean) => {
-    dispatch({ type: "SET_FAVORITE", payload: { key, isFavorite } });
-  }, [dispatch]);
+  const setFavorite = useCallback(
+    (key: string, isFavorite: boolean) => {
+      dispatch({ type: "SET_FAVORITE", payload: { key, isFavorite } });
+    },
+    [dispatch]
+  );
 
   // 批量设置收藏状态
-  const batchSetFavorites = useCallback((updates: Array<{ key: string; isFavorite: boolean }>) => {
-    dispatch({ type: "BATCH_UPDATE_FAVORITES", payload: updates });
-  }, [dispatch]);
+  const batchSetFavorites = useCallback(
+    (updates: Array<{ key: string; isFavorite: boolean }>) => {
+      dispatch({ type: "BATCH_UPDATE_FAVORITES", payload: updates });
+    },
+    [dispatch]
+  );
 
   // 设置加载状态
-  const setLoading = useCallback((loading: boolean) => {
-    dispatch({ type: "SET_LOADING", payload: loading });
-  }, [dispatch]);
+  const setLoading = useCallback(
+    (loading: boolean) => {
+      dispatch({ type: "SET_LOADING", payload: loading });
+    },
+    [dispatch]
+  );
 
   // 设置批量加载状态
-  const setBatchLoading = useCallback((loading: boolean) => {
-    dispatch({ type: "SET_BATCH_LOADING", payload: loading });
-  }, [dispatch]);
+  const setBatchLoading = useCallback(
+    (loading: boolean) => {
+      dispatch({ type: "SET_BATCH_LOADING", payload: loading });
+    },
+    [dispatch]
+  );
 
   // 设置错误状态
-  const setError = useCallback((error: string | null) => {
-    dispatch({ type: "SET_ERROR", payload: error });
-  }, [dispatch]);
+  const setError = useCallback(
+    (error: string | null) => {
+      dispatch({ type: "SET_ERROR", payload: error });
+    },
+    [dispatch]
+  );
 
   // 添加收藏详情
-  const addFavoriteDetail = useCallback((detail: FavoriteItem) => {
-    dispatch({ type: "ADD_FAVORITE_DETAIL", payload: detail });
-  }, [dispatch]);
+  const addFavoriteDetail = useCallback(
+    (detail: FavoriteItem) => {
+      dispatch({ type: "ADD_FAVORITE_DETAIL", payload: detail });
+    },
+    [dispatch]
+  );
 
   // 移除收藏详情
-  const removeFavoriteDetail = useCallback((key: string) => {
-    dispatch({ type: "REMOVE_FAVORITE_DETAIL", payload: key });
-  }, [dispatch]);
+  const removeFavoriteDetail = useCallback(
+    (key: string) => {
+      dispatch({ type: "REMOVE_FAVORITE_DETAIL", payload: key });
+    },
+    [dispatch]
+  );
 
   // 清空收藏
   const clearFavorites = useCallback(() => {
@@ -445,7 +466,9 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function isOkResponse(value: unknown): value is { ok: boolean; items?: unknown; results?: unknown } {
+function isOkResponse(
+  value: unknown
+): value is { ok: boolean; items?: unknown; results?: unknown } {
   return isObjectRecord(value) && value.ok === true;
 }
 

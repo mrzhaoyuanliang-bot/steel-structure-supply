@@ -2,7 +2,13 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import { closeContract, deleteContract, getContractDetailById, reopenContract, updateContract } from "@/lib/contracts";
+import {
+  closeContract,
+  deleteContract,
+  getContractDetailById,
+  reopenContract,
+  updateContract,
+} from "@/lib/contracts";
 import { listHeldItemKeysByContract, listHeldItemUsageByContract } from "@/lib/hold-orders";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
 import type { UpdateContractPayload } from "@/types/contract";

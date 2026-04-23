@@ -79,8 +79,7 @@ export async function POST(req: Request) {
       return NextResponse.json({
         ok: true,
         mode: "ocr",
-        role:
-          context && typeof context.userRole === "string" ? context.userRole : "unknown",
+        role: context && typeof context.userRole === "string" ? context.userRole : "unknown",
         result: ocrText,
         timestamp: new Date().toISOString(),
       });
@@ -109,8 +108,7 @@ export async function POST(req: Request) {
         const net = R(product?.price || 0.92) + 30;
 
         const material = typeof context.material === "string" ? context.material : "";
-        const productName =
-          typeof context.productName === "string" ? context.productName : "";
+        const productName = typeof context.productName === "string" ? context.productName : "";
         const spec = typeof context.spec === "string" ? context.spec : "";
         const title = `${material}${productName}${spec ? `（${spec}）` : ""}`;
 

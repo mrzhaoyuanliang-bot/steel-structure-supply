@@ -18,8 +18,7 @@ class PickerAudioManager {
   private initAudioContext() {
     if (typeof window === "undefined") return;
     try {
-      const audioCtor =
-        window.AudioContext || (window as WebkitWindow).webkitAudioContext || null;
+      const audioCtor = window.AudioContext || (window as WebkitWindow).webkitAudioContext || null;
       if (!audioCtor) return;
       this.audioContext = new audioCtor();
     } catch (e) {
@@ -159,17 +158,17 @@ export default function WheelPicker({
   // 滚动到指定项
   const scrollToItem = useCallback(
     (index: number) => {
-    if (!scrollerRef.current) return;
+      if (!scrollerRef.current) return;
 
-    const clampedIndex = Math.max(0, Math.min(index, items.length - 1));
-    const scrollTop = clampedIndex * itemHeight;
+      const clampedIndex = Math.max(0, Math.min(index, items.length - 1));
+      const scrollTop = clampedIndex * itemHeight;
 
-    scrollerRef.current.scrollTo({
-      top: scrollTop,
-      behavior: "smooth",
-    });
+      scrollerRef.current.scrollTo({
+        top: scrollTop,
+        behavior: "smooth",
+      });
 
-    setSelectedIndex(clampedIndex);
+      setSelectedIndex(clampedIndex);
     },
     [itemHeight, items.length]
   );

@@ -157,9 +157,11 @@ export default function MarketOverview({ data }: { data: MarketPageData }) {
   const [overviewItems, setOverviewItems] = useState<MarketCommodityItem[]>(data.overview);
   const [selectedKey, setSelectedKey] = useState<MarketCommodityKey>("sxt-index");
   const [range, setRange] = useState<MarketTimeRange>("30d");
-  const [liveChartPoints, setLiveChartPoints] = useState<
-    Array<{ date: string; label: string; value: number }> | null
-  >(null);
+  const [liveChartPoints, setLiveChartPoints] = useState<Array<{
+    date: string;
+    label: string;
+    value: number;
+  }> | null>(null);
 
   useEffect(() => {
     setOverviewItems(data.overview);

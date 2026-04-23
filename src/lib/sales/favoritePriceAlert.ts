@@ -48,7 +48,9 @@ function clipText(value: string, max = 20) {
 }
 
 function specContainsThickness(specRaw: string, thicknessRaw: string) {
-  const spec = String(specRaw || "").replace(/[×xX]/g, "*").replace(/\s+/g, "");
+  const spec = String(specRaw || "")
+    .replace(/[×xX]/g, "*")
+    .replace(/\s+/g, "");
   const t = String(thicknessRaw || "").trim();
   if (!spec || !t) return false;
   const tNum = Number(t);
@@ -107,8 +109,7 @@ async function sendAliyunSMS(phone: string, params: SmsParams): Promise<SmsRecei
   const accessKeyId = process.env.ALIYUN_ACCESS_KEY!;
   const accessKeySecret = process.env.ALIYUN_ACCESS_SECRET!;
   const signName = process.env.ALIYUN_SMS_SIGN!;
-  const templateCode =
-    process.env.ALIYUN_SMS_TEMPLATE_PRICE || process.env.ALIYUN_SMS_TEMPLATE!;
+  const templateCode = process.env.ALIYUN_SMS_TEMPLATE_PRICE || process.env.ALIYUN_SMS_TEMPLATE!;
 
   if (!process.env.ALIYUN_SMS_TEMPLATE_PRICE) {
     throw new Error("未配置 ALIYUN_SMS_TEMPLATE_PRICE（价格通知模板）");
@@ -204,9 +205,7 @@ async function acquireDispatchLock() {
 
 async function releaseDispatchLock() {
   try {
-    await prisma.$queryRawUnsafe(
-      `SELECT RELEASE_LOCK('${FAVORITE_PRICE_ALERT_LOCK}') AS released`
-    );
+    await prisma.$queryRawUnsafe(`SELECT RELEASE_LOCK('${FAVORITE_PRICE_ALERT_LOCK}') AS released`);
   } catch (error) {
     console.error("❌ 收藏价格短信释放锁失败:", error);
   }
@@ -268,7 +267,7 @@ export async function runFavoritePriceAlert() {
     const alerts = await prisma.favorite_price_alert.findMany({
       where: { userId: { in: userIds } },
     });
-    const alertMap = new Map<string, typeof alerts[number]>();
+    const alertMap = new Map<string, (typeof alerts)[number]>();
     for (const a of alerts) {
       alertMap.set(`${a.userId}:${a.key}`, a);
     }

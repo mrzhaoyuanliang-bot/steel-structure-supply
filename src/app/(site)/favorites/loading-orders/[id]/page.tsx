@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, Copy, Download, Loader2, Trash2 } from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import LoadingOrderEditor from "@/components/favorites/LoadingOrderEditor";
@@ -13,13 +14,41 @@ import { Button } from "@/components/ui/button";
 import {
   buildLoadingOrderCopyText,
   buildLoadingOrderFactoryLine,
-  buildLoadingOrderItemLine,
   buildLoadingOrderQuantityText,
   buildLoadingOrderWeightText,
   formatLoadingOrderDateTime,
+  resolveLoadingOrderPackCountText,
 } from "@/lib/loading-order-format";
-import type { LoadingOrderDetail } from "@/types/loading-order";
+import { resolveCaseQuantityUnit } from "@/lib/delivery-order-format";
+import type { LoadingOrderDetail, LoadingOrderListRow } from "@/types/loading-order";
 import { applyChineseFont } from "@/utils/jspdf-chinese-font";
+
+function formatPdfLoadingReservedQuantity(item: LoadingOrderDetail["items"][number]) {
+  const caseUnit = resolveCaseQuantityUnit(item);
+  if (item.reservedQuantityPiece != null && item.reservedQuantityPiece > 0) {
+    return `留${item.reservedQuantityPiece.toLocaleString("zh-CN", {
+      maximumFractionDigits: 0,
+    })}支`;
+  }
+  if (item.reservedQuantityTon != null && item.reservedQuantityTon > 0) {
+    return `留${item.reservedQuantityTon.toLocaleString("zh-CN", {
+      maximumFractionDigits: 3,
+    })}吨`;
+  }
+  if (item.reservedQuantityCase != null && item.reservedQuantityCase > 0) {
+    return `留${item.reservedQuantityCase.toLocaleString("zh-CN", {
+      maximumFractionDigits: 3,
+    })}${caseUnit}`;
+  }
+  return "—";
+}
+
+function formatPdfLoadingActualWeight(item: LoadingOrderDetail["items"][number]) {
+  if (item.lineWeightTon == null || item.lineWeightTon <= 0) return "—";
+  return `重量${item.lineWeightTon.toLocaleString("zh-CN", {
+    maximumFractionDigits: 3,
+  })}吨`;
+}
 
 export default function LoadingOrderDetailPage() {
   const params = useParams<{ id: string }>();
@@ -34,6 +63,8 @@ export default function LoadingOrderDetailPage() {
   const [purchasePickerOpen, setPurchasePickerOpen] = useState(false);
   const [selectedDeliveryItemIds, setSelectedDeliveryItemIds] = useState<number[]>([]);
   const [selectedPurchaseItemIds, setSelectedPurchaseItemIds] = useState<number[]>([]);
+  const [relatedOrders, setRelatedOrders] = useState<LoadingOrderListRow[]>([]);
+  const [loadingRelatedOrders, setLoadingRelatedOrders] = useState(false);
 
   const sourceLabel = order
     ? order.holdOrderId
@@ -80,6 +111,39 @@ export default function LoadingOrderDetailPage() {
     setSelectedPurchaseItemIds(order.items.map((item) => item.id));
   }, [order]);
 
+  useEffect(() => {
+    if (!order?.contractOrderId) {
+      setRelatedOrders([]);
+      return;
+    }
+
+    let alive = true;
+    const loadRelatedOrders = async () => {
+      try {
+        setLoadingRelatedOrders(true);
+        const query = new URLSearchParams({ contractId: String(order.contractOrderId) });
+        const res = await fetch(`/api/loading-orders?${query.toString()}`, { cache: "no-store" });
+        const json = await res.json().catch(() => ({}));
+        if (!alive) return;
+        if (!res.ok || json?.ok === false || !Array.isArray(json?.items)) {
+          throw new Error(json?.msg || "加载合同装车单失败");
+        }
+        setRelatedOrders(json.items as LoadingOrderListRow[]);
+      } catch (error) {
+        if (!alive) return;
+        setRelatedOrders([]);
+        toast.error(error instanceof Error ? error.message : "加载合同装车单失败");
+      } finally {
+        if (alive) setLoadingRelatedOrders(false);
+      }
+    };
+
+    void loadRelatedOrders();
+    return () => {
+      alive = false;
+    };
+  }, [order?.contractOrderId]);
+
   const handleCopy = async () => {
     if (!order || copying) return;
     try {
@@ -101,53 +165,187 @@ export default function LoadingOrderDetailPage() {
       await applyChineseFont(doc);
 
       doc.setFont("ArialUnicodeMS", "normal");
-      doc.setFontSize(16);
-      doc.text("天津市钢信通装车单", 14, 18);
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const sideMargin = 16;
+      const contentWidth = pageWidth - sideMargin * 2;
+      const topMargin = 12;
+      const bottomMargin = 14;
+      const cardPadding = 6;
+      const labelColor = [102, 122, 152] as const;
+      const textColor = [43, 61, 91] as const;
+      const borderColor = [225, 232, 242] as const;
+      const darkHead = [35, 45, 66] as const;
+
+      const ensureSpace = (currentY: number, requiredHeight: number) => {
+        if (currentY + requiredHeight <= pageHeight - bottomMargin) {
+          return currentY;
+        }
+        doc.addPage();
+        doc.setFont("ArialUnicodeMS", "normal");
+        return topMargin;
+      };
+
+      const drawSectionBox = (x: number, y: number, width: number, height: number) => {
+        doc.setDrawColor(...borderColor);
+        doc.setLineWidth(0.35);
+        doc.rect(x, y, width, height, "S");
+      };
+
+      const drawInfoLine = (
+        x: number,
+        y: number,
+        label: string,
+        value: string,
+        options?: {
+          labelWidth?: number;
+          valueWidth?: number;
+          fontSize?: number;
+        }
+      ) => {
+        const labelWidth = options?.labelWidth ?? 16;
+        const valueWidth = options?.valueWidth ?? 52;
+        const fontSize = options?.fontSize ?? 9.7;
+        doc.setFontSize(fontSize);
+        doc.setTextColor(...labelColor);
+        doc.text(label, x, y);
+        doc.setTextColor(...textColor);
+        doc.text(doc.splitTextToSize(value, valueWidth), x + labelWidth, y);
+      };
+
+      const headerY = topMargin;
+      doc.setTextColor(...textColor);
+      doc.setFontSize(16.5);
+      doc.text("天津市钢信通商贸有限公司", pageWidth / 2, headerY + 4.5, { align: "center" });
+      doc.setFontSize(8.2);
+      doc.setTextColor(107, 127, 158);
+      doc.text("Tianjin Steel Xintong Trading Co., Ltd.", pageWidth / 2, headerY + 8.5, {
+        align: "center",
+      });
+      doc.setFontSize(13.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text("装车单", pageWidth / 2, headerY + 13.5, { align: "center" });
       doc.setFontSize(10);
-      doc.text(`合同号：${order.contractNoSnapshot || "—"}`, 14, 26);
-      doc.text(`需方：${order.buyerNameSnapshot || "—"}`, 92, 26);
-      doc.text(`装货厂家：${order.factoryName}`, 14, 32);
-      doc.text(`公司名称：${order.companyName || "—"}`, 92, 32);
-      doc.text(`提货人：${order.pickupPerson || "—"}`, 14, 38);
-      doc.text(`车号：${order.truckPlate || "—"}`, 92, 38);
-      doc.text(`来源清单：${order.listNameSnapshot || "—"}`, 14, 44);
-      doc.text(`来源留货单：${sourceLabel}`, 92, 44);
-      doc.text(`生成时间：${formatLoadingOrderDateTime(order.createdAt)}`, 14, 50);
+      doc.setTextColor(95, 119, 155);
+      doc.text(`单号：${order.id}`, pageWidth / 2, headerY + 18, { align: "center" });
+
+      const dividerY = headerY + 23;
+      doc.setDrawColor(226, 233, 243);
+      doc.setLineWidth(0.45);
+      doc.line(sideMargin, dividerY, pageWidth - sideMargin, dividerY);
+
+      const infoY = dividerY + 4;
+      const infoHeight = 31.5;
+      const leftX = sideMargin + cardPadding;
+      const rightX = sideMargin + contentWidth / 2 + 8;
+      const infoRowHeight = 5.2;
+      const leftWidth = 54;
+      const rightWidth = 48;
+      drawSectionBox(sideMargin, infoY, contentWidth, infoHeight);
+
+      drawInfoLine(leftX, infoY + 6, "合同号：", order.contractNoSnapshot || "—", {
+        valueWidth: leftWidth,
+      });
+      drawInfoLine(rightX, infoY + 6, "需方：", order.buyerNameSnapshot || "—", {
+        valueWidth: rightWidth,
+      });
+      drawInfoLine(leftX, infoY + 6 + infoRowHeight, "装货厂家：", order.factoryName || "—", {
+        valueWidth: leftWidth,
+      });
+      drawInfoLine(rightX, infoY + 6 + infoRowHeight, "公司名称：", order.companyName || "—", {
+        valueWidth: rightWidth,
+      });
+      drawInfoLine(leftX, infoY + 6 + infoRowHeight * 2, "提货人：", order.pickupPerson || "—", {
+        valueWidth: leftWidth,
+      });
+      drawInfoLine(rightX, infoY + 6 + infoRowHeight * 2, "车号：", order.truckPlate || "—", {
+        valueWidth: rightWidth,
+      });
+      drawInfoLine(
+        leftX,
+        infoY + 6 + infoRowHeight * 3,
+        "来源清单：",
+        order.listNameSnapshot || "—",
+        { valueWidth: leftWidth }
+      );
+      drawInfoLine(rightX, infoY + 6 + infoRowHeight * 3, "来源留货单：", sourceLabel, {
+        labelWidth: 20,
+        valueWidth: 34,
+      });
+      drawInfoLine(
+        leftX,
+        infoY + 6 + infoRowHeight * 4,
+        "生成时间：",
+        formatLoadingOrderDateTime(order.createdAt),
+        { valueWidth: leftWidth }
+      );
 
       autoTable(doc, {
-        startY: 56,
-        head: [["序号", "商品", "规格", "件支信息", "装车数量", "重量"]],
+        startY: infoY + infoHeight + 4,
+        head: [["No.", "商品", "规格", "件支信息", "留货数量", "装车重量"]],
         body: order.items.map((item, index) => [
           String(index + 1),
           item.productNameSnapshot,
           item.specSnapshot || "—",
-          item.packCountPerUnit || "—",
-          buildLoadingOrderQuantityText(item),
-          buildLoadingOrderWeightText(item),
+          resolveLoadingOrderPackCountText(item) || "—",
+          formatPdfLoadingReservedQuantity(item),
+          formatPdfLoadingActualWeight(item),
         ]),
         styles: {
           font: "ArialUnicodeMS",
           fontStyle: "normal",
-          fontSize: 10,
-          textColor: [31, 41, 55],
+          fontSize: 8.8,
+          cellPadding: { top: 2.2, right: 2.2, bottom: 2.2, left: 2.2 },
+          textColor: [44, 62, 92],
+          lineColor: [206, 214, 226],
+          lineWidth: 0.15,
+          valign: "middle",
         },
         headStyles: {
-          fillColor: [31, 41, 55],
+          fillColor: [...darkHead],
           textColor: [255, 255, 255],
           font: "ArialUnicodeMS",
           fontStyle: "normal",
+          fontSize: 8.4,
+          cellPadding: { top: 1.6, right: 2.2, bottom: 1.6, left: 2.2 },
+          halign: "center",
+          valign: "middle",
+        },
+        alternateRowStyles: {
+          fillColor: [250, 252, 255],
+        },
+        bodyStyles: {
+          fillColor: [255, 255, 255],
+        },
+        margin: { left: sideMargin, right: sideMargin },
+        columnStyles: {
+          0: { cellWidth: 10, halign: "center" },
+          1: { cellWidth: 31, halign: "left" },
+          2: { cellWidth: 29, halign: "left" },
+          3: { cellWidth: 37, halign: "left" },
+          4: { cellWidth: 30, halign: "left" },
+          5: { cellWidth: 41, halign: "left" },
         },
       });
 
       const endY =
         (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || 72;
-      doc.text(`共${order.itemCount}项`, 14, endY + 12);
+
+      const summaryY = ensureSpace(endY + 10, 22);
+      drawSectionBox(sideMargin, summaryY, contentWidth, 22);
+      doc.setFontSize(10.5);
+      doc.setTextColor(...labelColor);
+      doc.text(`共${order.itemCount}项`, sideMargin + cardPadding, summaryY + 7);
       doc.text(
         `总重量：${order.totalWeightTon?.toLocaleString("zh-CN", { maximumFractionDigits: 3 }) || "—"}吨`,
-        14,
-        endY + 18
+        sideMargin + cardPadding,
+        summaryY + 13
       );
-      doc.text(buildLoadingOrderFactoryLine(order.factoryName), 14, endY + 24);
+      doc.text(
+        buildLoadingOrderFactoryLine(order.factoryName),
+        sideMargin + cardPadding,
+        summaryY + 19
+      );
       doc.save(`装车单-${order.factoryName}-${order.id}.pdf`);
     } catch (error) {
       console.error("导出装车单失败:", error);
@@ -240,6 +438,18 @@ export default function LoadingOrderDetailPage() {
       toast.error("请先勾选要生成发货单的商品");
       return;
     }
+    const selectedContractIds = Array.from(
+      new Set(
+        order.items
+          .filter((item) => selectedDeliveryItemIds.includes(item.id))
+          .map((item) => Number(item.sourceContractId || 0))
+          .filter((id) => Number.isInteger(id) && id > 0)
+      )
+    );
+    if (selectedContractIds.length > 1) {
+      toast.error("严格单合同发货：请按合同分别勾选后生成发货单");
+      return;
+    }
     const selectedParam = selectedDeliveryItemIds.join(",");
     setDeliveryPickerOpen(false);
     router.push(
@@ -310,6 +520,104 @@ export default function LoadingOrderDetailPage() {
         ) : (
           <div className="space-y-5">
             <DocumentFlowSection docType="loading" docId={order.id} />
+
+            {order.contractOrderId ? (
+              <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-base font-semibold text-gray-900">本合同装车单</div>
+                    <div className="mt-1 text-sm text-gray-500">
+                      显示合同 {order.contractNoSnapshot || "—"} 下的全部装车单，点击可进入详情。
+                    </div>
+                  </div>
+                  <div className="text-sm font-semibold text-gray-500">
+                    {loadingRelatedOrders ? "加载中..." : `共 ${relatedOrders.length} 张`}
+                  </div>
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  {loadingRelatedOrders ? (
+                    <div className="flex items-center justify-center gap-2 rounded-2xl border border-gray-100 bg-gray-50 px-4 py-8 text-sm text-gray-500">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      正在加载本合同装车单...
+                    </div>
+                  ) : relatedOrders.length ? (
+                    relatedOrders.map((item) => {
+                      const isCurrent = item.id === order.id;
+                      return isCurrent ? (
+                        <div
+                          key={item.id}
+                          className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-lg font-semibold text-gray-900">
+                                  LC{String(item.id).padStart(6, "0")}
+                                </span>
+                                <span className="rounded-full border border-amber-200 bg-white px-2.5 py-1 text-xs font-semibold text-amber-700">
+                                  当前查看
+                                </span>
+                              </div>
+                              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
+                                <span>装货厂家：{item.factoryName || "—"}</span>
+                                <span>创建时间：{formatLoadingOrderDateTime(item.createdAt)}</span>
+                                <span>
+                                  总重量：
+                                  {item.totalWeightTon != null
+                                    ? `${item.totalWeightTon.toLocaleString("zh-CN", {
+                                        maximumFractionDigits: 3,
+                                      })}吨`
+                                    : "—"}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="text-sm font-medium text-amber-700">当前页</div>
+                          </div>
+                        </div>
+                      ) : (
+                        <Link
+                          key={item.id}
+                          href={`/favorites/loading-orders/${item.id}`}
+                          className="block rounded-2xl border border-gray-200 px-4 py-4 transition-colors hover:border-gray-300 hover:bg-gray-50"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-lg font-semibold text-gray-900">
+                                  LC{String(item.id).padStart(6, "0")}
+                                </span>
+                                <span className="rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600">
+                                  {item.isDelivered ? "已发货" : "装车单"}
+                                </span>
+                              </div>
+                              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
+                                <span>装货厂家：{item.factoryName || "—"}</span>
+                                <span>创建时间：{formatLoadingOrderDateTime(item.createdAt)}</span>
+                                <span>
+                                  总重量：
+                                  {item.totalWeightTon != null
+                                    ? `${item.totalWeightTon.toLocaleString("zh-CN", {
+                                        maximumFractionDigits: 3,
+                                      })}吨`
+                                    : "—"}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="text-sm font-medium text-gray-500">查看详情</div>
+                          </div>
+                        </Link>
+                      );
+                    })
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
+                      当前合同下暂无其他装车单。
+                    </div>
+                  )}
+                </div>
+              </section>
+            ) : null}
+
             <div className="grid gap-4 md:hidden">
               <section className="rounded-[28px] border border-gray-200 bg-white p-5 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
@@ -437,15 +745,18 @@ export default function LoadingOrderDetailPage() {
                         规格：{item.specSnapshot || "—"}
                       </div>
                       <div className="mt-1 text-sm text-gray-500">
-                        件支信息：{item.packCountPerUnit || item.warehouseSnapshot || "—"}
+                        件支信息：
+                        {resolveLoadingOrderPackCountText(item) || item.warehouseSnapshot || "—"}
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <span className="inline-flex rounded-full bg-red-50 px-3 py-1 text-sm font-semibold text-red-600">
                           {buildLoadingOrderQuantityText(item)}
                         </span>
-                        <span className="inline-flex rounded-full bg-gray-900 px-3 py-1 text-sm font-semibold text-white">
-                          {buildLoadingOrderWeightText(item)}
-                        </span>
+                        {buildLoadingOrderWeightText(item) ? (
+                          <span className="inline-flex rounded-full bg-gray-900 px-3 py-1 text-sm font-semibold text-white">
+                            {buildLoadingOrderWeightText(item)}
+                          </span>
+                        ) : null}
                       </div>
                     </div>
                   ))}
@@ -586,12 +897,12 @@ export default function LoadingOrderDetailPage() {
                   </div>
                   <div className="overflow-hidden rounded-2xl border border-gray-200">
                     <div className="grid grid-cols-[56px_1.4fr_1fr_1fr_120px_130px] bg-gray-100 px-4 py-3 text-sm font-semibold text-gray-700">
-                      <div className="text-center">行号</div>
-                      <div>品名</div>
+                      <div className="text-center">No.</div>
+                      <div>商品</div>
                       <div>规格</div>
                       <div>件支信息</div>
-                      <div className="text-right">装车数量</div>
-                      <div className="text-right">重量</div>
+                      <div>留货数量</div>
+                      <div>装车重量</div>
                     </div>
                     {order.items.map((item, index) => (
                       <div
@@ -602,22 +913,15 @@ export default function LoadingOrderDetailPage() {
                           {index + 1}
                         </div>
                         <div>
-                          <div className="font-semibold text-gray-900">
-                            {item.productNameSnapshot}
-                          </div>
-                          <div className="mt-1 text-xs text-gray-400">
-                            {buildLoadingOrderItemLine(item)}
-                          </div>
+                          <div className="font-semibold text-gray-900">{item.productNameSnapshot}</div>
                         </div>
                         <div>{item.specSnapshot || "—"}</div>
-                        <div className="text-gray-500">
-                          {item.packCountPerUnit || item.warehouseSnapshot || "—"}
+                        <div className="text-gray-500">{resolveLoadingOrderPackCountText(item) || "—"}</div>
+                        <div className="font-semibold text-gray-700">
+                          {formatPdfLoadingReservedQuantity(item)}
                         </div>
-                        <div className="text-right font-semibold text-red-600">
-                          {buildLoadingOrderQuantityText(item)}
-                        </div>
-                        <div className="text-right font-semibold text-gray-900">
-                          {buildLoadingOrderWeightText(item)}
+                        <div className="font-semibold text-gray-900">
+                          {formatPdfLoadingActualWeight(item)}
                         </div>
                       </div>
                     ))}
@@ -686,7 +990,7 @@ export default function LoadingOrderDetailPage() {
                     </div>
                     <div className="mt-1 text-xs text-gray-500">
                       数量：{buildLoadingOrderQuantityText(item)} ｜ 重量：
-                      {buildLoadingOrderWeightText(item)}
+                      {buildLoadingOrderWeightText(item) || "—"}
                     </div>
                   </div>
                 </label>
@@ -748,13 +1052,15 @@ export default function LoadingOrderDetailPage() {
                           </div>
                           <div className="mt-1 text-xs text-gray-500">
                             合同：
-                            {item.sourceContractNoSnapshot || order.contractNoSnapshot || "未识别"}{" "}
+                            {item.sourceContractNoSnapshot ||
+                              order.contractNoSnapshot ||
+                              "未识别"}{" "}
                             ｜ 规格：
                             {item.specSnapshot || "—"}
                           </div>
                           <div className="mt-1 text-xs text-gray-500">
                             数量：{buildLoadingOrderQuantityText(item)} ｜ 重量：
-                            {buildLoadingOrderWeightText(item)}
+                            {buildLoadingOrderWeightText(item) || "—"}
                           </div>
                         </div>
                       </label>

@@ -34,43 +34,31 @@ function toBool(v: unknown, fallback = true): boolean {
 
 function toProductTypes(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return Array.from(
-    new Set(
-      value
-        .map((item) => toStr(item))
-        .filter(Boolean)
-    )
-  );
+  return Array.from(new Set(value.map((item) => toStr(item)).filter(Boolean)));
 }
 
-function toSourcePayload(
-  item: {
-    id: bigint;
-    name: string;
-    url: string;
-    enabled: boolean;
-    sortOrder: number;
-    productTypeHint: string | null;
-    factoryId: string | null;
-    factoryName: string | null;
-    warehouseName: string | null;
-    latitude: number | null;
-    longitude: number | null;
-    taxRate: number | null;
-    profitWithTax: number | null;
-    profitWithoutTax: number | null;
-    isTaxIncluded: boolean;
-    notes: string | null;
-    updatedAt: Date;
-    productTypes?: Array<{ productType: string }>;
-  }
-) {
+function toSourcePayload(item: {
+  id: bigint;
+  name: string;
+  url: string;
+  enabled: boolean;
+  sortOrder: number;
+  productTypeHint: string | null;
+  factoryId: string | null;
+  factoryName: string | null;
+  warehouseName: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  taxRate: number | null;
+  profitWithTax: number | null;
+  profitWithoutTax: number | null;
+  isTaxIncluded: boolean;
+  notes: string | null;
+  updatedAt: Date;
+  productTypes?: Array<{ productType: string }>;
+}) {
   const productTypes = Array.from(
-    new Set(
-      (item.productTypes || [])
-        .map((entry) => toStr(entry.productType))
-        .filter(Boolean)
-    )
+    new Set((item.productTypes || []).map((entry) => toStr(entry.productType)).filter(Boolean))
   );
 
   return {

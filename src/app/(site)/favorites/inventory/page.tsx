@@ -60,7 +60,9 @@ function buildInventoryListHref(params: {
 }) {
   const query = new URLSearchParams();
   if (params.contractId) query.set("contractId", String(params.contractId));
-  if (params.holdOrderId) query.set("holdOrderId", String(params.holdOrderId));
+  if (!params.contractId && params.holdOrderId) {
+    query.set("holdOrderId", String(params.holdOrderId));
+  }
   const queryText = query.toString();
   return queryText ? `/favorites/inventory?${queryText}` : "/favorites/inventory";
 }
@@ -131,7 +133,7 @@ export default function InventoryListPage() {
         setLoading(true);
         const query = new URLSearchParams();
         if (contractId) query.set("contractId", contractId);
-        if (holdOrderId) query.set("holdOrderId", holdOrderId);
+        if (!contractId && holdOrderId) query.set("holdOrderId", holdOrderId);
         const res = await fetch(`/api/inventory?${query.toString()}`, { cache: "no-store" });
         const json = await res.json().catch(() => ({}));
         if (!res.ok || json?.ok === false || !Array.isArray(json?.rows)) {
@@ -161,7 +163,7 @@ export default function InventoryListPage() {
   const reload = async () => {
     const query = new URLSearchParams();
     if (contractId) query.set("contractId", contractId);
-    if (holdOrderId) query.set("holdOrderId", holdOrderId);
+    if (!contractId && holdOrderId) query.set("holdOrderId", holdOrderId);
     const res = await fetch(`/api/inventory?${query.toString()}`, { cache: "no-store" });
     const json = await res.json().catch(() => ({}));
     if (!res.ok || json?.ok === false || !Array.isArray(json?.rows)) {
@@ -215,6 +217,20 @@ export default function InventoryListPage() {
       toast.error("请先选择库存");
       return;
     }
+
+    const selectedRows = rows.filter((row) => ids.includes(row.id));
+    const contractIds = Array.from(
+      new Set(
+        selectedRows
+          .map((row) => Number(row.contractId || 0))
+          .filter((contractId) => Number.isInteger(contractId) && contractId > 0)
+      )
+    );
+    if (contractIds.length > 1) {
+      toast.error("总库存进入装车时，请按同一合同分批选择，不能跨合同混装");
+      return;
+    }
+
     router.push(`/favorites/loading-orders/create?inventoryIds=${ids.join(",")}`);
   };
 

@@ -4,7 +4,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Plus, Trash2, RefreshCw } from "lucide-react";
 import { buildBudgetSpecText, convertTonPriceToUnitPrice } from "@/lib/budget/calculate";
-import { buildBudgetPriceLookupParams, lookupBudgetPrice, lookupSectionWeight } from "@/lib/budget/priceLookup";
+import {
+  buildBudgetPriceLookupParams,
+  lookupBudgetPrice,
+  lookupSectionWeight,
+} from "@/lib/budget/priceLookup";
 import { BUDGET_PRODUCT_RULES } from "@/lib/budget/productRules";
 import { getProductSelectGroups, PRODUCT_CATALOG } from "@/lib/productCatalog";
 import type {
@@ -36,9 +40,15 @@ function fmt(value: number | null, suffix = "") {
   })}${suffix}`;
 }
 
-function isInputVisible(product: BudgetProductConfig | undefined, key: keyof BudgetRowDraft["values"]) {
+function isInputVisible(
+  product: BudgetProductConfig | undefined,
+  key: keyof BudgetRowDraft["values"]
+) {
   if (!product) return false;
-  if (key === "length" && (product.formulaKind === "strip" || product.formulaKind === "cz_purlin")) {
+  if (
+    key === "length" &&
+    (product.formulaKind === "strip" || product.formulaKind === "cz_purlin")
+  ) {
     return false;
   }
   return !!product.inputs.some((input) => input.key === key);
@@ -203,7 +213,10 @@ export default function BudgetRow(props: BudgetRowProps) {
   const productInputs = product?.inputs ?? [];
   const unitOptions = product?.supportedUnits ?? ["吨", "米", "支"];
   const materialOptions = useMemo(
-    () => Array.from(new Set([...(product?.materialOptions || []), ...publishedOptions.materialOptions])),
+    () =>
+      Array.from(
+        new Set([...(product?.materialOptions || []), ...publishedOptions.materialOptions])
+      ),
     [product?.materialOptions, publishedOptions.materialOptions]
   );
   const modelOptions = useMemo(() => {
@@ -587,5 +600,7 @@ export default function BudgetRow(props: BudgetRowProps) {
 const BUDGET_PRODUCT_KEYS = new Set(BUDGET_PRODUCT_RULES.map((item) => item.key));
 
 const PRODUCT_OPTION_GROUPS = getProductSelectGroups(
-  PRODUCT_CATALOG.filter((item) => !item.isProject && item.category !== "项目" && BUDGET_PRODUCT_KEYS.has(item.code))
+  PRODUCT_CATALOG.filter(
+    (item) => !item.isProject && item.category !== "项目" && BUDGET_PRODUCT_KEYS.has(item.code)
+  )
 );

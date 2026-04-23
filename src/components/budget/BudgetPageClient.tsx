@@ -74,7 +74,9 @@ export default function BudgetPageClient() {
             quantity: "",
             unitPrice: "",
             unitPriceMode: "auto",
-            unitPriceHint: product?.canPriceMatch ? "补全规格后自动匹配报价" : "该品类暂未接入自动报价",
+            unitPriceHint: product?.canPriceMatch
+              ? "补全规格后自动匹配报价"
+              : "该品类暂未接入自动报价",
             tonPriceReference: null,
             values: { ...(product?.defaultValues || {}) },
             sectionWeightKgPerM: null,
@@ -110,18 +112,21 @@ export default function BudgetPageClient() {
     setRows((current) => (current.length <= 1 ? current : current.filter((row) => row.id !== id)));
   }, []);
 
-  const handleCopy = useCallback((id: string) => {
-    setRows((current) => {
-      const target = current.find((row) => row.id === id);
-      if (!target) return current;
-      const copy = createBudgetRow(getNextRowId(), {
-        ...target,
-        unitPriceMode: target.unitPrice ? "manual" : "auto",
-        unitPriceHint: target.unitPrice ? "复制自上一行，可继续调整" : "复制后可继续自动匹配报价",
+  const handleCopy = useCallback(
+    (id: string) => {
+      setRows((current) => {
+        const target = current.find((row) => row.id === id);
+        if (!target) return current;
+        const copy = createBudgetRow(getNextRowId(), {
+          ...target,
+          unitPriceMode: target.unitPrice ? "manual" : "auto",
+          unitPriceHint: target.unitPrice ? "复制自上一行，可继续调整" : "复制后可继续自动匹配报价",
+        });
+        return [...current, copy];
       });
-      return [...current, copy];
-    });
-  }, [getNextRowId]);
+    },
+    [getNextRowId]
+  );
 
   const results = useMemo(() => {
     return Object.fromEntries(

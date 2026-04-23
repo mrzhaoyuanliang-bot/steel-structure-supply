@@ -40,8 +40,8 @@ export default async function RightSidebarMarketPanelLoader({
         const rawItems = Array.isArray(group.warehouses)
           ? group.warehouses
           : Array.isArray(group.items)
-          ? group.items
-          : [];
+            ? group.items
+            : [];
         const items = rawItems
           .map((it) => {
             const item = isRecord(it) ? it : {};
@@ -66,7 +66,6 @@ export default async function RightSidebarMarketPanelLoader({
         };
       })
       .filter((g) => g.items.length > 0);
-
   }
 
   return (

@@ -14,6 +14,11 @@ function parseListId(value: string | null) {
   return Number.isInteger(num) && num > 0 ? num : null;
 }
 
+function parseContractId(value: string | null) {
+  const num = Number(value);
+  return Number.isInteger(num) && num > 0 ? num : null;
+}
+
 async function assertHoldOrderPermission(userId: number) {
   const allowed = await userHasFeaturePermission(userId, "favorites.hold_order");
   if (!allowed) {
@@ -33,7 +38,8 @@ export async function GET(req: NextRequest) {
     if (denied) return denied;
 
     const listId = parseListId(req.nextUrl.searchParams.get("listId"));
-    const rows = await listHoldOrdersByUser(user.id, listId);
+    const contractId = parseContractId(req.nextUrl.searchParams.get("contractId"));
+    const rows = await listHoldOrdersByUser(user.id, listId, contractId);
     return NextResponse.json({ ok: true, rows });
   } catch (error) {
     console.error("获取留货单列表失败:", error);

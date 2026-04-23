@@ -318,10 +318,7 @@ export async function POST(req: Request) {
       // ✅ 带钢/卷类：自动解析 "厚*宽材质 / 宽*厚材质"
       // -------------------------------------------------------------
       if (!isCZ(productTypeStr) && isStripLike(productTypeStr)) {
-        const candidate =
-          cleanStrOrNull(spec.spec as SafeInput) ||
-          sizeStr ||
-          modelStr;
+        const candidate = cleanStrOrNull(spec.spec as SafeInput) || sizeStr || modelStr;
 
         if (candidate && candidate.includes("*")) {
           const p = parseStripSpecSmart(candidate);
@@ -546,8 +543,7 @@ export async function POST(req: Request) {
       });
 
       const base2Record = asRecord(base2);
-      const hasSpec =
-        base2Record && "spec" in base2Record ? (base2Record.spec as unknown) : null;
+      const hasSpec = base2Record && "spec" in base2Record ? (base2Record.spec as unknown) : null;
       if (hasSpec) {
         const r = await syncSpecIndexFromBasePrice(
           base2 as { productType: string; updatedAt?: unknown; specJson?: unknown }
@@ -560,10 +556,7 @@ export async function POST(req: Request) {
         await rebuildFlatPricesForProduct(productTypeStr);
       }
     } catch (e) {
-      console.error(
-        "❌ 同步 spec_index/扁平表失败：",
-        e instanceof Error ? e.message : e
-      );
+      console.error("❌ 同步 spec_index/扁平表失败：", e instanceof Error ? e.message : e);
     }
 
     return NextResponse.json({
@@ -576,8 +569,7 @@ export async function POST(req: Request) {
     });
   } catch (err) {
     console.error("❌ 矩阵生成错误：", err);
-    const errorMessage =
-      err instanceof Error ? err.message : "Server error";
+    const errorMessage = err instanceof Error ? err.message : "Server error";
     return NextResponse.json({ ok: false, error: errorMessage }, { status: 500 });
   }
 }

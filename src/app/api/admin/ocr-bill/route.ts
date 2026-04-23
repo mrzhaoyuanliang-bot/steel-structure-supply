@@ -81,8 +81,7 @@ export async function POST(req: Request) {
     console.error("OCR Bill Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error ? err.message : typeof err === "string" ? err : "票据识别失败",
+        error: err instanceof Error ? err.message : typeof err === "string" ? err : "票据识别失败",
       },
       { status: 500 }
     );

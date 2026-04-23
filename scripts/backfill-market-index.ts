@@ -28,15 +28,17 @@ async function main() {
   const startDate = toDateOnly(baseDate);
   const today = toDateOnly(new Date());
 
-  const snapshots = (await prisma.marketBasePriceSnapshot.findMany({
-    orderBy: [{ snapshotAt: "asc" }],
-    select: {
-      productType: true,
-      warehouseName: true,
-      basePrice: true,
-      snapshotAt: true,
-    },
-  })).map((r) => ({
+  const snapshots = (
+    await prisma.marketBasePriceSnapshot.findMany({
+      orderBy: [{ snapshotAt: "asc" }],
+      select: {
+        productType: true,
+        warehouseName: true,
+        basePrice: true,
+        snapshotAt: true,
+      },
+    })
+  ).map((r) => ({
     ...r,
     basePrice: Number(r.basePrice),
   }));
@@ -52,9 +54,7 @@ async function main() {
 
   const productTypes = basketTypes.length
     ? basketTypes
-    : Array.from(
-        new Set(snapshots.map((r) => String(r.productType || "").trim()).filter(Boolean))
-      );
+    : Array.from(new Set(snapshots.map((r) => String(r.productType || "").trim()).filter(Boolean)));
 
   const earliestByKey = new Map<string, SnapshotRow>();
   const baseLatest = new Map<string, SnapshotRow>();
@@ -76,8 +76,7 @@ async function main() {
         if (key.startsWith(`${pt}__`) && Number(row.basePrice) > 0) prices.push(row.basePrice);
       }
     }
-    const avg =
-      prices.length > 0 ? prices.reduce((a, b) => a + b, 0) / prices.length : 0;
+    const avg = prices.length > 0 ? prices.reduce((a, b) => a + b, 0) / prices.length : 0;
     baseAvgByProduct.set(pt, avg);
   }
 
@@ -126,21 +125,18 @@ async function main() {
         if (Number(row.basePrice) > 0) prices.push(row.basePrice);
         if (!latestAsOf || row.snapshotAt > latestAsOf) latestAsOf = row.snapshotAt;
       }
-      const avg =
-        prices.length > 0 ? prices.reduce((a, b) => a + b, 0) / prices.length : 0;
+      const avg = prices.length > 0 ? prices.reduce((a, b) => a + b, 0) / prices.length : 0;
       avgPriceByProduct[pt] = avg;
     }
 
     const basketAvg =
-      productTypes.reduce((sum, pt) => sum + (avgPriceByProduct[pt] || 0), 0) /
-      productTypes.length;
+      productTypes.reduce((sum, pt) => sum + (avgPriceByProduct[pt] || 0), 0) / productTypes.length;
 
     const indexPoint = Number((BASE_POINT * (basketAvg / baseBasketAvg)).toFixed(4));
-    const indexChange =
-      prevPoint != null ? Number((indexPoint - prevPoint).toFixed(4)) : null;
+    const indexChange = prevPoint != null ? Number((indexPoint - prevPoint).toFixed(4)) : null;
     const indexPct =
       prevPoint != null && prevPoint > 0
-        ? Number(((indexChange as number) / prevPoint * 100).toFixed(4))
+        ? Number((((indexChange as number) / prevPoint) * 100).toFixed(4))
         : null;
 
     const basketJson = JSON.stringify(productTypes);

@@ -62,6 +62,7 @@ type ContractItemSqlRow = {
   thickness: string | null;
   specDisplay: string | null;
   quantityText: string | null;
+  quantity_piece: number | null;
   weight: string | number | null;
   mappedPrice: string | number | null;
   contractPrice: string | number | null;
@@ -216,12 +217,20 @@ function calculateItemAmount(weight: number | null, contractPrice: number | null
   return round2(weight * contractPrice);
 }
 
+function parseTonQuantityText(value?: string | null) {
+  const text = String(value || "").trim();
+  if (!text) return null;
+  const matched = text.match(/^([0-9]+(?:\.[0-9]+)?)\s*(吨)?$/);
+  return matched ? toPositiveNumber(matched[1]) : null;
+}
+
 function normalizeItems(items: ContractItemInput[]) {
   return items
     .map((item, index) => {
       const productName = String(item.productName || "").trim();
       if (!productName) return null;
-      const weight = toPositiveNumber(item.weight);
+      const quantityText = toNullableString(item.quantityText);
+      const weight = toPositiveNumber(item.weight) ?? parseTonQuantityText(quantityText);
       const mappedPrice = toNullableNumber(item.mappedPrice);
       const contractPrice = toNullableNumber(item.contractPrice);
       return {
@@ -234,7 +243,11 @@ function normalizeItems(items: ContractItemInput[]) {
         spec: toNullableString(item.spec),
         thickness: toNullableString(item.thickness),
         specDisplay: toNullableString(item.specDisplay),
-        quantityText: toNullableString(item.quantityText),
+        quantityText,
+        quantityPiece:
+          item.quantityPiece != null && Number.isInteger(item.quantityPiece)
+            ? Number(item.quantityPiece)
+            : null,
         weight,
         mappedPrice,
         contractPrice,
@@ -244,23 +257,24 @@ function normalizeItems(items: ContractItemInput[]) {
       };
     })
     .filter(Boolean) as Array<{
-      id: number | null;
-      sourceType: string | null;
-      sourceFavoriteItemId: number | null;
-      productId: number | null;
-      key: string | null;
-      productName: string;
-      spec: string | null;
-      thickness: string | null;
-      specDisplay: string | null;
-      quantityText: string | null;
-      weight: number | null;
-      mappedPrice: number | null;
-      contractPrice: number | null;
-      amount: number | null;
-      remark: string | null;
-      sortOrder: number;
-    }>;
+    id: number | null;
+    sourceType: string | null;
+    sourceFavoriteItemId: number | null;
+    productId: number | null;
+    key: string | null;
+    productName: string;
+    spec: string | null;
+    thickness: string | null;
+    specDisplay: string | null;
+    quantityText: string | null;
+    quantityPiece: number | null;
+    weight: number | null;
+    mappedPrice: number | null;
+    contractPrice: number | null;
+    amount: number | null;
+    remark: string | null;
+    sortOrder: number;
+  }>;
 }
 
 function summarizeItems(items: Array<{ weight: number | null; amount: number | null }>) {
@@ -445,7 +459,8 @@ function mapOrderRow(row: ContractOrderSqlRow): ContractListRow {
     id: Number(row.id),
     contractNo: String(row.contractNo || "").trim(),
     sourceType: toNullableString(row.sourceType) as ContractListRow["sourceType"],
-    sourceFavoriteListId: row.sourceFavoriteListId == null ? null : Number(row.sourceFavoriteListId),
+    sourceFavoriteListId:
+      row.sourceFavoriteListId == null ? null : Number(row.sourceFavoriteListId),
     customerName: toNullableString(row.customerName),
     customerPhone: toNullableString(row.customerPhone),
     signDate: toIsoString(row.signDate),
@@ -474,7 +489,8 @@ function mapItemRow(row: ContractItemSqlRow): ContractItemDetail {
     id: Number(row.id),
     contractOrderId: Number(row.contractOrderId),
     sourceType: toNullableString(row.sourceType) as ContractItemDetail["sourceType"],
-    sourceFavoriteItemId: row.sourceFavoriteItemId == null ? null : Number(row.sourceFavoriteItemId),
+    sourceFavoriteItemId:
+      row.sourceFavoriteItemId == null ? null : Number(row.sourceFavoriteItemId),
     productId: row.productId == null ? null : Number(row.productId),
     key: toNullableString(row.key),
     productName: String(row.productName || "").trim(),
@@ -482,6 +498,7 @@ function mapItemRow(row: ContractItemSqlRow): ContractItemDetail {
     thickness: toNullableString(row.thickness),
     specDisplay: toNullableString(row.specDisplay),
     quantityText: toNullableString(row.quantityText),
+    quantityPiece: row.quantity_piece == null ? null : Number(row.quantity_piece),
     weight: toPositiveNumber(row.weight),
     mappedPrice: toNullableNumber(row.mappedPrice),
     contractPrice: toNullableNumber(row.contractPrice),
@@ -516,8 +533,9 @@ function mapClosureRow(row: ContractClosureSqlRow): ContractClosureDetail {
 }
 
 async function getContractClosure(contractId: number) {
-  const rows = (await prisma.$queryRawUnsafe(
-    `
+  const rows = (await prisma
+    .$queryRawUnsafe(
+      `
       SELECT
         id,
         contract_order_id AS contractOrderId,
@@ -536,24 +554,28 @@ async function getContractClosure(contractId: number) {
       WHERE contract_order_id = ?
       LIMIT 1
     `,
-    contractId
-  ).catch((error) => {
-    const message = error instanceof Error ? error.message : String(error || "");
-    if (
-      message.includes("Unknown column") ||
-      message.includes("doesn't exist") ||
-      message.includes("does not exist") ||
-      message.includes("Table")
-    ) {
-      return [] as ContractClosureSqlRow[];
-    }
-    throw error;
-  })) as ContractClosureSqlRow[];
+      contractId
+    )
+    .catch((error) => {
+      const message = error instanceof Error ? error.message : String(error || "");
+      if (
+        message.includes("Unknown column") ||
+        message.includes("doesn't exist") ||
+        message.includes("does not exist") ||
+        message.includes("Table")
+      ) {
+        return [] as ContractClosureSqlRow[];
+      }
+      throw error;
+    })) as ContractClosureSqlRow[];
 
   return rows[0] ? mapClosureRow(rows[0]) : null;
 }
 
-async function buildContractCloseCheck(userId: number, contract: ContractListRow): Promise<ContractCloseCheck> {
+async function buildContractCloseCheck(
+  userId: number,
+  contract: ContractListRow
+): Promise<ContractCloseCheck> {
   const deliveryRows = (await prisma.$queryRawUnsafe(
     `
       SELECT
@@ -583,8 +605,9 @@ async function buildContractCloseCheck(userId: number, contract: ContractListRow
     contract.id
   )) as ContractSettlementAggregateRow[];
 
-  const purchaseRows = (await prisma.$queryRawUnsafe(
-    `
+  const purchaseRows = (await prisma
+    .$queryRawUnsafe(
+      `
       SELECT
         COALESCE(SUM(COALESCE(po.amount_incl_tax, po.amount_excl_tax, 0)), 0) +
           COALESCE((
@@ -608,26 +631,29 @@ async function buildContractCloseCheck(userId: number, contract: ContractListRow
       FROM purchase_orders po
       WHERE po.user_id = ? AND po.contract_id = ?
     `,
-    userId,
-    contract.id,
-    userId,
-    contract.id,
-    userId,
-    contract.id,
-    userId,
-    contract.id
-  ).catch((error) => {
-    const message = error instanceof Error ? error.message : String(error || "");
-    if (
-      message.includes("Unknown column") ||
-      message.includes("doesn't exist") ||
-      message.includes("does not exist") ||
-      message.includes("Table")
-    ) {
-      return [{ totalAmount: 0, paidAmount: 0, acceptedShortfallAmount: 0 }] as ContractPurchaseAggregateRow[];
-    }
-    throw error;
-  })) as ContractPurchaseAggregateRow[];
+      userId,
+      contract.id,
+      userId,
+      contract.id,
+      userId,
+      contract.id,
+      userId,
+      contract.id
+    )
+    .catch((error) => {
+      const message = error instanceof Error ? error.message : String(error || "");
+      if (
+        message.includes("Unknown column") ||
+        message.includes("doesn't exist") ||
+        message.includes("does not exist") ||
+        message.includes("Table")
+      ) {
+        return [
+          { totalAmount: 0, paidAmount: 0, acceptedShortfallAmount: 0 },
+        ] as ContractPurchaseAggregateRow[];
+      }
+      throw error;
+    })) as ContractPurchaseAggregateRow[];
 
   const delivery = deliveryRows[0] || { deliveryCount: 0, deliveredWeightTon: 0 };
   const settlement = settlementRows[0] || {
@@ -637,29 +663,33 @@ async function buildContractCloseCheck(userId: number, contract: ContractListRow
     acceptedShortfallAmount: 0,
   };
   const purchase = purchaseRows[0] || { totalAmount: 0, paidAmount: 0, acceptedShortfallAmount: 0 };
-  const paymentRows = (await prisma.$queryRawUnsafe(
-    `
+  const paymentRows = (await prisma
+    .$queryRawUnsafe(
+      `
       SELECT
         COALESCE(SUM(CASE WHEN status = 'POSTED' THEN amount ELSE 0 END), 0) AS paidAmount
       FROM payment_records
       WHERE user_id = ? AND contract_id = ?
     `,
-    userId,
-    contract.id
-  ).catch((error) => {
-    const message = error instanceof Error ? error.message : String(error || "");
-    if (
-      message.includes("Unknown column") ||
-      message.includes("doesn't exist") ||
-      message.includes("does not exist") ||
-      message.includes("Table")
-    ) {
-      return [{ paidAmount: 0 }];
-    }
-    throw error;
-  })) as Array<{ paidAmount: string | number | null }>;
+      userId,
+      contract.id
+    )
+    .catch((error) => {
+      const message = error instanceof Error ? error.message : String(error || "");
+      if (
+        message.includes("Unknown column") ||
+        message.includes("doesn't exist") ||
+        message.includes("does not exist") ||
+        message.includes("Table")
+      ) {
+        return [{ paidAmount: 0 }];
+      }
+      throw error;
+    })) as Array<{ paidAmount: string | number | null }>;
   const contractWeightTon = contract.totalWeight ?? null;
-  const deliveredWeightTon = round3(Math.max(0, toNullableNumber(delivery.deliveredWeightTon) || 0));
+  const deliveredWeightTon = round3(
+    Math.max(0, toNullableNumber(delivery.deliveredWeightTon) || 0)
+  );
   const settledWeightTon = round3(Math.max(0, toNullableNumber(settlement.settledWeightTon) || 0));
   const fulfilledWeightTon = round3(Math.max(deliveredWeightTon, settledWeightTon));
   const diffWeightTon =
@@ -673,16 +703,21 @@ async function buildContractCloseCheck(userId: number, contract: ContractListRow
   const purchasePaid = Math.max(0, toNullableNumber(purchase.paidAmount) || 0);
   const purchaseShortfall = Math.max(0, toNullableNumber(purchase.acceptedShortfallAmount) || 0);
   const salesUnpaidAmount = round2(Math.max(0, salesTotal - salesPaid - salesShortfall));
-  const purchaseUnpaidAmount = round2(Math.max(0, purchaseTotal - purchasePaid - purchaseShortfall));
+  const purchaseUnpaidAmount = round2(
+    Math.max(0, purchaseTotal - purchasePaid - purchaseShortfall)
+  );
   const deliveryCount = Number(delivery.deliveryCount || 0);
   const settlementCount = Number(settlement.settlementCount || 0);
   const amountTolerance = 100;
   const weightWithinTolerance =
-    diffWeightTon == null || toleranceWeightTon == null ? true : Math.abs(diffWeightTon) <= toleranceWeightTon;
+    diffWeightTon == null || toleranceWeightTon == null
+      ? true
+      : Math.abs(diffWeightTon) <= toleranceWeightTon;
   const allDeliveriesSettled = deliveryCount > 0 && settlementCount >= deliveryCount;
   const salesSettled = salesUnpaidAmount <= amountTolerance;
   const purchaseSettled = purchaseUnpaidAmount <= amountTolerance;
-  const canNormalClose = allDeliveriesSettled && salesSettled && purchaseSettled && weightWithinTolerance;
+  const canNormalClose =
+    allDeliveriesSettled && salesSettled && purchaseSettled && weightWithinTolerance;
   const canManualClose = allDeliveriesSettled && salesSettled && purchaseSettled;
   const blockingReasons = [
     deliveryCount <= 0 ? "合同尚未产生发货单" : null,
@@ -718,8 +753,9 @@ async function buildContractPaymentSummary(
   userId: number,
   contractId: number
 ): Promise<ContractPaymentSummary> {
-  const rows = (await prisma.$queryRawUnsafe(
-    `
+  const rows = (await prisma
+    .$queryRawUnsafe(
+      `
       SELECT
         COALESCE((
           SELECT SUM(so.total_amount)
@@ -744,34 +780,35 @@ async function buildContractPaymentSummary(
           WHERE pr.user_id = ? AND pr.contract_id = ?
         ), 0) AS postedDepositAmount
     `,
-    userId,
-    contractId,
-    contractId,
-    userId,
-    contractId,
-    userId,
-    contractId,
-    userId,
-    contractId
-  ).catch((error) => {
-    const message = error instanceof Error ? error.message : String(error || "");
-    if (
-      message.includes("Unknown column") ||
-      message.includes("doesn't exist") ||
-      message.includes("does not exist") ||
-      message.includes("Table")
-    ) {
-      return [
-        {
-          receivableAmount: 0,
-          paidAmount: 0,
-          postedPaymentCount: 0,
-          postedDepositAmount: 0,
-        },
-      ] as ContractPaymentAggregateRow[];
-    }
-    throw error;
-  })) as ContractPaymentAggregateRow[];
+      userId,
+      contractId,
+      contractId,
+      userId,
+      contractId,
+      userId,
+      contractId,
+      userId,
+      contractId
+    )
+    .catch((error) => {
+      const message = error instanceof Error ? error.message : String(error || "");
+      if (
+        message.includes("Unknown column") ||
+        message.includes("doesn't exist") ||
+        message.includes("does not exist") ||
+        message.includes("Table")
+      ) {
+        return [
+          {
+            receivableAmount: 0,
+            paidAmount: 0,
+            postedPaymentCount: 0,
+            postedDepositAmount: 0,
+          },
+        ] as ContractPaymentAggregateRow[];
+      }
+      throw error;
+    })) as ContractPaymentAggregateRow[];
 
   const row = rows[0];
   const receivableAmount = Math.max(0, toNullableNumber(row?.receivableAmount) || 0);
@@ -797,12 +834,13 @@ async function buildContractCancelCheck(
   userId: number,
   contractId: number
 ): Promise<ContractCancelCheck> {
-  const rows = (await prisma.$queryRawUnsafe(
-    `
+  const rows = (await prisma
+    .$queryRawUnsafe(
+      `
       SELECT
-        COALESCE((SELECT COUNT(*) FROM hold_orders ho WHERE ho.user_id = ? AND ho.contract_order_id = ?), 0) AS holdCount,
+        COALESCE((SELECT COUNT(*) FROM hold_orders ho WHERE ho.userId = ? AND ho.contract_order_id = ? AND (ho.status IS NULL OR ho.status <> 'VOID')), 0) AS holdCount,
         COALESCE((SELECT COUNT(*) FROM inventories i WHERE i.user_id = ? AND i.contract_id = ?), 0) AS inventoryCount,
-        COALESCE((SELECT COUNT(*) FROM loading_orders lo WHERE lo.user_id = ? AND lo.contract_order_id = ?), 0) AS loadingCount,
+        COALESCE((SELECT COUNT(*) FROM loading_orders lo WHERE lo.userId = ? AND lo.contract_order_id = ?), 0) AS loadingCount,
         COALESCE((SELECT COUNT(*) FROM delivery_orders doo WHERE doo.user_id = ? AND doo.contract_order_id = ?), 0) AS deliveryCount,
         COALESCE((
           SELECT COUNT(*)
@@ -819,49 +857,50 @@ async function buildContractCancelCheck(
         COALESCE((SELECT COUNT(*) FROM sales_invoice_records sir WHERE sir.user_id = ? AND sir.contract_id = ?), 0) AS salesInvoiceCount,
         COALESCE((SELECT COUNT(*) FROM purchase_invoice_records pir WHERE pir.user_id = ? AND pir.contract_id = ?), 0) AS purchaseInvoiceCount
     `,
-    userId,
-    contractId,
-    userId,
-    contractId,
-    userId,
-    contractId,
-    userId,
-    contractId,
-    userId,
-    contractId,
-    contractId,
-    userId,
-    contractId,
-    userId,
-    contractId,
-    userId,
-    contractId,
-    userId,
-    contractId
-  ).catch((error) => {
-    const message = error instanceof Error ? error.message : String(error || "");
-    if (
-      message.includes("Unknown column") ||
-      message.includes("doesn't exist") ||
-      message.includes("does not exist") ||
-      message.includes("Table")
-    ) {
-      return [
-        {
-          holdCount: 0,
-          inventoryCount: 0,
-          loadingCount: 0,
-          deliveryCount: 0,
-          settlementCount: 0,
-          paymentCount: 0,
-          purchaseCount: 0,
-          salesInvoiceCount: 0,
-          purchaseInvoiceCount: 0,
-        },
-      ] as ContractCancelAggregateRow[];
-    }
-    throw error;
-  })) as ContractCancelAggregateRow[];
+      userId,
+      contractId,
+      userId,
+      contractId,
+      userId,
+      contractId,
+      userId,
+      contractId,
+      userId,
+      contractId,
+      contractId,
+      userId,
+      contractId,
+      userId,
+      contractId,
+      userId,
+      contractId,
+      userId,
+      contractId
+    )
+    .catch((error) => {
+      const message = error instanceof Error ? error.message : String(error || "");
+      if (
+        message.includes("Unknown column") ||
+        message.includes("doesn't exist") ||
+        message.includes("does not exist") ||
+        message.includes("Table")
+      ) {
+        return [
+          {
+            holdCount: 0,
+            inventoryCount: 0,
+            loadingCount: 0,
+            deliveryCount: 0,
+            settlementCount: 0,
+            paymentCount: 0,
+            purchaseCount: 0,
+            salesInvoiceCount: 0,
+            purchaseInvoiceCount: 0,
+          },
+        ] as ContractCancelAggregateRow[];
+      }
+      throw error;
+    })) as ContractCancelAggregateRow[];
 
   const row = rows[0];
   const blockingReasons = [
@@ -978,7 +1017,10 @@ export async function listContractsByUser(
   };
 }
 
-export async function getContractDetailById(userId: number, contractId: number): Promise<ContractDetail | null> {
+export async function getContractDetailById(
+  userId: number,
+  contractId: number
+): Promise<ContractDetail | null> {
   const rows = (await prisma.$queryRawUnsafe(
     `
       SELECT
@@ -1032,6 +1074,7 @@ export async function getContractDetailById(userId: number, contractId: number):
         thickness,
         spec_display AS specDisplay,
         quantity_text AS quantityText,
+        quantity_piece AS quantity_piece,
         weight,
         mapped_price AS mappedPrice,
         contract_price AS contractPrice,
@@ -1069,8 +1112,26 @@ export async function getContractDetailById(userId: number, contractId: number):
   };
 }
 
+export async function getContractDetailByIdForAdmin(
+  contractId: number
+): Promise<ContractDetail | null> {
+  const contract = await prisma.contractOrder.findUnique({
+    where: { id: contractId },
+    select: { userId: true },
+  });
+
+  const ownerUserId = Number(contract?.userId || 0);
+  if (!Number.isInteger(ownerUserId) || ownerUserId <= 0) {
+    return null;
+  }
+
+  return getContractDetailById(ownerUserId, contractId);
+}
+
 export async function createContract(userId: number, payload: CreateContractPayload) {
-  const sourceFavoriteListId = payload.sourceFavoriteListId ? Number(payload.sourceFavoriteListId) : null;
+  const sourceFavoriteListId = payload.sourceFavoriteListId
+    ? Number(payload.sourceFavoriteListId)
+    : null;
   await assertFavoriteListOwnedByUser(userId, sourceFavoriteListId);
 
   const items = normalizeItems(payload.items || []);
@@ -1167,6 +1228,7 @@ export async function createContract(userId: number, payload: CreateContractPayl
             thickness,
             spec_display,
             quantity_text,
+            quantity_piece,
             weight,
             mapped_price,
             contract_price,
@@ -1175,7 +1237,7 @@ export async function createContract(userId: number, payload: CreateContractPayl
             sort_order,
             created_at,
             updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         `,
         createdId,
         item.sourceType,
@@ -1187,6 +1249,7 @@ export async function createContract(userId: number, payload: CreateContractPayl
         item.thickness,
         item.specDisplay,
         item.quantityText,
+        item.quantityPiece,
         item.weight,
         item.mappedPrice,
         item.contractPrice,
@@ -1200,12 +1263,17 @@ export async function createContract(userId: number, payload: CreateContractPayl
   return getContractDetailById(userId, Number(createdId));
 }
 
-export async function updateContract(userId: number, contractId: number, payload: UpdateContractPayload) {
+export async function updateContract(
+  userId: number,
+  contractId: number,
+  payload: UpdateContractPayload
+) {
   const existing = await getContractDetailById(userId, contractId);
   if (!existing) throw new Error("合同不存在");
 
   const nextStatus = normalizeStatus(payload.status ?? existing.status);
-  const willLockPrice = existing.isPriceLocked || payload.isPriceLocked === true || nextStatus === "CONFIRMED";
+  const willLockPrice =
+    existing.isPriceLocked || payload.isPriceLocked === true || nextStatus === "CONFIRMED";
   const sourceFavoriteListId =
     payload.sourceFavoriteListId === undefined
       ? existing.sourceFavoriteListId
@@ -1225,6 +1293,7 @@ export async function updateContract(userId: number, contractId: number, payload
     thickness: item.thickness,
     specDisplay: item.specDisplay,
     quantityText: item.quantityText,
+    quantityPiece: (item as { quantityPiece?: number | null }).quantityPiece ?? null,
     weight: item.weight,
     mappedPrice: item.mappedPrice,
     contractPrice: item.contractPrice,
@@ -1275,18 +1344,32 @@ export async function updateContract(userId: number, contractId: number, payload
       `,
       payload.sourceType || existing.sourceType,
       sourceFavoriteListId,
-      payload.customerName === undefined ? existing.customerName : toNullableString(payload.customerName),
-      payload.customerPhone === undefined ? existing.customerPhone : toNullableString(payload.customerPhone),
-      payload.signDate === undefined ? toDateOrNull(existing.signDate) : toDateOrNull(payload.signDate),
+      payload.customerName === undefined
+        ? existing.customerName
+        : toNullableString(payload.customerName),
+      payload.customerPhone === undefined
+        ? existing.customerPhone
+        : toNullableString(payload.customerPhone),
+      payload.signDate === undefined
+        ? toDateOrNull(existing.signDate)
+        : toDateOrNull(payload.signDate),
       payload.signPlace === undefined ? existing.signPlace : toNullableString(payload.signPlace),
-      payload.deliveryPlace === undefined ? existing.deliveryPlace : toNullableString(payload.deliveryPlace),
+      payload.deliveryPlace === undefined
+        ? existing.deliveryPlace
+        : toNullableString(payload.deliveryPlace),
       payload.sellerName === undefined ? existing.sellerName : toNullableString(payload.sellerName),
       payload.buyerName === undefined ? existing.buyerName : toNullableString(payload.buyerName),
-      payload.contactPerson === undefined ? existing.contactPerson : toNullableString(payload.contactPerson),
-      payload.contactPhone === undefined ? existing.contactPhone : toNullableString(payload.contactPhone),
+      payload.contactPerson === undefined
+        ? existing.contactPerson
+        : toNullableString(payload.contactPerson),
+      payload.contactPhone === undefined
+        ? existing.contactPhone
+        : toNullableString(payload.contactPhone),
       payload.priceMode === undefined ? existing.priceMode : normalizePriceMode(payload.priceMode),
       payload.taxRate === undefined ? existing.taxRate : toNullableNumber(payload.taxRate),
-      payload.paymentMode === undefined ? existing.paymentMode : toNullableString(payload.paymentMode),
+      payload.paymentMode === undefined
+        ? existing.paymentMode
+        : toNullableString(payload.paymentMode),
       willLockPrice ? 1 : 0,
       nextStatus,
       summary.totalWeight,
@@ -1298,14 +1381,20 @@ export async function updateContract(userId: number, contractId: number, payload
     );
 
     await upsertContractCustomerProfile(tx, userId, {
-      customerName: payload.customerName === undefined ? existing.customerName : payload.customerName,
-      customerPhone: payload.customerPhone === undefined ? existing.customerPhone : payload.customerPhone,
+      customerName:
+        payload.customerName === undefined ? existing.customerName : payload.customerName,
+      customerPhone:
+        payload.customerPhone === undefined ? existing.customerPhone : payload.customerPhone,
       buyerName: payload.buyerName === undefined ? existing.buyerName : payload.buyerName,
-      deliveryPlace: payload.deliveryPlace === undefined ? existing.deliveryPlace : payload.deliveryPlace,
+      deliveryPlace:
+        payload.deliveryPlace === undefined ? existing.deliveryPlace : payload.deliveryPlace,
     });
 
     if (payload.items) {
-      await tx.$executeRawUnsafe(`DELETE FROM contract_items WHERE contract_order_id = ?`, contractId);
+      await tx.$executeRawUnsafe(
+        `DELETE FROM contract_items WHERE contract_order_id = ?`,
+        contractId
+      );
       for (const item of items) {
         await tx.$executeRawUnsafe(
           `
@@ -1320,6 +1409,7 @@ export async function updateContract(userId: number, contractId: number, payload
               thickness,
               spec_display,
               quantity_text,
+              quantity_piece,
               weight,
               mapped_price,
               contract_price,
@@ -1328,7 +1418,7 @@ export async function updateContract(userId: number, contractId: number, payload
               sort_order,
               created_at,
               updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
           `,
           contractId,
           item.sourceType,
@@ -1340,6 +1430,7 @@ export async function updateContract(userId: number, contractId: number, payload
           item.thickness,
           item.specDisplay,
           item.quantityText,
+          item.quantityPiece,
           item.weight,
           item.mappedPrice,
           item.contractPrice,
@@ -1446,8 +1537,15 @@ export async function deleteContract(userId: number, contractId: number) {
   }
 
   await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe(`DELETE FROM contract_items WHERE contract_order_id = ?`, contractId);
-    await tx.$executeRawUnsafe(`DELETE FROM contract_orders WHERE id = ? AND user_id = ?`, contractId, userId);
+    await tx.$executeRawUnsafe(
+      `DELETE FROM contract_items WHERE contract_order_id = ?`,
+      contractId
+    );
+    await tx.$executeRawUnsafe(
+      `DELETE FROM contract_orders WHERE id = ? AND user_id = ?`,
+      contractId,
+      userId
+    );
   });
 
   return { id: contractId };

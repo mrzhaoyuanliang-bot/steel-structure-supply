@@ -81,9 +81,7 @@ function hasFavoritePriceChanged(
   const taxPrice = toPriceNumber(item.taxPrice);
   const netPrice = toPriceNumber(item.netPrice);
   const updateTime = item.updateTime ? String(item.updateTime) : null;
-  return (
-    prev.taxPrice !== taxPrice || prev.netPrice !== netPrice || prev.updateTime !== updateTime
-  );
+  return prev.taxPrice !== taxPrice || prev.netPrice !== netPrice || prev.updateTime !== updateTime;
 }
 
 function buildFavoriteUnreadKey(userId: string) {
@@ -123,8 +121,7 @@ export default function Navbar() {
   const router = useRouter();
   const { settings } = useSiteSettings();
 
-  const companyName =
-    settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
+  const companyName = settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
   const companyNameEn =
     settings?.company_name_en ||
     settings?.site_name_en ||
@@ -165,28 +162,29 @@ export default function Navbar() {
     };
   }, []);
 
-  const showNotification = useCallback((name: string, price: number) => {
-    if (typeof Notification === "undefined") return;
-    if (Notification.permission === "granted") {
-      const notification = new Notification("钢信通价格提醒", {
-        body: `${name} 最新报价：${price} 元/吨`,
-        icon: "/icons/icon-192.png",
-      });
-      notification.onclick = () => {
-        window.focus();
-        router.push("/prices");
-        notification.close();
-      };
-    }
-  }, [router]);
+  const showNotification = useCallback(
+    (name: string, price: number) => {
+      if (typeof Notification === "undefined") return;
+      if (Notification.permission === "granted") {
+        const notification = new Notification("钢信通价格提醒", {
+          body: `${name} 最新报价：${price} 元/吨`,
+          icon: "/icons/icon-192.png",
+        });
+        notification.onclick = () => {
+          window.focus();
+          router.push("/prices");
+          notification.close();
+        };
+      }
+    },
+    [router]
+  );
 
   useEffect(() => {
     const ws = connectWebSocket((msg) => {
       const payload = msg && typeof msg === "object" ? (msg as Record<string, unknown>) : null;
       if (payload?.type === "price_update") {
-        const data = payload?.data as
-          | { product_name?: string; new_price?: number }
-          | undefined;
+        const data = payload?.data as { product_name?: string; new_price?: number } | undefined;
         showNotification(String(data?.product_name || ""), Number(data?.new_price || 0));
       }
     });
@@ -359,7 +357,11 @@ export default function Navbar() {
             writeFavoriteUnread(authUserId, true);
           }
 
-          if (isStandalone && typeof Notification !== "undefined" && Notification.permission === "granted") {
+          if (
+            isStandalone &&
+            typeof Notification !== "undefined" &&
+            Notification.permission === "granted"
+          ) {
             changed.slice(0, 3).forEach((item) => notifyFavoritePriceChange(item));
 
             if (changed.length > 3) {

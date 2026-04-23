@@ -80,7 +80,9 @@ const PRODUCT_TYPE_HINT_GROUPS = getProductSelectGroups(
   PRODUCT_CATALOG.filter((item) => item.category !== "项目" && !item.isProject)
 );
 const PRODUCT_TYPE_LABEL_MAP = new Map(
-  PRODUCT_TYPE_HINT_GROUPS.flatMap((group) => group.list.map((item) => [item.code, item.label] as const))
+  PRODUCT_TYPE_HINT_GROUPS.flatMap((group) =>
+    group.list.map((item) => [item.code, item.label] as const)
+  )
 );
 
 export default function DqzSourceManager() {
@@ -306,23 +308,25 @@ export default function DqzSourceManager() {
               </div>
               <div className="mt-1 text-[11px] text-gray-500">
                 状态：{item.enabled ? "启用" : "停用"} ｜ 排序：{item.sortOrder}
-                {(item.productTypes?.length || item.productTypeHint)
-                  ? ` ｜ 品类：${
-                      (item.productTypes?.length ? item.productTypes : item.productTypeHint ? [item.productTypeHint] : [])
-                        .map((productType) => PRODUCT_TYPE_LABEL_MAP.get(productType) || productType)
-                        .join("、")
-                    }`
+                {item.productTypes?.length || item.productTypeHint
+                  ? ` ｜ 品类：${(item.productTypes?.length
+                      ? item.productTypes
+                      : item.productTypeHint
+                        ? [item.productTypeHint]
+                        : []
+                    )
+                      .map((productType) => PRODUCT_TYPE_LABEL_MAP.get(productType) || productType)
+                      .join("、")}`
                   : ""}
                 {item.factoryName ? ` ｜ 厂家：${item.factoryName}` : ""}
               </div>
               <div className="mt-1 text-[11px] text-gray-500">
-                默认参数：
-                仓库 {item.warehouseName || "未设"} ｜ 坐标{" "}
+                默认参数： 仓库 {item.warehouseName || "未设"} ｜ 坐标{" "}
                 {item.latitude != null && item.longitude != null
                   ? `${item.latitude}, ${item.longitude}`
                   : "未设"}{" "}
-                ｜ 税点 {item.taxRate ?? "未设"} ｜ 含税利润 {item.profitWithTax ?? "未设"} ｜ 不含税利润{" "}
-                {item.profitWithoutTax ?? "未设"} ｜ 进价
+                ｜ 税点 {item.taxRate ?? "未设"} ｜ 含税利润 {item.profitWithTax ?? "未设"} ｜
+                不含税利润 {item.profitWithoutTax ?? "未设"} ｜ 进价
                 {item.isTaxIncluded === false ? "未含税" : "已含税"}
               </div>
             </div>
@@ -451,14 +455,18 @@ export default function DqzSourceManager() {
                         </span>
                       ))
                     ) : (
-                      <span className="text-[11px] text-gray-400">未限制，匹配该页面所有识别出的品类</span>
+                      <span className="text-[11px] text-gray-400">
+                        未限制，匹配该页面所有识别出的品类
+                      </span>
                     )}
                   </div>
                   <div className="mt-3 max-h-52 overflow-auto rounded-lg border border-gray-100 bg-gray-50 p-2">
                     <div className="space-y-2">
                       {PRODUCT_TYPE_HINT_GROUPS.map((group) => (
                         <div key={group.group}>
-                          <div className="mb-1 text-[11px] font-medium text-gray-500">{group.group}</div>
+                          <div className="mb-1 text-[11px] font-medium text-gray-500">
+                            {group.group}
+                          </div>
                           <div className="flex flex-wrap gap-2">
                             {group.list.map((item) => {
                               const checked = form.productTypes.includes(item.code);

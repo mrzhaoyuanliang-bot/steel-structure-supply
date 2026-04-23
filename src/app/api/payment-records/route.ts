@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import {
-  createPaymentRecord,
-  listPaymentRecordsByUser,
-} from "@/lib/payment-records";
+import { createPaymentRecord, listPaymentRecordsByUser } from "@/lib/payment-records";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
 import type { CreatePaymentRecordPayload } from "@/types/payment-record";
 
@@ -37,7 +34,8 @@ export async function GET(req: NextRequest) {
       page: parsePositiveInt(req.nextUrl.searchParams.get("page"), 1),
       pageSize: parsePositiveInt(req.nextUrl.searchParams.get("pageSize"), 20),
       keyword: req.nextUrl.searchParams.get("keyword"),
-      settlementOrderId: parsePositiveInt(req.nextUrl.searchParams.get("settlementOrderId"), 0) || null,
+      settlementOrderId:
+        parsePositiveInt(req.nextUrl.searchParams.get("settlementOrderId"), 0) || null,
       contractId: parsePositiveInt(req.nextUrl.searchParams.get("contractId"), 0) || null,
     });
 

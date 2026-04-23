@@ -46,11 +46,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(400).json({ ok: false, msg: "缺少产品 ID" });
       }
 
-      const fileList = Array.isArray(files.file)
-        ? files.file
-        : files.file
-          ? [files.file]
-          : [];
+      const fileList = Array.isArray(files.file) ? files.file : files.file ? [files.file] : [];
       const urls: string[] = [];
 
       for (const file of fileList) {

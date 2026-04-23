@@ -98,9 +98,7 @@ export async function POST(req: Request) {
         } else {
           // ✅ 兜底：如果有人把 specFull 写成 "355*2.5"
           const specFull = toStr(cRecord.specFull || "");
-          const specRaw = toStr(
-            cRecord.spec || cRecord.specification || cRecord.model || ""
-          );
+          const specRaw = toStr(cRecord.spec || cRecord.specification || cRecord.model || "");
           const candidate = specFull || specRaw;
           if (candidate && candidate.includes("*")) {
             const sp = splitWidthThickness(candidate);

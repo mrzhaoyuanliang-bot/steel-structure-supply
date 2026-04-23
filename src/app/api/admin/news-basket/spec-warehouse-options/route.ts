@@ -65,21 +65,16 @@ export async function GET(req: NextRequest) {
     const catalog = getCatalogItem(productType);
     const specOptions = Array.from(
       new Set(
-        (
-          catalog?.parseStrategy === "MODEL_THICKNESS"
-            ? catalog?.modelList || []
-            : catalog?.widthList?.map((n) => String(n)) || []
+        (catalog?.parseStrategy === "MODEL_THICKNESS"
+          ? catalog?.modelList || []
+          : catalog?.widthList?.map((n) => String(n)) || []
         )
           .map((x) => String(x || "").trim())
           .filter(Boolean)
       )
     );
     const thicknessOptions = Array.from(
-      new Set(
-        (catalog?.thicknessList || [])
-          .map((x) => String(x ?? "").trim())
-          .filter(Boolean)
-      )
+      new Set((catalog?.thicknessList || []).map((x) => String(x ?? "").trim()).filter(Boolean))
     );
 
     return NextResponse.json({

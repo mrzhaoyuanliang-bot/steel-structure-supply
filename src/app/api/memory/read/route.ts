@@ -37,7 +37,11 @@ export async function GET(req: Request) {
   } catch (error: unknown) {
     console.error("❌ 读取记忆失败:", error);
     return NextResponse.json(
-      { success: false, message: "读取失败", error: error instanceof Error ? error.message : String(error) },
+      {
+        success: false,
+        message: "读取失败",
+        error: error instanceof Error ? error.message : String(error),
+      },
       { status: 500 }
     );
   }

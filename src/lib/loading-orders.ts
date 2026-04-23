@@ -1,6 +1,7 @@
 // src/lib/loading-orders.ts
 
 import { toBusinessIsoString } from "@/lib/date";
+import { normalizePackCountPerUnitText } from "@/lib/delivery-order-format";
 import { prisma } from "@/lib/prisma";
 import { getContractDetailById } from "@/lib/contracts";
 import { getMeasurementMode } from "@/lib/measurement-mode";
@@ -39,6 +40,8 @@ type LoadingOrderSqlRow = {
   itemCount: number;
   totalWeightKg: string | number | null;
   totalWeightTon: string | number | null;
+  isDelivered: number | boolean | null;
+  deliveryOrderId: number | null;
   remark: string | null;
   createdAt: SqlDateValue;
   updatedAt: SqlDateValue;
@@ -257,6 +260,132 @@ function deriveWeightPerPieceKgFromItem(params: {
     }
   } catch {
     return null;
+  }
+
+  return null;
+}
+
+function resolveLoadingItemPackCountPerUnit(params: {
+  currentPackCountPerUnit?: string | null;
+  quotePack?: string | null;
+  measurementMode?: string | null;
+  productType?: string | null;
+  productName?: string | null;
+}) {
+  const currentPack = normalizePackCountPerUnitText(params.currentPackCountPerUnit, params);
+  if (currentPack) return currentPack;
+
+  const quotePack = normalizePackCountPerUnitText(params.quotePack, params);
+  if (quotePack) return quotePack;
+
+  return null;
+}
+
+function normalizeDbSpec(input?: string | null) {
+  return String(input || "")
+    .trim()
+    .replace(/[×xX]/g, "*")
+    .replace(/\s+/g, "");
+}
+
+function inferPipeProductTypesByName(productName?: string | null) {
+  const name = String(productName || "").trim();
+  if (!name) return [] as string[];
+  if (name.includes("方矩")) {
+    return [
+      "square_rect_pipe",
+      "galvanized_square_rect_pipe",
+      "strip_galvanized_square_rect_pipe",
+      "zam_square_rect_pipe",
+      "galvanized_square_pipe",
+      "galvanized_rect_pipe",
+    ];
+  }
+  if (
+    name.includes("圆管") ||
+    name.includes("焊管") ||
+    name.includes("镀锌管") ||
+    name.includes("钢管")
+  ) {
+    return ["pipe_black", "pipe_gi", "round_pipe", "galvanized_round_pipe"];
+  }
+  return [];
+}
+
+function inferProfileTypesByName(productName?: string | null) {
+  const name = String(productName || "").trim();
+  if (!name) return [] as string[];
+  if (name.includes("角钢")) return ["angle_steel", "angle_steel_gi"];
+  if (name.includes("槽钢")) return ["u_steel", "u_steel_gi"];
+  if (name.includes("工字钢")) return ["i_beam", "i_beam_gi"];
+  if (name.includes("H型钢")) return ["h_steel"];
+  if (name.includes("扁钢")) return ["flat_bar", "flat_hot_steel", "flat_gi_steel"];
+  if (name.includes("圆钢")) return ["round_steel", "round_gi_steel"];
+  return [];
+}
+
+async function findPackCountPerUnitByProductAndSpec(
+  executor: Pick<typeof prisma, "$queryRawUnsafe">,
+  input: {
+    productName?: string | null;
+    productType?: string | null;
+    specSnapshot?: string | null;
+  }
+) {
+  const spec = normalizeDbSpec(input.specSnapshot);
+  if (!spec) return null;
+
+  const explicitProductType = String(input.productType || "")
+    .trim()
+    .toLowerCase();
+  const pipeProductTypes = Array.from(
+    new Set([
+      ...inferPipeProductTypesByName(input.productName),
+      ...(explicitProductType ? [explicitProductType] : []),
+    ])
+  );
+  if (pipeProductTypes.length) {
+    const rows = (await executor.$queryRawUnsafe(
+      `
+        SELECT pack
+        FROM pipe_matrix
+        WHERE product_type IN (${pipeProductTypes.map(() => "?").join(",")})
+          AND pack IS NOT NULL
+          AND TRIM(pack) <> ''
+          AND REPLACE(REPLACE(REPLACE(spec_raw, '×', '*'), 'x', '*'), ' ', '') = ?
+        ORDER BY updated_at DESC, id DESC
+        LIMIT 1
+      `,
+      ...pipeProductTypes,
+      spec
+    )) as Array<{ pack?: string | null }>;
+    const pack = normalizePackCountPerUnitText(rows[0]?.pack, input);
+    if (pack) return pack;
+  }
+
+  const profileTypes = Array.from(
+    new Set([
+      ...inferProfileTypesByName(input.productName),
+      ...(explicitProductType ? [explicitProductType] : []),
+    ])
+  );
+  if (profileTypes.length) {
+    const rows = (await executor.$queryRawUnsafe(
+      `
+        SELECT pack
+        FROM steel_profile_price
+        WHERE profileType IN (${profileTypes.map(() => "?").join(",")})
+          AND pack IS NOT NULL
+          AND TRIM(pack) <> ''
+          AND REPLACE(REPLACE(REPLACE(spec, '×', '*'), 'x', '*'), ' ', '') = ?
+        ORDER BY updatedAt DESC, id DESC
+        LIMIT 1
+      `,
+      ...profileTypes,
+      spec
+    )) as Array<{ pack?: string | null }>;
+    const pack = normalizePackCountPerUnitText(rows[0]?.pack, input);
+    if (pack) return pack;
   }
 
   return null;
@@ -531,6 +660,8 @@ function mapOrderRow(row: LoadingOrderSqlRow) {
     itemCount: Number(row.itemCount || 0),
     totalWeightKg: normalizePositiveNumber(row.totalWeightKg),
     totalWeightTon: normalizePositiveNumber(row.totalWeightTon),
+    isDelivered: Boolean(Number(row.isDelivered || 0)),
+    deliveryOrderId: row.deliveryOrderId == null ? null : Number(row.deliveryOrderId),
     remark: toNullableString(row.remark),
     createdAt: toIsoString(row.createdAt),
     updatedAt: toIsoString(row.updatedAt),
@@ -593,8 +724,8 @@ function enrichLoadingOrderItem(item: LoadingOrderItemDetail) {
   return {
     ...item,
     weightPerPieceKg: derivedWeightPerPieceKg,
-    lineWeightKg: recalculated.lineWeightKg ?? item.lineWeightKg,
-    lineWeightTon: recalculated.lineWeightTon ?? item.lineWeightTon,
+    lineWeightKg: item.lineWeightKg ?? recalculated.lineWeightKg,
+    lineWeightTon: item.lineWeightTon ?? recalculated.lineWeightTon,
   };
 }
 
@@ -652,12 +783,18 @@ function normalizeUpdateItems(items: LoadingOrderItemQuantityInput[]) {
       quantityTon: normalizePositiveNumber(item.quantityTon),
       quantityCase: normalizePositiveNumber(item.quantityCase),
       quantityPiece: toNullableInt(item.quantityPiece),
+      packCountPerUnit: toNullableString(item.packCountPerUnit),
+      lineWeightTon: normalizePositiveNumber(item.lineWeightTon),
     }))
     .filter(
       (item) =>
         Number.isInteger(item.id) &&
         item.id > 0 &&
-        (item.quantityTon != null || item.quantityCase != null || item.quantityPiece != null)
+        (item.quantityTon != null ||
+          item.quantityCase != null ||
+          item.quantityPiece != null ||
+          item.packCountPerUnit != null ||
+          item.lineWeightTon != null)
     );
 }
 
@@ -672,8 +809,20 @@ async function buildInitialLoadingItems(userId: number, holdOrderId: number) {
     { canSeeNet: true }
   );
 
-  const items: NormalizedLoadingItem[] = holdOrder.items.map((item) => {
+  const items: NormalizedLoadingItem[] = [];
+  for (const item of holdOrder.items) {
     const quote = quoteMap[item.key];
+    const dbPack = await findPackCountPerUnitByProductAndSpec(prisma, {
+      productName: item.productNameSnapshot,
+      productType: item.productCategorySnapshot,
+      specSnapshot: item.specSnapshot,
+    });
+    const packCountPerUnit = resolveLoadingItemPackCountPerUnit({
+      currentPackCountPerUnit: item.packCountPerUnit ?? dbPack,
+      quotePack: quote?.pack,
+      productType: item.productCategorySnapshot,
+      productName: item.productNameSnapshot,
+    });
     const derivedWeightPerPiece = deriveWeightPerPieceKgFromItem({
       key: item.key,
       specSnapshot: item.specSnapshot,
@@ -686,11 +835,11 @@ async function buildInitialLoadingItems(userId: number, holdOrderId: number) {
       quantityTon: item.quantityTon,
       quantityCase: item.quantityCase,
       quantityPiece: item.quantityPiece,
-      packCountPerUnit: item.packCountPerUnit,
+      packCountPerUnit,
       weightPerPieceKg: derivedWeightPerPiece,
     });
 
-    return {
+    items.push({
       key: item.key,
       productId: item.productId,
       sourceInventoryId: null,
@@ -699,15 +848,15 @@ async function buildInitialLoadingItems(userId: number, holdOrderId: number) {
       productNameSnapshot: item.productNameSnapshot,
       specSnapshot: item.specSnapshot,
       warehouseSnapshot: item.warehouseSnapshot,
-      packCountPerUnit: item.packCountPerUnit,
+      packCountPerUnit,
       quantityTon: item.quantityTon,
       quantityCase: item.quantityCase,
       quantityPiece: item.quantityPiece,
       weightPerPieceKg: lineWeight.weightPerPieceKg,
-      lineWeightKg: lineWeight.lineWeightKg,
-      lineWeightTon: lineWeight.lineWeightTon,
-    };
-  });
+      lineWeightKg: null,
+      lineWeightTon: null,
+    });
+  }
 
   return { holdOrder, items };
 }
@@ -724,7 +873,13 @@ async function buildInitialLoadingItemsFromContract(userId: number, contractOrde
     throw new Error("合同明细不能为空");
   }
 
-  const items: NormalizedLoadingItem[] = contract.items.map((item) => {
+  const quoteMap = await getBestQuoteMapByKeys(
+    contract.items.map((item) => String(item.key || "")).filter(Boolean),
+    { canSeeNet: true }
+  );
+
+  const items: NormalizedLoadingItem[] = [];
+  for (const item of contract.items) {
     const quantityText = String(item.quantityText || "").trim();
     const pieceMatch = quantityText.match(/共\s*(\d+)\s*支/);
     const caseMatch = quantityText.match(/(\d+)\s*件(?!\s*\+)/);
@@ -736,29 +891,44 @@ async function buildInitialLoadingItemsFromContract(userId: number, contractOrde
         ? Number(caseMatch[1])
         : null;
     const lineWeightTon = normalizePositiveNumber(item.weight);
-
-    return {
-      key: String(item.key || `contract-${contract.id}-${item.id}`),
-      productId: item.productId,
-      sourceInventoryId: null,
-      holdOrderItemId: null,
-      sourceItemKey: String(item.key || `contract-${contract.id}-${item.id}`),
-      productNameSnapshot: item.productName,
-      specSnapshot: item.specDisplay || item.spec,
-      warehouseSnapshot: null,
-      packCountPerUnit: quantityText.includes("支/件")
+    const itemKey = String(item.key || `contract-${contract.id}-${item.id}`);
+    const quote = quoteMap[itemKey];
+    const textPack =
+      quantityText.includes("支/件") || quantityText.includes("卷")
         ? String(quantityText.split("，")[0]).trim()
         : quantityCase != null
           ? `${quantityCase}件`
-          : null,
+          : null;
+    const dbPack = await findPackCountPerUnitByProductAndSpec(prisma, {
+      productName: item.productName,
+      productType: null,
+      specSnapshot: item.specDisplay || item.spec,
+    });
+    const packCountPerUnit = resolveLoadingItemPackCountPerUnit({
+      currentPackCountPerUnit: textPack ?? dbPack,
+      quotePack: quote?.pack,
+      productType: null,
+      productName: item.productName,
+    });
+
+    items.push({
+      key: itemKey,
+      productId: item.productId,
+      sourceInventoryId: null,
+      holdOrderItemId: null,
+      sourceItemKey: itemKey,
+      productNameSnapshot: item.productName,
+      specSnapshot: item.specDisplay || item.spec,
+      warehouseSnapshot: null,
+      packCountPerUnit,
       quantityTon: quantityCase == null && quantityPiece == null ? lineWeightTon : null,
       quantityCase: quantityCase != null ? quantityCase : null,
       quantityPiece: quantityPiece != null ? quantityPiece : null,
       weightPerPieceKg: null,
-      lineWeightKg: lineWeightTon != null ? Math.round(lineWeightTon * 1000 * 1000) / 1000 : null,
-      lineWeightTon,
-    };
-  });
+      lineWeightKg: null,
+      lineWeightTon: null,
+    });
+  }
 
   return { contract, items };
 }
@@ -815,8 +985,13 @@ async function loadInventoryLoadingSources(userId: number, inventoryIds: number[
 
 async function buildInitialLoadingItemsFromInventories(userId: number, inventoryIds: number[]) {
   const rows = await loadInventoryLoadingSources(userId, inventoryIds);
+  const quoteMap = await getBestQuoteMapByKeys(
+    rows.map((row) => String(row.sourceItemKey || "")).filter(Boolean),
+    { canSeeNet: true }
+  );
 
-  const items: NormalizedLoadingItem[] = rows.map((row) => {
+  const items: NormalizedLoadingItem[] = [];
+  for (const row of rows) {
     const availableQuantity = normalizePositiveNumber(row.availableQuantity ?? row.quantity);
     if (availableQuantity == null || availableQuantity <= 0) {
       throw new Error(`库存 #${row.id} 当前无可装数量`);
@@ -835,22 +1010,30 @@ async function buildInitialLoadingItemsFromInventories(userId: number, inventory
             key: String(row.sourceItemKey || `inventory-${row.id}`),
             specSnapshot: row.currentSpec || row.originalSpec,
           });
+    const quote = quoteMap[String(row.sourceItemKey || "")];
+    const dbPack = await findPackCountPerUnitByProductAndSpec(prisma, {
+      productName: row.productName,
+      productType: row.productCategory,
+      specSnapshot: row.currentSpec || row.originalSpec,
+    });
+    const packCountPerUnit = resolveLoadingItemPackCountPerUnit({
+      currentPackCountPerUnit: dbPack,
+      quotePack: quote?.pack,
+      productType: row.productCategory,
+      productName: row.productName,
+    });
     const lineWeight = calculateLoadingOrderItemWeight({
       quantityTon,
       quantityCase,
       quantityPiece,
-      packCountPerUnit: null,
+      packCountPerUnit,
       weightPerPieceKg,
     });
-    const lineWeightTon = lineWeight.lineWeightTon ?? fallbackWeightTon ?? null;
-    const lineWeightKg =
-      lineWeightTon != null ? Math.round(lineWeightTon * 1000 * 1000) / 1000 : null;
-
     const sourceItemKey = toNullableString(row.sourceItemKey);
     const loadingItemKey = sourceItemKey
       ? `inventory-${row.id}:${sourceItemKey}`
       : `inventory-${row.id}`;
-    return {
+    items.push({
       key: loadingItemKey,
       productId: null,
       sourceInventoryId: Number(row.id),
@@ -859,21 +1042,24 @@ async function buildInitialLoadingItemsFromInventories(userId: number, inventory
       productNameSnapshot: String(row.productName || "").trim() || `库存#${row.id}`,
       specSnapshot: toNullableString(row.currentSpec) || toNullableString(row.originalSpec),
       warehouseSnapshot: null,
-      packCountPerUnit: null,
+      packCountPerUnit,
       quantityTon,
       quantityCase,
       quantityPiece,
       weightPerPieceKg: lineWeight.weightPerPieceKg,
-      lineWeightKg,
-      lineWeightTon,
-    };
-  });
+      lineWeightKg: null,
+      lineWeightTon: null,
+    });
+  }
 
   const contractIds = Array.from(
     new Set(
       rows.map((row) => Number(row.contractOrderId || row.contractId || 0)).filter((id) => id > 0)
     )
   );
+  if (contractIds.length > 1) {
+    throw new Error("总库存进入装车时，请按同一合同分批选择，不能跨合同混装");
+  }
   const holdOrderIds = Array.from(
     new Set(rows.map((row) => Number(row.resolvedHoldOrderId || 0)).filter((id) => id > 0))
   );
@@ -911,6 +1097,8 @@ function recalculateExistingItems(
     quantityTon: number | null;
     quantityCase: number | null;
     quantityPiece: number | null;
+    packCountPerUnit: string | null;
+    lineWeightTon: number | null;
   }>
 ) {
   const updateMap = new Map(updates.map((item) => [item.id, item]));
@@ -920,22 +1108,27 @@ function recalculateExistingItems(
     const quantityTon = patch ? patch.quantityTon : item.quantityTon;
     const quantityCase = patch ? patch.quantityCase : item.quantityCase;
     const quantityPiece = patch ? patch.quantityPiece : item.quantityPiece;
+    const packCountPerUnit = patch ? patch.packCountPerUnit : item.packCountPerUnit;
+    const manualLineWeightTon = patch ? patch.lineWeightTon : item.lineWeightTon;
     const lineWeight = calculateLoadingOrderItemWeight({
       quantityTon,
       quantityCase,
       quantityPiece,
-      packCountPerUnit: item.packCountPerUnit,
+      packCountPerUnit,
       weightPerPieceKg: item.weightPerPieceKg,
     });
+    const lineWeightTon = manualLineWeightTon ?? null;
+    const lineWeightKg = lineWeightTon != null ? round3(lineWeightTon * 1000) : null;
 
     return {
       ...item,
       quantityTon,
       quantityCase,
       quantityPiece,
+      packCountPerUnit,
       weightPerPieceKg: lineWeight.weightPerPieceKg,
-      lineWeightKg: lineWeight.lineWeightKg,
-      lineWeightTon: lineWeight.lineWeightTon,
+      lineWeightKg,
+      lineWeightTon,
     };
   });
 }
@@ -1002,8 +1195,31 @@ export async function getLoadingOrderDetailById(userId: number, loadingOrderId: 
     `,
     loadingOrderId
   )) as LoadingOrderItemSqlRow[];
-
-  const items = itemRows.map((row) => enrichLoadingOrderItem(mapOrderItemRow(row)));
+  const baseItems = itemRows.map((row) => enrichLoadingOrderItem(mapOrderItemRow(row)));
+  const quoteMap = await getBestQuoteMapByKeys(
+    baseItems.map((item) => String(item.sourceItemKey || item.key || "")).filter(Boolean),
+    { canSeeNet: true }
+  );
+  const items = await Promise.all(
+    baseItems.map(async (item) => {
+      const quote = quoteMap[String(item.sourceItemKey || item.key || "")];
+      const dbPack = await findPackCountPerUnitByProductAndSpec(prisma, {
+        productName: item.productNameSnapshot,
+        productType: item.productType,
+        specSnapshot: item.specSnapshot,
+      });
+      const packCountPerUnit = resolveLoadingItemPackCountPerUnit({
+        currentPackCountPerUnit: item.packCountPerUnit ?? dbPack,
+        quotePack: quote?.pack,
+        measurementMode: item.measurementMode,
+        productType: item.productType,
+        productName: item.productNameSnapshot,
+      });
+      return packCountPerUnit && packCountPerUnit !== item.packCountPerUnit
+        ? { ...item, packCountPerUnit }
+        : item;
+    })
+  );
   const baseOrder = mapOrderRow(orderRow);
   const reservedMap =
     baseOrder.contractOrderId != null
@@ -1032,22 +1248,50 @@ export async function getLoadingOrderDetailById(userId: number, loadingOrderId: 
   } satisfies LoadingOrderDetail;
 }
 
-export async function listLoadingOrdersByUser(userId: number) {
+export async function listLoadingOrdersByUser(
+  userId: number,
+  params?: { contractId?: number | null }
+) {
   const rows = (await prisma.$queryRawUnsafe(
     `
       SELECT
-        id, userId, holdOrderId, listId, listNameSnapshot,
-        contract_order_id AS contractOrderId,
-        contract_no_snapshot AS contractNoSnapshot,
-        buyer_name_snapshot AS buyerNameSnapshot,
-        factoryName, companyName,
-        pickupPerson, truckPlate, itemCount, totalWeightKg, totalWeightTon, remark,
-        createdAt, updatedAt
-      FROM loading_orders
-      WHERE userId = ?
+        lo.id,
+        lo.userId,
+        lo.holdOrderId,
+        lo.listId,
+        lo.listNameSnapshot,
+        lo.contract_order_id AS contractOrderId,
+        lo.contract_no_snapshot AS contractNoSnapshot,
+        lo.buyer_name_snapshot AS buyerNameSnapshot,
+        lo.factoryName,
+        lo.companyName,
+        lo.pickupPerson,
+        lo.truckPlate,
+        lo.itemCount,
+        lo.totalWeightKg,
+        lo.totalWeightTon,
+        IF(link.deliveryOrderId IS NULL, 0, 1) AS isDelivered,
+        link.deliveryOrderId AS deliveryOrderId,
+        lo.remark,
+        lo.createdAt,
+        lo.updatedAt
+      FROM loading_orders lo
+      LEFT JOIN (
+        SELECT
+          loi.loadingOrderId,
+          MAX(doi.delivery_order_id) AS deliveryOrderId
+        FROM loading_order_items loi
+        INNER JOIN delivery_order_items doi
+          ON doi.source_loading_order_item_id = loi.id
+        GROUP BY loi.loadingOrderId
+      ) link ON link.loadingOrderId = lo.id
+      WHERE lo.userId = ?
+        AND (? IS NULL OR lo.contract_order_id = ?)
       ORDER BY createdAt DESC, id DESC
     `,
-    userId
+    userId,
+    params?.contractId ?? null,
+    params?.contractId ?? null
   )) as LoadingOrderSqlRow[];
 
   return rows.map(mapOrderRow);
@@ -1411,7 +1655,7 @@ export async function updateLoadingOrder(
         await tx.$executeRawUnsafe(
           `
             UPDATE loading_order_items
-            SET quantityTon = ?, quantityCase = ?, quantityPiece = ?, weightPerPieceKg = ?,
+            SET quantityTon = ?, quantityCase = ?, quantityPiece = ?, packCountPerUnit = ?, weightPerPieceKg = ?,
                 lineWeightKg = ?, lineWeightTon = ?, updatedAt = NOW()
             WHERE loadingOrderId = ?
               AND id = ?
@@ -1419,6 +1663,7 @@ export async function updateLoadingOrder(
           item.quantityTon,
           item.quantityCase,
           item.quantityPiece,
+          item.packCountPerUnit,
           item.weightPerPieceKg,
           item.lineWeightKg,
           item.lineWeightTon,

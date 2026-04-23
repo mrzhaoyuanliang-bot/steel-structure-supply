@@ -1,8 +1,17 @@
 // src/components/favorites/ContractEditor.tsx
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, Download, Loader2, Plus, RefreshCw, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ChevronDown,
+  Download,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Save,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useRouter } from "next/navigation";
@@ -129,11 +138,18 @@ type ContractItemForm = {
   thickness: string;
   specDisplay: string;
   quantityText: string;
+  quantityPiece: number | null;
   weight: string;
   mappedPrice: string;
   contractPrice: string;
   remark: string;
   sortOrder: number;
+};
+
+type ContractWeightMeta = {
+  weightPerMeter: number | null;
+  weightPerPiece: number | null;
+  pieceLengthM: number | null;
 };
 
 function toText(value: number | string | null | undefined) {
@@ -218,7 +234,11 @@ function buildProfileSpecCandidates(specRaw: string) {
 }
 
 function resolveRowProductType(productType?: string | null, productName?: string | null) {
-  return resolveProductCode(productType) || resolveProductCode(productName) || String(productType || "").trim();
+  return (
+    resolveProductCode(productType) ||
+    resolveProductCode(productName) ||
+    String(productType || "").trim()
+  );
 }
 
 function resolveWeightMode(input: {
@@ -230,22 +250,32 @@ function resolveWeightMode(input: {
   pieceLengthM?: number | null;
 }) {
   const productType = resolveRowProductType(input.productType, input.productName);
-  const productName = String(input.productName || "").trim().toLowerCase();
+  const productName = String(input.productName || "")
+    .trim()
+    .toLowerCase();
   const pieceLength =
-    input.pieceLengthM != null && Number.isFinite(Number(input.pieceLengthM)) && Number(input.pieceLengthM) > 0
+    input.pieceLengthM != null &&
+    Number.isFinite(Number(input.pieceLengthM)) &&
+    Number(input.pieceLengthM) > 0
       ? Number(input.pieceLengthM)
       : 6;
+  const isCaseBased = isContractCaseQuantityType({
+    productType,
+    productName: input.productName,
+  });
 
   const isMeterBased =
-    productType === "c_steel" ||
-    productType === "z_steel" ||
-    isMeterOnlySteelType(productType) ||
-    productName.includes("带钢") ||
-    productName.includes("卷") ||
-    productName.includes("彩涂") ||
-    productName.includes("板");
+    !isCaseBased &&
+    (productType === "c_steel" ||
+      productType === "z_steel" ||
+      isMeterOnlySteelType(productType) ||
+      productName.includes("带钢") ||
+      productName.includes("卷") ||
+      productName.includes("彩涂") ||
+      productName.includes("板"));
 
   const isPieceBased =
+    !isCaseBased &&
     !isMeterBased &&
     (isPipeType(productType) ||
       (isProfileType(productType) && productType !== "c_steel" && productType !== "z_steel") ||
@@ -387,14 +417,306 @@ function formatContractQuantityCell(value?: string | null) {
   return text.replace(/([，,]?)\s*（共([^）]+)）$/, "\n（共$2）");
 }
 
-function resolveContractQuantityColumns(item: { quantityText?: string | null; weight?: number | null }) {
+function parseContractQuantityPieceText(value?: string | null) {
+  const text = String(value || "").trim();
+  if (!text) return null;
+
+  const totalPieceMatch = text.match(/共\s*(\d+)\s*支/);
+  if (totalPieceMatch) {
+    return Number(totalPieceMatch[1]);
+  }
+
+  const pieceMatch = text.match(/(^|[，,\s+])(\d+)\s*支(?!\s*\/\s*件)/);
+  if (pieceMatch) {
+    return Number(pieceMatch[2]);
+  }
+
+  return null;
+}
+
+function extractPdfQuantityNumber(value?: string | null) {
+  const text = String(value || "").trim();
+  if (!text) return null;
+
+  const totalPieceMatch = text.match(/共\s*(\d+(?:\.\d+)?)\s*支/);
+  if (totalPieceMatch) return totalPieceMatch[1];
+
+  const directMatch = text.match(/(\d+(?:\.\d+)?)\s*(卷|支|件|吨|米)/);
+  if (directMatch) return directMatch[1];
+
+  const numericMatch = text.match(/(\d+(?:\.\d+)?)/);
+  return numericMatch ? numericMatch[1] : null;
+}
+
+function resolvePdfQuantityText(item: {
+  productName?: string | null;
+  productType?: string | null;
+  quantityText?: string | null;
+  quantityPiece?: number | null;
+  weight?: number | null;
+}) {
+  const quantityText = String(item.quantityText || "").trim();
+  const numberText = extractPdfQuantityNumber(quantityText);
+  const isCaseType = isContractCaseQuantityType({
+    productType: item.productType,
+    productName: item.productName,
+  });
+  const isRollType = isPdfRollQuantityType({
+    productType: item.productType,
+    productName: item.productName,
+  });
+  const isPieceType = isPdfPieceQuantityType({
+    productType: item.productType,
+    productName: item.productName,
+  });
+
+  if (isCaseType) {
+    if (numberText) return `${numberText}件`;
+    return quantityText ? formatContractQuantityCell(quantityText) : "待定";
+  }
+
+  if (isRollType) {
+    if (numberText) return `${numberText}卷`;
+    if (item.quantityPiece != null && Number(item.quantityPiece) > 0) {
+      return `${Math.round(Number(item.quantityPiece))}卷`;
+    }
+  }
+
+  if (isPieceType) {
+    if (numberText) return `${numberText}支`;
+    if (item.quantityPiece != null && Number(item.quantityPiece) > 0) {
+      return `${Math.round(Number(item.quantityPiece))}支`;
+    }
+  }
+
+  if (quantityText) {
+    return formatContractQuantityCell(quantityText);
+  }
+
+  if (item.quantityPiece != null && Number.isFinite(Number(item.quantityPiece))) {
+    return `${Math.round(Number(item.quantityPiece))}支`;
+  }
+
+  if (item.weight != null && Number(item.weight) > 0) {
+    return formatContractWeight(item.weight) || "待定";
+  }
+
+  return "待定";
+}
+
+function isPdfRollQuantityType(row?: { productType?: string | null; productName?: string | null }) {
+  const productType = resolveRowProductType(row?.productType, row?.productName);
+  const productName = String(row?.productName || "")
+    .trim()
+    .toLowerCase();
+  return (
+    (isMeterOnlySteelType(productType) && productType !== "c_steel" && productType !== "z_steel") ||
+    productName.includes("带钢") ||
+    productName.includes("卷") ||
+    productName.includes("彩涂") ||
+    productName.includes("板")
+  );
+}
+
+function isPdfPieceQuantityType(row?: {
+  productType?: string | null;
+  productName?: string | null;
+}) {
+  const productType = resolveRowProductType(row?.productType, row?.productName);
+  const productName = String(row?.productName || "")
+    .trim()
+    .toLowerCase();
+  return (
+    isPipeType(productType) ||
+    (isProfileType(productType) && productType !== "c_steel" && productType !== "z_steel") ||
+    productName.includes("管") ||
+    productName.includes("角钢") ||
+    productName.includes("槽钢") ||
+    productName.includes("h型钢") ||
+    productName.includes("工字钢")
+  );
+}
+
+function isContractCaseQuantityType(row?: {
+  productType?: string | null;
+  productName?: string | null;
+}) {
+  const productName = String(row?.productName || "")
+    .trim()
+    .toLowerCase();
+  return (
+    productName.includes("镀锌圆钢") ||
+    productName.includes("圆钢") ||
+    productName.includes("镀锌扁钢") ||
+    productName.includes("扁钢")
+  );
+}
+
+function buildPdfQuantityText(params: {
+  row: FavoriteListItemRow;
+  draft: { tons: string; meters: string; pieces: string };
+  quote: FavoriteQuoteRow | null;
+}) {
+  const pieceInput = parsePositiveNumberInput(params.draft.pieces);
+  const tonInput = parsePositiveNumberInput(params.draft.tons);
+  const meterInput = parsePositiveNumberInput(params.draft.meters);
+  const isCaseType = isContractCaseQuantityType(params.row);
+  const isRollType = isPdfRollQuantityType(params.row);
+  const isPieceType = isPdfPieceQuantityType(params.row);
+
+  if (pieceInput > 0) {
+    if (isCaseType) return `${pieceInput}件`;
+    if (isRollType) return `${pieceInput}卷`;
+    if (isPieceType) return `${pieceInput}支`;
+  }
+
+  const rawText = buildQuantityText(params);
+  if (rawText) {
+    if (isCaseType) {
+      const caseMatch = rawText.match(/(\d+(?:\.\d+)?)\s*(件|支|卷)(?!.*(件|支|卷))/);
+      if (caseMatch) {
+        return `${caseMatch[1]}件`;
+      }
+    }
+
+    if (isRollType) {
+      const totalCaseMatch = rawText.match(/(\d+(?:\.\d+)?)\s*(件|支|卷)(?!.*(件|支|卷))/);
+      if (totalCaseMatch) {
+        return `${totalCaseMatch[1]}卷`;
+      }
+    }
+
+    if (isPieceType) {
+      const totalPieceMatch = rawText.match(/共\s*(\d+)\s*支/);
+      if (totalPieceMatch) {
+        return `${totalPieceMatch[1]}支`;
+      }
+
+      const pieceMatch = rawText.match(/(\d+(?:\.\d+)?)\s*支(?!.*支)/);
+      if (pieceMatch) {
+        return `${pieceMatch[1]}支`;
+      }
+
+      const caseMatch = rawText.match(/(\d+(?:\.\d+)?)\s*件(?!.*件)/);
+      if (caseMatch) {
+        return `${caseMatch[1]}支`;
+      }
+    }
+  }
+
+  if (isCaseType && pieceInput > 0) return `${pieceInput}件`;
+  if (isRollType && tonInput > 0) return `${tonInput}卷`;
+  if (isPieceType && pieceInput > 0) return `${pieceInput}支`;
+  if (meterInput > 0) return `${meterInput}米`;
+  if (tonInput > 0) return `${tonInput}吨`;
+
+  return rawText;
+}
+
+async function buildExportQuantityMap(params: {
+  listId: number | null;
+  items: Array<{
+    sourceFavoriteItemId?: number | null;
+    key?: string | null;
+  }>;
+}) {
+  const listId = params.listId;
+  if (!listId) return new Map<string, string>();
+
+  try {
+    const [listRes, draftsRes] = await Promise.all([
+      fetch(`/api/favorites/list?listId=${listId}`, { cache: "no-store" }),
+      fetch(`/api/favorites/drafts?listId=${listId}`, { cache: "no-store" }),
+    ]);
+
+    if (!listRes.ok || !draftsRes.ok) {
+      return new Map<string, string>();
+    }
+
+    const listJson = await listRes.json().catch(() => ({}));
+    const draftsJson = await draftsRes.json().catch(() => ({}));
+    const rows = Array.isArray(listJson?.data) ? (listJson.data as FavoriteListItemRow[]) : [];
+    const draftMap = normalizeDraftMap(draftsJson?.drafts);
+    const keys = rows.map((row) => String(row.key || "").trim()).filter(Boolean);
+
+    const quoteMap =
+      keys.length > 0
+        ? ((await fetch("/api/public/quotes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ keys }),
+            cache: "no-store",
+          })
+            .then((response) => response.json().catch(() => ({})))
+            .then((payload) =>
+              payload?.map && typeof payload.map === "object"
+                ? (payload.map as Record<string, FavoriteQuoteRow>)
+                : {}
+            )) as Record<string, FavoriteQuoteRow>)
+        : {};
+
+    const quantityMap = new Map<string, string>();
+    for (const item of params.items) {
+      const sourceFavoriteItemId =
+        item.sourceFavoriteItemId != null ? Number(item.sourceFavoriteItemId) : null;
+      const key = String(item.key || "").trim();
+      const row =
+        (sourceFavoriteItemId != null
+          ? rows.find((candidate) => candidate.id === sourceFavoriteItemId)
+          : null) ||
+        (key ? rows.find((candidate) => String(candidate.key || "").trim() === key) : null);
+      if (!row) continue;
+
+      const rowKey = String(row.key || "").trim();
+      const draft = draftMap[rowKey] || { tons: "", meters: "", pieces: "" };
+      const quote = rowKey ? quoteMap[rowKey] || null : null;
+      const quantityText = buildPdfQuantityText({ row, draft, quote });
+      if (!quantityText) continue;
+
+      if (sourceFavoriteItemId != null) {
+        quantityMap.set(`id:${sourceFavoriteItemId}`, quantityText);
+      }
+      if (key) {
+        quantityMap.set(`key:${key}`, quantityText);
+      }
+    }
+
+    return quantityMap;
+  } catch {
+    return new Map<string, string>();
+  }
+}
+
+function resolveContractQuantityColumns(item: {
+  productName?: string | null;
+  productType?: string | null;
+  quantityText?: string | null;
+  quantityPiece?: number | null;
+  weight?: number | null;
+}) {
+  const defaultUnit = isContractCaseQuantityType({
+    productType: item.productType,
+    productName: item.productName,
+  })
+    ? "件"
+    : isPdfRollQuantityType({
+          productType: item.productType,
+          productName: item.productName,
+        })
+      ? "卷"
+      : isPdfPieceQuantityType({
+            productType: item.productType,
+            productName: item.productName,
+          })
+        ? "支"
+        : "吨";
   const quantityText = String(item.quantityText || "").trim();
   if (quantityText) {
-    const matched = quantityText.match(/^([0-9]+(?:\.[0-9]+)?)\s*(吨|件|支|米)?$/);
+    const matched = quantityText.match(/^([0-9]+(?:\.[0-9]+)?)\s*(吨|件|支|米|卷)?$/);
     if (matched) {
       return {
         quantity: matched[1],
-        unit: matched[2] || "吨",
+        unit: matched[2] || defaultUnit,
         rawText: quantityText,
         useRawTextEditor: false,
       };
@@ -408,18 +730,22 @@ function resolveContractQuantityColumns(item: { quantityText?: string | null; we
     };
   }
 
-  if (item.weight != null && Number.isFinite(Number(item.weight)) && Number(item.weight) > 0) {
+  if (
+    item.quantityPiece != null &&
+    Number.isFinite(Number(item.quantityPiece)) &&
+    Number(item.quantityPiece) > 0
+  ) {
     return {
-      quantity: toText(round3(Number(item.weight))),
-      unit: "吨",
-      rawText: toText(round3(Number(item.weight))),
+      quantity: String(Math.round(Number(item.quantityPiece))),
+      unit: "支",
+      rawText: `${Math.round(Number(item.quantityPiece))}支`,
       useRawTextEditor: false,
     };
   }
 
   return {
     quantity: "—",
-    unit: "—",
+    unit: defaultUnit,
     rawText: "",
     useRawTextEditor: false,
   };
@@ -442,6 +768,7 @@ function mapOrderItemToForm(item: ContractItemDetail): ContractItemForm {
     thickness: item.thickness || "",
     specDisplay: item.specDisplay || buildContractSpecDisplay(item),
     quantityText: item.quantityText || "",
+    quantityPiece: item.quantityPiece ?? null,
     weight: toText(item.weight),
     mappedPrice: toText(item.mappedPrice),
     contractPrice: toText(item.contractPrice),
@@ -450,7 +777,10 @@ function mapOrderItemToForm(item: ContractItemDetail): ContractItemForm {
   };
 }
 
-function mapFavoriteRowToForm(row: FavoriteListItemRow, priceMode: ContractPriceMode): ContractItemForm {
+function mapFavoriteRowToForm(
+  row: FavoriteListItemRow,
+  priceMode: ContractPriceMode
+): ContractItemForm {
   const mappedPrice = priceMode === "EXCLUDED" ? row.netPrice : row.taxPrice;
   const spec = String(row.specification || "").trim();
   const thickness = String(row.thickness || "").trim();
@@ -465,6 +795,7 @@ function mapFavoriteRowToForm(row: FavoriteListItemRow, priceMode: ContractPrice
     thickness,
     specDisplay: buildContractSpecDisplay({ spec, thickness }),
     quantityText: "",
+    quantityPiece: null,
     weight: "",
     mappedPrice: toText(mappedPrice),
     contractPrice: toText(mappedPrice),
@@ -485,6 +816,7 @@ function buildManualItem(sortOrder: number): ContractItemForm {
     thickness: "",
     specDisplay: "",
     quantityText: "",
+    quantityPiece: null,
     weight: "",
     mappedPrice: "",
     contractPrice: "",
@@ -493,8 +825,13 @@ function buildManualItem(sortOrder: number): ContractItemForm {
   };
 }
 
-export default function ContractEditor({ initialOrder, favoriteListId, onSaved }: ContractEditorProps) {
+export default function ContractEditor({
+  initialOrder,
+  favoriteListId,
+  onSaved,
+}: ContractEditorProps) {
   const router = useRouter();
+  const weightMetaCacheRef = useRef<Map<string, ContractWeightMeta | null>>(new Map());
   const [loading, setLoading] = useState(!initialOrder && Boolean(favoriteListId));
   const [saving, setSaving] = useState(false);
   const [refreshingPrice, setRefreshingPrice] = useState(false);
@@ -503,7 +840,9 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
   const [holdOrderDialogOpen, setHoldOrderDialogOpen] = useState(false);
   const [profileLookupKey, setProfileLookupKey] = useState<string | null>(null);
   const [order, setOrder] = useState<ContractDetail | null>(initialOrder || null);
-  const [sourceFavoriteListName, setSourceFavoriteListName] = useState(initialOrder?.listNameSnapshot || "");
+  const [sourceFavoriteListName, setSourceFavoriteListName] = useState(
+    initialOrder?.listNameSnapshot || ""
+  );
   const [availableLists, setAvailableLists] = useState<FavoriteListSummary[]>([]);
   const [sourceMode, setSourceMode] = useState<ContractSourceType>(
     initialOrder?.sourceType === "FAVORITE_LIST" || initialOrder?.sourceType === "MIXED"
@@ -518,14 +857,24 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
 
   const [customerName, setCustomerName] = useState(initialOrder?.customerName || "");
   const [customerPhone, setCustomerPhone] = useState(initialOrder?.customerPhone || "");
-  const [signDate, setSignDate] = useState(initialOrder?.signDate ? String(initialOrder.signDate).slice(0, 10) : "");
+  const [signDate, setSignDate] = useState(
+    initialOrder?.signDate ? String(initialOrder.signDate).slice(0, 10) : ""
+  );
   const [signPlace, setSignPlace] = useState(initialOrder?.signPlace || "天津");
-  const [deliveryPlace, setDeliveryPlace] = useState(initialOrder?.deliveryPlace || DEFAULT_DELIVERY_PLACE);
+  const [deliveryPlace, setDeliveryPlace] = useState(
+    initialOrder?.deliveryPlace || DEFAULT_DELIVERY_PLACE
+  );
   const [sellerName, setSellerName] = useState(initialOrder?.sellerName || DEFAULT_SELLER_NAME);
   const [buyerName, setBuyerName] = useState(initialOrder?.buyerName || "");
-  const [contactPerson, setContactPerson] = useState(initialOrder?.contactPerson || DEFAULT_CONTACT_PERSON);
-  const [contactPhone, setContactPhone] = useState(initialOrder?.contactPhone || DEFAULT_CONTACT_PHONE);
-  const [priceMode, setPriceMode] = useState<ContractPriceMode>(initialOrder?.priceMode || "INCLUDED");
+  const [contactPerson, setContactPerson] = useState(
+    initialOrder?.contactPerson || DEFAULT_CONTACT_PERSON
+  );
+  const [contactPhone, setContactPhone] = useState(
+    initialOrder?.contactPhone || DEFAULT_CONTACT_PHONE
+  );
+  const [priceMode, setPriceMode] = useState<ContractPriceMode>(
+    initialOrder?.priceMode || "INCLUDED"
+  );
   const [taxRate, setTaxRate] = useState(toText(initialOrder?.taxRate ?? 0.13));
   const [paymentMode, setPaymentMode] = useState(initialOrder?.paymentMode || "款到发货");
   const [remark, setRemark] = useState(initialOrder?.remark || "");
@@ -549,9 +898,7 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
         const json = await res.json().catch(() => ({}));
         if (!alive) return;
         setAvailableLists(
-          json?.ok && Array.isArray(json?.lists)
-            ? (json.lists as FavoriteListSummary[])
-            : []
+          json?.ok && Array.isArray(json?.lists) ? (json.lists as FavoriteListSummary[]) : []
         );
       } catch {
         if (alive) setAvailableLists([]);
@@ -599,8 +946,12 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
         }
         if (!buyer && nextProfile.buyerName) setBuyerName(nextProfile.buyerName);
         if (!customer && nextProfile.customerName) setCustomerName(nextProfile.customerName);
-        if (!customerPhone && nextProfile.customerPhone) setCustomerPhone(nextProfile.customerPhone);
-        if ((!deliveryPlace || deliveryPlace === DEFAULT_DELIVERY_PLACE) && nextProfile.deliveryPlace) {
+        if (!customerPhone && nextProfile.customerPhone)
+          setCustomerPhone(nextProfile.customerPhone);
+        if (
+          (!deliveryPlace || deliveryPlace === DEFAULT_DELIVERY_PLACE) &&
+          nextProfile.deliveryPlace
+        ) {
           setDeliveryPlace(nextProfile.deliveryPlace);
         }
       } catch {
@@ -614,7 +965,11 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
     };
   }, [buyerName, customerName, customerPhone, deliveryPlace, initialOrder, profileLookupKey]);
 
-  async function loadFavoriteListItems(listId: number, nextPriceMode: ContractPriceMode, refreshOnly = false) {
+  async function loadFavoriteListItems(
+    listId: number,
+    nextPriceMode: ContractPriceMode,
+    refreshOnly = false
+  ) {
     try {
       if (refreshOnly) {
         setRefreshingPrice(true);
@@ -623,7 +978,9 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
       }
 
       const res = await fetch(`/api/favorites/list?listId=${listId}`, { cache: "no-store" });
-      const draftsRes = await fetch(`/api/favorites/drafts?listId=${listId}`, { cache: "no-store" });
+      const draftsRes = await fetch(`/api/favorites/drafts?listId=${listId}`, {
+        cache: "no-store",
+      });
       if (res.status === 401) {
         router.replace("/favorites");
         return;
@@ -665,8 +1022,8 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
           if (
             !key ||
             !row.specification ||
-            ((quote?.weightPerMeter != null && Number(quote.weightPerMeter) > 0) ||
-              (quote?.weightPerPiece != null && Number(quote.weightPerPiece) > 0))
+            (quote?.weightPerMeter != null && Number(quote.weightPerMeter) > 0) ||
+            (quote?.weightPerPiece != null && Number(quote.weightPerPiece) > 0)
           ) {
             return [key, { weightPerMeter: null, weightPerPiece: null }] as const;
           }
@@ -692,8 +1049,12 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
                 cache: "no-store",
               });
               const payload = await response.json().catch(() => null);
-              const weightPerMeter = toPositiveNumberOrNull(payload?.ok ? payload?.data?.weightPerMeter : null);
-              const weightPerPiece = toPositiveNumberOrNull(payload?.ok ? payload?.data?.weightPerPiece : null);
+              const weightPerMeter = toPositiveNumberOrNull(
+                payload?.ok ? payload?.data?.weightPerMeter : null
+              );
+              const weightPerPiece = toPositiveNumberOrNull(
+                payload?.ok ? payload?.data?.weightPerPiece : null
+              );
               if (weightPerMeter != null || weightPerPiece != null) {
                 return [key, { weightPerMeter, weightPerPiece }] as const;
               }
@@ -717,7 +1078,8 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
             const draft = draftMap[key] || { tons: "", meters: "", pieces: "" };
             const quote = key ? quoteMap[key] || null : null;
             const mappedPrice = toText(nextPriceMode === "EXCLUDED" ? row.netPrice : row.taxPrice);
-            const shouldSyncContractPrice = item.contractPrice === item.mappedPrice || !item.contractPrice;
+            const shouldSyncContractPrice =
+              item.contractPrice === item.mappedPrice || !item.contractPrice;
             return {
               ...item,
               productName: String(row.productName || item.productName || "").trim(),
@@ -774,8 +1136,14 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
   }
 
   const totals = useMemo(() => {
-    const totalWeightRaw = items.reduce((sum, item) => sum + (toPositiveNumber(item.weight) || 0), 0);
-    const totalAmountRaw = items.reduce((sum, item) => sum + (toAmount(item.weight, item.contractPrice) || 0), 0);
+    const totalWeightRaw = items.reduce(
+      (sum, item) => sum + (toPositiveNumber(item.weight) || 0),
+      0
+    );
+    const totalAmountRaw = items.reduce(
+      (sum, item) => sum + (toAmount(item.weight, item.contractPrice) || 0),
+      0
+    );
     return {
       totalWeight: totalWeightRaw > 0 ? Math.round(totalWeightRaw * 1000) / 1000 : null,
       totalAmount: totalAmountRaw > 0 ? Math.round(totalAmountRaw * 100) / 100 : null,
@@ -788,6 +1156,139 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
     );
   };
 
+  const fetchContractItemWeightMeta = useCallback(async (item: ContractItemForm) => {
+    const cacheKey = [
+      item.key || "",
+      item.productName || "",
+      item.spec || "",
+      item.thickness || "",
+    ].join("::");
+    if (weightMetaCacheRef.current.has(cacheKey)) {
+      return weightMetaCacheRef.current.get(cacheKey) || null;
+    }
+
+    let nextMeta: ContractWeightMeta | null = null;
+
+    if (item.key) {
+      try {
+        const payload = await fetch("/api/public/quotes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ keys: [item.key] }),
+          cache: "no-store",
+        })
+          .then((response) => response.json().catch(() => ({})))
+          .then((json) =>
+            json?.map && typeof json.map === "object"
+              ? (json.map as Record<string, FavoriteQuoteRow>)
+              : {}
+          );
+        const quote = payload[item.key];
+        if (quote) {
+          nextMeta = {
+            weightPerMeter: toPositiveNumberOrNull(quote.weightPerMeter),
+            weightPerPiece: toPositiveNumberOrNull(quote.weightPerPiece),
+            pieceLengthM: toPositiveNumberOrNull(quote.pieceLengthM),
+          };
+        }
+      } catch {
+        // ignore quote lookup failures
+      }
+    }
+
+    const hasResolvedWeight = nextMeta?.weightPerMeter != null || nextMeta?.weightPerPiece != null;
+    if (!hasResolvedWeight) {
+      const productType = resolveRowProductType(undefined, item.productName);
+      const spec = String(
+        item.spec ||
+          item.specDisplay ||
+          buildContractSpecDisplay({
+            spec: item.spec,
+            thickness: item.thickness,
+            specDisplay: item.specDisplay,
+          }) ||
+          ""
+      ).trim();
+      if (productType && spec) {
+        try {
+          const params = new URLSearchParams({
+            productType,
+            spec,
+          });
+          const thickness = parseRowThickness(item.thickness);
+          if (thickness != null) params.set("thickness", String(thickness));
+
+          const payload = await fetch(`/api/public/weight-by-spec?${params.toString()}`, {
+            cache: "no-store",
+          }).then((response) => response.json().catch(() => null));
+
+          if (payload?.ok) {
+            nextMeta = {
+              weightPerMeter: toPositiveNumberOrNull(payload?.data?.weightPerMeter),
+              weightPerPiece:
+                toPositiveNumberOrNull(payload?.data?.weightPerPiece) ??
+                nextMeta?.weightPerPiece ??
+                null,
+              pieceLengthM: nextMeta?.pieceLengthM ?? null,
+            };
+          }
+        } catch {
+          // ignore weight lookup failures
+        }
+      }
+    }
+
+    weightMetaCacheRef.current.set(cacheKey, nextMeta);
+    return nextMeta;
+  }, []);
+
+  const handleQuantityChange = useCallback(
+    async (item: ContractItemForm, nextValue: string, unit: string) => {
+      const numericText = nextValue.trim();
+      const numericValue = parsePositiveNumberInput(numericText);
+
+      if (!numericText || numericValue <= 0) {
+        updateItem(item.localId, {
+          quantityText: "",
+          quantityPiece: null,
+          weight: "",
+        });
+        return;
+      }
+
+      const nextQuantityText = `${numericText}${unit}`;
+      const nextQuantityPiece = unit === "卷" || unit === "支" ? Math.round(numericValue) : null;
+
+      updateItem(item.localId, {
+        quantityText: nextQuantityText,
+        quantityPiece: nextQuantityPiece ?? null,
+      });
+
+      if (unit !== "支") {
+        return;
+      }
+
+      const weightMeta = await fetchContractItemWeightMeta(item);
+      const resolvedWeight = resolveWeightMode({
+        productName: item.productName,
+        weightPerMeter: weightMeta?.weightPerMeter ?? null,
+        weightPerPiece: weightMeta?.weightPerPiece ?? null,
+        pieceLengthM: weightMeta?.pieceLengthM ?? null,
+      });
+
+      if (resolvedWeight.piece == null) {
+        return;
+      }
+
+      updateItem(item.localId, {
+        quantityText: nextQuantityText,
+        quantityPiece: nextQuantityPiece ?? null,
+        weight: toText(round3((numericValue * resolvedWeight.piece) / 1000)),
+      });
+    },
+    [fetchContractItemWeightMeta]
+  );
+
   const addManualItem = () => {
     if (isConfirmed) return;
     setItems((prev) => [...prev, buildManualItem(prev.length)]);
@@ -795,7 +1296,11 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
 
   const removeItem = (localId: string) => {
     if (isConfirmed) return;
-    setItems((prev) => prev.filter((item) => item.localId !== localId).map((item, index) => ({ ...item, sortOrder: index })));
+    setItems((prev) =>
+      prev
+        .filter((item) => item.localId !== localId)
+        .map((item, index) => ({ ...item, sortOrder: index }))
+    );
   };
 
   const handleChangePriceMode = async (nextMode: ContractPriceMode) => {
@@ -837,6 +1342,10 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
             })
           ),
           quantityText: toNullableString(item.quantityText),
+          quantityPiece:
+            toNullableString(item.quantityText) == null
+              ? item.quantityPiece
+              : parseContractQuantityPieceText(item.quantityText),
           weight: toPositiveNumber(item.weight),
           mappedPrice: toNullableNumber(item.mappedPrice),
           contractPrice: toNullableNumber(item.contractPrice),
@@ -942,8 +1451,7 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
       id: order?.id || 0,
       contractNo: order?.contractNo || "未保存",
       sourceType:
-        order?.sourceType ||
-        (sourceMode === "FAVORITE_LIST" ? "FAVORITE_LIST" : "MANUAL"),
+        order?.sourceType || (sourceMode === "FAVORITE_LIST" ? "FAVORITE_LIST" : "MANUAL"),
       sourceFavoriteListId:
         sourceMode === "FAVORITE_LIST"
           ? selectedFavoriteListId || order?.sourceFavoriteListId || null
@@ -1000,6 +1508,10 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
             specDisplay: item.specDisplay,
           }) || null,
         quantityText: item.quantityText || null,
+        quantityPiece:
+          toNullableString(item.quantityText) == null
+            ? item.quantityPiece
+            : parseContractQuantityPieceText(item.quantityText),
         weight: item.weight || null,
         mappedPrice: item.mappedPrice || null,
         contractPrice: item.contractPrice || null,
@@ -1061,6 +1573,10 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
     if (exporting) return;
     try {
       setExporting(true);
+      const exportQuantityMap = await buildExportQuantityMap({
+        listId: previewOrder.sourceFavoriteListId,
+        items: previewOrder.items,
+      });
       const doc = new jsPDF({ unit: "mm", format: "a4" });
       await applyChineseFont(doc);
       doc.setFont("ArialUnicodeMS", "normal");
@@ -1068,12 +1584,15 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
 
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
-      const leftX = 16;
-      const rightX = 108;
-      const labelWidth = 22;
-      const rowHeight = 7;
-      const topMargin = 18;
-      const bottomMargin = 18;
+      const sideMargin = 16;
+      const contentWidth = pageWidth - sideMargin * 2;
+      const topMargin = 12;
+      const bottomMargin = 14;
+      const cardPadding = 6;
+      const labelColor = [102, 122, 152] as const;
+      const textColor = [43, 61, 91] as const;
+      const borderColor = [225, 232, 242] as const;
+      const darkHead = [35, 45, 66] as const;
 
       const ensureSpace = (currentY: number, requiredHeight: number) => {
         if (currentY + requiredHeight <= pageHeight - bottomMargin) {
@@ -1084,130 +1603,238 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
         return topMargin;
       };
 
-      const drawPair = (
-        y: number,
-        leftLabel: string,
-        leftValue: string,
-        rightLabel: string,
-        rightValue: string
-      ) => {
-        doc.setFontSize(10.5);
-        doc.text(leftLabel, leftX, y);
-        doc.text(leftValue, leftX + labelWidth, y);
-        doc.text(rightLabel, rightX, y);
-        doc.text(rightValue, rightX + labelWidth, y);
+      const drawSectionBox = (x: number, y: number, width: number, height: number) => {
+        doc.setDrawColor(...borderColor);
+        doc.setLineWidth(0.35);
+        doc.rect(x, y, width, height, "S");
       };
 
-      doc.setFontSize(13);
-      doc.setTextColor(75, 85, 99);
-      doc.text("天津市钢信通商贸有限公司", pageWidth / 2, 20, { align: "center" });
-      doc.setFontSize(20);
-      doc.setTextColor(17, 24, 39);
-      doc.text("钢材销售合同", pageWidth / 2, 30, { align: "center" });
+      const drawInfoLine = (
+        x: number,
+        y: number,
+        label: string,
+        value: string,
+        options?: {
+          labelWidth?: number;
+          valueWidth?: number;
+          fontSize?: number;
+        }
+      ) => {
+        const labelWidth = options?.labelWidth ?? 16;
+        const valueWidth = options?.valueWidth ?? 52;
+        const fontSize = options?.fontSize ?? 9.7;
+        doc.setFontSize(fontSize);
+        doc.setTextColor(...labelColor);
+        doc.text(label, x, y);
+        doc.setTextColor(...textColor);
+        doc.text(doc.splitTextToSize(value, valueWidth), x + labelWidth, y);
+      };
 
-      doc.setDrawColor(160, 160, 160);
-      doc.line(16, 36, 194, 36);
+      const headerCardY = topMargin;
+      const headerCardHeight = 18;
 
-      let headerY = 44;
-      drawPair(
-        headerY,
-        "合同编号：",
-        toContractBlank(previewOrder.contractNo),
-        "签订地点：",
-        toContractBlank(previewOrder.signPlace)
+      doc.setTextColor(...textColor);
+      doc.setFontSize(16.5);
+      doc.text("天津市钢信通商贸有限公司", pageWidth / 2, headerCardY + 4.5, { align: "center" });
+      doc.setFontSize(13.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text("钢材销售合同", pageWidth / 2, headerCardY + 13.5, { align: "center" });
+      doc.setFontSize(10);
+      doc.setTextColor(95, 119, 155);
+      doc.text(
+        `合同编号：${toContractBlank(previewOrder.contractNo)}`,
+        pageWidth / 2,
+        headerCardY + 18,
+        {
+          align: "center",
+        }
       );
-      headerY += rowHeight;
-      drawPair(
-        headerY,
+
+      const dividerY = headerCardY + headerCardHeight + 5;
+      doc.setDrawColor(226, 233, 243);
+      doc.setLineWidth(0.45);
+      doc.line(sideMargin, dividerY, pageWidth - sideMargin, dividerY);
+
+      const infoCardY = dividerY + 4;
+      const infoCardHeight = 37;
+      drawSectionBox(sideMargin, infoCardY, contentWidth, infoCardHeight);
+
+      const leftInfoX = sideMargin + cardPadding;
+      const rightInfoX = sideMargin + contentWidth / 2 + 4;
+      const infoStartY = infoCardY + 6.5;
+      const infoRowHeight = 5.5;
+      const leftValueWidth = 62;
+      const rightValueWidth = 46;
+
+      drawInfoLine(leftInfoX, infoStartY, "合同编号：", toContractBlank(previewOrder.contractNo), {
+        valueWidth: leftValueWidth,
+      });
+      drawInfoLine(rightInfoX, infoStartY, "签订地点：", toContractBlank(previewOrder.signPlace), {
+        valueWidth: rightValueWidth,
+      });
+      drawInfoLine(
+        leftInfoX,
+        infoStartY + infoRowHeight,
         "签订日期：",
         toContractBlank(formatContractDate(previewOrder.signDate)),
+        { valueWidth: leftValueWidth }
+      );
+      drawInfoLine(
+        rightInfoX,
+        infoStartY + infoRowHeight,
         "交货地点：",
-        toContractBlank(previewOrder.deliveryPlace)
+        toContractBlank(previewOrder.deliveryPlace),
+        { valueWidth: rightValueWidth }
       );
-      headerY += rowHeight;
-      drawPair(
-        headerY,
+      drawInfoLine(
+        leftInfoX,
+        infoStartY + infoRowHeight * 2,
         "供方：",
-        toContractBlank(previewOrder.sellerName || "天津市钢信通商贸有限公司"),
-        "需方：",
-        toContractBlank(previewOrder.buyerName || previewOrder.customerName)
+        toContractBlank(previewOrder.sellerName || DEFAULT_SELLER_NAME),
+        { valueWidth: leftValueWidth }
       );
-      headerY += rowHeight;
-      drawPair(
-        headerY,
+      drawInfoLine(
+        rightInfoX,
+        infoStartY + infoRowHeight * 2,
+        "需方：",
+        toContractBlank(previewOrder.buyerName || previewOrder.customerName),
+        { valueWidth: rightValueWidth, fontSize: 9.3 }
+      );
+      drawInfoLine(
+        leftInfoX,
+        infoStartY + infoRowHeight * 3,
         "联系人：",
         toContractBlank(previewOrder.contactPerson),
-        "需方电话：",
-        toContractBlank(previewOrder.customerPhone)
+        { valueWidth: leftValueWidth }
       );
-      headerY += rowHeight;
-      drawPair(
-        headerY,
+      drawInfoLine(
+        rightInfoX,
+        infoStartY + infoRowHeight * 3,
+        "需方电话：",
+        toContractBlank(previewOrder.customerPhone),
+        { valueWidth: rightValueWidth }
+      );
+      drawInfoLine(
+        leftInfoX,
+        infoStartY + infoRowHeight * 4,
         "价格口径：",
         toContractBlank(getContractPriceModeLabel(previewOrder.priceMode)),
-        "税率：",
-        toContractBlank(formatContractTaxRate(previewOrder.taxRate))
+        { valueWidth: leftValueWidth }
       );
-      headerY += rowHeight;
-      drawPair(
-        headerY,
+      drawInfoLine(
+        rightInfoX,
+        infoStartY + infoRowHeight * 4,
+        "税率：",
+        toContractBlank(formatContractTaxRate(previewOrder.taxRate)),
+        { valueWidth: rightValueWidth }
+      );
+      drawInfoLine(
+        leftInfoX,
+        infoStartY + infoRowHeight * 5,
         "付款方式：",
         toContractBlank(previewOrder.paymentMode),
+        { valueWidth: leftValueWidth }
+      );
+      drawInfoLine(
+        rightInfoX,
+        infoStartY + infoRowHeight * 5,
         "锁价状态：",
-        previewOrder.isPriceLocked ? "已锁价" : "未锁价"
+        previewOrder.isPriceLocked ? "已锁价" : "未锁价",
+        { valueWidth: rightValueWidth }
       );
 
       autoTable(doc, {
-        startY: headerY + 8,
+        startY: infoCardY + infoCardHeight + 4,
         head: [["No.", "产品名称", "规格", "数量", "重量", "单价", "金额"]],
-        body: previewOrder.items.map((item, index) => [
-          String(index + 1),
-          item.productName,
-          buildContractSpecDisplay(item),
-          formatContractQuantityCell(item.quantityText),
-          formatContractWeight(item.weight) || toContractPending(""),
-          formatContractPriceText(item.contractPrice),
-          formatPdfMoneyCell(item.amount),
-        ]),
+        body: previewOrder.items
+          .map((item, index) => [
+            (() => {
+              const key = String(item.key || "").trim();
+              const sourceFavoriteItemId =
+                item.sourceFavoriteItemId != null ? Number(item.sourceFavoriteItemId) : null;
+              const syncedQuantityText =
+                (sourceFavoriteItemId != null
+                  ? exportQuantityMap.get(`id:${sourceFavoriteItemId}`)
+                  : null) || (key ? exportQuantityMap.get(`key:${key}`) : null);
+              return String(syncedQuantityText || item.quantityText || "").trim();
+            })(),
+            String(index + 1),
+            item.productName,
+            buildContractSpecDisplay(item),
+            resolvePdfQuantityText({
+              productName: item.productName,
+              quantityText: (() => {
+                const key = String(item.key || "").trim();
+                const sourceFavoriteItemId =
+                  item.sourceFavoriteItemId != null ? Number(item.sourceFavoriteItemId) : null;
+                const syncedQuantityText =
+                  (sourceFavoriteItemId != null
+                    ? exportQuantityMap.get(`id:${sourceFavoriteItemId}`)
+                    : null) || (key ? exportQuantityMap.get(`key:${key}`) : null);
+                return String(syncedQuantityText || item.quantityText || "").trim() || null;
+              })(),
+              quantityPiece: item.quantityPiece,
+              weight: item.weight,
+            }),
+            formatContractWeight(item.weight) || toContractPending(""),
+            formatContractPriceText(item.contractPrice),
+            formatPdfMoneyCell(item.amount),
+          ])
+          .map((row) => row.slice(1)),
         styles: {
           font: "ArialUnicodeMS",
           fontStyle: "normal",
           fontSize: 8.8,
-          cellPadding: 2.2,
-          textColor: [31, 41, 55],
-          lineColor: [180, 180, 180],
-          lineWidth: 0.1,
+          cellPadding: { top: 2.5, right: 2.2, bottom: 2.5, left: 2.2 },
+          textColor: [44, 62, 92],
+          lineColor: [206, 214, 226],
+          lineWidth: 0.15,
+          valign: "middle",
         },
         headStyles: {
-          fillColor: [55, 65, 81],
+          fillColor: [...darkHead],
           textColor: [255, 255, 255],
           font: "ArialUnicodeMS",
           fontStyle: "normal",
           halign: "center",
           valign: "middle",
         },
-        margin: { left: 14, right: 14 },
+        alternateRowStyles: {
+          fillColor: [250, 252, 255],
+        },
+        bodyStyles: {
+          fillColor: [255, 255, 255],
+        },
+        margin: { left: sideMargin, right: sideMargin },
         columnStyles: {
-          0: { cellWidth: 10, halign: "center" },
-          1: { cellWidth: 28 },
-          2: { cellWidth: 28 },
-          3: { cellWidth: 44 },
-          4: { cellWidth: 20, halign: "center" },
-          5: { cellWidth: 18, halign: "right" },
-          6: { cellWidth: 30, halign: "right" },
+          0: { cellWidth: 9, halign: "center" },
+          1: { cellWidth: 29, halign: "left" },
+          2: { cellWidth: 24, halign: "left" },
+          3: { cellWidth: 40, halign: "left" },
+          4: { cellWidth: 16, halign: "center" },
+          5: { cellWidth: 16, halign: "right" },
+          6: { cellWidth: 44, halign: "right" },
         },
       });
 
-      const endY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || 110;
-      const totalWeightText = previewOrder.totalWeight != null ? formatContractWeight(previewOrder.totalWeight) : "______ 吨";
+      const endY =
+        (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || 110;
+      const totalWeightText =
+        previewOrder.totalWeight != null
+          ? formatContractWeight(previewOrder.totalWeight)
+          : "______ 吨";
       const totalAmountRaw = formatContractAmountRaw(previewOrder.totalAmount);
       const totalAmountText = totalAmountRaw ? `￥ ${totalAmountRaw} 元` : "￥ __________ 元";
-      const defaultTermsLines = doc.splitTextToSize(getDefaultContractTerms(), 176);
-      const extraTermsLines = previewOrder.termsExtra ? doc.splitTextToSize(previewOrder.termsExtra, 176) : [];
-      const summaryHeight = 28;
-      const defaultTermsHeight = 8 + defaultTermsLines.length * 5 + 6;
-      const extraTermsHeight = extraTermsLines.length > 0 ? 8 + extraTermsLines.length * 5 + 6 : 0;
-      const signatureHeight = 32;
+      const textWidth = contentWidth - cardPadding * 2;
+      const defaultTermsLines = doc.splitTextToSize(getDefaultContractTerms(), textWidth);
+      const extraTermsLines = previewOrder.termsExtra
+        ? doc.splitTextToSize(previewOrder.termsExtra, textWidth)
+        : [];
+      const summaryHeight = 22;
+      const defaultTermsHeight = 8 + defaultTermsLines.length * 4.4 + 5;
+      const extraTermsHeight =
+        extraTermsLines.length > 0 ? 8 + extraTermsLines.length * 4.4 + 5 : 0;
+      const signatureHeight = 26;
       const tailBlockHeight =
         summaryHeight + defaultTermsHeight + extraTermsHeight + signatureHeight;
 
@@ -1219,44 +1846,77 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
       }
 
       currentY = ensureSpace(currentY, summaryHeight);
-      doc.setFontSize(11);
-      doc.text(`合计重量：${totalWeightText}`, 14, currentY);
-      doc.text(`合计金额（大写）：${formatChineseUppercaseAmount(previewOrder.totalAmount)}`, 14, currentY + 8);
-      doc.text(`小写：${totalAmountText}`, 14, currentY + 16);
+      drawSectionBox(sideMargin, currentY, contentWidth, summaryHeight);
+      doc.setFontSize(10.5);
+      doc.setTextColor(...labelColor);
+      doc.text(`合计重量：${totalWeightText}`, sideMargin + cardPadding, currentY + 7);
+      doc.text(
+        `合计金额（大写）：${formatChineseUppercaseAmount(previewOrder.totalAmount)}`,
+        sideMargin + cardPadding,
+        currentY + 13
+      );
+      doc.text(`小写：${totalAmountText}`, sideMargin + cardPadding, currentY + 19);
 
       currentY += summaryHeight;
       currentY = ensureSpace(currentY, defaultTermsHeight);
-      doc.setFontSize(10);
-      doc.text("默认条款：", 14, currentY);
-      doc.text(defaultTermsLines, 18, currentY + 7);
+      drawSectionBox(sideMargin, currentY, contentWidth, defaultTermsHeight);
+      doc.setFontSize(9.8);
+      doc.setTextColor(...labelColor);
+      doc.text("默认条款：", sideMargin + cardPadding, currentY + 7);
+      doc.setTextColor(...textColor);
+      doc.text(defaultTermsLines, sideMargin + cardPadding, currentY + 12);
 
       currentY += defaultTermsHeight;
 
       if (extraTermsLines.length > 0) {
         currentY = ensureSpace(currentY, extraTermsHeight);
-        doc.text("附加条款：", 14, currentY);
-        doc.text(extraTermsLines, 18, currentY + 7);
+        drawSectionBox(sideMargin, currentY, contentWidth, extraTermsHeight);
+        doc.setTextColor(...labelColor);
+        doc.text("附加条款：", sideMargin + cardPadding, currentY + 7);
+        doc.setTextColor(...textColor);
+        doc.text(extraTermsLines, sideMargin + cardPadding, currentY + 12);
         currentY += extraTermsHeight;
       }
 
       currentY = ensureSpace(currentY, signatureHeight);
       const signatureY = currentY;
-      const sealSize = 40;
-      const sealX = 46;
-      const sealY = signatureY - 15;
+      const sealSize = 26;
+      const supplierInfoX = sideMargin + cardPadding;
+      const supplierMetaX = supplierInfoX;
+      const sealX = sideMargin + 36;
+      const sealY = signatureY + 0.5;
 
-      doc.setFontSize(10.5);
-      doc.text(`供方：${previewOrder.sellerName || "天津市钢信通商贸有限公司"}（盖章）`, 14, signatureY);
-      doc.text(`需方：${toContractBlank(previewOrder.buyerName || previewOrder.customerName)}（签字/盖章）`, 108, signatureY);
-      doc.setFontSize(9.5);
-      doc.text(`供方联系人：${toContractBlank(previewOrder.contactPerson)}`, 14, signatureY + 8);
-      doc.text(`供方电话：${toContractBlank(previewOrder.contactPhone)}`, 14, signatureY + 15);
-      doc.setFontSize(10.5);
-      doc.text(`日期：${formatContractDateCn(previewOrder.signDate) || "______年____月____日"}`, 108, signatureY + 15);
-      doc.addImage(contractSealDataUrl, "PNG", sealX, sealY, sealSize, sealSize);
-      doc.rect(142, signatureY - 8, 38, 24);
+      drawSectionBox(sideMargin, signatureY, contentWidth, signatureHeight);
+      doc.setFontSize(9.2);
+      doc.setTextColor(...textColor);
+      doc.text(
+        `供方：${previewOrder.sellerName || "天津市钢信通商贸有限公司"}（盖章）`,
+        supplierInfoX,
+        signatureY + 8
+      );
+      doc.text(
+        `需方：${toContractBlank(previewOrder.buyerName || previewOrder.customerName)}（签字/盖章）`,
+        sideMargin + 92,
+        signatureY + 8
+      );
+      doc.setFontSize(8.5);
+      doc.text(
+        `供方联系人：${toContractBlank(previewOrder.contactPerson)}`,
+        supplierMetaX,
+        signatureY + 15
+      );
+      doc.text(
+        `供方电话：${toContractBlank(previewOrder.contactPhone)}`,
+        supplierMetaX,
+        signatureY + 21
+      );
       doc.setFontSize(9);
-      doc.text("盖章区域", 151, signatureY + 5);
+      doc.text(
+        `日期：${formatContractDateCn(previewOrder.signDate) || "______年____月____日"}`,
+        sideMargin + 92,
+        signatureY + 21
+      );
+      doc.addImage(contractSealDataUrl, "PNG", sealX, sealY, sealSize, sealSize);
       doc.save(`合同-${previewOrder.contractNo || "草稿"}.pdf`);
     } catch (error) {
       console.error("导出合同失败:", error);
@@ -1306,20 +1966,24 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
   return (
     <div className="space-y-5">
       <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <Button
             onClick={() => void handleSave("DRAFT")}
             disabled={saving}
-            className="h-9 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black disabled:bg-gray-300"
+            className="h-10 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black disabled:bg-gray-300 sm:h-9"
           >
-            {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />}
+            {saving ? (
+              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="mr-1.5 h-4 w-4" />
+            )}
             保存草稿
           </Button>
           <Button
             variant="outline"
             onClick={() => void handleSave("CONFIRMED")}
             disabled={saving || isConfirmed}
-            className="h-9 rounded-full px-4 text-sm font-semibold"
+            className="h-10 rounded-full px-4 text-sm font-semibold sm:h-9"
           >
             <ShieldCheck className="mr-1.5 h-4 w-4" />
             {isConfirmed ? "合同已确认" : "确认合同"}
@@ -1329,7 +1993,7 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
               <Button
                 variant="outline"
                 onClick={() => setNextStepOpen((prev) => !prev)}
-                className="h-9 rounded-full px-4 text-sm font-semibold"
+                className="h-10 w-full rounded-full px-4 text-sm font-semibold sm:h-9 sm:w-auto"
               >
                 下一步
                 <ChevronDown className="ml-1.5 h-4 w-4" />
@@ -1347,7 +2011,12 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
               ) : null}
             </div>
           ) : null}
-          <Button variant="outline" onClick={handleExportPdf} disabled={exporting} className="h-9 rounded-full px-4 text-sm font-semibold">
+          <Button
+            variant="outline"
+            onClick={handleExportPdf}
+            disabled={exporting}
+            className="h-10 rounded-full px-4 text-sm font-semibold sm:h-9"
+          >
             <Download className="mr-1.5 h-4 w-4" />
             {exporting ? "导出中..." : "下载 PDF"}
           </Button>
@@ -1356,7 +2025,7 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
               variant="outline"
               onClick={() => void loadFavoriteListItems(selectedFavoriteListId, priceMode, true)}
               disabled={refreshingPrice || isConfirmed}
-              className="h-9 rounded-full px-4 text-sm font-semibold"
+              className="h-10 rounded-full px-4 text-sm font-semibold sm:h-9"
             >
               <RefreshCw className={`mr-1.5 h-4 w-4 ${refreshingPrice ? "animate-spin" : ""}`} />
               刷新价格
@@ -1411,15 +2080,21 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
 
         <div className="mt-5 max-w-[240mm] rounded-[28px] border border-gray-200 bg-white px-6 py-7 shadow-sm">
           <div className="border-b border-gray-200 pb-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
               <div>
-                <div className="text-[28px] font-extrabold tracking-tight text-gray-900">天津市钢信通合同单</div>
-                <div className="mt-2 text-sm text-gray-500">合同编号：{previewOrder.contractNo}</div>
+                <div className="text-2xl font-extrabold tracking-tight text-gray-900 sm:text-[28px]">
+                  天津市钢信通合同单
+                </div>
+                <div className="mt-2 text-sm text-gray-500">
+                  合同编号：{previewOrder.contractNo}
+                </div>
                 {sourceFavoriteListName ? (
-                  <div className="mt-1 text-xs text-gray-400">来源清单：{sourceFavoriteListName}</div>
+                  <div className="mt-1 text-xs text-gray-400">
+                    来源清单：{sourceFavoriteListName}
+                  </div>
                 ) : null}
               </div>
-              <div className="rounded-full bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700">
+              <div className="inline-flex rounded-full bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700">
                 {getContractStatusLabel(status)}
               </div>
             </div>
@@ -1475,12 +2150,14 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
                   />
                 </label>
 
-                <div className="grid grid-cols-2 gap-x-8 gap-y-4 md:col-span-4 md:grid-cols-4">
+                <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 md:col-span-4 md:grid-cols-4">
                   <label className="block">
                     <div className="text-xs font-medium tracking-wide text-gray-500">价格口径</div>
                     <select
                       value={priceMode}
-                      onChange={(e) => void handleChangePriceMode(e.target.value as ContractPriceMode)}
+                      onChange={(e) =>
+                        void handleChangePriceMode(e.target.value as ContractPriceMode)
+                      }
                       disabled={isConfirmed}
                       className="mt-1 h-auto w-full appearance-none border-0 bg-transparent px-0 py-0 text-sm font-medium text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
                     >
@@ -1508,13 +2185,15 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
                   </label>
                   <div className="block">
                     <div className="text-xs font-medium tracking-wide text-gray-500">锁价状态</div>
-                    <div className="mt-1 text-sm font-medium text-gray-900">{isConfirmed ? "已锁价" : "未锁价"}</div>
+                    <div className="mt-1 text-sm font-medium text-gray-900">
+                      {isConfirmed ? "已锁价" : "未锁价"}
+                    </div>
                   </div>
                 </div>
               </div>
 
               <div className="mt-4 border-t border-gray-200 pt-3">
-                <div className="grid grid-cols-2 gap-x-6 gap-y-2 md:grid-cols-4">
+                <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 md:grid-cols-4">
                   <label className="block">
                     <div className="text-[11px] tracking-wide text-gray-400">客户联系人</div>
                     <input
@@ -1585,21 +2264,41 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
                 <table className="min-w-full border-collapse text-sm">
                   <thead className="bg-gray-100 text-gray-700">
                     <tr>
-                      <th className="w-14 whitespace-nowrap border-b border-gray-200 px-2 py-3 text-center font-semibold">行号</th>
-                      <th className="min-w-[92px] whitespace-nowrap border-b border-gray-200 px-3 py-3 text-left font-semibold">产品名称</th>
-                      <th className="min-w-[108px] whitespace-nowrap border-b border-gray-200 px-3 py-3 text-left font-semibold">规格</th>
-                      <th className="min-w-[136px] whitespace-nowrap border-b border-gray-200 px-2 py-3 text-right font-semibold">数量</th>
-                      <th className="w-24 whitespace-nowrap border-b border-gray-200 px-2 py-3 text-right font-semibold">重量</th>
-                      <th className="w-20 whitespace-nowrap border-b border-gray-200 px-2 py-3 text-right font-semibold">单价</th>
-                      <th className="w-24 whitespace-nowrap border-b border-gray-200 px-2 py-3 text-right font-semibold">金额</th>
-                      <th className="w-16 whitespace-nowrap border-b border-gray-200 px-2 py-3 text-center font-semibold">操作</th>
+                      <th className="w-14 whitespace-nowrap border-b border-gray-200 px-2 py-3 text-center font-semibold">
+                        行号
+                      </th>
+                      <th className="min-w-[92px] whitespace-nowrap border-b border-gray-200 px-3 py-3 text-left font-semibold">
+                        产品名称
+                      </th>
+                      <th className="min-w-[108px] whitespace-nowrap border-b border-gray-200 px-3 py-3 text-left font-semibold">
+                        规格
+                      </th>
+                      <th className="min-w-[136px] whitespace-nowrap border-b border-gray-200 px-2 py-3 text-right font-semibold">
+                        数量
+                      </th>
+                      <th className="w-24 whitespace-nowrap border-b border-gray-200 px-2 py-3 text-right font-semibold">
+                        重量
+                      </th>
+                      <th className="w-20 whitespace-nowrap border-b border-gray-200 px-2 py-3 text-right font-semibold">
+                        单价
+                      </th>
+                      <th className="w-24 whitespace-nowrap border-b border-gray-200 px-2 py-3 text-right font-semibold">
+                        金额
+                      </th>
+                      {!isConfirmed ? (
+                        <th className="w-16 whitespace-nowrap border-b border-gray-200 px-2 py-3 text-center font-semibold">
+                          操作
+                        </th>
+                      ) : null}
                     </tr>
                   </thead>
                   <tbody className="bg-white">
                     {items.map((item, index) => {
                       const amount = toAmount(item.weight, item.contractPrice);
                       const quantityColumns = resolveContractQuantityColumns({
+                        productName: item.productName,
                         quantityText: item.quantityText,
+                        quantityPiece: item.quantityPiece,
                         weight: toPositiveNumber(item.weight),
                       });
                       const mappedPrice = toNullableNumber(item.mappedPrice);
@@ -1611,7 +2310,9 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
                           <td className="border-b border-gray-100 px-3 py-3 align-top">
                             <input
                               value={item.productName}
-                              onChange={(e) => updateItem(item.localId, { productName: e.target.value })}
+                              onChange={(e) =>
+                                updateItem(item.localId, { productName: e.target.value })
+                              }
                               disabled={isConfirmed}
                               className="w-full border-0 bg-transparent px-0 py-0 text-sm font-semibold text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
                             />
@@ -1646,62 +2347,77 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
                                 className="w-full resize-none border-0 bg-transparent px-0 py-0 text-right text-sm leading-5 text-gray-700 outline-none focus:ring-0 disabled:text-gray-700"
                               />
                             ) : (
-                              <input
-                                value={quantityColumns.quantity === "—" ? "" : quantityColumns.quantity}
-                                onChange={(e) => {
-                                  const nextValue = e.target.value.trim();
-                                  updateItem(item.localId, {
-                                    quantityText:
-                                      nextValue && quantityColumns.unit !== "—"
-                                        ? `${nextValue}${quantityColumns.unit}`
-                                        : nextValue,
-                                  });
-                                }}
-                                disabled={isConfirmed}
-                                className="w-full border-0 bg-transparent px-0 py-0 text-right text-sm tabular-nums text-gray-700 outline-none focus:ring-0 disabled:text-gray-700"
-                              />
+                              <div className="relative">
+                                <input
+                                  value={
+                                    quantityColumns.quantity === "—" ? "" : quantityColumns.quantity
+                                  }
+                                  onChange={(e) =>
+                                    void handleQuantityChange(
+                                      item,
+                                      e.target.value,
+                                      quantityColumns.unit
+                                    )
+                                  }
+                                  disabled={isConfirmed}
+                                  className="w-full border-0 bg-transparent px-0 py-0 pr-7 text-right text-sm tabular-nums text-gray-700 outline-none focus:ring-0 disabled:text-gray-700"
+                                />
+                                {quantityColumns.unit !== "—" ? (
+                                  <span className="pointer-events-none absolute right-0 top-0 text-sm text-gray-500">
+                                    {quantityColumns.unit}
+                                  </span>
+                                ) : null}
+                              </div>
                             )}
                           </td>
                           <td className="border-b border-gray-100 px-3 py-3 text-right align-top">
                             <div className="relative">
                               <input
                                 value={item.weight}
-                                onChange={(e) => updateItem(item.localId, { weight: e.target.value })}
+                                onChange={(e) =>
+                                  updateItem(item.localId, { weight: e.target.value })
+                                }
                                 disabled={isConfirmed}
                                 className="w-full border-0 bg-transparent px-0 py-0 pr-7 text-right text-sm tabular-nums text-gray-700 outline-none focus:ring-0 disabled:text-gray-700"
                               />
-                              <span className="pointer-events-none absolute right-0 top-0 text-sm text-gray-500">吨</span>
+                              <span className="pointer-events-none absolute right-0 top-0 text-sm text-gray-500">
+                                吨
+                              </span>
                             </div>
                           </td>
                           <td className="border-b border-gray-100 px-3 py-3 text-right align-top">
                             {mappedPrice != null && mappedPrice > 0 ? (
-                              <div className="whitespace-nowrap text-[11px] text-gray-400">参考 {item.mappedPrice}</div>
+                              <div className="whitespace-nowrap text-[11px] text-gray-400">
+                                参考 {item.mappedPrice}
+                              </div>
                             ) : null}
                             <input
                               value={item.contractPrice}
-                              onChange={(e) => updateItem(item.localId, { contractPrice: e.target.value })}
+                              onChange={(e) =>
+                                updateItem(item.localId, { contractPrice: e.target.value })
+                              }
                               disabled={isConfirmed}
                               className="w-full border-0 bg-transparent px-0 py-0 text-right text-sm font-medium tabular-nums text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
                             />
-                            <div className="mt-0.5 whitespace-nowrap text-[11px] text-gray-400">元/吨</div>
+                            <div className="mt-0.5 whitespace-nowrap text-[11px] text-gray-400">
+                              元/吨
+                            </div>
                           </td>
                           <td className="border-b border-gray-100 px-3 py-3 text-right align-top text-base font-bold tabular-nums whitespace-nowrap text-gray-900">
                             {formatContractAmount(amount) || "—"}
                           </td>
-                          <td className="border-b border-gray-100 px-3 py-3 text-center align-top">
-                            {!isConfirmed ? (
+                          {!isConfirmed ? (
+                            <td className="border-b border-gray-100 px-3 py-3 text-center align-top">
                               <button
                                 type="button"
                                 onClick={() => removeItem(item.localId)}
-                                className="inline-flex items-center text-xs font-medium text-red-500 hover:text-red-600"
+                                title="删除"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-red-500 hover:bg-red-50 hover:text-red-600"
                               >
-                                <Trash2 className="mr-1 h-3.5 w-3.5" />
-                                删除
+                                <Trash2 className="h-3.5 w-3.5" />
                               </button>
-                            ) : (
-                              <span className="text-xs text-gray-300">—</span>
-                            )}
-                          </td>
+                            </td>
+                          ) : null}
                         </tr>
                       );
                     })}
@@ -1732,7 +2448,9 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
               <div className="text-sm font-semibold text-gray-900">条款区</div>
               <div className="mt-4 space-y-4">
                 <label className="block">
-                  <div className="mb-2 text-xs font-medium tracking-wide text-gray-500">默认条款模板</div>
+                  <div className="mb-2 text-xs font-medium tracking-wide text-gray-500">
+                    默认条款模板
+                  </div>
                   <textarea
                     value={getDefaultContractTerms()}
                     disabled
@@ -1740,39 +2458,45 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
                     className="w-full resize-none rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4 text-[13px] leading-[1.6] text-gray-600"
                   />
                 </label>
-                <label className="block">
-                  <div className="mb-2 text-xs font-medium tracking-wide text-gray-500">附加条款</div>
-                  <textarea
-                    value={termsExtra}
-                    onChange={(e) => setTermsExtra(e.target.value)}
-                    disabled={isConfirmed}
-                    rows={5}
-                    className="w-full resize-none rounded-2xl border border-gray-200 bg-white px-4 py-4 text-[13px] leading-[1.6] text-gray-700 outline-none focus:border-gray-900 disabled:bg-gray-50"
-                  />
-                </label>
+                {!isConfirmed || termsExtra.trim() ? (
+                  <label className="block">
+                    <div className="mb-2 text-xs font-medium tracking-wide text-gray-500">
+                      附加条款
+                    </div>
+                    <textarea
+                      value={termsExtra}
+                      onChange={(e) => setTermsExtra(e.target.value)}
+                      disabled={isConfirmed}
+                      rows={5}
+                      className="w-full resize-none rounded-2xl border border-gray-200 bg-white px-4 py-4 text-[13px] leading-[1.6] text-gray-700 outline-none focus:border-gray-900 disabled:bg-gray-50"
+                    />
+                  </label>
+                ) : null}
               </div>
             </section>
 
-            <section className="rounded-2xl border border-gray-200 bg-white px-5 py-4">
-              <div className="text-sm font-semibold text-gray-900">签章区</div>
-              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="rounded-2xl border border-dashed border-gray-300 px-4 py-5 text-sm text-gray-700">
-                  <div className="font-semibold text-gray-900">供方</div>
-                  <div className="mt-2">{sellerName || "天津市钢信通商贸有限公司"}</div>
-                  <div className="mt-2">联系人：{contactPerson || "待填写"}</div>
-                  <div className="mt-1">电话：{contactPhone || "待填写"}</div>
+            {!isConfirmed ? (
+              <section className="rounded-2xl border border-gray-200 bg-white px-5 py-4">
+                <div className="text-sm font-semibold text-gray-900">签章区</div>
+                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="rounded-2xl border border-dashed border-gray-300 px-4 py-5 text-sm text-gray-700">
+                    <div className="font-semibold text-gray-900">供方</div>
+                    <div className="mt-2">{sellerName || "天津市钢信通商贸有限公司"}</div>
+                    <div className="mt-2">联系人：{contactPerson || "待填写"}</div>
+                    <div className="mt-1">电话：{contactPhone || "待填写"}</div>
+                  </div>
+                  <div className="rounded-2xl border border-dashed border-gray-300 px-4 py-5 text-sm text-gray-700">
+                    <div className="font-semibold text-gray-900">需方</div>
+                    <div className="mt-2">{buyerName || customerName || "待填写"}</div>
+                    <div className="mt-2">客户：{customerName || "待填写"}</div>
+                    <div className="mt-1">日期：{formatContractDate(signDate) || "待填写"}</div>
+                  </div>
                 </div>
-                <div className="rounded-2xl border border-dashed border-gray-300 px-4 py-5 text-sm text-gray-700">
-                  <div className="font-semibold text-gray-900">需方</div>
-                  <div className="mt-2">{buyerName || customerName || "待填写"}</div>
-                  <div className="mt-2">客户：{customerName || "待填写"}</div>
-                  <div className="mt-1">日期：{formatContractDate(signDate) || "待填写"}</div>
+                <div className="mt-4 rounded-2xl border border-dashed border-gray-300 px-4 py-10 text-center text-sm text-gray-400">
+                  公章与签字区域
                 </div>
-              </div>
-              <div className="mt-4 rounded-2xl border border-dashed border-gray-300 px-4 py-10 text-center text-sm text-gray-400">
-                公章与签字区域
-              </div>
-            </section>
+              </section>
+            ) : null}
           </div>
         </div>
       </div>
@@ -1780,7 +2504,9 @@ export default function ContractEditor({ initialOrder, favoriteListId, onSaved }
         <HoldOrderDialog
           open={holdOrderDialogOpen}
           listId={selectedFavoriteListId || order.sourceFavoriteListId || 0}
-          listName={sourceFavoriteListName || order.listNameSnapshot || order.contractNo || "合同留货"}
+          listName={
+            sourceFavoriteListName || order.listNameSnapshot || order.contractNo || "合同留货"
+          }
           items={holdOrderItems}
           initialContractOrderId={order.id}
           onClose={() => setHoldOrderDialogOpen(false)}

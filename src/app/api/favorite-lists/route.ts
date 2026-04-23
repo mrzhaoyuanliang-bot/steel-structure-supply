@@ -13,14 +13,20 @@ export const dynamic = "force-dynamic";
 async function requireAuthorizedUser() {
   const user = await getUserFromRequest();
   if (!user?.id) {
-    return { ok: false as const, response: NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 }) };
+    return {
+      ok: false as const,
+      response: NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 }),
+    };
   }
 
   const allowed = await userHasFeaturePermission(user.id, "customer_quote_list");
   if (!allowed) {
     return {
       ok: false as const,
-      response: NextResponse.json({ ok: false, msg: "当前账号未开通客户报价清单" }, { status: 403 }),
+      response: NextResponse.json(
+        { ok: false, msg: "当前账号未开通客户报价清单" },
+        { status: 403 }
+      ),
     };
   }
 

@@ -11,7 +11,9 @@ type MeasurementModeInput = {
 };
 
 function normalizeMode(value?: string | null): MeasurementMode | null {
-  const mode = String(value || "").trim().toUpperCase();
+  const mode = String(value || "")
+    .trim()
+    .toUpperCase();
   if (mode === "PIECE_SPLIT" || mode === "CASE_AND_WEIGHT" || mode === "WEIGHT_ONLY") {
     return mode;
   }
@@ -19,7 +21,9 @@ function normalizeMode(value?: string | null): MeasurementMode | null {
 }
 
 function resolveModeByProductType(productType?: string | null): MeasurementMode | null {
-  const pt = String(productType || "").trim().toLowerCase();
+  const pt = String(productType || "")
+    .trim()
+    .toLowerCase();
   if (!pt) return null;
 
   if (pt.includes("strip") || pt.includes("coil")) {

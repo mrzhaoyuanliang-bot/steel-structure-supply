@@ -21,6 +21,8 @@ import {
 import type { ContractDetail } from "@/types/contract";
 import type { LoadingOrderDetail } from "@/types/loading-order";
 
+const DEFAULT_SHIPPER_NAME = "天津市钢信通";
+
 type DraftItem = {
   id: string;
   sourceLoadingOrderItemId: number | null;
@@ -177,6 +179,28 @@ function buildDraftItemsFromContract(contract: ContractDetail): DraftItem[] {
   });
 }
 
+function resolveMappedCustomerName(
+  contract?: ContractDetail | null,
+  fallbackBuyerName?: string | null
+) {
+  return String(contract?.buyerName || contract?.customerName || fallbackBuyerName || "").trim();
+}
+
+function resolveMappedConsigneeName(
+  contract?: ContractDetail | null,
+  fallbackBuyerName?: string | null
+) {
+  return String(contract?.customerName || fallbackBuyerName || "").trim();
+}
+
+function resolveMappedConsigneePhone(contract?: ContractDetail | null) {
+  return String(contract?.customerPhone || "").trim();
+}
+
+function resolveMappedShipperName(contract?: ContractDetail | null) {
+  return String(contract?.sellerName || "").trim() || DEFAULT_SHIPPER_NAME;
+}
+
 export default function CreateDeliveryOrderPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -250,8 +274,38 @@ export default function CreateDeliveryOrderPage() {
                 }))
               : rows;
 
+          const loadingContractIds = Array.from(
+            new Set(
+              filteredRows
+                .flatMap((row) => [
+                  Number(row.contractOrderId || 0),
+                  ...row.items.map((item) => Number(item.sourceContractId || 0)),
+                ])
+                .filter((id) => Number.isInteger(id) && id > 0)
+            )
+          );
+          let mappedContract: ContractDetail | null = null;
+
+          if (loadingContractIds.length === 1) {
+            const contractRes = await fetch(`/api/contracts/${loadingContractIds[0]}`, {
+              cache: "no-store",
+            });
+            const contractJson = await contractRes.json().catch(() => ({}));
+            if (!contractRes.ok || contractJson?.ok === false || !contractJson?.order) {
+              throw new Error(contractJson?.msg || "合同加载失败");
+            }
+            mappedContract = contractJson.order as ContractDetail;
+          }
+
           setSourceOrders(filteredRows);
-          setSourceContract(null);
+          setSourceContract(mappedContract);
+          setCustomerNameSnapshot(
+            resolveMappedCustomerName(mappedContract, filteredRows[0]?.buyerNameSnapshot)
+          );
+          setConsigneeName(
+            resolveMappedConsigneeName(mappedContract, filteredRows[0]?.buyerNameSnapshot)
+          );
+          setConsigneePhone(resolveMappedConsigneePhone(mappedContract));
           setItems(mergeLoadingOrders(filteredRows));
           return;
         }
@@ -265,15 +319,18 @@ export default function CreateDeliveryOrderPage() {
           const contract = json.order as ContractDetail;
           setSourceOrders([]);
           setSourceContract(contract);
-          setCustomerNameSnapshot(contract.customerName || contract.buyerName || "");
-          setConsigneeName(contract.buyerName || contract.customerName || "");
-          setConsigneePhone(contract.customerPhone || "");
+          setCustomerNameSnapshot(resolveMappedCustomerName(contract));
+          setConsigneeName(resolveMappedConsigneeName(contract));
+          setConsigneePhone(resolveMappedConsigneePhone(contract));
           setItems(buildDraftItemsFromContract(contract));
           return;
         }
 
         setSourceOrders([]);
         setSourceContract(null);
+        setCustomerNameSnapshot("");
+        setConsigneeName("");
+        setConsigneePhone("");
         setItems([]);
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "来源数据加载失败");
@@ -283,7 +340,7 @@ export default function CreateDeliveryOrderPage() {
     };
 
     void loadSourceOrders();
-  }, [contractId, loadingOrderIds]);
+  }, [contractId, loadingOrderIds, selectedItemIds]);
 
   const updateItem = (id: string, patch: Partial<DraftItem>) => {
     setItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
@@ -329,10 +386,42 @@ export default function CreateDeliveryOrderPage() {
     return contractNos.join("、");
   }, [items, sourceContract]);
 
+  const mappedShipperName = useMemo(
+    () => resolveMappedShipperName(sourceContract),
+    [sourceContract]
+  );
+
+  const sourceItemContractIds = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          items
+            .map((item) => item.sourceContractId)
+            .filter((value): value is number => Number.isInteger(value) && value > 0)
+        )
+      ),
+    [items]
+  );
+  const hasMultipleContracts = sourceItemContractIds.length > 1;
+
+  useEffect(() => {
+    if (loading || !hasMultipleContracts) return;
+    toast.error("严格单合同发货：当前装车商品包含多个合同，请按合同分别生成发货单");
+    router.replace(
+      loadingOrderIds.length === 1
+        ? `/favorites/loading-orders/${loadingOrderIds[0]}`
+        : "/favorites/loading-orders"
+    );
+  }, [hasMultipleContracts, loading, loadingOrderIds, router]);
+
   const handleSubmit = async () => {
     if (saving) return;
     if (loadingOrderIds.length === 0 && !contractId) {
       toast.error("请先选择来源合同或装车单");
+      return;
+    }
+    if (hasMultipleContracts) {
+      toast.error("严格单合同发货：当前装车商品包含多个合同，请按合同分别生成发货单");
       return;
     }
     setSaving(true);
@@ -407,6 +496,30 @@ export default function CreateDeliveryOrderPage() {
     <main className="min-h-screen bg-gray-50 pb-16">
       <div className="border-b border-gray-200 bg-white">
         <div className="gxt-container px-4 py-6 md:px-8">
+          <div className="space-y-3 md:hidden">
+            <div>
+              <h1 className="text-2xl font-extrabold text-gray-900">生成发货单</h1>
+              <div className="mt-1 text-sm text-gray-500">
+                根据合同或装车单整理手机端可编辑的发货抬头与明细。
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() =>
+                router.push(
+                  contractId
+                    ? `/favorites/contracts/${contractId}`
+                    : loadingOrderIds.length > 0
+                      ? "/favorites/loading-orders"
+                      : "/favorites/delivery-orders"
+                )
+              }
+              className="h-10 w-full rounded-full px-4 text-sm font-semibold"
+            >
+              <ChevronLeft className="mr-1.5 h-4 w-4" />
+              返回上一步
+            </Button>
+          </div>
           <div className="hidden items-center justify-between gap-3 md:flex">
             <h1 className="text-3xl font-extrabold text-gray-900">生成发货单</h1>
             <Button
@@ -439,6 +552,10 @@ export default function CreateDeliveryOrderPage() {
           <div className="rounded-3xl border border-dashed border-gray-200 bg-white px-4 py-16 text-center text-sm text-gray-400 shadow-sm">
             请先从合同、留货单或装车单入口选择来源。
           </div>
+        ) : hasMultipleContracts ? (
+          <div className="rounded-3xl border border-amber-200 bg-amber-50 px-4 py-16 text-center text-sm text-amber-800 shadow-sm">
+            当前来源包含多个合同，系统已切换为严格单合同发货。请回到装车单按合同分别生成发货单。
+          </div>
         ) : (
           <div className="space-y-5">
             {resolvedContractId ? (
@@ -449,11 +566,26 @@ export default function CreateDeliveryOrderPage() {
               />
             ) : null}
             <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-              <div className="text-base font-bold text-gray-900">发货抬头信息</div>
+              <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+                <div>
+                  <div className="text-base font-bold text-gray-900">发货抬头信息</div>
+                  <div className="mt-1 text-sm text-gray-500">
+                    客户名称按合同需方带出，收货信息默认取客户联系人，可继续修改。
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <span className="rounded-full bg-gray-100 px-3 py-1 font-medium text-gray-600">
+                    明细 {items.length} 行
+                  </span>
+                  <span className="rounded-full bg-gray-100 px-3 py-1 font-medium text-gray-600">
+                    总重 {totals.totalWeightTon != null ? `${totals.totalWeightTon} 吨` : "待填写"}
+                  </span>
+                </div>
+              </div>
               <div className="mt-4 space-y-4">
                 <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
                   <div className="text-sm font-semibold text-gray-900">基础信息</div>
-                  <div className="mt-4 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+                  <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.9fr)]">
                     <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
                       <div className="text-xs font-semibold tracking-wide text-gray-500">
                         单据信息
@@ -461,7 +593,9 @@ export default function CreateDeliveryOrderPage() {
                       <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div className="rounded-2xl border border-gray-200 bg-white px-4 py-3">
                           <div className="text-xs text-gray-500">发货单位</div>
-                          <div className="mt-1 text-sm font-medium text-gray-900">天津市钢信通</div>
+                          <div className="mt-1 text-sm font-medium text-gray-900">
+                            {mappedShipperName}
+                          </div>
                         </div>
                         <div className="rounded-2xl border border-gray-200 bg-white px-4 py-3">
                           <div className="text-xs text-gray-500">来源单据</div>
@@ -490,15 +624,31 @@ export default function CreateDeliveryOrderPage() {
                       <div className="text-xs font-semibold tracking-wide text-gray-500">
                         客户信息
                       </div>
-                      <label className="mt-3 block">
-                        <div className="mb-1 text-xs text-gray-500">客户名称</div>
-                        <input
-                          value={customerNameSnapshot}
-                          onChange={(e) => setCustomerNameSnapshot(e.target.value)}
-                          placeholder="填写客户名称"
-                          className="h-11 w-full rounded-2xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-gray-900"
-                        />
-                      </label>
+                      <div className="mt-3 space-y-3">
+                        <div className="rounded-2xl border border-gray-200 bg-white px-4 py-3">
+                          <div className="text-xs text-gray-500">客户名称</div>
+                          <div className="mt-1 text-sm font-medium text-gray-900">
+                            {customerNameSnapshot || "—"}
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div className="rounded-2xl border border-dashed border-gray-200 bg-white px-4 py-3">
+                            <div className="text-xs text-gray-500">默认收货人</div>
+                            <div className="mt-1 text-sm font-medium text-gray-900">
+                              {consigneeName || "待补充"}
+                            </div>
+                          </div>
+                          <div className="rounded-2xl border border-dashed border-gray-200 bg-white px-4 py-3">
+                            <div className="text-xs text-gray-500">默认联系电话</div>
+                            <div className="mt-1 text-sm font-medium text-gray-900">
+                              {consigneePhone || "待补充"}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="rounded-2xl bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-800">
+                          这里只做合同信息预览。实际收货人、电话、地址请以下方“收货信息”为准。
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </section>
@@ -697,50 +847,67 @@ export default function CreateDeliveryOrderPage() {
                         }`}
                       >
                         {!isWeightOnly ? (
-                          <div className="relative">
-                            <input
-                              value={item.packCountInput}
-                              onChange={(e) =>
-                                updateItem(item.id, {
-                                  packCountInput: e.target.value.replace(/[^\d]/g, ""),
-                                })
-                              }
-                              placeholder={isCaseAndWeight ? "件数" : "每件多少支"}
-                              className="h-10 w-full rounded-2xl border border-gray-200 bg-white px-3 pr-16 text-sm outline-none focus:border-gray-900"
-                            />
-                            <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">
-                              {isCaseAndWeight ? "件" : "支/件"}
+                          <label className="block">
+                            <div className="mb-1 text-[11px] font-medium tracking-wide text-gray-500">
+                              {isCaseAndWeight ? "件数" : "每件支数"}
                             </div>
-                          </div>
+                            <div className="relative">
+                              <input
+                                value={item.packCountInput}
+                                onChange={(e) =>
+                                  updateItem(item.id, {
+                                    packCountInput: e.target.value.replace(/[^\d]/g, ""),
+                                  })
+                                }
+                                placeholder={isCaseAndWeight ? "填写件数" : "填写每件多少支"}
+                                className="h-10 w-full rounded-2xl border border-gray-200 bg-white px-3 pr-16 text-sm outline-none focus:border-gray-900"
+                              />
+                              <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">
+                                {isCaseAndWeight ? "件" : "支/件"}
+                              </div>
+                            </div>
+                          </label>
                         ) : null}
                         {isPieceSplit ? (
+                          <label className="block">
+                            <div className="mb-1 text-[11px] font-medium tracking-wide text-gray-500">
+                              总支数
+                            </div>
+                            <div className="relative">
+                              <input
+                                value={item.quantityPiece}
+                                onChange={(e) =>
+                                  updateItem(item.id, {
+                                    quantityPiece: e.target.value.replace(/[^\d]/g, ""),
+                                  })
+                                }
+                                placeholder="填写总支数"
+                                className="h-10 w-full rounded-2xl border border-gray-200 bg-white px-3 pr-10 text-sm outline-none focus:border-gray-900"
+                              />
+                              <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">
+                                支
+                              </div>
+                            </div>
+                          </label>
+                        ) : null}
+                        <label className="block">
+                          <div className="mb-1 text-[11px] font-medium tracking-wide text-gray-500">
+                            重量
+                          </div>
                           <div className="relative">
                             <input
-                              value={item.quantityPiece}
+                              value={item.lineWeightTon}
                               onChange={(e) =>
-                                updateItem(item.id, {
-                                  quantityPiece: e.target.value.replace(/[^\d]/g, ""),
-                                })
+                                updateItem(item.id, { lineWeightTon: e.target.value })
                               }
-                              placeholder="总支数"
+                              placeholder="填写重量"
                               className="h-10 w-full rounded-2xl border border-gray-200 bg-white px-3 pr-10 text-sm outline-none focus:border-gray-900"
                             />
                             <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">
-                              支
+                              吨
                             </div>
                           </div>
-                        ) : null}
-                        <div className="relative">
-                          <input
-                            value={item.lineWeightTon}
-                            onChange={(e) => updateItem(item.id, { lineWeightTon: e.target.value })}
-                            placeholder="重量"
-                            className="h-10 w-full rounded-2xl border border-gray-200 bg-white px-3 pr-10 text-sm outline-none focus:border-gray-900"
-                          />
-                          <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">
-                            吨
-                          </div>
-                        </div>
+                        </label>
                       </div>
 
                       <div className="mt-2 text-xs text-gray-500">

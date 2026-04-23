@@ -17,7 +17,12 @@ function UploadPricePageContent() {
   const searchParams = useSearchParams();
   const searchTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState<PriceTab>(() => {
-    if (searchTab === "upload" || searchTab === "logic" || searchTab === "pipe" || searchTab === "steel") {
+    if (
+      searchTab === "upload" ||
+      searchTab === "logic" ||
+      searchTab === "pipe" ||
+      searchTab === "steel"
+    ) {
       return searchTab;
     }
     return "upload";
@@ -45,7 +50,12 @@ function UploadPricePageContent() {
   ] as const;
 
   useEffect(() => {
-    if (searchTab === "upload" || searchTab === "logic" || searchTab === "pipe" || searchTab === "steel") {
+    if (
+      searchTab === "upload" ||
+      searchTab === "logic" ||
+      searchTab === "pipe" ||
+      searchTab === "steel"
+    ) {
       setActiveTab(searchTab);
       return;
     }

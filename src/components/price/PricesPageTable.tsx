@@ -3,15 +3,7 @@
 
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import {
-  Loader2,
-  Search,
-  ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
-  Menu,
-  X,
-} from "lucide-react";
+import { Loader2, Search, ArrowUpDown, ChevronLeft, ChevronRight, Menu, X } from "lucide-react";
 import {
   getParseStrategy,
   getProductCategory,
@@ -120,7 +112,12 @@ function compareSquareRectSpec(aRaw: unknown, bRaw: unknown) {
   const aNums = aParts.map((part) => toNumOrNull(part));
   const bNums = bParts.map((part) => toNumOrNull(part));
 
-  if (aNums.length < 2 || bNums.length < 2 || aNums.some((n) => n === null) || bNums.some((n) => n === null)) {
+  if (
+    aNums.length < 2 ||
+    bNums.length < 2 ||
+    aNums.some((n) => n === null) ||
+    bNums.some((n) => n === null)
+  ) {
     return 0;
   }
 
@@ -314,9 +311,10 @@ async function apiCheckFavoriteBatch(keys: string[]): Promise<Record<string, tru
       cache: "no-store",
     });
     if (res.status === 401) return null;
-    const json = (await res.json().catch(() => null)) as
-      | { ok: boolean; set?: Record<string, true> }
-      | null;
+    const json = (await res.json().catch(() => null)) as {
+      ok: boolean;
+      set?: Record<string, true>;
+    } | null;
     if (!json?.ok || !json.set) return {};
     return json.set;
   } catch {
@@ -530,7 +528,10 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                 cache: "no-store",
                 credentials: "include",
               });
-              const data = (await res.json().catch(() => null)) as { ok?: boolean; total?: number } | null;
+              const data = (await res.json().catch(() => null)) as {
+                ok?: boolean;
+                total?: number;
+              } | null;
               if (!res.ok || !data?.ok) return null;
               return Number(data.total || 0) > 0 ? item : null;
             } catch {
@@ -558,8 +559,8 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
   const tabOptions = useMemo(() => {
     const raw =
       availableOptions.length > 0
-      ? availableOptions
-      : BASE_PRODUCTS.map((item) => ({ code: item.code, label: item.label }));
+        ? availableOptions
+        : BASE_PRODUCTS.map((item) => ({ code: item.code, label: item.label }));
 
     const categoryRank = (code: string) => {
       if (BASE_PRODUCTS.some((item) => item.code === code)) return 0;
@@ -634,13 +635,13 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
       setLoading(true);
       try {
-      const d = await fetchMatrix({
-        code: selectedCode,
-        q: searchTerm.trim(),
-        sort: "price",
-        page,
-        pageSize,
-      });
+        const d = await fetchMatrix({
+          code: selectedCode,
+          q: searchTerm.trim(),
+          sort: "price",
+          page,
+          pageSize,
+        });
         if (!alive) return;
         let nextRows = (Array.isArray(d.rows) ? d.rows : []).map((r) => toRecord(r) || {});
         if (isLogin === true) {
@@ -704,8 +705,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
   }, [rows]);
   const allowWeightDisplay = shouldShowPriceTableWeight(selectedCode);
   const showDesktopWeightColumn =
-    allowWeightDisplay &&
-    visibleRows.some((row) => !!getWeightBadgeText(toRecord(row) || {}));
+    allowWeightDisplay && visibleRows.some((row) => !!getWeightBadgeText(toRecord(row) || {}));
 
   const desktopGridTemplate = [
     "minmax(0,2fr)",
@@ -741,11 +741,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
       const cur = !!row.is_favorite;
 
       setRows((prev) =>
-        prev.map((r) =>
-          String(r?.key || "") === rowKey
-            ? { ...r, is_favorite: !cur }
-            : r
-        )
+        prev.map((r) => (String(r?.key || "") === rowKey ? { ...r, is_favorite: !cur } : r))
       );
 
       const res = await apiToggleFavorite({
@@ -756,11 +752,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
       });
       if (!res.ok) {
         setRows((prev) =>
-          prev.map((r) =>
-            String(r?.key || "") === rowKey
-              ? { ...r, is_favorite: cur }
-              : r
-          )
+          prev.map((r) => (String(r?.key || "") === rowKey ? { ...r, is_favorite: cur } : r))
         );
       }
     },
@@ -1030,7 +1022,8 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                                 {tax != null ? `¥${fmtPricePlain(tax)}` : "—"}
                               </div>
                               <div className="mt-1 text-[11px] text-gray-600 tabular-nums">
-                                不含税：{isLogin ? (net != null ? fmtPricePlain(net) : "—") : "登录"}
+                                不含税：
+                                {isLogin ? (net != null ? fmtPricePlain(net) : "—") : "登录"}
                               </div>
                             </div>
                           </div>

@@ -44,5 +44,5 @@ cron.schedule(
   },
   {
     timezone: "Asia/Shanghai",
-  },
+  }
 );

@@ -211,12 +211,7 @@ export default async function Page() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <HomeClient
-        settings={settings}
-        banners={banners}
-        priceRows={[]}
-        projects={[]}
-      />
+      <HomeClient settings={settings} banners={banners} priceRows={[]} projects={[]} />
     </>
   );
 }

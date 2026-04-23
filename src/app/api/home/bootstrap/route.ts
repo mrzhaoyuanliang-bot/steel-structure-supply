@@ -453,19 +453,13 @@ export async function GET() {
           const k1 = String(rowAny?.key ?? "").trim();
           if (k1) return k1;
 
-          const k2 = String(
-            rowAny?.k ?? rowAny?.keyValue ?? rowAny?.rowKey ?? ""
-          ).trim();
+          const k2 = String(rowAny?.k ?? rowAny?.keyValue ?? rowAny?.rowKey ?? "").trim();
           if (k2) return k2;
 
           const k3 = String(pickSnapshotKey(row) ?? "").trim();
           if (k3) return k3;
 
-          const mat = rowAny?.material
-            ? String(rowAny.material)
-                .trim()
-                .toUpperCase()
-            : "";
+          const mat = rowAny?.material ? String(rowAny.material).trim().toUpperCase() : "";
           const sp = String(rowAny?.spec ?? "").trim();
           const t = thickness != null ? String(thickness).trim() : "";
           return [productType, sp, t, mat].filter(Boolean).join("|");
@@ -539,13 +533,9 @@ export async function GET() {
           : items.slice(0);
 
       if (mxT != null && mxT > 0) {
-        const hasMax = filtered.some(
-          (x) => Math.abs((asNum(x.thickness) ?? -1) - mxT) < 1e-6
-        );
+        const hasMax = filtered.some((x) => Math.abs((asNum(x.thickness) ?? -1) - mxT) < 1e-6);
         if (!hasMax) {
-          const maxOnes = items.filter(
-            (x) => Math.abs((asNum(x.thickness) ?? -1) - mxT) < 1e-6
-          );
+          const maxOnes = items.filter((x) => Math.abs((asNum(x.thickness) ?? -1) - mxT) < 1e-6);
           filtered = [...maxOnes, ...filtered];
         }
       }

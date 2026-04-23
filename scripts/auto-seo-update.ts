@@ -86,8 +86,8 @@ async function main() {
     await fetchLatestNewsTitle();
     const aiSummary = await generateAISummary();
 
-  // ✅ SEO 模板写入
-  const seoTemplate = `
+    // ✅ SEO 模板写入
+    const seoTemplate = `
 /**
  * 本文件由 auto-seo-update.ts 自动生成，请勿手动修改
  * 更新时间：${now}
@@ -99,20 +99,20 @@ export const getDynamicMeta = () => ({
 });
 `;
 
-  fs.writeFileSync(SEO_PATH, seoTemplate, "utf-8");
+    fs.writeFileSync(SEO_PATH, seoTemplate, "utf-8");
 
-  // ✅ 写入日志
-  let logHistory: any[] = [];
-  try {
-    if (fs.existsSync(LOG_PATH)) {
-      const existing = fs.readFileSync(LOG_PATH, "utf-8");
-      const parsed = JSON.parse(existing);
-      logHistory = Array.isArray(parsed) ? parsed : [parsed];
-    }
-  } catch {}
-  logHistory.unshift({ time: now, latestNewsTitle, aiSummary });
-  if (logHistory.length > 10) logHistory = logHistory.slice(0, 10);
-  fs.writeFileSync(LOG_PATH, JSON.stringify(logHistory, null, 2), "utf-8");
+    // ✅ 写入日志
+    let logHistory: any[] = [];
+    try {
+      if (fs.existsSync(LOG_PATH)) {
+        const existing = fs.readFileSync(LOG_PATH, "utf-8");
+        const parsed = JSON.parse(existing);
+        logHistory = Array.isArray(parsed) ? parsed : [parsed];
+      }
+    } catch {}
+    logHistory.unshift({ time: now, latestNewsTitle, aiSummary });
+    if (logHistory.length > 10) logHistory = logHistory.slice(0, 10);
+    fs.writeFileSync(LOG_PATH, JSON.stringify(logHistory, null, 2), "utf-8");
 
     console.log("✅ SEO 信息已自动更新：", now);
     console.log("🧠 AI 生成摘要：", aiSummary);

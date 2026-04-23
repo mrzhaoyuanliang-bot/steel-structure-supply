@@ -417,12 +417,7 @@ function pickPieceLengthM(row: unknown): number | null {
 /** ✅ 统一提取 inventory */
 function pickInventory(row: unknown): string | null {
   const r = asRecord(row);
-  const candidates = [
-    r["inventory"],
-    r["stock"],
-    r["hasStock"],
-    r["available"],
-  ];
+  const candidates = [r["inventory"], r["stock"], r["hasStock"], r["available"]];
   for (const v of candidates) {
     const s = toStr(v);
     if (s) return s;
@@ -756,11 +751,16 @@ export function normalizeBaseMatrixRows(
   const basePriceId = toNum(base["id"]);
 
   // ✅ 来源字段（Base）
-  const sourceType = toStr(base["sourceType"]) || (basePriceId != null ? "BASE_PRICE" : factory ? "FACTORY" : null);
+  const sourceType =
+    toStr(base["sourceType"]) || (basePriceId != null ? "BASE_PRICE" : factory ? "FACTORY" : null);
   const sourceName = toStr(base["sourceName"]) || factory || null;
   const sourceKey =
     toStr(base["sourceKey"]) ||
-    (basePriceId != null ? `BASE_PRICE:${basePriceId}` : sourceName ? `FACTORY:${sourceName}` : null);
+    (basePriceId != null
+      ? `BASE_PRICE:${basePriceId}`
+      : sourceName
+        ? `FACTORY:${sourceName}`
+        : null);
 
   const out: UnifiedQuoteRow[] = [];
   for (const r of rows) {

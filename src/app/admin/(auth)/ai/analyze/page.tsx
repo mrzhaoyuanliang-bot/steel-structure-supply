@@ -45,9 +45,7 @@ export default function AiAnalyzePage() {
       setResult(analyzeJson);
     } catch (err) {
       console.error("❌ 上传或分析失败:", err);
-      setError(
-        err instanceof Error ? err.message : typeof err === "string" ? err : "未知错误"
-      );
+      setError(err instanceof Error ? err.message : typeof err === "string" ? err : "未知错误");
     } finally {
       setAnalyzing(false);
     }

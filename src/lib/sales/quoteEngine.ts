@@ -99,17 +99,11 @@ function dedupeRows(rows: FlatRow[]) {
 
 function buildBestOptions(rows: FlatRow[], limit = 3) {
   const deduped = dedupeRows(rows);
-  const sorted = deduped
-    .slice(0)
-    .sort((a, b) => Number(a.priceTax || 0) - Number(b.priceTax || 0));
+  const sorted = deduped.slice(0).sort((a, b) => Number(a.priceTax || 0) - Number(b.priceTax || 0));
   return sorted.slice(0, limit).map(toOption);
 }
 
-function buildRecommendations(
-  rows: FlatRow[],
-  thicknessTarget: number | null,
-  limit = 3
-) {
+function buildRecommendations(rows: FlatRow[], thicknessTarget: number | null, limit = 3) {
   const deduped = dedupeRows(rows);
   const scored = deduped.map((r) => {
     const t = Number(r.thickness || 0);
@@ -143,12 +137,12 @@ export async function buildQuote({
 
   const specRaw = productSpec ? normalizeSpec(productSpec) : "";
   const { width, thickness } = parseSpecNumbers(specRaw);
-  const thicknessStr =
-    thickness != null && Number.isFinite(thickness) ? String(thickness) : null;
+  const thicknessStr = thickness != null && Number.isFinite(thickness) ? String(thickness) : null;
 
-  const whereExact: { productType: string; spec?: string; thickness?: string; material?: string } = {
-    productType,
-  };
+  const whereExact: { productType: string; spec?: string; thickness?: string; material?: string } =
+    {
+      productType,
+    };
   if (specRaw) whereExact.spec = specRaw;
   if (thicknessStr) whereExact.thickness = thicknessStr;
   if (material) whereExact.material = String(material);

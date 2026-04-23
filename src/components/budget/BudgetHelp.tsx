@@ -19,9 +19,7 @@ export default function BudgetHelp() {
   return (
     <section className="rounded-[28px] border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="max-w-3xl">
-        <div className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">
-          使用说明
-        </div>
+        <div className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">使用说明</div>
         <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-gray-900">
           预算页不是公式展示，而是可直接落预算的工具
         </h2>

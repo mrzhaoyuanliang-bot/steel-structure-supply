@@ -52,9 +52,9 @@ function aggregatePaymentStatus(values: ProfitOrderPaymentStatus[]) {
   return "未开始";
 }
 
-function resolveAggregatePaymentStatus<T extends { paymentStatus: ProfitOrderPaymentStatus; totalAmount: number }>(
-  rows: T[]
-) {
+function resolveAggregatePaymentStatus<
+  T extends { paymentStatus: ProfitOrderPaymentStatus; totalAmount: number },
+>(rows: T[]) {
   const effectiveRows = rows.filter((row) => Number(row.totalAmount || 0) > 0.0001);
   return aggregatePaymentStatus(
     (effectiveRows.length > 0 ? effectiveRows : rows).map((row) => row.paymentStatus)
@@ -68,12 +68,7 @@ function getResultTone(value: number) {
 }
 
 function normalizeProfitFeeType(value: unknown): ProfitFeeType {
-  if (
-    value === "SHORT_HAUL" ||
-    value === "PROCESSING" ||
-    value === "DELIVERY" ||
-    value === "TAX"
-  ) {
+  if (value === "SHORT_HAUL" || value === "PROCESSING" || value === "DELIVERY" || value === "TAX") {
     return value;
   }
   return "OTHER";
@@ -224,12 +219,12 @@ export async function getContractProfitSummary(
     Promise.all(
       settlementRefs.map(async (row) => getSettlementOrderDetailById(userId, Number(row.id)))
     ),
-    Promise.all(
-      purchaseRefs.map(async (row) => getPurchaseOrderDetail(userId, Number(row.id)))
-    ),
+    Promise.all(purchaseRefs.map(async (row) => getPurchaseOrderDetail(userId, Number(row.id)))),
   ]);
 
-  const settlements = settlementDetails.filter((row): row is NonNullable<typeof row> => Boolean(row));
+  const settlements = settlementDetails.filter((row): row is NonNullable<typeof row> =>
+    Boolean(row)
+  );
   const purchases = purchaseDetails.filter((row): row is NonNullable<typeof row> => Boolean(row));
 
   const settlementOrders = settlements.map((detail) => ({
@@ -315,9 +310,7 @@ export async function getContractProfitSummary(
     }
   );
 
-  const expenseAmount = round2(
-    fees.reduce((sum, fee) => sum + Number(fee.amount || 0), 0)
-  );
+  const expenseAmount = round2(fees.reduce((sum, fee) => sum + Number(fee.amount || 0), 0));
   const bookProfit = round2(sales.totalAmount - purchase.totalAmount);
   const netProfit = round2(bookProfit - expenseAmount);
   const cashNetAmount = round2(sales.paidAmount - purchase.paidAmount);
@@ -362,11 +355,9 @@ export async function getContractProfitSummary(
           : "待形成完整链路",
       tone,
       bookProfit,
-      bookProfitRate:
-        sales.totalAmount > 0 ? round2((bookProfit / sales.totalAmount) * 100) : null,
+      bookProfitRate: sales.totalAmount > 0 ? round2((bookProfit / sales.totalAmount) * 100) : null,
       netProfit,
-      netProfitRate:
-        sales.totalAmount > 0 ? round2((netProfit / sales.totalAmount) * 100) : null,
+      netProfitRate: sales.totalAmount > 0 ? round2((netProfit / sales.totalAmount) * 100) : null,
       expenseAmount,
       cashNetAmount,
       closingNetAmount,

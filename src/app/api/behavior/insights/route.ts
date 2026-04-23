@@ -75,8 +75,7 @@ ${JSON.stringify(trendArray, null, 2)}
 
     // 5) 调用通义千问
     const apiKey = process.env.QWEN_API_KEY;
-    const baseURL =
-      process.env.QWEN_COMPAT_BASE_URL || process.env.QWEN_BASE_URL || "";
+    const baseURL = process.env.QWEN_COMPAT_BASE_URL || process.env.QWEN_BASE_URL || "";
 
     const aiRes = await fetch(`${baseURL}/chat/completions`, {
       method: "POST",

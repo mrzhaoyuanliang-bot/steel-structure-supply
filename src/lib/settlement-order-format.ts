@@ -135,7 +135,7 @@ export function getSettlementPaymentWarningText(summary: SettlementOrderPaymentS
 
 export function getSettlementPaymentCompletionText(summary: SettlementOrderPaymentSummary) {
   if (summary.isShortfallAccepted) return "抹零完结";
-  if (summary.paymentStatus === "PAID") return "正常完结";
+  if (summary.paymentStatus === "PAID") return "已收齐款";
   return null;
 }
 

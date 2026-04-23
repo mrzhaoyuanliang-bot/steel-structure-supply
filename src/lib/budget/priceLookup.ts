@@ -17,14 +17,12 @@ function normalize(input: string) {
     .replace(/\s+/g, "");
 }
 
-export function buildBudgetPriceLookupParams(
-  input: {
-    product?: BudgetProductConfig | null;
-    model: string;
-    material: string;
-    values: Partial<Record<BudgetInputKey, string>>;
-  }
-): BudgetPriceLookupParams | null {
+export function buildBudgetPriceLookupParams(input: {
+  product?: BudgetProductConfig | null;
+  model: string;
+  material: string;
+  values: Partial<Record<BudgetInputKey, string>>;
+}): BudgetPriceLookupParams | null {
   const { product, model, material, values } = input;
   if (!product?.priceProductType || !product.canPriceMatch) return null;
 
@@ -49,11 +47,20 @@ export function buildBudgetPriceLookupParams(
   if (product.formulaKind === "round_pipe") {
     const diameter = normalize(values.diameter || "");
     if (!diameter || !thickness) return null;
-    return { productType: product.priceProductType, spec: diameter, thickness, material: materialText };
+    return {
+      productType: product.priceProductType,
+      spec: diameter,
+      thickness,
+      material: materialText,
+    };
   }
 
   if (product.formulaKind === "section_lookup") {
-    return { productType: product.priceProductType, spec: normalize(model), material: materialText };
+    return {
+      productType: product.priceProductType,
+      spec: normalize(model),
+      material: materialText,
+    };
   }
 
   if (product.formulaKind === "cz_purlin") {
@@ -91,15 +98,13 @@ export async function lookupBudgetPrice(
       cache: "no-store",
       credentials: "include",
     });
-    const data = (await response.json().catch(() => null)) as
-      | {
-          ok?: boolean;
-          priceTaxIncluded?: number | null;
-          updatedAt?: string | null;
-          message?: string;
-          error?: string;
-        }
-      | null;
+    const data = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      priceTaxIncluded?: number | null;
+      updatedAt?: string | null;
+      message?: string;
+      error?: string;
+    } | null;
 
     const pricePerTon = Number(data?.priceTaxIncluded);
     if (response.ok && data?.ok && Number.isFinite(pricePerTon) && pricePerTon > 0) {
@@ -146,12 +151,10 @@ export async function lookupSectionWeight(
     const response = await fetch(`/api/public/weights/section-lookup?${params.toString()}`, {
       cache: "no-store",
     });
-    const data = (await response.json().catch(() => null)) as
-      | {
-          ok?: boolean;
-          rows?: Array<{ kgPerM?: number; spec?: string }>;
-        }
-      | null;
+    const data = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      rows?: Array<{ kgPerM?: number; spec?: string }>;
+    } | null;
     const first = Array.isArray(data?.rows) ? data?.rows[0] : null;
     const kgPerM = Number(first?.kgPerM);
     if (response.ok && data?.ok && Number.isFinite(kgPerM) && kgPerM > 0) {

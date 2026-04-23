@@ -34,7 +34,9 @@ function toNum(v: unknown, fallback = 0) {
 
 function toBool(v: unknown, fallback = true) {
   if (typeof v === "boolean") return v;
-  const s = String(v ?? "").trim().toLowerCase();
+  const s = String(v ?? "")
+    .trim()
+    .toLowerCase();
   if (["1", "true", "yes", "y"].includes(s)) return true;
   if (["0", "false", "no", "n"].includes(s)) return false;
   return fallback;
@@ -156,7 +158,8 @@ export async function POST(req: NextRequest) {
     const specText = normalizeSpecText(body.specText);
     const warehouseName = normalizeWarehouseName(body.warehouseName);
 
-    if (!productType) return noStoreJson({ ok: false, error: "productType 不能为空" }, { status: 400 });
+    if (!productType)
+      return noStoreJson({ ok: false, error: "productType 不能为空" }, { status: 400 });
     if (!specText) return noStoreJson({ ok: false, error: "specText 不能为空" }, { status: 400 });
     if (!warehouseName) {
       return noStoreJson({ ok: false, error: "warehouseName 不能为空" }, { status: 400 });
@@ -171,10 +174,7 @@ export async function POST(req: NextRequest) {
     const sortOrder = toNum(body.sortOrder, 0);
 
     if (!useForNews && !useForMarket) {
-      return noStoreJson(
-        { ok: false, error: "用途至少选择一个：新闻或市场" },
-        { status: 400 }
-      );
+      return noStoreJson({ ok: false, error: "用途至少选择一个：新闻或市场" }, { status: 400 });
     }
 
     await prisma.$executeRaw(Prisma.sql`
@@ -248,10 +248,13 @@ export async function PATCH(req: NextRequest) {
       patchList.push(Prisma.sql`warehouseName = ${warehouseName}`);
     }
 
-    if (body.sourceKey !== undefined) patchList.push(Prisma.sql`sourceKey = ${toStr(body.sourceKey) || ""}`);
-    if (body.sourceName !== undefined) patchList.push(Prisma.sql`sourceName = ${toStr(body.sourceName) || null}`);
+    if (body.sourceKey !== undefined)
+      patchList.push(Prisma.sql`sourceKey = ${toStr(body.sourceKey) || ""}`);
+    if (body.sourceName !== undefined)
+      patchList.push(Prisma.sql`sourceName = ${toStr(body.sourceName) || null}`);
     if (body.note !== undefined) patchList.push(Prisma.sql`note = ${toStr(body.note) || null}`);
-    if (body.enabled !== undefined) patchList.push(Prisma.sql`enabled = ${toBool(body.enabled, true) ? 1 : 0}`);
+    if (body.enabled !== undefined)
+      patchList.push(Prisma.sql`enabled = ${toBool(body.enabled, true) ? 1 : 0}`);
     const nextUseForNews =
       body.useForNews !== undefined ? toBool(body.useForNews, true) : undefined;
     const nextUseForMarket =
@@ -265,7 +268,9 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (nextUseForNews !== undefined || nextUseForMarket !== undefined) {
-      const currentRows = await prisma.$queryRaw<Array<{ useForNews: number; useForMarket: number }>>(
+      const currentRows = await prisma.$queryRaw<
+        Array<{ useForNews: number; useForMarket: number }>
+      >(
         Prisma.sql`
           SELECT use_for_news AS useForNews, use_for_market AS useForMarket
           FROM news_price_basket
@@ -282,13 +287,11 @@ export async function PATCH(req: NextRequest) {
       const finalUseForMarket =
         nextUseForMarket !== undefined ? nextUseForMarket : Number(current.useForMarket) === 1;
       if (!finalUseForNews && !finalUseForMarket) {
-        return noStoreJson(
-          { ok: false, error: "用途至少选择一个：新闻或市场" },
-          { status: 400 }
-        );
+        return noStoreJson({ ok: false, error: "用途至少选择一个：新闻或市场" }, { status: 400 });
       }
     }
-    if (body.sortOrder !== undefined) patchList.push(Prisma.sql`sortOrder = ${toNum(body.sortOrder, 0)}`);
+    if (body.sortOrder !== undefined)
+      patchList.push(Prisma.sql`sortOrder = ${toNum(body.sortOrder, 0)}`);
 
     if (!patchList.length) {
       return noStoreJson({ ok: false, error: "没有可更新字段" }, { status: 400 });

@@ -3,7 +3,16 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { User2, Heart, FileText, History, Settings, LogOut, Sparkles, FolderKanban } from "lucide-react";
+import {
+  User2,
+  Heart,
+  FileText,
+  History,
+  Settings,
+  LogOut,
+  Sparkles,
+  FolderKanban,
+} from "lucide-react";
 import PwaInstallCard from "@/components/site/PwaInstallCard";
 import type { UserFeatureKey } from "@/lib/user-feature-permission-keys";
 

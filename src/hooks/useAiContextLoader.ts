@@ -11,9 +11,7 @@ export function useAiContextLoader() {
         const json: unknown = await res.json();
         if (isObjectRecord(json) && json.success) {
           const raw = Array.isArray(json.data) ? json.data : [];
-          const summary = raw
-            .map((m) => formatModuleContent(m))
-            .join("\n\n");
+          const summary = raw.map((m) => formatModuleContent(m)).join("\n\n");
           setContext(summary);
           console.log("🧠 已载入历史上下文：", summary);
         }
@@ -40,9 +38,7 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
 function formatModuleContent(value: unknown): string {
   const entry = isObjectRecord(value) ? (value as ModuleContent) : {};
   const moduleName =
-    typeof entry.module === "string" && entry.module.trim().length > 0
-      ? entry.module
-      : "未分类";
+    typeof entry.module === "string" && entry.module.trim().length > 0 ? entry.module : "未分类";
   const content = typeof entry.content === "string" ? entry.content : "";
   return `【${moduleName}】${content}`;
 }

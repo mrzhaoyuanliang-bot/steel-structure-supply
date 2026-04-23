@@ -681,8 +681,7 @@ export async function GET(req: Request) {
 
         if (thickness != null && r.thickness != null && !isSameNum(r.thickness, thickness))
           return false;
-        if (material && r.material && normLower(r.material) !== material)
-          return false;
+        if (material && r.material && normLower(r.material) !== material) return false;
         return true;
       });
     }
@@ -738,9 +737,7 @@ export async function GET(req: Request) {
           : null;
 
       const deliveredNet =
-        s.freightPerTon != null &&
-        r.priceNet != null &&
-        Number.isFinite(Number(r.priceNet))
+        s.freightPerTon != null && r.priceNet != null && Number.isFinite(Number(r.priceNet))
           ? Number(r.priceNet) + s.freightPerTon
           : null;
 
@@ -754,7 +751,11 @@ export async function GET(req: Request) {
       };
     });
 
-    scored.sort((a, b) => Number((a as QuoteRow & { __score?: number }).__score || 9e15) - Number((b as QuoteRow & { __score?: number }).__score || 9e15));
+    scored.sort(
+      (a, b) =>
+        Number((a as QuoteRow & { __score?: number }).__score || 9e15) -
+        Number((b as QuoteRow & { __score?: number }).__score || 9e15)
+    );
 
     // ✅ 以前写死 60：现在按 take 返回
     const quotes = scored.slice(0, take).map((r) => {

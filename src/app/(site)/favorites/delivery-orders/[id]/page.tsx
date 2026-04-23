@@ -11,7 +11,7 @@ import DeliveryOrderEditor from "@/components/favorites/DeliveryOrderEditor";
 import DocumentFlowSection from "@/components/pipeline/DocumentFlowSection";
 import { Button } from "@/components/ui/button";
 import {
-  buildDeliveryOrderDetailedQuantityText,
+  buildDeliveryOrderQuantityText,
   buildDeliveryOrderCopyText,
   formatDeliveryOrderDateTime,
   formatShipmentLine,
@@ -33,7 +33,6 @@ export default function DeliveryOrderDetailPage() {
   const [copying, setCopying] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [creatingSettlement, setCreatingSettlement] = useState(false);
-  const hasDriverName = Boolean(String(order?.driverName || "").trim());
   const hasDriverPhone = Boolean(String(order?.driverPhone || "").trim());
   const hasTruckPlate = Boolean(String(order?.truckPlate || "").trim());
 
@@ -163,109 +162,163 @@ export default function DeliveryOrderDetailPage() {
       doc.setFont("ArialUnicodeMS", "normal");
 
       const pageWidth = doc.internal.pageSize.getWidth();
-      let currentY = 18;
+      const sideMargin = 16;
+      const contentWidth = pageWidth - sideMargin * 2;
+      const topMargin = 12;
+      const cardPadding = 6;
+      const labelColor = [102, 122, 152] as const;
+      const textColor = [43, 61, 91] as const;
+      const borderColor = [225, 232, 242] as const;
+      const darkHead = [35, 45, 66] as const;
 
-      const drawField = (label: string, value: string, x: number, y: number) => {
-        doc.setFontSize(10);
-        doc.setTextColor(107, 114, 128);
-        doc.text(label, x, y);
-        doc.setTextColor(17, 24, 39);
-        doc.text(value || "—", x + 22, y);
+      const drawSectionBox = (x: number, y: number, width: number, height: number) => {
+        doc.setDrawColor(...borderColor);
+        doc.setLineWidth(0.35);
+        doc.rect(x, y, width, height, "S");
       };
 
+      const drawInfoLine = (
+        x: number,
+        y: number,
+        label: string,
+        value: string,
+        options?: {
+          labelWidth?: number;
+          valueWidth?: number;
+          fontSize?: number;
+        }
+      ) => {
+        const labelWidth = options?.labelWidth ?? 18;
+        const valueWidth = options?.valueWidth ?? 50;
+        const fontSize = options?.fontSize ?? 10;
+        doc.setFontSize(fontSize);
+        doc.setTextColor(...labelColor);
+        doc.text(label, x, y);
+        doc.setTextColor(...textColor);
+        doc.text(doc.splitTextToSize(value || "—", valueWidth), x + labelWidth, y);
+      };
+
+      const headerY = topMargin;
+      const headerHeight = 18;
+      doc.setTextColor(...textColor);
       doc.setFontSize(18);
-      doc.setTextColor(17, 24, 39);
-      doc.text("天津市钢信通发货单", pageWidth / 2, currentY, { align: "center" });
-      currentY += 10;
+      doc.text("天津市钢信通发货单", pageWidth / 2, headerY + 8, { align: "center" });
+      doc.setFontSize(11.5);
+      doc.setTextColor(95, 119, 155);
+      doc.text(`单号：${order.deliveryNo}`, pageWidth / 2, headerY + 15, { align: "center" });
 
-      doc.setFontSize(11);
-      doc.text(`单号：${order.deliveryNo}`, 14, currentY);
-      currentY += 10;
+      const dividerY = headerY + headerHeight + 5;
+      doc.setDrawColor(226, 233, 243);
+      doc.setLineWidth(0.45);
+      doc.line(sideMargin, dividerY, pageWidth - sideMargin, dividerY);
 
-      drawField("发货单位", "天津市钢信通", 14, currentY);
-      drawField("发货时间", formatDeliveryOrderDateTime(order.deliveryDate), 108, currentY);
-      currentY += 8;
-      drawField("客户名称", order.customerNameSnapshot || "—", 14, currentY);
-      drawField("合同编号", order.contractNoSnapshot || "—", 108, currentY);
-      currentY += 8;
-      drawField("收货人", order.consigneeName || "—", 14, currentY);
-      if (hasDriverName) {
-        drawField("司机/车队", String(order.driverName || "").trim(), 108, currentY);
-      } else if (hasDriverPhone) {
-        drawField("司机电话", order.driverPhone || "—", 108, currentY);
-      } else if (hasTruckPlate) {
-        drawField("车号", order.truckPlate || "—", 108, currentY);
+      const infoCardY = dividerY + 4;
+      const infoCardHeight = 37;
+      drawSectionBox(sideMargin, infoCardY, contentWidth, infoCardHeight);
+
+      const leftRows: Array<{ label: string; value: string }> = [
+        { label: "发货单位：", value: "天津市钢信通" },
+        { label: "客户名称：", value: order.customerNameSnapshot || "—" },
+        { label: "收货人：", value: order.consigneeName || "—" },
+        { label: "收货电话：", value: order.consigneePhone || "—" },
+        { label: "收货地址：", value: String(order.consigneeAddress || "").trim() || "—" },
+      ];
+      const rightRows: Array<{ label: string; value: string }> = [
+        { label: "发货时间：", value: formatDeliveryOrderDateTime(order.deliveryDate) },
+        { label: "合同编号：", value: order.contractNoSnapshot || "—" },
+        {
+          label: "司机电话：",
+          value: hasDriverPhone ? String(order.driverPhone || "").trim() : "—",
+        },
+        { label: "车号：", value: hasTruckPlate ? String(order.truckPlate || "").trim() : "—" },
+      ];
+
+      const leftInfoX = sideMargin + cardPadding;
+      const rightInfoX = sideMargin + contentWidth / 2 + 4;
+      const infoStartY = infoCardY + 7;
+      const infoRowHeight = 6;
+      const rowCount = Math.max(leftRows.length, rightRows.length);
+      for (let rowIndex = 0; rowIndex < rowCount; rowIndex += 1) {
+        const leftRow = leftRows[rowIndex];
+        const rightRow = rightRows[rowIndex];
+        const y = infoStartY + rowIndex * infoRowHeight;
+        if (leftRow) drawInfoLine(leftInfoX, y, leftRow.label, leftRow.value, { valueWidth: 62 });
+        if (rightRow)
+          drawInfoLine(rightInfoX, y, rightRow.label, rightRow.value, { valueWidth: 46 });
       }
-      currentY += 8;
-      drawField("收货电话", order.consigneePhone || "—", 14, currentY);
-      if (hasDriverName && hasDriverPhone) {
-        drawField("司机电话", order.driverPhone || "—", 108, currentY);
-      } else if ((hasDriverName || hasDriverPhone) && hasTruckPlate) {
-        drawField("车号", order.truckPlate || "—", 108, currentY);
-      }
-      currentY += 8;
-      drawField("收货地址", String(order.consigneeAddress || "").trim() || "—", 14, currentY);
-      if (hasDriverName && hasDriverPhone && hasTruckPlate) {
-        drawField("车号", order.truckPlate || "—", 108, currentY);
-      }
-      currentY += 8;
-      currentY += 2;
 
       autoTable(doc, {
-        startY: currentY,
+        startY: infoCardY + infoCardHeight + 4,
         theme: "grid",
         styles: {
           font: "ArialUnicodeMS",
           fontStyle: "normal",
-          fontSize: 9.5,
-          textColor: [55, 65, 81],
-          lineColor: [229, 231, 235],
-          lineWidth: 0.1,
-          cellPadding: 3,
+          fontSize: 8.8,
+          cellPadding: { top: 2.5, right: 2.2, bottom: 2.5, left: 2.2 },
+          textColor: [44, 62, 92],
+          lineColor: [206, 214, 226],
+          lineWidth: 0.15,
           valign: "middle",
         },
         headStyles: {
-          fillColor: [31, 41, 55],
+          fillColor: [...darkHead],
           textColor: [255, 255, 255],
           font: "ArialUnicodeMS",
           fontStyle: "normal",
+          halign: "center",
+          valign: "middle",
         },
-        margin: { left: 14, right: 14 },
+        alternateRowStyles: {
+          fillColor: [250, 252, 255],
+        },
+        bodyStyles: {
+          fillColor: [255, 255, 255],
+        },
+        margin: { left: sideMargin, right: sideMargin },
         head: [["No.", "产品名称", "规格", "数量", "重量（吨）"]],
         body: order.items.map((item, index) => [
           String(index + 1),
           item.productNameSnapshot || "—",
           item.specSnapshot || "—",
-          buildDeliveryOrderDetailedQuantityText(item),
+          buildDeliveryOrderQuantityText(item),
           item.lineWeightTon != null
             ? item.lineWeightTon.toLocaleString("zh-CN", { maximumFractionDigits: 3 })
             : "—",
         ]),
         columnStyles: {
-          0: { cellWidth: 14, halign: "center" },
-          1: { cellWidth: 36 },
-          2: { cellWidth: 34 },
-          3: { cellWidth: 76 },
-          4: { cellWidth: 24, halign: "right" },
+          0: { cellWidth: 10, halign: "center" },
+          1: { cellWidth: 30, halign: "left" },
+          2: { cellWidth: 30, halign: "left" },
+          3: { cellWidth: 78, halign: "left" },
+          4: { cellWidth: 30, halign: "right" },
         },
       });
 
-      currentY =
+      let currentY =
         (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ||
-        currentY + 40;
-      currentY += 8;
-      doc.setFontSize(10.5);
-      doc.setTextColor(17, 24, 39);
-      doc.text(`总重量：${formatWeightTon(order.totalWeightTon)}`, 14, currentY);
+        infoCardY + infoCardHeight + 44;
+      currentY += 6;
 
       const noteTextRaw = String(order.remark || "").trim();
       const noteText = HIDDEN_DELIVERY_REMARKS.has(noteTextRaw) ? "" : noteTextRaw;
-      if (noteText) {
-        currentY += 10;
+      const summaryLines = noteText
+        ? doc.splitTextToSize(`备注：${noteText}`, contentWidth - cardPadding * 2)
+        : [];
+      const summaryHeight = 10 + summaryLines.length * 4.3 + 3;
+      drawSectionBox(sideMargin, currentY, contentWidth, summaryHeight);
+
+      doc.setFontSize(10.5);
+      doc.setTextColor(...labelColor);
+      doc.text(
+        `总重量：${formatWeightTon(order.totalWeightTon)}`,
+        sideMargin + cardPadding,
+        currentY + 7
+      );
+
+      if (summaryLines.length > 0) {
         doc.setFontSize(9.5);
-        doc.setTextColor(107, 114, 128);
-        const noteLines = doc.splitTextToSize(`备注：${noteText}`, 176);
-        doc.text(noteLines, 14, currentY);
+        doc.setTextColor(...textColor);
+        doc.text(summaryLines, sideMargin + cardPadding, currentY + 12);
       }
 
       doc.save(`发货单-${order.deliveryNo}.pdf`);
@@ -735,9 +788,7 @@ export default function DeliveryOrderDetailPage() {
                           </div>
                         </div>
                         <div>{item.specSnapshot || "—"}</div>
-                        <div className="text-gray-600">
-                          {buildDeliveryOrderDetailedQuantityText(item)}
-                        </div>
+                        <div className="text-gray-600">{buildDeliveryOrderQuantityText(item)}</div>
                         <div className="text-right font-semibold text-gray-900">
                           {formatWeightTon(item.lineWeightTon)}
                         </div>

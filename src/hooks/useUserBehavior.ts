@@ -71,7 +71,16 @@ export default function useUserBehavior() {
         scrollPercent: scrollValue,
       }));
 
-      const bucket = scrollValue >= 100 ? 100 : scrollValue >= 75 ? 75 : scrollValue >= 50 ? 50 : scrollValue >= 25 ? 25 : 0;
+      const bucket =
+        scrollValue >= 100
+          ? 100
+          : scrollValue >= 75
+            ? 75
+            : scrollValue >= 50
+              ? 50
+              : scrollValue >= 25
+                ? 25
+                : 0;
       if (bucket > 0 && bucket !== lastScrollBucketRef.current) {
         lastScrollBucketRef.current = bucket;
         safePost({

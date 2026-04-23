@@ -84,7 +84,9 @@ function extractNumbers(input: string) {
 }
 
 function normalizeModelKey(input: string) {
-  return String(input || "").trim().toLowerCase();
+  return String(input || "")
+    .trim()
+    .toLowerCase();
 }
 
 function resolveLength(inputLength: number | null | undefined, defaultLength: number) {
@@ -105,8 +107,7 @@ function buildFormulaResult(params: {
   const kgPerPiece =
     defaultLengthMeter != null ? round(kgPerMeter * defaultLengthMeter, 3) : undefined;
   const displayUnit = params.displayUnit;
-  const displayValue =
-    displayUnit === "kg/pcs" ? kgPerPiece ?? undefined : kgPerMeter;
+  const displayValue = displayUnit === "kg/pcs" ? (kgPerPiece ?? undefined) : kgPerMeter;
 
   return {
     kgPerMeter,
@@ -154,8 +155,7 @@ function parseRectPipeParams(input: ResolveSteelWeightInput) {
   return {
     sideAMm: toPositiveNumber(input.dimensions?.sideAMm) ?? toPositiveNumber(numbers[0]),
     sideBMm: toPositiveNumber(input.dimensions?.sideBMm) ?? toPositiveNumber(numbers[1]),
-    thicknessMm:
-      toPositiveNumber(input.dimensions?.thicknessMm) ?? toPositiveNumber(numbers[2]),
+    thicknessMm: toPositiveNumber(input.dimensions?.thicknessMm) ?? toPositiveNumber(numbers[2]),
   };
 }
 
@@ -164,8 +164,7 @@ function parseFlatBarParams(input: ResolveSteelWeightInput) {
   const numbers = extractNumbers(spec);
   return {
     widthMm: toPositiveNumber(input.dimensions?.widthMm) ?? toPositiveNumber(numbers[0]),
-    thicknessMm:
-      toPositiveNumber(input.dimensions?.thicknessMm) ?? toPositiveNumber(numbers[1]),
+    thicknessMm: toPositiveNumber(input.dimensions?.thicknessMm) ?? toPositiveNumber(numbers[1]),
   };
 }
 
@@ -394,12 +393,7 @@ export function getDefaultPieceLengthMeter(productType?: string | null) {
     return DEFAULT_LENGTH_METER.channel;
   }
 
-  if (
-    pt === "i_beam" ||
-    pt === "i_beam_gi" ||
-    pt === "i_steel" ||
-    pt === "i_steel_gi"
-  ) {
+  if (pt === "i_beam" || pt === "i_beam_gi" || pt === "i_steel" || pt === "i_steel_gi") {
     return DEFAULT_LENGTH_METER.iBeam;
   }
 
@@ -410,7 +404,11 @@ export function getDefaultPieceLengthMeter(productType?: string | null) {
   return null;
 }
 
-function buildCalcSpec(productType?: string | null, spec?: string | null, thickness?: string | number | null) {
+function buildCalcSpec(
+  productType?: string | null,
+  spec?: string | null,
+  thickness?: string | number | null
+) {
   const pt = String(productType || "").trim();
   const specText = String(spec || "").trim();
   const thicknessText = String(thickness ?? "").trim();
@@ -418,12 +416,7 @@ function buildCalcSpec(productType?: string | null, spec?: string | null, thickn
   if (!specText) return specText;
   if (!thicknessText) return specText;
 
-  if (
-    isPipeType(pt) ||
-    pt === "c_steel" ||
-    pt === "z_steel" ||
-    isFlatBarType(pt)
-  ) {
+  if (isPipeType(pt) || pt === "c_steel" || pt === "z_steel" || isFlatBarType(pt)) {
     return `${specText}*${thicknessText}`;
   }
 
@@ -523,7 +516,9 @@ export function resolveSteelWeight(input: ResolveSteelWeightInput): WeightResult
 
   if (productType === "round_steel" || productType === "round_gi_steel") {
     const { diameterMm } = parseRoundBarParams(input);
-    return diameterMm != null ? calcRoundBarWeight({ diameterMm, lengthMeter: input.lengthMeter }) : null;
+    return diameterMm != null
+      ? calcRoundBarWeight({ diameterMm, lengthMeter: input.lengthMeter })
+      : null;
   }
 
   if (

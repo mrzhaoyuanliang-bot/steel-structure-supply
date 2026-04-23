@@ -75,8 +75,7 @@ export async function middleware(request: NextRequest) {
   if (pathname.startsWith("/admin") || pathname.startsWith("/api/admin")) {
     const adminToken = request.cookies.get("gxt_admin")?.value || "";
     const secret = process.env.ADMIN_JWT_SECRET || process.env.JWT_SECRET || "";
-    const payload =
-      adminToken && secret ? await verifyAdminTokenEdge(adminToken, secret) : null;
+    const payload = adminToken && secret ? await verifyAdminTokenEdge(adminToken, secret) : null;
     if (!payload || payload.role !== "admin") {
       if (pathname.startsWith("/api/admin")) {
         return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });

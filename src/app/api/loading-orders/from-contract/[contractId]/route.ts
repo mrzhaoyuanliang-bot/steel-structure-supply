@@ -21,7 +21,10 @@ async function assertHoldOrderPermission(userId: number) {
   return null;
 }
 
-export async function POST(_req: NextRequest, context: { params: Promise<{ contractId: string }> }) {
+export async function POST(
+  _req: NextRequest,
+  context: { params: Promise<{ contractId: string }> }
+) {
   try {
     const user = await getUserFromRequest();
     if (!user?.id) {

@@ -13,7 +13,11 @@ type AMapMap = {
   on: (event: string, handler: (e: AMapEvent) => void) => void;
   setCenter: (pos: [number, number]) => void;
   setZoom: (zoom: number) => void;
-  setFitView: (overlays: unknown[], immediate?: boolean, padding?: [number, number, number, number]) => void;
+  setFitView: (
+    overlays: unknown[],
+    immediate?: boolean,
+    padding?: [number, number, number, number]
+  ) => void;
 };
 type AMapMarker = {
   setPosition: (pos: [number, number]) => void;
@@ -23,11 +27,16 @@ type AMapPolyline = {
 };
 type AMapGeolocation = {
   getCurrentPosition: (
-    cb: (status: string, result: { position?: { lat?: number; lng?: number }; message?: string }) => void
+    cb: (
+      status: string,
+      result: { position?: { lat?: number; lng?: number }; message?: string }
+    ) => void
   ) => void;
 };
 type AMapCitySearch = {
-  getLocalCity: (cb: (status: string, result: { rectangle?: string; message?: string }) => void) => void;
+  getLocalCity: (
+    cb: (status: string, result: { rectangle?: string; message?: string }) => void
+  ) => void;
 };
 declare const AMap: {
   Map: new (el: HTMLDivElement, options: Record<string, unknown>) => AMapMap;

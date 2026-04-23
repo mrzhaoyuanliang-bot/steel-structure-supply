@@ -13,7 +13,10 @@ function parseContractId(value: string) {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-export async function POST(_req: NextRequest, context: { params: Promise<{ contractId: string }> }) {
+export async function POST(
+  _req: NextRequest,
+  context: { params: Promise<{ contractId: string }> }
+) {
   try {
     const user = await getUserFromRequest();
     if (!user?.id) {
@@ -38,4 +41,3 @@ export async function POST(_req: NextRequest, context: { params: Promise<{ contr
     return NextResponse.json({ ok: false, msg: message }, { status: 400 });
   }
 }
-

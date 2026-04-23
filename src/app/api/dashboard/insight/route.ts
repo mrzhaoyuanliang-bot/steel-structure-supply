@@ -24,16 +24,14 @@ export async function POST(req: Request) {
     const topText =
       topList
         .slice(0, 5)
-        .map(
-          (p, idx: number) => {
-            const item = asRecord(p) || {};
-            return `${idx + 1}）${item.productName || ""}（ID: ${item.productId || ""}）：浏览 ${toNum(
-              item.views
-            )}，收藏 ${toNum(item.favorites)}，电话 ${toNum(item.calls)}，微信 ${toNum(
-              item.wechats
-            )}`;
-          }
-        )
+        .map((p, idx: number) => {
+          const item = asRecord(p) || {};
+          return `${idx + 1}）${item.productName || ""}（ID: ${item.productId || ""}）：浏览 ${toNum(
+            item.views
+          )}，收藏 ${toNum(item.favorites)}，电话 ${toNum(item.calls)}，微信 ${toNum(
+            item.wechats
+          )}`;
+        })
         .join("\n") || "暂无明显热门产品。";
 
     const trendSummary =

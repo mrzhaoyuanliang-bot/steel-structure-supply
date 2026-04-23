@@ -9,7 +9,11 @@ interface NewsDetailProps {
   params: Promise<{ id: string }>;
 }
 
-function detectProductTypeFromNews(input: { title?: string | null; keywords?: string | null; content?: string | null }) {
+function detectProductTypeFromNews(input: {
+  title?: string | null;
+  keywords?: string | null;
+  content?: string | null;
+}) {
   const haystack = `${String(input.title || "")} ${String(input.keywords || "")} ${String(input.content || "")}`;
   const hit = (BASE_PRICE_PRODUCTS || []).find((p) => {
     const code = String(p.code || "").trim();
@@ -18,7 +22,9 @@ function detectProductTypeFromNews(input: { title?: string | null; keywords?: st
     if (label && haystack.includes(label)) return true;
     return false;
   });
-  return hit ? { code: String(hit.code || ""), label: String(hit.label || hit.code || "相关产品") } : null;
+  return hit
+    ? { code: String(hit.code || ""), label: String(hit.label || hit.code || "相关产品") }
+    : null;
 }
 
 export default async function NewsDetail({ params }: NewsDetailProps) {
@@ -69,11 +75,16 @@ export default async function NewsDetail({ params }: NewsDetailProps) {
         {formatDateInShanghai(news.createdAt)}
       </p>
 
-      <article className="prose prose-gray max-w-none whitespace-pre-line">{displayContent}</article>
+      <article className="prose prose-gray max-w-none whitespace-pre-line">
+        {displayContent}
+      </article>
 
       <div className="mt-8 rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-sm text-gray-700">
         相关产品：
-        <Link href={relatedHref} className="ml-2 font-semibold text-yellow-700 underline hover:text-yellow-800">
+        <Link
+          href={relatedHref}
+          className="ml-2 font-semibold text-yellow-700 underline hover:text-yellow-800"
+        >
           {relatedLabel}（查看规格与报价）
         </Link>
       </div>

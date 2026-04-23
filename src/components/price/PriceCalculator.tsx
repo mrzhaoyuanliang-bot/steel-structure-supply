@@ -219,13 +219,9 @@ export default function PriceCalculator({ productType }: { productType: string }
               <>
                 <div className="font-semibold mb-2">推荐报价</div>
                 <div className="grid grid-cols-2 gap-2 text-xs text-gray-700">
-                  <div>
-                    含税价：{show((result.data as Record<string, unknown>).priceTax)}
-                  </div>
+                  <div>含税价：{show((result.data as Record<string, unknown>).priceTax)}</div>
                   <div>理论重量：{weightText}</div>
-                  <div>
-                    每支价：{show((result.data as Record<string, unknown>).pricePerPiece)}
-                  </div>
+                  <div>每支价：{show((result.data as Record<string, unknown>).pricePerPiece)}</div>
                   <div>库存：{show((result.data as Record<string, unknown>).inventory)}</div>
                   <div>仓库：{show((result.data as Record<string, unknown>).warehouseName)}</div>
                   <div>距离：{show((result.data as Record<string, unknown>).distance)} km</div>

@@ -141,7 +141,11 @@ export async function POST(req: Request) {
       } else {
         await tx.supplier.update({
           where: { id: supplier.id },
-          data: { warehouseName: warehouseNameValue, latitude: latitudeNum, longitude: longitudeNum },
+          data: {
+            warehouseName: warehouseNameValue,
+            latitude: latitudeNum,
+            longitude: longitudeNum,
+          },
         });
       }
 
@@ -323,9 +327,7 @@ export async function GET(req: NextRequest) {
             rows: rows.map((r) => ({
               spec: r.spec,
               material:
-                extractMaterial(asRecord(r.rawJson)?.material) ||
-                extractMaterial(r.remark) ||
-                null,
+                extractMaterial(asRecord(r.rawJson)?.material) || extractMaterial(r.remark) || null,
               pack: r.pack,
               weightPerMeter: extractWeightFromSpecRange(r.spec) ?? "",
               priceTax: Number(r.basePrice),
@@ -378,7 +380,9 @@ export async function GET(req: NextRequest) {
         }),
       ]);
 
-      const factories = Array.from(new Set(allSnapshots.map((item) => item.factory).filter(Boolean)));
+      const factories = Array.from(
+        new Set(allSnapshots.map((item) => item.factory).filter(Boolean))
+      );
       const profileTypes = Array.from(
         new Set(allSnapshots.map((item) => item.profileType).filter(Boolean))
       );

@@ -32,8 +32,7 @@ export default function useProductManager() {
     try {
       const res = await fetch("/api/admin/products", { cache: "no-store" });
       const data = (await res.json()) as unknown;
-      const record =
-        data && typeof data === "object" ? (data as Record<string, unknown>) : null;
+      const record = data && typeof data === "object" ? (data as Record<string, unknown>) : null;
       const rawList = Array.isArray(record?.items)
         ? record?.items
         : Array.isArray(data)

@@ -18,12 +18,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, msg: "当前账号未开通客户报价清单" }, { status: 403 });
     }
 
-    const body = (await req.json().catch(() => null)) as
-      | {
-          listId?: unknown;
-          name?: unknown;
-        }
-      | null;
+    const body = (await req.json().catch(() => null)) as {
+      listId?: unknown;
+      name?: unknown;
+    } | null;
 
     const rawListId = Number(body?.listId);
     const listId = Number.isInteger(rawListId) && rawListId > 0 ? rawListId : null;

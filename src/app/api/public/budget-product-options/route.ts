@@ -60,7 +60,9 @@ function splitWidthThickness(specRaw: string) {
 }
 
 function uniqueSortedNumbers(values: Iterable<string>) {
-  return Array.from(new Set(Array.from(values).filter(Boolean))).sort((a, b) => Number(a) - Number(b));
+  return Array.from(new Set(Array.from(values).filter(Boolean))).sort(
+    (a, b) => Number(a) - Number(b)
+  );
 }
 
 function uniqueSortedStrings(values: Iterable<string>) {
@@ -99,7 +101,10 @@ function getSteelProfileTypeCandidates(productType: string) {
   return Array.from(out);
 }
 
-function buildPayload(specMetaBySpec: Map<string, BudgetPublishedSpecMeta>, materialSet: Set<string>) {
+function buildPayload(
+  specMetaBySpec: Map<string, BudgetPublishedSpecMeta>,
+  materialSet: Set<string>
+) {
   const numericOnly = Array.from(specMetaBySpec.keys()).every((item) => /^\d+(\.\d+)?$/.test(item));
   const specOptions = numericOnly
     ? uniqueSortedNumbers(specMetaBySpec.keys())
@@ -143,7 +148,10 @@ function upsertSpecMeta(
   }
 }
 
-function getPublishedSpecMeta(productType: string, row: { spec: string | null; spec_json: unknown }) {
+function getPublishedSpecMeta(
+  productType: string,
+  row: { spec: string | null; spec_json: unknown }
+) {
   const strategy = getParseStrategy(productType);
   const rawSpec = normalizeSpec(row.spec);
   const specJson = asRecord(row.spec_json) || {};
@@ -301,7 +309,9 @@ export async function GET(req: NextRequest) {
             let thickness = thicknessDirect;
 
             if (!spec || !thickness) {
-              const fallback = toStr(item.specFull || item.specification || item.model || item.spec || "");
+              const fallback = toStr(
+                item.specFull || item.specification || item.model || item.spec || ""
+              );
               if (fallback && fallback.includes("*")) {
                 const parsed = splitWidthThickness(fallback);
                 spec = spec || parsed.widthKey;
@@ -377,7 +387,8 @@ export async function GET(req: NextRequest) {
             productType === "strip_galvanized_square_rect_pipe" ||
             productType === "zam_square_rect_pipe"
           ) {
-            const spec = parts.length >= 2 ? `${parts[0]}*${parts[1]}` : normalizeOptionText(specRaw);
+            const spec =
+              parts.length >= 2 ? `${parts[0]}*${parts[1]}` : normalizeOptionText(specRaw);
             if (spec) {
               const specParts = splitStarSpec(spec);
               next = {

@@ -97,8 +97,7 @@ function LoginPageInner() {
         const data = (await res.json().catch(() => ({}))) as Partial<MeResp>;
         if (!alive) return;
 
-        const record =
-          data && typeof data === "object" ? (data as Record<string, unknown>) : null;
+        const record = data && typeof data === "object" ? (data as Record<string, unknown>) : null;
         const okLogged = !!(res.ok && record?.loggedIn === true);
         setLoggedIn(okLogged);
 

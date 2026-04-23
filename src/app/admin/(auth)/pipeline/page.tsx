@@ -1,10 +1,15 @@
 import PipelineBoard from "@/components/admin/pipeline/PipelineBoard";
 import type { SummaryStat } from "@/components/admin/pipeline/PipelineBoard";
-import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
+import { isAdminRequestAuthorized } from "@/lib/auth/getAdminRequestAuth";
 import { getPipelineBoardData } from "@/lib/pipeline-flow";
+import { redirect } from "next/navigation";
 
 export default async function AdminPipelinePage() {
-  const user = await getUserFromRequest();
+  const isAdminAuthorized = await isAdminRequestAuthorized();
+  if (!isAdminAuthorized) {
+    redirect("/admin/login");
+  }
+
   const emptyTopStats: SummaryStat[] = [
     { label: "应收总额", value: "¥ 0.00", tone: "neutral" },
     { label: "已回款金额", value: "¥ 0.00", tone: "emerald" },
@@ -20,18 +25,16 @@ export default async function AdminPipelinePage() {
     { label: "已收发票", value: "¥ 0.00", tone: "emerald" },
     { label: "未收发票", value: "¥ 0.00", tone: "warning" },
   ];
-  const data = user?.id
-    ? await getPipelineBoardData(user.id)
-    : {
-        topStats: emptyTopStats,
-        allContractStats: emptyAllContractStats,
-        statusOptions: [{ label: "全部状态", value: "all" }],
-        inProgressOrders: [],
-        completedOrders: [],
-        waitingReceivableOrders: [],
-        contractList: [],
-        authorizedAccountCount: 0,
-      };
+  const data = await getPipelineBoardData(0).catch(() => ({
+    topStats: emptyTopStats,
+    allContractStats: emptyAllContractStats,
+    statusOptions: [{ label: "全部状态", value: "all" }],
+    inProgressOrders: [],
+    completedOrders: [],
+    waitingReceivableOrders: [],
+    contractList: [],
+    authorizedAccountCount: 0,
+  }));
 
   return (
     <PipelineBoard

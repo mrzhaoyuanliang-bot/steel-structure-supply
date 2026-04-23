@@ -599,9 +599,10 @@ async function apiCheckFavoriteBatch(keys: string[]): Promise<Record<string, tru
       cache: "no-store",
     });
     if (res.status === 401) return null;
-    const json = (await res.json().catch(() => null)) as
-      | { ok: boolean; set?: Record<string, true> }
-      | null;
+    const json = (await res.json().catch(() => null)) as {
+      ok: boolean;
+      set?: Record<string, true>;
+    } | null;
     if (!json?.ok || !json.set) return {};
     return json.set;
   } catch {
@@ -612,9 +613,7 @@ async function apiCheckFavoriteBatch(keys: string[]): Promise<Record<string, tru
 /* ============================================================
    下拉选项：GET /api/public/quote-options?code=xxx
 ============================================================ */
-async function apiQuoteOptions(
-  code: string
-): Promise<{
+async function apiQuoteOptions(code: string): Promise<{
   ok: boolean;
   fields: QuoteField[];
   pairs: QuoteSpecThicknessPair[];
@@ -1058,7 +1057,8 @@ function rowMatchesBoardQuery(
   const qSpec = strOrEmpty(qSpecRaw);
   const qThk = strOrEmpty(qThkRaw);
   const rowSpecRaw = strOrEmpty(row.spec);
-  const rowThkRaw = row.thickness != null ? strOrEmpty(row.thickness) : deriveThicknessFromSpec(rowSpecRaw);
+  const rowThkRaw =
+    row.thickness != null ? strOrEmpty(row.thickness) : deriveThicknessFromSpec(rowSpecRaw);
 
   if (!qSpec && !qThk) return true;
 
@@ -1116,12 +1116,10 @@ export default function ProductClientView({
   const { trackCall } = useCallBehavior();
   useViewTimeTracker(product.id);
 
-  const companyName =
-    settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
-  const wechatQrUrls =
-    settings?.wechat_qrcode_urls?.length
-      ? settings.wechat_qrcode_urls
-      : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
+  const companyName = settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
+  const wechatQrUrls = settings?.wechat_qrcode_urls?.length
+    ? settings.wechat_qrcode_urls
+    : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
   const phoneList = settings?.phone_list?.length ? settings.phone_list : ["15620702717"];
 
   const currentProductType = resolveProductType(product);
@@ -1213,8 +1211,7 @@ export default function ProductClientView({
   const productUpdatedAt = (product as ProductProps & { updatedAt?: string })?.updatedAt || null;
 
   const initialPriceState = useMemo<PriceState>(() => {
-    const fallbackTax =
-      typeof productPrice === "number" && productPrice > 0 ? productPrice : null;
+    const fallbackTax = typeof productPrice === "number" && productPrice > 0 ? productPrice : null;
 
     const tax = initialSmartPrice?.priceTax ?? fallbackTax ?? null;
     const net =
@@ -1767,17 +1764,11 @@ export default function ProductClientView({
 
       if (reset) {
         setRows(normalizedWithFav);
-
       } else {
         setRows((prev) => [...prev, ...normalizedWithFav]);
       }
     },
-    [
-      buildFinalQ,
-      currentProductType,
-      isAuthed,
-      page,
-    ]
+    [buildFinalQ, currentProductType, isAuthed, page]
   );
 
   // ✅ 列表展示：固定按“最优到厂价”（含税价从低到高）
@@ -2284,8 +2275,7 @@ export default function ProductClientView({
             // ✅ 搜索：看板独立取价（最优到厂价），列表单独刷新
             setManualSpecOverride(false);
             const normalizedSpec = strOrEmpty(qSpec);
-            const normalizedThk =
-              parseStrategy === "STEEL_HASH_RANGE" ? "" : strOrEmpty(qThk);
+            const normalizedThk = parseStrategy === "STEEL_HASH_RANGE" ? "" : strOrEmpty(qThk);
             const normalizedMat = hasMaterialOptions ? normalizeMat(qMat) : "";
             if (hasMaterialOptions && normalizedMat !== qMat) {
               setQMat(normalizedMat);
@@ -2342,22 +2332,20 @@ export default function ProductClientView({
                 收藏规格 → 查看更新 → 确认库存 → 签订合同 → 装车发货
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:hidden">
-                {[
-                  "① 收藏规格",
-                  "② 查看更新",
-                  "③ 确认库存",
-                  "④ 签订合同",
-                  "⑤ 装车发货",
-                ].map((step) => (
-                  <span
-                    key={step}
-                    className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-[12px] font-semibold text-gray-700"
-                  >
-                    {step}
-                  </span>
-                ))}
+                {["① 收藏规格", "② 查看更新", "③ 确认库存", "④ 签订合同", "⑤ 装车发货"].map(
+                  (step) => (
+                    <span
+                      key={step}
+                      className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-[12px] font-semibold text-gray-700"
+                    >
+                      {step}
+                    </span>
+                  )
+                )}
               </div>
-              <div className="mt-1 text-xs text-gray-500">钢材价格当日可能有波动，联系销售经理确认。</div>
+              <div className="mt-1 text-xs text-gray-500">
+                钢材价格当日可能有波动，联系销售经理确认。
+              </div>
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -2424,8 +2412,7 @@ export default function ProductClientView({
                       <> 当前为“按规格询价”状态，可在上方输入规格/厚度快速查询含税价。</>
                     )}
                     <br />
-                    <span className="text-[11px] text-gray-500">
-                    </span>
+                    <span className="text-[11px] text-gray-500"></span>
                   </p>
                 </div>
 

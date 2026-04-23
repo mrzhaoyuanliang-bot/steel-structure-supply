@@ -24,11 +24,7 @@ function detectStandalone() {
   );
 }
 
-export default function PwaInstallCard({
-  className,
-  title,
-  desc,
-}: PwaInstallCardProps) {
+export default function PwaInstallCard({ className, title, desc }: PwaInstallCardProps) {
   const [isStandalone, setIsStandalone] = useState(false);
   const [showPwaDialog, setShowPwaDialog] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -102,7 +98,9 @@ export default function PwaInstallCard({
               <Download size={22} />
             </div>
             <div>
-              <p className="font-semibold text-gray-800">{title || (isStandalone ? "应用已安装" : "安装应用")}</p>
+              <p className="font-semibold text-gray-800">
+                {title || (isStandalone ? "应用已安装" : "安装应用")}
+              </p>
               <p className="mt-1 text-sm text-gray-500 leading-6">
                 {desc || "安装到桌面后打开更快，可像 App 一样使用，并更方便接收价格提醒。"}
               </p>

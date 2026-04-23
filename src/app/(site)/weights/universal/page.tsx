@@ -166,7 +166,8 @@ function buildPipeInitialInputs(params: {
         : null;
 
     nextInputs.diameter = od || toInputValue(aliasDiameter ?? specNumbers[0]);
-    nextInputs.thickness = t || toInputValue(specNumbers.length >= 2 ? specNumbers[specNumbers.length - 1] : null);
+    nextInputs.thickness =
+      t || toInputValue(specNumbers.length >= 2 ? specNumbers[specNumbers.length - 1] : null);
     return nextInputs;
   }
 
@@ -188,7 +189,10 @@ function getBaseFormStrategy(group: BaseFormulaGroup) {
   return group === "cz" ? "MODEL_THICKNESS" : "WT";
 }
 
-function calculateWeight(product: ProductCatalogItem, values: Record<string, string>): WeightResult | null {
+function calculateWeight(
+  product: ProductCatalogItem,
+  values: Record<string, string>
+): WeightResult | null {
   const strategy = product.parseStrategy;
   const lengthMeter = Number(values.L || 0) || undefined;
 
@@ -263,7 +267,9 @@ export default function UniversalWeightCalculator() {
     return PIPE_PRODUCTS.filter((item) => resolvePipeFormulaGroup(item.code) === pipeGroup);
   }, [baseGroup, mode, pipeGroup]);
 
-  const [selectedProduct, setSelectedProduct] = useState<ProductCatalogItem | null>(products[0] || null);
+  const [selectedProduct, setSelectedProduct] = useState<ProductCatalogItem | null>(
+    products[0] || null
+  );
   const [inputs, setInputs] = useState<Record<string, string>>({});
 
   useEffect(() => {

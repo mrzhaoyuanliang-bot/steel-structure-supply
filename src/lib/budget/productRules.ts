@@ -26,11 +26,7 @@ function pickInputs(keys: BudgetInputKey[]) {
   return keys.map((key) => ({
     ...INPUTS[key],
     options:
-      key === "thickness"
-        ? THICKNESS_OPTIONS
-        : key === "length"
-          ? LENGTH_OPTIONS
-          : undefined,
+      key === "thickness" ? THICKNESS_OPTIONS : key === "length" ? LENGTH_OPTIONS : undefined,
   }));
 }
 

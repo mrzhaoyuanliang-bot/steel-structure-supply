@@ -152,9 +152,7 @@ export default function SalesLeadsPage() {
                       {statusLabel(r.status)}
                     </span>
                     <span className="text-gray-400">意向 {r.intentScore}</span>
-                    <span className="text-gray-400">
-                      {formatDateTimeInShanghai(r.createdAt)}
-                    </span>
+                    <span className="text-gray-400">{formatDateTimeInShanghai(r.createdAt)}</span>
                   </div>
                 </div>
               </Link>
@@ -204,9 +202,7 @@ export default function SalesLeadsPage() {
               <Input
                 label="意向分"
                 value={String(createForm.intentScore)}
-                onChange={(v) =>
-                  setCreateForm({ ...createForm, intentScore: Number(v) || 0 })
-                }
+                onChange={(v) => setCreateForm({ ...createForm, intentScore: Number(v) || 0 })}
               />
               <SelectInput
                 label="状态"

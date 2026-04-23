@@ -56,17 +56,13 @@ export default function SalesDirectorPage() {
 
   if (loading) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center text-gray-500">
-        加载中...
-      </div>
+      <div className="min-h-[60vh] flex items-center justify-center text-gray-500">加载中...</div>
     );
   }
 
   if (!data) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center text-gray-500">
-        暂无数据
-      </div>
+      <div className="min-h-[60vh] flex items-center justify-center text-gray-500">暂无数据</div>
     );
   }
 
@@ -150,9 +146,7 @@ export default function SalesDirectorPage() {
         {data.aiSuggestion ? (
           <div className="text-sm text-gray-700 whitespace-pre-wrap">{data.aiSuggestion}</div>
         ) : (
-          <div className="text-sm text-gray-400">
-            暂无 AI 建议，请先运行日报任务生成。
-          </div>
+          <div className="text-sm text-gray-400">暂无 AI 建议，请先运行日报任务生成。</div>
         )}
       </div>
     </div>

@@ -306,7 +306,13 @@ export default function NewsBasketPage() {
     }
     if (form.thickness && !set.has(form.thickness)) set.add(form.thickness);
     return Array.from(set.values());
-  }, [specWarehouseOptions, catalogThicknessOptions, form.productType, form.specText, form.thickness]);
+  }, [
+    specWarehouseOptions,
+    catalogThicknessOptions,
+    form.productType,
+    form.specText,
+    form.thickness,
+  ]);
 
   const warehouseOptions = useMemo(() => {
     const set = new Set<string>();
@@ -607,10 +613,16 @@ export default function NewsBasketPage() {
                   </td>
                   <td className="px-3 py-2">
                     <div className="flex items-center justify-center gap-3">
-                      <button className="text-blue-600 hover:underline" onClick={() => openEdit(item)}>
+                      <button
+                        className="text-blue-600 hover:underline"
+                        onClick={() => openEdit(item)}
+                      >
                         编辑
                       </button>
-                      <button className="text-red-600 hover:underline" onClick={() => removeItem(item)}>
+                      <button
+                        className="text-red-600 hover:underline"
+                        onClick={() => removeItem(item)}
+                      >
                         删除
                       </button>
                     </div>
@@ -667,9 +679,7 @@ export default function NewsBasketPage() {
                     }))
                   }
                 >
-                  <option value="">
-                    {specWarehouseLoading ? "加载规格中..." : "请选择规格"}
-                  </option>
+                  <option value="">{specWarehouseLoading ? "加载规格中..." : "请选择规格"}</option>
                   {specOptions.map((spec) => (
                     <option key={spec} value={spec}>
                       {spec}
@@ -692,8 +702,8 @@ export default function NewsBasketPage() {
                     {!form.specText
                       ? "请先选择规格"
                       : specWarehouseLoading
-                      ? "加载厚度中..."
-                      : "请选择厚度（可留空）"}
+                        ? "加载厚度中..."
+                        : "请选择厚度（可留空）"}
                   </option>
                   {thicknessOptions.map((thickness) => (
                     <option key={thickness} value={thickness}>
@@ -715,8 +725,8 @@ export default function NewsBasketPage() {
                     {!form.specText
                       ? "请先选择规格"
                       : specWarehouseLoading
-                      ? "加载仓库中..."
-                      : "请选择仓库"}
+                        ? "加载仓库中..."
+                        : "请选择仓库"}
                   </option>
                   {warehouseOptions.map((warehouse) => (
                     <option key={warehouse} value={warehouse}>
@@ -848,7 +858,10 @@ export default function NewsBasketPage() {
           <div className="w-full max-w-4xl rounded-xl bg-white p-5 shadow-xl">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-lg font-semibold">DryRun 预览结果</h2>
-              <button className="rounded border px-3 py-1 text-sm" onClick={() => setShowDryRun(false)}>
+              <button
+                className="rounded border px-3 py-1 text-sm"
+                onClick={() => setShowDryRun(false)}
+              >
                 关闭
               </button>
             </div>
@@ -875,12 +888,19 @@ export default function NewsBasketPage() {
                     </tr>
                   ) : (
                     dryRunItems.map((it) => (
-                      <tr key={`${it.id}-${it.productType}-${it.specText}-${it.warehouseName}`} className="border-t">
+                      <tr
+                        key={`${it.id}-${it.productType}-${it.specText}-${it.warehouseName}`}
+                        className="border-t"
+                      >
                         <td className="px-3 py-2 text-center">
                           {it.status === "ok" ? (
-                            <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs text-emerald-700">正常</span>
+                            <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs text-emerald-700">
+                              正常
+                            </span>
                           ) : (
-                            <span className="rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-700">缺少今日价</span>
+                            <span className="rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-700">
+                              缺少今日价
+                            </span>
                           )}
                         </td>
                         <td className="px-3 py-2 text-center">{it.productType}</td>

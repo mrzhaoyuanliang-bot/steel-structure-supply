@@ -6,7 +6,15 @@ import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
-import { calculateLoadingOrderItemWeight, calculateLoadingOrderTotals } from "@/lib/loading-order-weight";
+import {
+  resolveEffectivePackCountPerUnitText,
+  resolveCaseQuantityUnit,
+} from "@/lib/delivery-order-format";
+import { resolveLoadingOrderPackCountText } from "@/lib/loading-order-format";
+import {
+  calculateLoadingOrderItemWeight,
+  calculateLoadingOrderTotals,
+} from "@/lib/loading-order-weight";
 import {
   NEED_SUPPLEMENT_HOLD_CODE,
   type LoadingOrderDetail,
@@ -23,6 +31,8 @@ type QuantityState = {
   quantityTon: string;
   quantityCase: string;
   quantityPiece: string;
+  packCountPerUnit: string;
+  lineWeightTon: string;
 };
 
 function toText(value: number | null) {
@@ -41,24 +51,89 @@ function formatWeight(value: number | null, suffix: string) {
   return `${value.toLocaleString("zh-CN", { maximumFractionDigits: 3 })}${suffix}`;
 }
 
-function formatDelta(value: number | null, suffix: string) {
-  if (value == null || value <= 0) return null;
-  return `${value.toLocaleString("zh-CN", { maximumFractionDigits: 3 })}${suffix}`;
+function formatLoadingQuantity(item: LoadingOrderDetail["items"][number], caseUnit: string) {
+  if (item.quantityPiece != null && item.quantityPiece > 0) {
+    return `${item.quantityPiece.toLocaleString("zh-CN", {
+      maximumFractionDigits: 0,
+    })}支`;
+  }
+  if (item.quantityTon != null && item.quantityTon > 0) {
+    return `${item.quantityTon.toLocaleString("zh-CN", {
+      maximumFractionDigits: 3,
+    })}吨`;
+  }
+  if (item.quantityCase != null && item.quantityCase > 0) {
+    return `${item.quantityCase.toLocaleString("zh-CN", {
+      maximumFractionDigits: 3,
+    })}${caseUnit}`;
+  }
+  return "—";
 }
 
-function buildExclusiveQuantityPatch(
-  field: "quantityTon" | "quantityCase" | "quantityPiece",
-  rawValue: string
-) {
+function resolveQuantityFieldMeta(item: LoadingOrderDetail["items"][number], caseUnit: string) {
+  if (item.quantityTon != null) {
+    return {
+      field: "quantityTon" as const,
+      label: "数量",
+      unit: "吨",
+      placeholder: "吨数",
+    };
+  }
+  if (item.quantityPiece != null) {
+    return {
+      field: "quantityPiece" as const,
+      label: "数量",
+      unit: "支",
+      placeholder: "支数",
+    };
+  }
+  return {
+    field: "quantityCase" as const,
+    label: "数量",
+    unit: caseUnit,
+    placeholder: `${caseUnit}数`,
+  };
+}
+
+function resolveEditableActualWeightText(item: LoadingOrderDetail["items"][number]) {
+  const lineWeightTon = item.lineWeightTon;
+  if (lineWeightTon == null) return "";
+
+  const plannedWeightTon = calculateLoadingOrderItemWeight({
+    quantityTon: item.quantityTon,
+    quantityCase: item.quantityCase,
+    quantityPiece: item.quantityPiece,
+    packCountPerUnit: item.packCountPerUnit,
+    weightPerPieceKg: item.weightPerPieceKg,
+  }).lineWeightTon;
+
+  const hasManualSavedWeight =
+    item.updatedAt !== item.createdAt ||
+    plannedWeightTon == null ||
+    Math.abs(lineWeightTon - plannedWeightTon) > 0.0001;
+
+  return hasManualSavedWeight ? toText(lineWeightTon) : "";
+}
+
+function buildExclusiveQuantityPatch(field: "quantityCase" | "quantityPiece", rawValue: string) {
   const nextValue = rawValue;
   const normalized = normalizeNumberText(rawValue);
   const shouldClearOthers = Boolean(normalized);
 
   return {
-    quantityTon: field === "quantityTon" ? nextValue : shouldClearOthers ? "" : undefined,
     quantityCase: field === "quantityCase" ? nextValue : shouldClearOthers ? "" : undefined,
     quantityPiece: field === "quantityPiece" ? nextValue : shouldClearOthers ? "" : undefined,
   };
+}
+
+function buildQuantityPatch(
+  field: "quantityTon" | "quantityCase" | "quantityPiece",
+  rawValue: string
+): Partial<QuantityState> {
+  if (field === "quantityTon") {
+    return { quantityTon: rawValue };
+  }
+  return buildExclusiveQuantityPatch(field, rawValue);
 }
 
 export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEditorProps) {
@@ -82,6 +157,8 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
         quantityTon: toText(item.quantityTon),
         quantityCase: toText(item.quantityCase),
         quantityPiece: toText(item.quantityPiece),
+        packCountPerUnit: resolveEffectivePackCountPerUnitText(item.packCountPerUnit, item),
+        lineWeightTon: resolveEditableActualWeightText(item),
       }))
     );
   }, [order]);
@@ -96,21 +173,18 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
       const quantityTon = value?.quantityTon ? Number(value.quantityTon) : null;
       const quantityCase = value?.quantityCase ? Number(value.quantityCase) : null;
       const quantityPiece = value?.quantityPiece ? Number(value.quantityPiece) : null;
-      const calculated = calculateLoadingOrderItemWeight({
-        quantityTon,
-        quantityCase,
-        quantityPiece,
-        packCountPerUnit: item.packCountPerUnit,
-        weightPerPieceKg: item.weightPerPieceKg,
-      });
+      const manualLineWeightTon = value?.lineWeightTon ? Number(value.lineWeightTon) : null;
+      const lineWeightTon = manualLineWeightTon ?? null;
+      const lineWeightKg =
+        lineWeightTon != null ? Math.round(lineWeightTon * 1000 * 1000) / 1000 : null;
 
       return {
         id: item.id,
         quantityTon,
         quantityCase,
         quantityPiece,
-        lineWeightKg: calculated.lineWeightKg,
-        lineWeightTon: calculated.lineWeightTon,
+        lineWeightKg,
+        lineWeightTon,
       };
     });
   }, [order.items, rows]);
@@ -160,6 +234,8 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
             quantityTon: item.quantityTon ? Number(item.quantityTon) : null,
             quantityCase: item.quantityCase ? Number(item.quantityCase) : null,
             quantityPiece: item.quantityPiece ? Number(item.quantityPiece) : null,
+            packCountPerUnit: item.packCountPerUnit.trim() || null,
+            lineWeightTon: item.lineWeightTon ? Number(item.lineWeightTon) : null,
           })),
         }),
       });
@@ -189,8 +265,24 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
 
   return (
     <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between gap-3">
-        <div className="text-base font-bold text-gray-900">编辑装车单</div>
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div>
+          <div className="text-base font-bold text-gray-900">编辑装车单</div>
+          <div className="mt-1 text-sm text-gray-500">
+            这里只调整装车信息与装车数量，不影响 PDF 样式和来源结构。
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2 text-xs">
+            <span className="rounded-full bg-gray-100 px-3 py-1 font-medium text-gray-600">
+              明细 {rows.length} 行
+            </span>
+            <span className="rounded-full bg-gray-100 px-3 py-1 font-medium text-gray-600">
+              总重 {formatWeight(previewTotals.totalWeightTon, "吨")}
+            </span>
+            <span className="rounded-full bg-gray-100 px-3 py-1 font-medium text-gray-600">
+              补差留货校验保持开启
+            </span>
+          </div>
+        </div>
         {!editing ? (
           <Button
             onClick={() => setEditing(true)}
@@ -199,7 +291,7 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
             编辑
           </Button>
         ) : (
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <Button
               variant="outline"
               onClick={() => setEditing(false)}
@@ -219,146 +311,173 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
         )}
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-        <input
-          value={companyName}
-          onChange={(e) => setCompanyName(e.target.value)}
-          disabled={!editing}
-          placeholder="公司名称，例如：福王"
-          className="h-11 rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-        />
-        <input
-          value={pickupPerson}
-          onChange={(e) => setPickupPerson(e.target.value)}
-          disabled={!editing}
-          placeholder="提货人，例如：王娜"
-          className="h-11 rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-        />
-        <input
-          value={truckPlate}
-          onChange={(e) => setTruckPlate(e.target.value)}
-          disabled={!editing}
-          placeholder="车号，可不填"
-          className="h-11 rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-        />
-        <input
-          value={remark}
-          onChange={(e) => setRemark(e.target.value)}
-          disabled={!editing}
-          placeholder="备注，可不填"
-          className="h-11 rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-        />
+      <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
+        <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
+          <div className="text-sm font-semibold text-gray-900">基础信息</div>
+          <div className="text-xs text-gray-500">保存后会同步更新当前装车单详情展示。</div>
+        </div>
+        <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
+          <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
+            <div className="text-xs font-semibold tracking-wide text-gray-500">提货信息</div>
+            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+              <label className="block">
+                <div className="mb-1 text-xs text-gray-500">公司名称</div>
+                <input
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  disabled={!editing}
+                  placeholder="例如：福王"
+                  className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                />
+              </label>
+              <label className="block">
+                <div className="mb-1 text-xs text-gray-500">提货人</div>
+                <input
+                  value={pickupPerson}
+                  onChange={(e) => setPickupPerson(e.target.value)}
+                  disabled={!editing}
+                  placeholder="例如：王娜"
+                  className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                />
+              </label>
+              <label className="block md:col-span-2">
+                <div className="mb-1 text-xs text-gray-500">车号</div>
+                <input
+                  value={truckPlate}
+                  onChange={(e) => setTruckPlate(e.target.value)}
+                  disabled={!editing}
+                  placeholder="可不填"
+                  className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
+            <div className="text-xs font-semibold tracking-wide text-gray-500">备注与说明</div>
+            <div className="mt-3 space-y-3">
+              <label className="block">
+                <div className="mb-1 text-xs text-gray-500">备注</div>
+                <input
+                  value={remark}
+                  onChange={(e) => setRemark(e.target.value)}
+                  disabled={!editing}
+                  placeholder="备注，可不填"
+                  className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                />
+              </label>
+              <div className="rounded-2xl bg-gray-50 px-4 py-3 text-xs leading-6 text-gray-500">
+                编辑区仅调整装车数量与实际重量。
+                <br />
+                不改变来源留货、商品结构和 PDF 输出样式。
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div className="mt-5 overflow-hidden rounded-2xl border border-gray-200">
-        <div className="grid grid-cols-[1.3fr_1fr_120px_120px_120px_120px] bg-gray-100 px-4 py-3 text-sm font-semibold text-gray-700">
-          <div>商品</div>
-          <div>规格 / 件支</div>
-          <div className="text-right">吨数</div>
-          <div className="text-right">件数</div>
-          <div className="text-right">支数</div>
-          <div className="text-right">重量</div>
+        <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-4 py-3">
+          <div className="text-sm font-semibold text-gray-900">装车明细</div>
+          <div className="rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-600 shadow-sm">
+            {rows.length} 行
+          </div>
         </div>
-        {order.items.map((item) => {
+        <div className="hidden grid-cols-[56px_1.4fr_1fr_1fr_140px_130px] bg-gray-100 px-4 py-3 text-sm font-semibold text-gray-700 lg:grid">
+          <div className="text-center">No.</div>
+          <div>商品</div>
+          <div>规格</div>
+          <div>件支信息</div>
+          <div>留货数量</div>
+          <div>装车重量</div>
+        </div>
+        {order.items.map((item, index) => {
           const value = rows.find((row) => row.id === item.id);
           const preview = previewRows.find((row) => row.id === item.id);
-          const reservedTon = item.reservedQuantityTon;
-          const reservedCase = item.reservedQuantityCase;
-          const reservedPiece = item.reservedQuantityPiece;
-          const actualTon = preview?.quantityTon ?? item.quantityTon;
-          const actualCase = preview?.quantityCase ?? item.quantityCase;
-          const actualPiece = preview?.quantityPiece ?? item.quantityPiece;
-          const overTon =
-            actualTon != null && reservedTon != null && actualTon - reservedTon > 0.0001
-              ? Number((actualTon - reservedTon).toFixed(3))
-              : null;
-          const overCase =
-            actualCase != null && reservedCase != null && actualCase - reservedCase > 0.0001
-              ? Number((actualCase - reservedCase).toFixed(3))
-              : null;
-          const overPiece =
-            actualPiece != null && reservedPiece != null && actualPiece > reservedPiece
-              ? actualPiece - reservedPiece
-              : null;
-          const hintParts = [
-            reservedTon != null ? `留货计划 ${formatWeight(reservedTon, "吨")}` : null,
-            reservedCase != null ? `留货计划 ${formatWeight(reservedCase, "件")}` : null,
-            reservedPiece != null ? `留货计划 ${formatWeight(reservedPiece, "支")}` : null,
-            actualTon != null ? `当前装车 ${formatWeight(actualTon, "吨")}` : null,
-            actualCase != null ? `当前装车 ${formatWeight(actualCase, "件")}` : null,
-            actualPiece != null ? `当前装车 ${formatWeight(actualPiece, "支")}` : null,
-            overTon != null ? `超留货 ${formatDelta(overTon, "吨")}` : null,
-            overCase != null ? `超留货 ${formatDelta(overCase, "件")}` : null,
-            overPiece != null ? `超留货 ${formatDelta(overPiece, "支")}` : null,
-          ].filter(Boolean);
-          const isOverReserved = overTon != null || overCase != null || overPiece != null;
+          const caseUnit = resolveCaseQuantityUnit(item);
+          const quantityMeta = resolveQuantityFieldMeta(item, caseUnit);
+          const packCountText = resolveLoadingOrderPackCountText({
+            ...item,
+            packCountPerUnit: value?.packCountPerUnit || item.packCountPerUnit,
+          });
 
           return (
             <div
               key={item.id}
-              className="grid grid-cols-[1.3fr_1fr_120px_120px_120px_120px] items-start border-t border-gray-100 px-4 py-4 text-sm transition-colors hover:bg-gray-50/70"
+              className="border-t border-gray-100 px-4 py-4 text-sm transition-colors hover:bg-gray-50/70"
             >
-              <div>
-                <div className="font-semibold text-gray-900">{item.productNameSnapshot}</div>
-                <div className="mt-1 text-xs text-gray-400">{item.warehouseSnapshot || "—"}</div>
-                {hintParts.length ? (
-                  <div
-                    className={[
-                      "mt-2 inline-flex flex-wrap gap-x-3 gap-y-1 rounded-xl px-2.5 py-1 text-[11px]",
-                      isOverReserved ? "bg-amber-50 text-amber-700" : "bg-slate-50 text-slate-500",
-                    ].join(" ")}
-                  >
-                    {hintParts.map((part) => (
-                      <span key={part}>{part}</span>
-                    ))}
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-[56px_1.4fr_1fr_1fr_140px_130px] lg:items-start">
+                <div className="hidden text-center text-sm font-medium text-gray-500 lg:block">
+                  {index + 1}
+                </div>
+                <div>
+                  <div className="font-semibold text-gray-900">{item.productNameSnapshot}</div>
+                  <div className="mt-1 text-xs text-gray-400 lg:hidden">No. {index + 1}</div>
+                  {item.warehouseSnapshot ? (
+                    <div className="mt-1 text-xs text-gray-400">{item.warehouseSnapshot}</div>
+                  ) : null}
+                </div>
+                <div className="rounded-xl bg-gray-50 px-3 py-3 lg:bg-transparent lg:px-0 lg:py-0">
+                  <div className="text-[11px] font-medium tracking-wide text-gray-500 lg:hidden">
+                    规格
                   </div>
-                ) : null}
-              </div>
-              <div>
-                <div className="text-gray-700">{item.specSnapshot || "—"}</div>
-                <div className="mt-1 text-xs text-gray-500">
-                  {[item.packCountPerUnit].filter(Boolean).join("  ") || "—"}
+                  <div className="mt-1 text-gray-700 lg:mt-0">{item.specSnapshot || "—"}</div>
                 </div>
-              </div>
-              <div className="px-2">
-                <input
-                  value={value?.quantityTon || ""}
-                  onChange={(e) =>
-                    updateRow(item.id, buildExclusiveQuantityPatch("quantityTon", e.target.value))
-                  }
-                  disabled={!editing}
-                  placeholder="吨数"
-                  className="h-10 w-full rounded-xl border border-gray-200 px-3 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-                />
-              </div>
-              <div className="px-2">
-                <input
-                  value={value?.quantityCase || ""}
-                  onChange={(e) =>
-                    updateRow(item.id, buildExclusiveQuantityPatch("quantityCase", e.target.value))
-                  }
-                  disabled={!editing}
-                  placeholder="件数"
-                  className="h-10 w-full rounded-xl border border-gray-200 px-3 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-                />
-              </div>
-              <div className="px-2">
-                <input
-                  value={value?.quantityPiece || ""}
-                  onChange={(e) =>
-                    updateRow(item.id, buildExclusiveQuantityPatch("quantityPiece", e.target.value))
-                  }
-                  disabled={!editing}
-                  placeholder="支数"
-                  className="h-10 w-full rounded-xl border border-gray-200 px-3 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
-                />
-              </div>
-              <div className="text-right">
-                <div className="text-sm font-semibold text-gray-900">
-                  {formatWeight(preview?.lineWeightTon ?? item.lineWeightTon, "吨")}
+                <div className="px-0 lg:px-2">
+                  <div className="rounded-xl bg-gray-50 px-3 py-3 lg:bg-transparent lg:px-0 lg:py-0">
+                    <div className="text-[11px] font-medium tracking-wide text-gray-500 lg:hidden">
+                      件支信息
+                    </div>
+                    <div className="text-gray-700">{packCountText || "—"}</div>
+                  </div>
                 </div>
-                <div className="mt-1 text-xs text-gray-500">
-                  单支重 {formatWeight(item.weightPerPieceKg, "kg")}
+                <div className="px-0 lg:px-2">
+                  <div className="rounded-xl bg-gray-50 px-3 py-3 lg:bg-transparent lg:px-0 lg:py-0">
+                    <div className="text-[11px] font-medium tracking-wide text-gray-500 lg:hidden">
+                      留货数量
+                    </div>
+                    {!editing ? (
+                      <div className="mt-1 font-medium text-gray-700 lg:mt-0">
+                        {formatLoadingQuantity(item, caseUnit)}
+                      </div>
+                    ) : (
+                      <div className="relative">
+                        <input
+                          value={value?.[quantityMeta.field] || ""}
+                          onChange={(e) =>
+                            updateRow(item.id, buildQuantityPatch(quantityMeta.field, e.target.value))
+                          }
+                          disabled={!editing}
+                          placeholder={quantityMeta.placeholder}
+                          className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 pr-8 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                        />
+                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500">
+                          {quantityMeta.unit}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="px-0 lg:px-2">
+                  <label className="block">
+                    <div className="mb-1 text-[11px] font-medium tracking-wide text-gray-500 lg:hidden">
+                      装车重量
+                    </div>
+                    <div className="relative">
+                      <input
+                        value={value?.lineWeightTon || ""}
+                        onChange={(e) => updateRow(item.id, { lineWeightTon: e.target.value })}
+                        disabled={!editing}
+                        placeholder={
+                          preview?.lineWeightTon ? String(preview.lineWeightTon) : "实际重量"
+                        }
+                        className="h-10 w-full rounded-xl border border-gray-200 px-3 pr-8 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                      />
+                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500">
+                        吨
+                      </span>
+                    </div>
+                  </label>
                 </div>
               </div>
             </div>
@@ -367,7 +486,7 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
       </div>
 
       <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50/70 px-4 py-4">
-        <div className="flex items-end justify-between">
+        <div className="flex items-end justify-between gap-4">
           <div className="text-sm text-gray-500">编辑区仅调整装车数量，不改变来源与商品结构</div>
           <div className="rounded-2xl bg-white px-4 py-3 text-right shadow-sm">
             <div className="text-xs font-medium tracking-wide text-gray-400">总重量</div>

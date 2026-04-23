@@ -1,7 +1,12 @@
 // src/lib/contract-format.ts
 
 import { formatDateCnInShanghai, formatDateInShanghai } from "@/lib/date";
-import type { ContractDetail, ContractItemDetail, ContractPriceMode, ContractStatus } from "@/types/contract";
+import type {
+  ContractDetail,
+  ContractItemDetail,
+  ContractPriceMode,
+  ContractStatus,
+} from "@/types/contract";
 
 function formatNumber(value: number, digits: number) {
   return value.toLocaleString("zh-CN", {
@@ -94,7 +99,7 @@ export function formatChineseUppercaseAmount(value?: number | null) {
         let sectionText = "";
         let zeroCount = 0;
         for (let i = 0; i < 4; i += 1) {
-          const digit = section % Math.pow(10, i + 1) / Math.pow(10, i);
+          const digit = (section % Math.pow(10, i + 1)) / Math.pow(10, i);
           const current = Math.floor(digit) % 10;
           if (current === 0) {
             zeroCount += 1;
@@ -110,7 +115,12 @@ export function formatChineseUppercaseAmount(value?: number | null) {
       bigIndex += 1;
     }
 
-    output += segments.join("").replace(/零+/g, "零").replace(/零(万|亿|兆)/g, "$1").replace(/零元/, "元") + "元";
+    output +=
+      segments
+        .join("")
+        .replace(/零+/g, "零")
+        .replace(/零(万|亿|兆)/g, "$1")
+        .replace(/零元/, "元") + "元";
   }
 
   if (decimalNum === 0) {
@@ -168,7 +178,11 @@ export function buildContractSpecDisplay(input: {
 
 export function buildContractItemLine(item: ContractItemDetail) {
   const pieces: string[] = [];
-  if (item.quantityText) pieces.push(item.quantityText);
+  if (item.quantityPiece != null && item.quantityPiece > 0) {
+    pieces.push(`${item.quantityPiece} 支`);
+  } else if (item.quantityText) {
+    pieces.push(item.quantityText);
+  }
   if (item.weight != null) pieces.push(`重量 ${formatContractWeight(item.weight)}`);
   if (item.contractPrice != null) pieces.push(`合同价 ${formatContractPrice(item.contractPrice)}`);
   if (item.amount != null) pieces.push(`金额 ${formatContractAmount(item.amount)}`);

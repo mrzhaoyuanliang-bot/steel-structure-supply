@@ -100,12 +100,10 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json().catch(() => null)) as
-      | {
-          userId?: unknown;
-          permissions?: Record<string, unknown>;
-        }
-      | null;
+    const body = (await req.json().catch(() => null)) as {
+      userId?: unknown;
+      permissions?: Record<string, unknown>;
+    } | null;
 
     const userId = Number(body?.userId);
     if (!Number.isInteger(userId) || userId <= 0) {

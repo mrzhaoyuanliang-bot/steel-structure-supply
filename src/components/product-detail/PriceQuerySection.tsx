@@ -338,8 +338,7 @@ export default function PriceQuerySection(props: {
   const thicknessLabel =
     parseStrategy === "STEEL_HASH_RANGE" ? "支重" : isRoundSteel ? "直径" : "厚度";
   const showDesktopWeightColumn =
-    showTheoryWeight &&
-    displayRows.some((row) => !!getWeightBadgeText(row));
+    showTheoryWeight && displayRows.some((row) => !!getWeightBadgeText(row));
   const columnVisibility = useMemo(() => {
     const hasThickness =
       !hideWeightColumn &&
@@ -446,9 +445,7 @@ export default function PriceQuerySection(props: {
                     value={specOptions.length ? qSpec : ""}
                     placeholder="点击选择规格"
                     className="w-full h-12 bg-white border border-gray-200 rounded-2xl px-4 text-sm outline-none focus:border-blue-300 cursor-pointer"
-                    onClick={() =>
-                      setMobilePickerKey((prev) => (prev === "spec" ? null : "spec"))
-                    }
+                    onClick={() => setMobilePickerKey((prev) => (prev === "spec" ? null : "spec"))}
                     onFocus={(e) => e.target.blur()}
                     readOnly
                   />
@@ -526,9 +523,7 @@ export default function PriceQuerySection(props: {
                       value={thkOptions.length ? qThk : ""}
                       placeholder={`点击选择${thicknessLabel}`}
                       className="w-full h-12 bg-white border border-gray-200 rounded-2xl px-4 text-sm outline-none focus:border-blue-300 cursor-pointer"
-                      onClick={() =>
-                        setMobilePickerKey((prev) => (prev === "thk" ? null : "thk"))
-                      }
+                      onClick={() => setMobilePickerKey((prev) => (prev === "thk" ? null : "thk"))}
                       onFocus={(e) => e.target.blur()}
                       readOnly
                     />
@@ -566,7 +561,9 @@ export default function PriceQuerySection(props: {
             )}
 
             {/* 材质 */}
-            <div className={`col-span-12 ${hideWeightColumn ? "md:col-span-3" : "md:col-span-2"} relative`}>
+            <div
+              className={`col-span-12 ${hideWeightColumn ? "md:col-span-3" : "md:col-span-2"} relative`}
+            >
               <div className="text-[11px] text-gray-500 mb-1">材质</div>
               {!isMobile ? (
                 <>
@@ -606,9 +603,7 @@ export default function PriceQuerySection(props: {
                     value={matOptions.length ? qMat : ""}
                     placeholder="点击选择材质"
                     className="w-full h-12 bg-white border border-gray-200 rounded-2xl px-4 text-sm outline-none focus:border-blue-300 cursor-pointer"
-                    onClick={() =>
-                      setMobilePickerKey((prev) => (prev === "mat" ? null : "mat"))
-                    }
+                    onClick={() => setMobilePickerKey((prev) => (prev === "mat" ? null : "mat"))}
                     onFocus={(e) => e.target.blur()}
                     readOnly
                   />
@@ -937,7 +932,6 @@ export default function PriceQuerySection(props: {
           </button>
         </div>
       </div>
-
     </div>
   );
 }

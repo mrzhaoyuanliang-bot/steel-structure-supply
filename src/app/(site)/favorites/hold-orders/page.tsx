@@ -95,7 +95,9 @@ export default function HoldOrdersPage() {
           <div className="md:hidden">
             <div className="rounded-[28px] border border-gray-100 bg-gradient-to-b from-white to-gray-50/70 px-5 py-6 shadow-sm">
               <div className="text-center">
-                <h1 className="text-[30px] font-extrabold tracking-tight text-gray-900">留货清单</h1>
+                <h1 className="text-[30px] font-extrabold tracking-tight text-gray-900">
+                  留货清单
+                </h1>
               </div>
               <div className="mt-5 flex items-center justify-center gap-3">
                 <div className="inline-flex h-11 items-center rounded-full bg-gray-100 px-5 text-base font-semibold text-gray-700">
@@ -172,7 +174,10 @@ export default function HoldOrdersPage() {
                         className="h-20 border-b border-slate-200 last:border-b-0 transition-colors hover:bg-slate-50"
                       >
                         <td className="px-4 align-middle">
-                          <div className="truncate text-base font-bold text-gray-900" title={row.factoryName}>
+                          <div
+                            className="truncate text-base font-bold text-gray-900"
+                            title={row.factoryName}
+                          >
                             {row.factoryName}
                           </div>
                           <div
@@ -211,7 +216,10 @@ export default function HoldOrdersPage() {
                           </div>
                         </td>
                         <td className="px-4 text-right align-middle">
-                          <div className="truncate text-sm tabular-nums text-gray-900" title={String(row.itemCount)}>
+                          <div
+                            className="truncate text-sm tabular-nums text-gray-900"
+                            title={String(row.itemCount)}
+                          >
                             {row.itemCount}
                           </div>
                         </td>

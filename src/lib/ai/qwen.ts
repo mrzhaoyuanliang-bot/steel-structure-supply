@@ -9,8 +9,7 @@ type QwenChatResponse = {
 };
 
 function getQwenConfig() {
-  const baseUrl =
-    process.env.QWEN_COMPAT_BASE_URL || process.env.QWEN_BASE_URL || "";
+  const baseUrl = process.env.QWEN_COMPAT_BASE_URL || process.env.QWEN_BASE_URL || "";
   const apiKey = process.env.QWEN_API_KEY || "";
   const model = process.env.QWEN_MODEL || "qwen-max";
   if (!baseUrl || !apiKey) {
@@ -49,4 +48,3 @@ export async function callQwenChat(
   const content = json.choices?.[0]?.message?.content || "";
   return String(content || "").trim();
 }
-

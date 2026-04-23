@@ -37,14 +37,15 @@ function parseArgs(): ParsedArgs {
     getArgValue(args, "--sitemap") ?? process.env.BAIDU_PUSH_SITEMAP_URL ?? `${site}/sitemap.xml`;
   const maxUrlsRaw = getArgValue(args, "--max-urls") ?? process.env.BAIDU_PUSH_MAX_URLS ?? "200";
   const maxUrls = Number.parseInt(maxUrlsRaw, 10);
-  const coreUrlsRaw =
-    getArgValue(args, "--core-urls") ?? process.env.BAIDU_PUSH_CORE_URLS ?? "";
+  const coreUrlsRaw = getArgValue(args, "--core-urls") ?? process.env.BAIDU_PUSH_CORE_URLS ?? "";
   const statePath =
-    getArgValue(args, "--state") ?? process.env.BAIDU_PUSH_STATE_PATH ?? "logs/baidu-push-state.json";
+    getArgValue(args, "--state") ??
+    process.env.BAIDU_PUSH_STATE_PATH ??
+    "logs/baidu-push-state.json";
 
   if (!site || !token) {
     throw new Error(
-      "缺少 site 或 token。请通过参数传入 --site/--token，或在 .env 配置 BAIDU_PUSH_SITE/BAIDU_PUSH_TOKEN。",
+      "缺少 site 或 token。请通过参数传入 --site/--token，或在 .env 配置 BAIDU_PUSH_SITE/BAIDU_PUSH_TOKEN。"
     );
   }
 
@@ -136,9 +137,7 @@ function normalizeAndValidateUrls(input: string[], site: string): string[] {
   }
 
   if (notSameSite.length) {
-    throw new Error(
-      `检测到非本站 URL（最多显示 10 条）：\n${notSameSite.slice(0, 10).join("\n")}`,
-    );
+    throw new Error(`检测到非本站 URL（最多显示 10 条）：\n${notSameSite.slice(0, 10).join("\n")}`);
   }
 
   return valid;
@@ -205,7 +204,9 @@ async function readPushState(statePath: string): Promise<PushState> {
     const parsed = JSON.parse(raw) as Partial<PushState>;
     if (Array.isArray(parsed.lastSeenUrls)) {
       return {
-        lastSeenUrls: parsed.lastSeenUrls.filter((item): item is string => typeof item === "string"),
+        lastSeenUrls: parsed.lastSeenUrls.filter(
+          (item): item is string => typeof item === "string"
+        ),
         updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
       };
     }
@@ -226,7 +227,7 @@ function pickUrlsToPush(
   sitemapUrls: string[],
   previousUrls: string[],
   coreUrls: string[],
-  maxUrls: number,
+  maxUrls: number
 ): { urls: string[]; strategy: "incremental" | "core_fallback"; incrementalCount: number } {
   const previousSet = new Set(previousUrls);
   const incremental = sitemapUrls.filter((url) => !previousSet.has(url));
@@ -258,14 +259,16 @@ async function main() {
     allUrls,
     state.lastSeenUrls,
     normalizeAndValidateUrls(coreUrls, site),
-    maxUrls,
+    maxUrls
   );
   // Baidu接口对site参数较敏感，按官方示例使用原样拼接。
   const endpoint = `http://data.zz.baidu.com/urls?site=${site}&token=${token}`;
 
   if (dryRun) {
     console.log("Dry run 模式，不会真正提交。");
-    console.log(`URL 来源: ${source === "sitemap" ? `sitemap (${sitemapUrl})` : `file (${filePath})`}`);
+    console.log(
+      `URL 来源: ${source === "sitemap" ? `sitemap (${sitemapUrl})` : `file (${filePath})`}`
+    );
     console.log(`策略: ${strategy === "incremental" ? "增量优先" : "核心页兜底"}`);
     console.log(`sitemap 总数: ${allUrls.length}`);
     console.log(`增量数量: ${incrementalCount}`);
@@ -317,7 +320,7 @@ async function main() {
   });
 
   console.log(
-    `推送完成。策略：${strategy === "incremental" ? "增量优先" : "核心页兜底"}，提交 ${urls.length} 条。`,
+    `推送完成。策略：${strategy === "incremental" ? "增量优先" : "核心页兜底"}，提交 ${urls.length} 条。`
   );
 }
 

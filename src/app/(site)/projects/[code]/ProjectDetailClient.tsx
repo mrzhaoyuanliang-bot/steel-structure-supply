@@ -30,12 +30,10 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
   const [galleryLimit, setGalleryLimit] = useState(6); // 首屏显示6张图片
   const { settings } = useSiteSettings();
 
-  const companyName =
-    settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
-  const wechatQrUrls =
-    settings?.wechat_qrcode_urls?.length
-      ? settings.wechat_qrcode_urls
-      : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
+  const companyName = settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
+  const wechatQrUrls = settings?.wechat_qrcode_urls?.length
+    ? settings.wechat_qrcode_urls
+    : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
   const phoneList = settings?.phone_list?.length ? settings.phone_list : ["15620702717"];
 
   // 处理图库数据

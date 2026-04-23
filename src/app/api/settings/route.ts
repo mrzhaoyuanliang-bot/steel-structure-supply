@@ -113,7 +113,9 @@ export async function POST(req: Request) {
 export async function GET() {
   try {
     const db = await getDB();
-    const result = (await db.query("SELECT * FROM SiteSettings ORDER BY id DESC LIMIT 1")) as unknown;
+    const result = (await db.query(
+      "SELECT * FROM SiteSettings ORDER BY id DESC LIMIT 1"
+    )) as unknown;
     const rows = Array.isArray(result) ? result[0] : null;
     await db.end();
 

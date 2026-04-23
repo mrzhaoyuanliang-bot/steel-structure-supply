@@ -40,7 +40,9 @@ function toDateChina(v: Date | string) {
 }
 
 function cleanText(v: unknown) {
-  return String(v || "").replace(/\s+/g, " ").trim();
+  return String(v || "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function toRegion(areaOrWarehouse: string) {
@@ -73,7 +75,9 @@ function buildTrendSentence(upCount: number, downCount: number, flatCount: numbe
   return "今日市场整体平稳，报价波动有限。";
 }
 
-export function buildMarketNewsArticle(input: BuildMarketNewsArticleInput): BuildMarketNewsArticleResult {
+export function buildMarketNewsArticle(
+  input: BuildMarketNewsArticleInput
+): BuildMarketNewsArticleResult {
   const { y, m, day } = toDateChina(input.date);
   const dateText = `${y}年${m}月${day}日`;
 
@@ -83,7 +87,10 @@ export function buildMarketNewsArticle(input: BuildMarketNewsArticleInput): Buil
   const region = toRegion(areaOrWarehouse);
 
   const priceToday = Math.round(toNum(input.priceToday, 0));
-  const computedDelta = input.delta != null ? toNum(input.delta, 0) : toNum(input.priceToday, 0) - toNum(input.pricePrev, 0);
+  const computedDelta =
+    input.delta != null
+      ? toNum(input.delta, 0)
+      : toNum(input.priceToday, 0) - toNum(input.pricePrev, 0);
   const absDelta = Math.abs(Math.round(computedDelta));
   const word = deltaWord(computedDelta);
 
@@ -95,7 +102,11 @@ export function buildMarketNewsArticle(input: BuildMarketNewsArticleInput): Buil
 
   const p1 = `${dateText}，${region}市场${productName}${spec}主流报价${priceToday}元/吨，`;
   const p1b = `较昨日${word}${absDelta}元。`;
-  const p2 = buildTrendSentence(toNum(input.upCount, 0), toNum(input.downCount, 0), toNum(input.flatCount, 0));
+  const p2 = buildTrendSentence(
+    toNum(input.upCount, 0),
+    toNum(input.downCount, 0),
+    toNum(input.flatCount, 0)
+  );
   const p3 = `从近期走势来看，${productName}价格维持窄幅波动，`;
   const p3b = "市场成交表现一般。";
   const p4 = "数据来源：钢信通价格监测系统（自动生成，仅供参考）。";

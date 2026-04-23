@@ -83,21 +83,24 @@ export default function PriceRuleManager() {
     "h-8 w-full rounded-md border border-gray-300 px-2 py-1 text-xs shadow-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none transition-all placeholder-gray-300";
   const labelClass = "mb-1 block text-xs font-medium text-gray-500";
 
-  const fetchSources = useCallback(async (pt = productType) => {
-    try {
-      const res = await fetch(
-        `/api/admin/price-rules/sources?productType=${encodeURIComponent(pt)}`,
-        {
-          cache: "no-store",
-        }
-      );
-      const data = await res.json();
-      if (data?.ok) setSourceOptions(Array.isArray(data.items) ? data.items : []);
-      else setSourceOptions([]);
-    } catch {
-      setSourceOptions([]);
-    }
-  }, [productType]);
+  const fetchSources = useCallback(
+    async (pt = productType) => {
+      try {
+        const res = await fetch(
+          `/api/admin/price-rules/sources?productType=${encodeURIComponent(pt)}`,
+          {
+            cache: "no-store",
+          }
+        );
+        const data = await res.json();
+        if (data?.ok) setSourceOptions(Array.isArray(data.items) ? data.items : []);
+        else setSourceOptions([]);
+      } catch {
+        setSourceOptions([]);
+      }
+    },
+    [productType]
+  );
 
   /* 拉取规则：按 productType + sourceKey */
   const fetchRules = useCallback(async () => {
@@ -312,14 +315,12 @@ export default function PriceRuleManager() {
                                 </span>
                               </div>
 
-                                <span className="text-[10px] text-gray-500 mt-0.5">
-                                  加价:{" "}
-                                  <span className="text-emerald-600 font-medium">
-                                    {adjustText}
-                                  </span>{" "}
-                                  元/吨
-                                </span>
-                              </div>
+                              <span className="text-[10px] text-gray-500 mt-0.5">
+                                加价:{" "}
+                                <span className="text-emerald-600 font-medium">{adjustText}</span>{" "}
+                                元/吨
+                              </span>
+                            </div>
 
                             <div className="flex gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
                               <button

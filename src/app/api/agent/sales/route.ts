@@ -160,12 +160,8 @@ export async function POST(req: Request) {
     });
 
     const profitRuleRecord = asRecord(profitRule);
-    const profitWithTax = profitRuleRecord?.profitWithTax
-      ? base.profitWithTax || 0
-      : 0;
-    const profitWithoutTax = profitRuleRecord?.profitWithoutTax
-      ? base.profitWithoutTax || 0
-      : 0;
+    const profitWithTax = profitRuleRecord?.profitWithTax ? base.profitWithTax || 0 : 0;
+    const profitWithoutTax = profitRuleRecord?.profitWithoutTax ? base.profitWithoutTax || 0 : 0;
 
     // 5）规格解析（用于后续规则扩展，目前仅记录展示）
     const { thickness, width } = extractSpec(question);

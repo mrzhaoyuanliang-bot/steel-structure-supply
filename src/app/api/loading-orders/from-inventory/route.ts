@@ -15,11 +15,7 @@ type CreateLoadingOrderFromInventoryPayload = {
 function normalizeInventoryIds(value: unknown) {
   if (!Array.isArray(value)) return [];
   return Array.from(
-    new Set(
-      value
-        .map((item) => Number(item))
-        .filter((item) => Number.isInteger(item) && item > 0)
-    )
+    new Set(value.map((item) => Number(item)).filter((item) => Number.isInteger(item) && item > 0))
   );
 }
 
@@ -41,7 +37,9 @@ export async function POST(req: NextRequest) {
     const denied = await assertHoldOrderPermission(user.id);
     if (denied) return denied;
 
-    const body = (await req.json().catch(() => null)) as CreateLoadingOrderFromInventoryPayload | null;
+    const body = (await req
+      .json()
+      .catch(() => null)) as CreateLoadingOrderFromInventoryPayload | null;
     const inventoryIds = normalizeInventoryIds(body?.inventoryIds);
     if (inventoryIds.length === 0) {
       return NextResponse.json({ ok: false, msg: "请先选择库存" }, { status: 400 });

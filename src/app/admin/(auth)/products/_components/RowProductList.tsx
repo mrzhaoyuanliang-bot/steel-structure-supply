@@ -27,7 +27,6 @@ export default function RowProductList({
       {products.map((product) => {
         const thumb = getProductImageUrl(product);
 
-
         const galleryCount = Array.isArray(product.gallery) ? product.gallery.length : 0;
 
         const updatedLabel = product.updatedAt

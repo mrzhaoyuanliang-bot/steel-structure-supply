@@ -128,7 +128,10 @@ export default function DeliveryOrdersPage() {
               placeholder="搜索单号 / 客户 / 收货人 / 电话 / 车号"
               className="h-11 flex-1 rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900"
             />
-            <Button onClick={() => void loadRows()} className="h-11 rounded-full px-5 text-sm font-semibold">
+            <Button
+              onClick={() => void loadRows()}
+              className="h-11 rounded-full px-5 text-sm font-semibold"
+            >
               查询
             </Button>
           </div>
@@ -157,17 +160,26 @@ export default function DeliveryOrdersPage() {
                 </div>
                 <div className="divide-y divide-gray-100">
                   {rows.map((row) => (
-                    <div key={row.id} className="grid gap-4 px-5 py-4 transition-colors hover:bg-slate-50/80 md:grid-cols-[1.1fr_1fr_150px_160px_140px_180px] md:items-center">
+                    <div
+                      key={row.id}
+                      className="grid gap-4 px-5 py-4 transition-colors hover:bg-slate-50/80 md:grid-cols-[1.1fr_1fr_150px_160px_140px_180px] md:items-center"
+                    >
                       <div className="min-w-0">
                         <div className="text-base font-bold text-gray-900">{row.deliveryNo}</div>
-                        <div className="mt-1 text-sm text-gray-600">{row.customerNameSnapshot || "—"}</div>
+                        <div className="mt-1 text-sm text-gray-600">
+                          {row.customerNameSnapshot || "—"}
+                        </div>
                       </div>
                       <div className="text-sm text-gray-600">
                         <div>{row.consigneeName || "—"}</div>
-                        <div className="mt-1 text-xs text-gray-400">{row.consigneePhone || "—"}</div>
+                        <div className="mt-1 text-xs text-gray-400">
+                          {row.consigneePhone || "—"}
+                        </div>
                       </div>
                       <div className="text-sm text-gray-600">{row.truckPlate || "—"}</div>
-                      <div className="text-sm text-gray-600">{formatDeliveryOrderDateTime(row.deliveryDate)}</div>
+                      <div className="text-sm text-gray-600">
+                        {formatDeliveryOrderDateTime(row.deliveryDate)}
+                      </div>
                       <div className="text-sm font-semibold tabular-nums text-gray-900 md:text-right">
                         {row.totalWeightTon != null ? `${row.totalWeightTon}吨` : "—"}
                       </div>
@@ -175,7 +187,11 @@ export default function DeliveryOrdersPage() {
                         <span className="inline-flex items-center rounded-full border border-gray-200 px-2.5 py-1 text-xs font-bold text-gray-700">
                           {getDeliveryOrderStatusLabel(row.status)}
                         </span>
-                        <Button asChild variant="outline" className="h-8 rounded-full px-3 text-xs font-semibold">
+                        <Button
+                          asChild
+                          variant="outline"
+                          className="h-8 rounded-full px-3 text-xs font-semibold"
+                        >
                           <Link href={`/favorites/delivery-orders/${row.id}`}>查看</Link>
                         </Button>
                         <Button

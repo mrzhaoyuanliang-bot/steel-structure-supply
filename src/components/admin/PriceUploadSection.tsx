@@ -1,14 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  UploadCloud,
-  FileSpreadsheet,
-  Download,
-  CheckCircle,
-  Loader2,
-  Info,
-} from "lucide-react";
+import { UploadCloud, FileSpreadsheet, Download, CheckCircle, Loader2, Info } from "lucide-react";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
 import * as XLSX from "xlsx";
 import { toast } from "react-hot-toast";
@@ -134,7 +127,9 @@ export default function PriceUploadSection() {
             </div>
             <div>
               <h3 className="text-sm font-bold text-gray-800">Excel 价格表上传</h3>
-              <p className="text-[10px] text-gray-500">自动解析为待审核草稿，去对应矩阵页审核入库</p>
+              <p className="text-[10px] text-gray-500">
+                自动解析为待审核草稿，去对应矩阵页审核入库
+              </p>
             </div>
           </div>
           <button

@@ -502,17 +502,23 @@ export function getProductSelectGroups(items: ProductCatalogItem[] = PRODUCT_CAT
   })).filter((entry) => entry.list.length > 0);
 }
 
-export function getProductBrowseCategory(item: Pick<ProductCatalogItem, "category" | "code">): Exclude<
-  ProductBrowseCategory,
-  "全部"
-> {
+export function getProductBrowseCategory(
+  item: Pick<ProductCatalogItem, "category" | "code">
+): Exclude<ProductBrowseCategory, "全部"> {
   const category = String(item.category || "").trim();
-  const code = String(item.code || "").trim().toLowerCase();
+  const code = String(item.code || "")
+    .trim()
+    .toLowerCase();
 
   if (category === "管材" || code.includes("pipe")) {
     return "管材";
   }
-  if (category === "带钢" || category === "板卷" || code.includes("strip") || code.includes("coil")) {
+  if (
+    category === "带钢" ||
+    category === "板卷" ||
+    code.includes("strip") ||
+    code.includes("coil")
+  ) {
     return "带钢";
   }
   if (

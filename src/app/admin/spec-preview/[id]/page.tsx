@@ -137,9 +137,10 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
     return "/admin/prices?tab=logic";
   }, [searchParams]);
 
-  const isNumericId = useMemo(() => /^\d+$/.test(String(currentBasePriceId || "").trim()), [
-    currentBasePriceId,
-  ]);
+  const isNumericId = useMemo(
+    () => /^\d+$/.test(String(currentBasePriceId || "").trim()),
+    [currentBasePriceId]
+  );
 
   // --- A0. 兼容中文入口（如：热轧带钢矩阵） ---
   useEffect(() => {

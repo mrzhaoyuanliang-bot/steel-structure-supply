@@ -208,7 +208,7 @@ export default function SupplierBillingBoard({ stats, suppliers }: SupplierBilli
                                         {purchase.contractId ? (
                                           <Link
                                             className="font-semibold text-gray-900 hover:text-cyan-700"
-                                            href={`/favorites/contracts/${purchase.contractId}`}
+                                            href={`/admin/contracts/${purchase.contractId}`}
                                           >
                                             {purchase.contractNo || `合同 #${purchase.contractId}`}
                                           </Link>

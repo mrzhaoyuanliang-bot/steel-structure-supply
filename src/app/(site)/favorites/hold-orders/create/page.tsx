@@ -146,7 +146,10 @@ export default function CreateHoldOrderPage() {
               productId: sourceHoldItem?.productId ?? matchedItem?.productId ?? null,
               key: supplementItemKey || String(matchedItem?.key || `supplement-${contractId}`),
               productNameSnapshot:
-                sourceHoldItem?.productNameSnapshot || supplementProductName || matchedItem?.productName || "",
+                sourceHoldItem?.productNameSnapshot ||
+                supplementProductName ||
+                matchedItem?.productName ||
+                "",
               originalSpecSnapshot:
                 sourceHoldItem?.originalSpecSnapshot ||
                 sourceHoldItem?.specSnapshot ||
@@ -222,7 +225,9 @@ export default function CreateHoldOrderPage() {
   );
 
   const updateRow = (localId: string, patch: Partial<ManualHoldRow>) => {
-    setRows((prev) => prev.map((item) => (item.localId === localId ? { ...item, ...patch } : item)));
+    setRows((prev) =>
+      prev.map((item) => (item.localId === localId ? { ...item, ...patch } : item))
+    );
   };
 
   const addRow = () => {
@@ -343,7 +348,11 @@ export default function CreateHoldOrderPage() {
             </div>
             <Button
               variant="outline"
-              onClick={() => router.push(contractId ? `/favorites/contracts/${contractId}` : "/favorites/contracts")}
+              onClick={() =>
+                router.push(
+                  contractId ? `/favorites/contracts/${contractId}` : "/favorites/contracts"
+                )
+              }
               className="h-9 rounded-full px-4 text-sm font-semibold"
             >
               <ChevronLeft className="mr-1 h-4 w-4" />
@@ -369,11 +378,15 @@ export default function CreateHoldOrderPage() {
               <div className="grid gap-4 md:grid-cols-3">
                 <div className="rounded-2xl bg-gray-50 px-4 py-3">
                   <div className="text-xs text-gray-500">合同号</div>
-                  <div className="mt-1 text-sm font-semibold text-gray-900">{contract.contractNo}</div>
+                  <div className="mt-1 text-sm font-semibold text-gray-900">
+                    {contract.contractNo}
+                  </div>
                 </div>
                 <div className="rounded-2xl bg-gray-50 px-4 py-3">
                   <div className="text-xs text-gray-500">需方</div>
-                  <div className="mt-1 text-sm font-semibold text-gray-900">{contract.buyerName || "—"}</div>
+                  <div className="mt-1 text-sm font-semibold text-gray-900">
+                    {contract.buyerName || "—"}
+                  </div>
                 </div>
                 <div className="rounded-2xl bg-gray-50 px-4 py-3">
                   <div className="text-xs text-gray-500">留货项数</div>
@@ -413,9 +426,15 @@ export default function CreateHoldOrderPage() {
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <div className="text-base font-bold text-gray-900">留货内容</div>
-                  <div className="mt-1 text-xs text-gray-500">可基于合同明细填写，也可自行补充行。</div>
+                  <div className="mt-1 text-xs text-gray-500">
+                    可基于合同明细填写，也可自行补充行。
+                  </div>
                 </div>
-                <Button variant="outline" onClick={addRow} className="h-9 rounded-full px-4 text-sm font-semibold">
+                <Button
+                  variant="outline"
+                  onClick={addRow}
+                  className="h-9 rounded-full px-4 text-sm font-semibold"
+                >
                   <Plus className="mr-1.5 h-4 w-4" />
                   添加一行
                 </Button>
@@ -437,13 +456,17 @@ export default function CreateHoldOrderPage() {
                     <div className="grid gap-3 md:grid-cols-2">
                       <input
                         value={row.productNameSnapshot}
-                        onChange={(e) => updateRow(row.localId, { productNameSnapshot: e.target.value })}
+                        onChange={(e) =>
+                          updateRow(row.localId, { productNameSnapshot: e.target.value })
+                        }
                         placeholder="品名"
                         className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
                       />
                       <input
                         value={row.originalSpecSnapshot}
-                        onChange={(e) => updateRow(row.localId, { originalSpecSnapshot: e.target.value })}
+                        onChange={(e) =>
+                          updateRow(row.localId, { originalSpecSnapshot: e.target.value })
+                        }
                         placeholder="合同规格"
                         className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
                       />
@@ -455,13 +478,17 @@ export default function CreateHoldOrderPage() {
                       />
                       <input
                         value={row.warehouseSnapshot}
-                        onChange={(e) => updateRow(row.localId, { warehouseSnapshot: e.target.value })}
+                        onChange={(e) =>
+                          updateRow(row.localId, { warehouseSnapshot: e.target.value })
+                        }
                         placeholder="仓库，可不填"
                         className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
                       />
                       <input
                         value={row.packCountPerUnit}
-                        onChange={(e) => updateRow(row.localId, { packCountPerUnit: e.target.value })}
+                        onChange={(e) =>
+                          updateRow(row.localId, { packCountPerUnit: e.target.value })
+                        }
                         placeholder="件支信息，可不填"
                         className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
                       />
@@ -469,19 +496,34 @@ export default function CreateHoldOrderPage() {
                     <div className="mt-3 grid gap-3 sm:grid-cols-3">
                       <input
                         value={row.quantityTon || ""}
-                        onChange={(e) => updateRow(row.localId, buildExclusiveQuantityPatch("quantityTon", e.target.value))}
+                        onChange={(e) =>
+                          updateRow(
+                            row.localId,
+                            buildExclusiveQuantityPatch("quantityTon", e.target.value)
+                          )
+                        }
                         placeholder="留货吨数"
                         className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
                       />
                       <input
                         value={row.quantityCase || ""}
-                        onChange={(e) => updateRow(row.localId, buildExclusiveQuantityPatch("quantityCase", e.target.value))}
+                        onChange={(e) =>
+                          updateRow(
+                            row.localId,
+                            buildExclusiveQuantityPatch("quantityCase", e.target.value)
+                          )
+                        }
                         placeholder="留货件数"
                         className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
                       />
                       <input
                         value={row.quantityPiece || ""}
-                        onChange={(e) => updateRow(row.localId, buildExclusiveQuantityPatch("quantityPiece", e.target.value))}
+                        onChange={(e) =>
+                          updateRow(
+                            row.localId,
+                            buildExclusiveQuantityPatch("quantityPiece", e.target.value)
+                          )
+                        }
                         placeholder="留货支数"
                         className="h-10 rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
                       />

@@ -10,9 +10,7 @@ function normalizeDateInput(value: string) {
     return `${text}T00:00:00+08:00`;
   }
 
-  const matched = text.match(
-    /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?$/
-  );
+  const matched = text.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?$/);
   if (matched && !/[zZ]|[+-]\d{2}:\d{2}$/.test(text)) {
     const [, datePart, hour, minute, second] = matched;
     return `${datePart}T${hour}:${minute}:${second || "00"}+08:00`;
@@ -30,8 +28,7 @@ export function parseBusinessDate(value: unknown) {
 
   if (typeof value !== "string" && typeof value !== "number") return null;
 
-  const date =
-    typeof value === "string" ? new Date(normalizeDateInput(value)) : new Date(value);
+  const date = typeof value === "string" ? new Date(normalizeDateInput(value)) : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 

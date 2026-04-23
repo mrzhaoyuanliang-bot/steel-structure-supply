@@ -235,9 +235,7 @@ export async function getSmartPrice(
       }
 
       if (materialToFind) {
-        const withMat = matched.filter(
-          (r) => normStr(asRecord(r)["material"]) === materialToFind
-        );
+        const withMat = matched.filter((r) => normStr(asRecord(r)["material"]) === materialToFind);
         if (withMat.length) matched = withMat;
       }
 
@@ -336,16 +334,12 @@ export async function getSmartPrice(
       }
 
       if (wantThk != null) {
-        const withThk = matched.filter((r) =>
-          isSameNum(asRecord(r)["thickness"], wantThk)
-        );
+        const withThk = matched.filter((r) => isSameNum(asRecord(r)["thickness"], wantThk));
         if (withThk.length) matched = withThk;
       }
 
       if (materialToFind) {
-        const withMat = matched.filter(
-          (r) => normStr(asRecord(r)["material"]) === materialToFind
-        );
+        const withMat = matched.filter((r) => normStr(asRecord(r)["material"]) === materialToFind);
         if (withMat.length) matched = withMat;
       }
 
@@ -470,9 +464,7 @@ export async function getSmartPrice(
           );
           const best = asRecord(bestRow);
           foundLabel =
-            String(best["material"] || best["spec"] || "").trim() ||
-            materialToFind ||
-            undefined;
+            String(best["material"] || best["spec"] || "").trim() || materialToFind || undefined;
           const k = normStr(best["key"]);
           foundKey = k || undefined;
         }

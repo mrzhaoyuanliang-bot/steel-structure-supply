@@ -196,7 +196,9 @@ export async function rebuildMarketBaseSnapshotsForDate(
   productTypes: string[],
   snapshotAt: Date
 ): Promise<{ count: number }> {
-  const normalizedTypes = Array.from(new Set(productTypes.map((item) => toStr(item)).filter(Boolean)));
+  const normalizedTypes = Array.from(
+    new Set(productTypes.map((item) => toStr(item)).filter(Boolean))
+  );
   if (!normalizedTypes.length) return { count: 0 };
 
   const basePrices = await prisma.productbaseprice.findMany({

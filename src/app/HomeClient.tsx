@@ -455,7 +455,9 @@ function buildMarketInsights(indexData?: SxtIndexData, priceGroups?: PriceDeltaG
 
   if (indexData) {
     if (pct > 0.2) {
-      lines.push(`钢信通指数日内上涨 ${pct.toFixed(1)}%，市场情绪偏强，但仍要继续核对真实成交跟进。`);
+      lines.push(
+        `钢信通指数日内上涨 ${pct.toFixed(1)}%，市场情绪偏强，但仍要继续核对真实成交跟进。`
+      );
     } else if (pct < -0.2) {
       lines.push(
         `钢信通指数日内回落 ${Math.abs(pct).toFixed(1)}%，短线偏谨慎，建议优先盯住实际有更新的仓库。`
@@ -507,6 +509,16 @@ function renderSpecPretty(width?: string | null, thickness?: string | null, fall
 
   if (w && !raw) return w;
   return raw;
+}
+
+function normalizeRightSidebarNote(note?: string): string | undefined {
+  const text = String(note || "").trim();
+  if (!text) return undefined;
+  // 屏蔽技术错误文案，避免把底层异常直接展示到首页卡片中
+  if (/pool is closed|prisma|sql|mysql|database|timeout|econn/i.test(text)) {
+    return undefined;
+  }
+  return text;
 }
 
 /* ============================================================
@@ -813,9 +825,8 @@ export default function HomeClient({
               changePct: safeNum(idxRaw.today, 0),
               series7d: (Array.isArray(idxRaw.series7d) ? idxRaw.series7d : [])
                 .map((point) => {
-                  const row = point && typeof point === "object"
-                    ? (point as Record<string, unknown>)
-                    : {};
+                  const row =
+                    point && typeof point === "object" ? (point as Record<string, unknown>) : {};
                   return {
                     label: String(row.label || ""),
                     value: safeNum(row.value, 0),
@@ -995,6 +1006,10 @@ export default function HomeClient({
   const DESKTOP_MARKET_PANEL_H = 680;
 
   const finalPriceUpdatedAt = rightState.priceUpdatedAt || "—";
+  const rightSidebarNote = useMemo(
+    () => normalizeRightSidebarNote(rightState.note),
+    [rightState.note]
+  );
   const finalPriceGroups = useMemo(
     () => (rightState.priceGroups?.length ? rightState.priceGroups : []),
     [rightState.priceGroups]
@@ -1613,6 +1628,11 @@ export default function HomeClient({
                   <div className={`whitespace-nowrap ${UI.Meta}`}>{finalPriceUpdatedAt}</div>
                 </div>
                 <div className={`mt-1 ${UI.Meta}`}>只显示今天确实发生变化的仓库报价</div>
+                {!activePriceGroups.length && rightSidebarNote ? (
+                  <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                    {rightSidebarNote}
+                  </div>
+                ) : null}
               </div>
 
               <div className="p-4 sm:p-5 flex-1 min-h-0 overflow-auto">
@@ -1622,11 +1642,6 @@ export default function HomeClient({
                   priceUpdatedAt={finalPriceUpdatedAt}
                   priceGroups={activePriceGroups}
                 />
-                {!activePriceGroups.length && rightState.note ? (
-                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-                    {rightState.note}
-                  </div>
-                ) : null}
               </div>
 
               <div className="px-4 sm:px-5 py-3 border-t bg-white shrink-0" />

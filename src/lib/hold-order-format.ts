@@ -71,7 +71,6 @@ export function buildHoldOrderCopyText(order: HoldOrderDetail) {
     "——————————",
     `共${formatNumber(order.itemCount, 0)}项`,
     `留货地点：${order.factoryName}`,
-    `供应商：${order.supplierNameSnapshot || "—"}`,
     `生成时间：${formatHoldOrderDateTime(order.createdAt)}`,
   ];
   return lines.join("\n");

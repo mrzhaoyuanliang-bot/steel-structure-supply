@@ -39,7 +39,8 @@
     "test:e2e:install": "playwright install",
     "type-check": "tsc --noEmit",
     "format:check": "prettier --check .",
-    "check-quality": "./scripts/check-quality.sh"
+    "check-quality": "./scripts/check-quality.sh",
+    "sisyphus:check": "tsx scripts/check-sisyphus.ts"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",

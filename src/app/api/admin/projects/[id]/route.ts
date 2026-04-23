@@ -102,8 +102,7 @@ export async function PUT(req: NextRequest, ctx: { params: ParamsLike }) {
     const removedGallery = oldGallery.filter((u) => !newGallery.includes(u));
     const removedThumbs = oldThumbPairs.filter(
       (p) =>
-        removedGallery.includes(p.original) ||
-        !newThumbPairs.some((n) => n.original === p.original)
+        removedGallery.includes(p.original) || !newThumbPairs.some((n) => n.original === p.original)
     );
 
     const imagesToDelete = new Set<string>();

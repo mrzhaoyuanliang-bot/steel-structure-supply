@@ -314,11 +314,7 @@ export class ErrorHandler {
    * 检查是否为Prisma错误
    */
   private static isPrismaError(error: unknown): boolean {
-    return (
-      isRecord(error) &&
-      typeof error.code === "string" &&
-      error.code.startsWith("P")
-    );
+    return isRecord(error) && typeof error.code === "string" && error.code.startsWith("P");
   }
 
   /**

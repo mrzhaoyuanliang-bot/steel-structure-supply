@@ -84,7 +84,7 @@ export function getSteelHashRangeWeight(input: string): number | null {
   const [a, b] = weightText.split("-");
   const na = Number(a);
   const nb = Number(b);
-  if (Number.isFinite(na) && Number.isFinite(nb)) return Number((((na + nb) / 2).toFixed(3)));
+  if (Number.isFinite(na) && Number.isFinite(nb)) return Number(((na + nb) / 2).toFixed(3));
   if (Number.isFinite(na)) return na;
   if (Number.isFinite(nb)) return nb;
   return null;

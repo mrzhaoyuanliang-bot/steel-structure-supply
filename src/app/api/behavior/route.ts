@@ -29,7 +29,13 @@ function minuteKey() {
   return d.toISOString().slice(0, 16);
 }
 
-function buildRateKey(ip: string, userId: string, behavior: string, page: string, productId: unknown) {
+function buildRateKey(
+  ip: string,
+  userId: string,
+  behavior: string,
+  page: string,
+  productId: unknown
+) {
   const pid = productId ?? "";
   return `${minuteKey()}|${ip}|${userId}|${behavior}|${page}|${pid}`;
 }

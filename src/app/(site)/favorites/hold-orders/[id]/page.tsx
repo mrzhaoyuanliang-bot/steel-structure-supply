@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Ban, ChevronLeft, Copy, Download, Loader2, Trash2 } from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import HoldOrderEditor from "@/components/favorites/HoldOrderEditor";
@@ -15,8 +16,21 @@ import {
   formatHoldOrderDateTime,
   splitHoldOrderFactoryLine,
 } from "@/lib/hold-order-format";
-import type { HoldOrderDetail } from "@/types/hold-order";
+import type { HoldOrderDetail, HoldOrderListRow } from "@/types/hold-order";
 import { applyChineseFont } from "@/utils/jspdf-chinese-font";
+
+function formatHoldPdfQuantity(item: HoldOrderDetail["items"][number]) {
+  if (item.quantityTon != null && Number(item.quantityTon) > 0) {
+    return `${item.quantityTon}吨`;
+  }
+  if (item.quantityCase != null && Number(item.quantityCase) > 0) {
+    return `${item.quantityCase}件`;
+  }
+  if (item.quantityPiece != null && Number(item.quantityPiece) > 0) {
+    return `${item.quantityPiece}支`;
+  }
+  return "—";
+}
 
 export default function HoldOrderDetailPage() {
   const params = useParams<{ id: string }>();
@@ -28,6 +42,8 @@ export default function HoldOrderDetailPage() {
   const [copying, setCopying] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [creatingInventory, setCreatingInventory] = useState(false);
+  const [relatedOrders, setRelatedOrders] = useState<HoldOrderListRow[]>([]);
+  const [loadingRelatedOrders, setLoadingRelatedOrders] = useState(false);
 
   useEffect(() => {
     const loadOrder = async () => {
@@ -60,6 +76,39 @@ export default function HoldOrderDetailPage() {
     void loadOrder();
   }, [params.id, router]);
 
+  useEffect(() => {
+    if (!order?.contractOrderId) {
+      setRelatedOrders([]);
+      return;
+    }
+
+    let alive = true;
+    const loadRelatedOrders = async () => {
+      try {
+        setLoadingRelatedOrders(true);
+        const query = new URLSearchParams({ contractId: String(order.contractOrderId) });
+        const res = await fetch(`/api/hold-orders?${query.toString()}`, { cache: "no-store" });
+        const json = await res.json().catch(() => ({}));
+        if (!alive) return;
+        if (!res.ok || json?.ok === false || !Array.isArray(json?.rows)) {
+          throw new Error(json?.msg || "加载合同留货单失败");
+        }
+        setRelatedOrders(json.rows as HoldOrderListRow[]);
+      } catch (error) {
+        if (!alive) return;
+        setRelatedOrders([]);
+        toast.error(error instanceof Error ? error.message : "加载合同留货单失败");
+      } finally {
+        if (alive) setLoadingRelatedOrders(false);
+      }
+    };
+
+    void loadRelatedOrders();
+    return () => {
+      alive = false;
+    };
+  }, [order?.contractOrderId]);
+
   const handleCopy = async () => {
     if (!order || copying) return;
     try {
@@ -79,55 +128,169 @@ export default function HoldOrderDetailPage() {
       setExporting(true);
       const doc = new jsPDF({ unit: "mm", format: "a4" });
       await applyChineseFont(doc);
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const marginX = 14;
+      const contentWidth = pageWidth - marginX * 2;
+
+      const drawInfoRow = (
+        labelLeft: string,
+        valueLeft: string,
+        labelRight: string,
+        valueRight: string,
+        y: number
+      ) => {
+        doc.setFontSize(9);
+        doc.setTextColor(107, 114, 128);
+        doc.text(labelLeft, marginX + 2, y);
+        doc.text(labelRight, marginX + contentWidth / 2 + 2, y);
+
+        doc.setFontSize(10);
+        doc.setTextColor(17, 24, 39);
+        doc.text(valueLeft, marginX + 2, y + 6);
+        doc.text(valueRight, marginX + contentWidth / 2 + 2, y + 6);
+      };
 
       doc.setFont("ArialUnicodeMS", "normal");
-      doc.setFontSize(16);
-      doc.text("天津市钢信通留货单", 14, 18);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(8, 8, pageWidth - 16, pageHeight - 16, 4, 4, "S");
+
+      doc.setTextColor(17, 24, 39);
+      doc.setFontSize(20);
+      doc.text("天津市钢信通商贸有限公司", pageWidth / 2, 18, { align: "center" });
+      doc.setFontSize(9);
+      doc.setTextColor(107, 114, 128);
+      doc.text("Tianjin Steel Xintong Trading Co., Ltd.", pageWidth / 2, 24, {
+        align: "center",
+      });
+
+      doc.setTextColor(17, 24, 39);
+      doc.setFontSize(18);
+      doc.text("留货单", pageWidth / 2, 34, { align: "center" });
       doc.setFontSize(10);
-      doc.text(`合同号：${order.contractNoSnapshot || "—"}`, 14, 26);
-      doc.text(`需方：${order.buyerNameSnapshot || "—"}`, 120, 26);
-      doc.text(`来源清单：${order.listNameSnapshot || "—"}`, 14, 32);
-      doc.text(`留货地点：${order.factoryName}`, 120, 32);
-      doc.text(`供应商：${order.supplierNameSnapshot || "—"}`, 120, 38);
-      doc.text(`生成时间：${formatHoldOrderDateTime(order.createdAt)}`, 14, 38);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`单号：LH${String(order.id).padStart(6, "0")}`, pageWidth / 2, 40, {
+        align: "center",
+      });
+      doc.setDrawColor(229, 231, 235);
+      doc.line(marginX, 45, pageWidth - marginX, 45);
+
+      doc.setFillColor(249, 250, 251);
+      doc.roundedRect(marginX, 50, contentWidth, 30, 3, 3, "F");
+      drawInfoRow(
+        "留货单号",
+        `LH${String(order.id).padStart(6, "0")}`,
+        "合同号",
+        order.contractNoSnapshot || "—",
+        57
+      );
+      drawInfoRow(
+        "留货地点",
+        order.factoryName || "—",
+        "生成时间",
+        formatHoldOrderDateTime(order.createdAt),
+        69
+      );
+
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(marginX, 84, contentWidth, 30, 3, 3, "S");
+      drawInfoRow(
+        "需方",
+        order.buyerNameSnapshot || "—",
+        "供应商",
+        order.supplierNameSnapshot || "—",
+        91
+      );
+      drawInfoRow("来源清单", order.listNameSnapshot || "—", "明细数", `${order.itemCount}项`, 103);
 
       autoTable(doc, {
-        startY: 44,
-        head: [["序号", "品种", "合同规格", "原始采购规格", "数量", "件数", "支数", "件支信息"]],
+        startY: 120,
+        margin: { left: marginX, right: marginX },
+        tableWidth: contentWidth,
+        head: [["序号", "品种", "合同规格", "原始采购规格", "件支信息", "数量"]],
         body: order.items.map((item, index) => [
           String(index + 1),
           item.productNameSnapshot || "—",
           item.specSnapshot || "—",
           item.originalSpecSnapshot || item.specSnapshot || "—",
-          item.quantityTon == null ? "—" : String(item.quantityTon),
-          item.quantityCase == null ? "—" : String(item.quantityCase),
-          item.quantityPiece == null ? "—" : String(item.quantityPiece),
           item.packCountPerUnit || "—",
+          formatHoldPdfQuantity(item),
         ]),
         styles: {
           font: "ArialUnicodeMS",
           fontStyle: "normal",
           fontSize: 10,
           textColor: [31, 41, 55],
+          cellPadding: { top: 3, right: 2.5, bottom: 3, left: 2.5 },
+          lineColor: [229, 231, 235],
+          lineWidth: 0.1,
+          valign: "middle",
         },
         headStyles: {
-          fillColor: [31, 41, 55],
+          fillColor: [30, 41, 59],
           textColor: [255, 255, 255],
           font: "ArialUnicodeMS",
           fontStyle: "normal",
+          halign: "center",
+        },
+        bodyStyles: {
+          fillColor: [255, 255, 255],
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252],
+        },
+        columnStyles: {
+          0: { cellWidth: 16, halign: "center" },
+          1: { cellWidth: 33 },
+          2: { cellWidth: 30 },
+          3: { cellWidth: 42 },
+          4: { cellWidth: 37 },
+          5: { cellWidth: 24, halign: "right" },
         },
       });
 
-      const endY = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || 60;
-      doc.text(`共${order.itemCount}项`, 14, endY + 12);
+      const endY =
+        (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || 120;
+
+      doc.setFontSize(10);
+      doc.setTextColor(17, 24, 39);
+      doc.text(`合计：共 ${order.itemCount} 项`, marginX, endY + 10);
       const factoryLine = splitHoldOrderFactoryLine(order.factoryName);
-      const factoryY = endY + 18;
+      const factoryY = endY + 16;
       const prefixWidth = doc.getTextWidth(factoryLine.prefix);
       const factoryWidth = doc.getTextWidth(factoryLine.factoryName);
-      doc.text(factoryLine.prefix, 14, factoryY);
-      doc.text(factoryLine.factoryName, 14 + prefixWidth, factoryY);
-      doc.line(14 + prefixWidth, factoryY + 0.8, 14 + prefixWidth + factoryWidth, factoryY + 0.8);
-      doc.text(factoryLine.suffix, 14 + prefixWidth + factoryWidth, factoryY);
+      doc.text(factoryLine.prefix, marginX, factoryY);
+      doc.text(factoryLine.factoryName, marginX + prefixWidth, factoryY);
+      doc.line(
+        marginX + prefixWidth,
+        factoryY + 0.8,
+        marginX + prefixWidth + factoryWidth,
+        factoryY + 0.8
+      );
+      doc.text(factoryLine.suffix, marginX + prefixWidth + factoryWidth, factoryY);
+
+      const remarkTop = factoryY + 8;
+      doc.setDrawColor(229, 231, 235);
+      doc.roundedRect(marginX, remarkTop, contentWidth, 18, 2, 2, "S");
+      doc.setFontSize(9);
+      doc.setTextColor(107, 114, 128);
+      doc.text("备注", marginX + 3, remarkTop + 5);
+      doc.setFontSize(10);
+      doc.setTextColor(17, 24, 39);
+      doc.text(order.remark || "—", marginX + 3, remarkTop + 11);
+
+      const signY = remarkTop + 30;
+      doc.setFontSize(10);
+      doc.text("制单人：", marginX, signY);
+      doc.line(marginX + 16, signY + 0.8, marginX + 55, signY + 0.8);
+      doc.text("仓库确认：", marginX + 70, signY);
+      doc.line(marginX + 90, signY + 0.8, marginX + 130, signY + 0.8);
+      doc.text("日期：", marginX + 145, signY);
+      doc.line(marginX + 156, signY + 0.8, pageWidth - marginX, signY + 0.8);
+
+      doc.setFontSize(8);
+      doc.setTextColor(156, 163, 175);
+      doc.text("本单据用于留货执行、仓库确认、打印归档及后续库存/进货追溯。", marginX, 286);
       doc.save(`留货单-${order.factoryName}-${order.id}.pdf`);
     } catch (error) {
       console.error("导出留货单失败:", error);
@@ -197,8 +360,9 @@ export default function HoldOrderDetailPage() {
         throw new Error(json?.msg || "建立库存失败");
       }
       const targetQuery = new URLSearchParams();
-      if (order.contractOrderId) targetQuery.set("contractId", String(order.contractOrderId));
-      if (!json?.reused) {
+      if (order.contractOrderId) {
+        targetQuery.set("contractId", String(order.contractOrderId));
+      } else {
         targetQuery.set("holdOrderId", String(order.id));
       }
       router.push(`/favorites/inventory?${targetQuery.toString()}`);
@@ -239,6 +403,96 @@ export default function HoldOrderDetailPage() {
           <div className="space-y-5">
             <DocumentFlowSection docType="hold" docId={order.id} />
 
+            {order.contractOrderId ? (
+              <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-base font-semibold text-gray-900">本合同留货单</div>
+                    <div className="mt-1 text-sm text-gray-500">
+                      显示合同 {order.contractNoSnapshot || "—"} 下的全部留货单，点击可进入详情。
+                    </div>
+                  </div>
+                  <div className="text-sm font-semibold text-gray-500">
+                    {loadingRelatedOrders ? "加载中..." : `共 ${relatedOrders.length} 张`}
+                  </div>
+                </div>
+
+                <div className="mt-4 overflow-hidden rounded-2xl border border-gray-200">
+                  {loadingRelatedOrders ? (
+                    <div className="flex items-center justify-center gap-2 rounded-2xl border border-gray-100 bg-gray-50 px-4 py-8 text-sm text-gray-500">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      正在加载本合同留货单...
+                    </div>
+                  ) : relatedOrders.length ? (
+                    <div className="overflow-x-auto">
+                      <div className="min-w-[760px]">
+                        <div className="grid grid-cols-[1.2fr_1fr_1fr_1fr_120px] bg-gray-50 px-4 py-3 text-xs font-semibold tracking-wide text-gray-500">
+                          <div>留货单号</div>
+                          <div>留货地点</div>
+                          <div>供应商</div>
+                          <div>创建时间</div>
+                          <div className="text-right">状态</div>
+                        </div>
+                        {relatedOrders.map((item) => {
+                          const isCurrent = item.id === order.id;
+                          const rowClassName = isCurrent
+                            ? "bg-amber-50/70 text-amber-900"
+                            : "bg-white text-gray-800 hover:bg-gray-50";
+
+                          const row = (
+                            <div
+                              className={`grid grid-cols-[1.2fr_1fr_1fr_1fr_120px] items-center gap-3 border-t border-gray-200 px-4 py-3 text-sm transition-colors ${rowClassName}`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-gray-900">
+                                  LH{String(item.id).padStart(6, "0")}
+                                </span>
+                                <span
+                                  className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                                    isCurrent
+                                      ? "border-amber-200 bg-white text-amber-700"
+                                      : "border-gray-200 bg-gray-50 text-gray-600"
+                                  }`}
+                                >
+                                  {isCurrent ? "当前查看" : item.status === "VOID" ? "已作废" : "留货单"}
+                                </span>
+                              </div>
+                              <div className="truncate text-gray-700">{item.factoryName || "—"}</div>
+                              <div className="truncate text-gray-700">
+                                {item.supplierNameSnapshot || "—"}
+                              </div>
+                              <div className="truncate text-gray-700">
+                                {formatHoldOrderDateTime(item.createdAt)}
+                              </div>
+                              <div className="text-right text-sm font-semibold">
+                                {isCurrent ? "当前页" : "查看详情"}
+                              </div>
+                            </div>
+                          );
+
+                          return isCurrent ? (
+                            <div key={item.id}>{row}</div>
+                          ) : (
+                            <Link
+                              key={item.id}
+                              href={`/favorites/hold-orders/${item.id}`}
+                              className="block"
+                            >
+                              {row}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
+                      当前合同下暂无其他留货单。
+                    </div>
+                  )}
+                </div>
+              </section>
+            ) : null}
+
             {order.status === "VOID" ? (
               <section className="rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-700 shadow-sm">
                 该留货单已作废。当前仅保留查看、复制、导出和删除能力，不允许再编辑或建立库存。
@@ -249,17 +503,16 @@ export default function HoldOrderDetailPage() {
               <div className="mb-5 flex flex-col gap-4 border-b border-gray-200 pb-5">
                 <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold tracking-[0.28em] text-slate-400">HOLD ORDER</div>
+                    <div className="text-xs font-semibold tracking-[0.28em] text-slate-400">
+                      HOLD ORDER
+                    </div>
                     <div className="mt-2 flex flex-wrap items-end gap-x-4 gap-y-2">
-                      <div className="text-3xl font-black tracking-tight text-gray-900">
+                      <div className="text-2xl font-black tracking-tight text-gray-900">
                         LH{String(order.id).padStart(6, "0")}
                       </div>
                       <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
                         {order.status === "VOID" ? "已作废" : "留货单"}
                       </span>
-                    </div>
-                    <div className="mt-2 text-sm text-gray-500">
-                      作为库存与进货单的来源单据，明细统一在下方维护。
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 md:justify-end">
@@ -268,7 +521,7 @@ export default function HoldOrderDetailPage() {
                       disabled={creatingInventory || order.status === "VOID"}
                       className="h-9 rounded-full px-4 text-sm font-semibold"
                     >
-                      {creatingInventory ? "入库中..." : "入库 / 建立库存"}
+                      {creatingInventory ? "进入中..." : "进入库存"}
                     </Button>
                     <Button
                       variant="outline"
@@ -350,7 +603,10 @@ export default function HoldOrderDetailPage() {
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-gray-500">留货地点</div>
-                    <div className="mt-1 truncate text-base font-semibold text-gray-900" title={order.factoryName}>
+                    <div
+                      className="mt-1 truncate text-base font-semibold text-gray-900"
+                      title={order.factoryName}
+                    >
                       {order.factoryName}
                     </div>
                   </div>
@@ -365,11 +621,16 @@ export default function HoldOrderDetailPage() {
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-gray-500">明细条数</div>
-                    <div className="mt-1 text-base font-semibold text-gray-900">{order.itemCount} 条</div>
+                    <div className="mt-1 text-base font-semibold text-gray-900">
+                      {order.itemCount} 条
+                    </div>
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-gray-500">备注</div>
-                    <div className="mt-1 truncate text-base font-semibold text-gray-900" title={order.remark || "—"}>
+                    <div
+                      className="mt-1 truncate text-base font-semibold text-gray-900"
+                      title={order.remark || "—"}
+                    >
                       {order.remark || "—"}
                     </div>
                   </div>

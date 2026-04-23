@@ -20,8 +20,7 @@ function useAuthMe() {
           return;
         }
         const d = (await r.json().catch(() => ({}))) as unknown;
-        const record =
-          typeof d === "object" && d !== null ? (d as Record<string, unknown>) : null;
+        const record = typeof d === "object" && d !== null ? (d as Record<string, unknown>) : null;
         if (!alive) return;
         setLoggedIn(!!record?.loggedIn);
       } catch {

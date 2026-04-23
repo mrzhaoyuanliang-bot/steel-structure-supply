@@ -1,7 +1,7 @@
 // src/app/(site)/favorites/loading-orders/create/page.tsx
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-hot-toast";
@@ -10,6 +10,7 @@ import DocumentFlowSection from "@/components/pipeline/DocumentFlowSection";
 export default function CreateLoadingOrderPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const hasStartedRef = useRef(false);
   const contractId = Number(searchParams.get("contractId") || 0);
   const inventoryIds = Array.from(
     new Set(
@@ -21,6 +22,9 @@ export default function CreateLoadingOrderPage() {
   );
 
   useEffect(() => {
+    if (hasStartedRef.current) return;
+    hasStartedRef.current = true;
+
     const run = async () => {
       try {
         let res: Response;

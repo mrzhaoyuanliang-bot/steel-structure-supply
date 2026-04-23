@@ -193,9 +193,7 @@ export default function AdminProjectEditPage() {
                 />
                 <button
                   type="button"
-                  onClick={() =>
-                    setRow({ ...row, heroImage: null, heroImageThumb: null })
-                  }
+                  onClick={() => setRow({ ...row, heroImage: null, heroImageThumb: null })}
                   className="absolute top-2 right-2 w-7 h-7 rounded-full bg-red-500 text-white flex items-center justify-center text-sm hover:bg-red-600"
                   title="删除封面"
                 >

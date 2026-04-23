@@ -22,11 +22,7 @@ import {
   getSettlementPaymentStatusTone,
 } from "@/lib/settlement-order-format";
 import type { ContractDetail } from "@/types/contract";
-import type {
-  PaymentMethod,
-  PaymentRecordStatus,
-  PaymentRecordType,
-} from "@/types/payment-record";
+import type { PaymentMethod, PaymentRecordStatus, PaymentRecordType } from "@/types/payment-record";
 import type { SettlementOrderDetail } from "@/types/settlement-order";
 
 const PAYMENT_METHOD_OPTIONS: PaymentMethod[] = [
@@ -38,13 +34,7 @@ const PAYMENT_METHOD_OPTIONS: PaymentMethod[] = [
 ];
 
 const PAYMENT_STATUS_OPTIONS: PaymentRecordStatus[] = ["POSTED", "DRAFT"];
-const PAYMENT_TYPE_OPTIONS: PaymentRecordType[] = [
-  "DEPOSIT",
-  "ADVANCE",
-  "GOODS",
-  "TAIL",
-  "OTHER",
-];
+const PAYMENT_TYPE_OPTIONS: PaymentRecordType[] = ["DEPOSIT", "ADVANCE", "GOODS", "TAIL", "OTHER"];
 
 function round2(value: number) {
   return Math.round(value * 100) / 100;
@@ -122,7 +112,9 @@ export default function PaymentRecordCreatePage() {
 
   const amountNumber = Number(amount || 0);
   const summary = useMemo(() => {
-    const totalAmount = Number(order?.totalAmount || contract?.paymentSummary.receivableAmount || 0);
+    const totalAmount = Number(
+      order?.totalAmount || contract?.paymentSummary.receivableAmount || 0
+    );
     const paidAmount = Number(
       order?.paymentSummary.paidAmount || contract?.paymentSummary.paidAmount || 0
     );
@@ -286,7 +278,9 @@ export default function PaymentRecordCreatePage() {
                   </div>
                   <div>
                     <div className="text-[11px] tracking-wide text-gray-400">收款日期</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{paymentDate || "—"}</div>
+                    <div className="mt-1 text-sm font-semibold text-gray-900">
+                      {paymentDate || "—"}
+                    </div>
                   </div>
                   <div>
                     <div className="text-[11px] tracking-wide text-gray-400">款项类型</div>
@@ -374,7 +368,9 @@ export default function PaymentRecordCreatePage() {
                   </div>
 
                   <div className="rounded-2xl border border-gray-200 bg-white p-4">
-                    <div className="text-xs font-semibold tracking-wide text-gray-500">辅助信息</div>
+                    <div className="text-xs font-semibold tracking-wide text-gray-500">
+                      辅助信息
+                    </div>
                     <div className="mt-3 grid gap-4 md:grid-cols-2">
                       <label className="block">
                         <div className="mb-1 text-xs text-gray-500">收款账户名称</div>
@@ -522,7 +518,9 @@ export default function PaymentRecordCreatePage() {
                   <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
                     <div className="text-base font-bold text-gray-900">关联结算信息</div>
                     <div className="mt-4 space-y-3 text-sm text-gray-700">
-                      <div>结算日期：{formatSettlementDate(order.settlementDate || order.createdAt)}</div>
+                      <div>
+                        结算日期：{formatSettlementDate(order.settlementDate || order.createdAt)}
+                      </div>
                       <div>发货单号：{order.deliveryNo || "—"}</div>
                       <div>
                         当前未收款：{formatSettlementAmount(order.paymentSummary.unpaidAmount)}

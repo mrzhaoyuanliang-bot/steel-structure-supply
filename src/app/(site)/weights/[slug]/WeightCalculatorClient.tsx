@@ -68,7 +68,9 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
   const querySpec = String(searchParams.get("spec") || searchParams.get("q") || "").trim();
   const queryLen = String(searchParams.get("len") || "").trim();
   const queryKind = String(searchParams.get("kind") || "").trim();
-  const queryProductType = resolveProductCode(searchParams.get("productType") || searchParams.get("code"));
+  const queryProductType = resolveProductCode(
+    searchParams.get("productType") || searchParams.get("code")
+  );
 
   // 通用输入
   const [W, setW] = useState(""); // mm
@@ -86,7 +88,9 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
   const [sectionTab, setSectionTab] = useState<SectionTab>("angle");
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
   const [loading, setLoading] = useState(false);
-  const [sectionTableRowsMap, setSectionTableRowsMap] = useState<Record<SectionTab, SectionDisplayRow[]>>({
+  const [sectionTableRowsMap, setSectionTableRowsMap] = useState<
+    Record<SectionTab, SectionDisplayRow[]>
+  >({
     angle: [],
     channel: [],
     i: [],
@@ -158,7 +162,9 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
       setSectionProductType(queryProductType || "");
 
       const tab =
-        queryKind === "channel" || queryProductType === "u_steel" || queryProductType === "u_steel_gi"
+        queryKind === "channel" ||
+        queryProductType === "u_steel" ||
+        queryProductType === "u_steel_gi"
           ? "channel"
           : queryKind === "i" || queryProductType === "i_beam" || queryProductType === "i_steel"
             ? "i"
@@ -303,7 +309,8 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
     if (type === "square_tube") return "方管：输入边长(mm) 与 壁厚(mm)，默认 6m 输出支重";
     if (type === "rect_tube") return "矩形管：输入长边/短边(mm) 与 壁厚(mm)，默认 6m 输出支重";
     if (type === "cz_purlin") return "C/Z：输入展开宽(mm) 与 厚度(mm)，输出米重 kg/m（理论估算）";
-    if (type === "section_table") return "型钢规格重量展示表：主表使用固定规格与支重表，切换标签无需等待接口。";
+    if (type === "section_table")
+      return "型钢规格重量展示表：主表使用固定规格与支重表，切换标签无需等待接口。";
     return "请输入参数进行计算";
   }, [type]);
 
@@ -677,7 +684,11 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
                   </div>
                   {result.kgPerPiece != null ? (
                     <div className="text-xs text-gray-500 mt-1">
-                      米重：<span className="font-mono text-gray-700">{result.kgPerMeter?.toFixed(3)}</span> kg/m
+                      米重：
+                      <span className="font-mono text-gray-700">
+                        {result.kgPerMeter?.toFixed(3)}
+                      </span>{" "}
+                      kg/m
                     </div>
                   ) : null}
                   {result.source === "pending" && result.note ? (

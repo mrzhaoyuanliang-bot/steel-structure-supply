@@ -184,7 +184,14 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
 
   const productMap = new Map<
     number,
-    { productId: number; productName: string; views: number; favorites: number; calls: number; wechats: number }
+    {
+      productId: number;
+      productName: string;
+      views: number;
+      favorites: number;
+      calls: number;
+      wechats: number;
+    }
   >();
   for (const row of periodRows) {
     if (!row.productId) continue;
@@ -380,7 +387,10 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
           : "0.00",
       returningUserRate:
         Number(uvRows?.[0]?.uv || 0) > 0
-          ? ((Number(repeatRows?.[0]?.repeatUsers || 0) / Number(uvRows?.[0]?.uv || 0)) * 100).toFixed(2)
+          ? (
+              (Number(repeatRows?.[0]?.repeatUsers || 0) / Number(uvRows?.[0]?.uv || 0)) *
+              100
+            ).toFixed(2)
           : "0.00",
     },
     price: {

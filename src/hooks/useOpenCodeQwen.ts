@@ -80,10 +80,7 @@ export function useOpenCodeQwen(options?: OpenCodeQwenOptions) {
 
   // 通用请求函数
   const makeRequest = useCallback(
-    async (
-      type: string,
-      params: RequestParams
-    ): Promise<OpenCodeQwenResponse> => {
+    async (type: string, params: RequestParams): Promise<OpenCodeQwenResponse> => {
       setLoading(true);
       setError(null);
       setResponse(null);
@@ -230,10 +227,7 @@ export function useQwenCodeHelper(options?: OpenCodeQwenOptions) {
 
 // 快速调用函数 - 不使用 Hook 场景
 export class OpenCodeQwenClient {
-  private static async request(
-    type: string,
-    params: RequestParams
-  ): Promise<OpenCodeQwenResponse> {
+  private static async request(type: string, params: RequestParams): Promise<OpenCodeQwenResponse> {
     try {
       const res = await fetch("/api/opencode/qwen", {
         method: "POST",

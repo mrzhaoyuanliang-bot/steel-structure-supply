@@ -46,9 +46,7 @@ const AboutLazy = dynamic(() => import("@/components/About"), {
 });
 
 export default function Home() {
-  const [news, setNews] = useState<
-    { title?: string; date?: string; desc?: string }[]
-  >([]);
+  const [news, setNews] = useState<{ title?: string; date?: string; desc?: string }[]>([]);
 
   useEffect(() => {
     fetch("/logs/unified-news.json", { cache: "no-store" })

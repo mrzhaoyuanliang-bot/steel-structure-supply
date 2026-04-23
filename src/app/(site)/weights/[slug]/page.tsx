@@ -126,7 +126,8 @@ export default async function WeightPage({ params }: Props) {
   const contentMd = safeText(page.contentMd);
   const canonical = buildCanonical(slugText);
   const calculatorType = safeText((page.configJson as WeightConfig | null)?.type);
-  const isSteelSectionPage = calculatorType === "section_table" || slugText === "weight-steel-section";
+  const isSteelSectionPage =
+    calculatorType === "section_table" || slugText === "weight-steel-section";
 
   const updatedAt = page.updatedAt ? formatDateInShanghai(page.updatedAt) : "";
 
@@ -179,192 +180,192 @@ export default async function WeightPage({ params }: Props) {
           <WeightCalculatorClient slug={slugText} configJson={page.configJson as WeightConfig} />
         ) : (
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-          {/* Header */}
-          <div className="p-6 lg:p-8 border-b border-gray-100">
-            <div className="flex flex-wrap gap-2 items-center mb-4">
-              <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">
-                重量计算
-              </span>
-              {updatedAt ? (
-                <span className="text-[11px] text-gray-400 font-mono">更新日期：{updatedAt}</span>
-              ) : null}
-              <span className="text-[11px] text-gray-400 font-mono">slug: {page.slug}</span>
-            </div>
-
-            {!isSteelSectionPage ? (
-              <h1 className="text-3xl lg:text-4xl font-extrabold tracking-tight text-gray-900">
-                {title}
-              </h1>
-            ) : (
-              <div className="text-2xl lg:text-3xl font-extrabold tracking-tight text-gray-900">
-                {title}
+            {/* Header */}
+            <div className="p-6 lg:p-8 border-b border-gray-100">
+              <div className="flex flex-wrap gap-2 items-center mb-4">
+                <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">
+                  重量计算
+                </span>
+                {updatedAt ? (
+                  <span className="text-[11px] text-gray-400 font-mono">更新日期：{updatedAt}</span>
+                ) : null}
+                <span className="text-[11px] text-gray-400 font-mono">slug: {page.slug}</span>
               </div>
-            )}
 
-            {summary ? <p className="mt-3 text-sm text-gray-600 leading-7">{summary}</p> : null}
-
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link
-                href="/prices"
-                className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-md shadow-amber-100 transition"
-              >
-                去查价格
-              </Link>
-              <Link
-                href="/products"
-                className="inline-flex items-center justify-center px-4 py-2 rounded-xl border border-gray-200 bg-white hover:border-blue-200 hover:text-blue-700 text-gray-700 font-bold text-sm transition"
-              >
-                返回产品中心
-              </Link>
-            </div>
-          </div>
-
-          {/* Calculator */}
-          <div className="p-6 lg:p-8">
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-              <div className={isSteelSectionPage ? "lg:col-span-4" : "lg:col-span-3"}>
-                <div className="rounded-2xl border border-gray-100 bg-white p-5 lg:p-6 shadow-sm">
-                  <div className="flex items-start justify-between gap-4 mb-4">
-                    <div>
-                      <div className="text-sm font-extrabold text-gray-900">
-                        {isSteelSectionPage ? "型钢快速查表" : "快速计算"}
-                      </div>
-                      <div className="text-xs text-gray-500 mt-1">
-                        {isSteelSectionPage
-                          ? "输入规格或 # 号，快速查询理论重量表结果。"
-                          : "输入规格参数，实时输出米重/支重（理论值）"}
-                      </div>
-                    </div>
-                    <span className="text-[10px] px-2 py-1 rounded-full bg-slate-50 border border-slate-100 text-gray-600 font-bold">
-                      /weights/{slugText}
-                    </span>
-                  </div>
-
-                  <WeightCalculatorClient
-                    slug={slugText}
-                    configJson={page.configJson as WeightConfig}
-                  />
+              {!isSteelSectionPage ? (
+                <h1 className="text-3xl lg:text-4xl font-extrabold tracking-tight text-gray-900">
+                  {title}
+                </h1>
+              ) : (
+                <div className="text-2xl lg:text-3xl font-extrabold tracking-tight text-gray-900">
+                  {title}
                 </div>
+              )}
+
+              {summary ? <p className="mt-3 text-sm text-gray-600 leading-7">{summary}</p> : null}
+
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link
+                  href="/prices"
+                  className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-md shadow-amber-100 transition"
+                >
+                  去查价格
+                </Link>
+                <Link
+                  href="/products"
+                  className="inline-flex items-center justify-center px-4 py-2 rounded-xl border border-gray-200 bg-white hover:border-blue-200 hover:text-blue-700 text-gray-700 font-bold text-sm transition"
+                >
+                  返回产品中心
+                </Link>
               </div>
+            </div>
 
-              <div className="lg:col-span-2">
-                <div className="rounded-2xl border border-gray-100 bg-slate-50/40 p-5 lg:p-6">
-                  <div className="text-sm font-extrabold text-gray-900">适用产品</div>
-                  <div className="text-xs text-gray-500 mt-1">
-                    来自 product_weight_mapping（用于卡片展示 & 内链）
-                  </div>
+            {/* Calculator */}
+            <div className="p-6 lg:p-8">
+              <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+                <div className={isSteelSectionPage ? "lg:col-span-4" : "lg:col-span-3"}>
+                  <div className="rounded-2xl border border-gray-100 bg-white p-5 lg:p-6 shadow-sm">
+                    <div className="flex items-start justify-between gap-4 mb-4">
+                      <div>
+                        <div className="text-sm font-extrabold text-gray-900">
+                          {isSteelSectionPage ? "型钢快速查表" : "快速计算"}
+                        </div>
+                        <div className="text-xs text-gray-500 mt-1">
+                          {isSteelSectionPage
+                            ? "输入规格或 # 号，快速查询理论重量表结果。"
+                            : "输入规格参数，实时输出米重/支重（理论值）"}
+                        </div>
+                      </div>
+                      <span className="text-[10px] px-2 py-1 rounded-full bg-slate-50 border border-slate-100 text-gray-600 font-bold">
+                        /weights/{slugText}
+                      </span>
+                    </div>
 
-                  {mappings?.length ? (
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {mappings.slice(0, 24).map((m) => (
-                        <span
-                          key={m.productCode}
-                          className="text-[11px] px-3 py-1 rounded-full bg-white border border-gray-200 text-gray-700 font-semibold"
-                        >
-                          {m.productCode}
-                          <span className="text-gray-400 font-mono ml-2">
-                            {m.displayUnit === "PIECE"
-                              ? `支重${m.defaultLenM ? `(${m.defaultLenM}m)` : ""}`
-                              : "米重"}
-                          </span>
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="mt-3 text-xs text-gray-500">
-                      暂无映射（可在 product_weight_mapping 里补齐）
-                    </div>
-                  )}
-
-                  <div className="mt-6 border-t border-gray-200 pt-4">
-                    <div className="text-xs text-gray-500">
-                      用途提示：对外展示为理论重量计算与查询，便于客户选型与沟通；实际交付以合同/协议为准。
-                    </div>
+                    <WeightCalculatorClient
+                      slug={slugText}
+                      configJson={page.configJson as WeightConfig}
+                    />
                   </div>
                 </div>
-              </div>
-            </div>
 
-            {!isSteelSectionPage ? (
-              <div className="mt-8 rounded-2xl border border-gray-100 bg-slate-50/30 p-5 lg:p-6">
-                <div className="flex items-center justify-between gap-4 mb-4">
-                  <div>
-                    <div className="text-sm font-extrabold text-gray-900">公式说明</div>
+                <div className="lg:col-span-2">
+                  <div className="rounded-2xl border border-gray-100 bg-slate-50/40 p-5 lg:p-6">
+                    <div className="text-sm font-extrabold text-gray-900">适用产品</div>
                     <div className="text-xs text-gray-500 mt-1">
-                      支持 Markdown（GFM 表格/列表/代码块）
+                      来自 product_weight_mapping（用于卡片展示 & 内链）
+                    </div>
+
+                    {mappings?.length ? (
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {mappings.slice(0, 24).map((m) => (
+                          <span
+                            key={m.productCode}
+                            className="text-[11px] px-3 py-1 rounded-full bg-white border border-gray-200 text-gray-700 font-semibold"
+                          >
+                            {m.productCode}
+                            <span className="text-gray-400 font-mono ml-2">
+                              {m.displayUnit === "PIECE"
+                                ? `支重${m.defaultLenM ? `(${m.defaultLenM}m)` : ""}`
+                                : "米重"}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="mt-3 text-xs text-gray-500">
+                        暂无映射（可在 product_weight_mapping 里补齐）
+                      </div>
+                    )}
+
+                    <div className="mt-6 border-t border-gray-200 pt-4">
+                      <div className="text-xs text-gray-500">
+                        用途提示：对外展示为理论重量计算与查询，便于客户选型与沟通；实际交付以合同/协议为准。
+                      </div>
                     </div>
                   </div>
                 </div>
-
-                <div className="prose prose-slate max-w-none text-gray-700 text-sm leading-7">
-                  {contentMd ? (
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm]}
-                      components={{
-                        h1: (p) => <h1 className="text-2xl font-extrabold mt-6 mb-3" {...p} />,
-                        h2: (p) => <h2 className="text-xl font-extrabold mt-6 mb-3" {...p} />,
-                        h3: (p) => <h3 className="text-lg font-extrabold mt-5 mb-2" {...p} />,
-                        p: (p) => <p className="my-3 leading-7" {...p} />,
-                        ul: (p) => <ul className="list-disc pl-5 my-3 space-y-1" {...p} />,
-                        ol: (p) => <ol className="list-decimal pl-5 my-3 space-y-1" {...p} />,
-                        li: (p) => <li className="leading-7" {...p} />,
-                        a: (p) => (
-                          <a
-                            {...p}
-                            className="text-blue-700 font-semibold hover:underline"
-                            target="_blank"
-                            rel="noreferrer"
-                          />
-                        ),
-                        blockquote: (p) => (
-                          <blockquote
-                            {...p}
-                            className="border-l-4 border-gray-200 pl-4 italic text-gray-600 my-4"
-                          />
-                        ),
-                        code: (props: React.ComponentProps<"code">) => {
-                          const className = String(props?.className || "");
-                          const isBlock = /language-/.test(className);
-                          if (!isBlock) {
-                            return (
-                              <code className="px-1 py-0.5 rounded bg-gray-100 border border-gray-200 text-gray-800">
-                                {props.children}
-                              </code>
-                            );
-                          }
-                          return (
-                            <pre className="bg-gray-50/60 border border-gray-100 rounded-2xl p-4 overflow-x-auto">
-                              <code className={className}>{props.children}</code>
-                            </pre>
-                          );
-                        },
-                        table: (p) => (
-                          <div className="overflow-x-auto my-4">
-                            <table className="w-full border-collapse text-sm" {...p} />
-                          </div>
-                        ),
-                        thead: (p) => <thead className="bg-gray-50" {...p} />,
-                        th: (p) => (
-                          <th className="border border-gray-200 px-3 py-2 text-left" {...p} />
-                        ),
-                        td: (p) => (
-                          <td className="border border-gray-200 px-3 py-2 align-top" {...p} />
-                        ),
-                        hr: (p) => <hr className="my-6 border-gray-200" {...p} />,
-                      }}
-                    >
-                      {contentMd}
-                    </ReactMarkdown>
-                  ) : (
-                    <div className="text-gray-500 text-sm">
-                      暂无正文（你可以把 Markdown 写入 <code>weight_formula_page.contentMd</code>{" "}
-                      字段）
-                    </div>
-                  )}
-                </div>
               </div>
-            ) : null}
-          </div>
+
+              {!isSteelSectionPage ? (
+                <div className="mt-8 rounded-2xl border border-gray-100 bg-slate-50/30 p-5 lg:p-6">
+                  <div className="flex items-center justify-between gap-4 mb-4">
+                    <div>
+                      <div className="text-sm font-extrabold text-gray-900">公式说明</div>
+                      <div className="text-xs text-gray-500 mt-1">
+                        支持 Markdown（GFM 表格/列表/代码块）
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="prose prose-slate max-w-none text-gray-700 text-sm leading-7">
+                    {contentMd ? (
+                      <ReactMarkdown
+                        remarkPlugins={[remarkGfm]}
+                        components={{
+                          h1: (p) => <h1 className="text-2xl font-extrabold mt-6 mb-3" {...p} />,
+                          h2: (p) => <h2 className="text-xl font-extrabold mt-6 mb-3" {...p} />,
+                          h3: (p) => <h3 className="text-lg font-extrabold mt-5 mb-2" {...p} />,
+                          p: (p) => <p className="my-3 leading-7" {...p} />,
+                          ul: (p) => <ul className="list-disc pl-5 my-3 space-y-1" {...p} />,
+                          ol: (p) => <ol className="list-decimal pl-5 my-3 space-y-1" {...p} />,
+                          li: (p) => <li className="leading-7" {...p} />,
+                          a: (p) => (
+                            <a
+                              {...p}
+                              className="text-blue-700 font-semibold hover:underline"
+                              target="_blank"
+                              rel="noreferrer"
+                            />
+                          ),
+                          blockquote: (p) => (
+                            <blockquote
+                              {...p}
+                              className="border-l-4 border-gray-200 pl-4 italic text-gray-600 my-4"
+                            />
+                          ),
+                          code: (props: React.ComponentProps<"code">) => {
+                            const className = String(props?.className || "");
+                            const isBlock = /language-/.test(className);
+                            if (!isBlock) {
+                              return (
+                                <code className="px-1 py-0.5 rounded bg-gray-100 border border-gray-200 text-gray-800">
+                                  {props.children}
+                                </code>
+                              );
+                            }
+                            return (
+                              <pre className="bg-gray-50/60 border border-gray-100 rounded-2xl p-4 overflow-x-auto">
+                                <code className={className}>{props.children}</code>
+                              </pre>
+                            );
+                          },
+                          table: (p) => (
+                            <div className="overflow-x-auto my-4">
+                              <table className="w-full border-collapse text-sm" {...p} />
+                            </div>
+                          ),
+                          thead: (p) => <thead className="bg-gray-50" {...p} />,
+                          th: (p) => (
+                            <th className="border border-gray-200 px-3 py-2 text-left" {...p} />
+                          ),
+                          td: (p) => (
+                            <td className="border border-gray-200 px-3 py-2 align-top" {...p} />
+                          ),
+                          hr: (p) => <hr className="my-6 border-gray-200" {...p} />,
+                        }}
+                      >
+                        {contentMd}
+                      </ReactMarkdown>
+                    ) : (
+                      <div className="text-gray-500 text-sm">
+                        暂无正文（你可以把 Markdown 写入 <code>weight_formula_page.contentMd</code>{" "}
+                        字段）
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+            </div>
           </div>
         )}
 

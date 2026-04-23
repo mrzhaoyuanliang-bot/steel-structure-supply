@@ -299,10 +299,7 @@ export async function GET(req: NextRequest) {
       });
 
       if (!latestBase) {
-        return NextResponse.json(
-          { ok: false, msg: "未找到对应基础价记录" },
-          { status: 404 }
-        );
+        return NextResponse.json({ ok: false, msg: "未找到对应基础价记录" }, { status: 404 });
       }
 
       const latestBaseRecord = asRecord(latestBase) || {};
@@ -396,8 +393,7 @@ export async function GET(req: NextRequest) {
               profitWithTax: toNumberOrNull(latestBaseRecord.profitWithTax) ?? 0,
               discountRate: toNumberOrNull(latestBaseRecord.discountRate) ?? 0.08,
               includeTax:
-                latestBaseRecord.includeTax === null ||
-                latestBaseRecord.includeTax === undefined
+                latestBaseRecord.includeTax === null || latestBaseRecord.includeTax === undefined
                   ? true
                   : Boolean(latestBaseRecord.includeTax),
             },
@@ -518,8 +514,8 @@ export async function GET(req: NextRequest) {
       const rawRecord = asRecord(rawData) || {};
       const jsonContent =
         type === "base"
-          ? rawRecord.specJson ?? rawRecord.spec_json ?? null
-          : rawRecord.snapshotJson ?? rawRecord.specJson ?? null;
+          ? (rawRecord.specJson ?? rawRecord.spec_json ?? null)
+          : (rawRecord.snapshotJson ?? rawRecord.specJson ?? null);
 
       // DEBUG: Log raw JSON content
       console.log("DEBUG: raw data keys:", Object.keys(rawRecord));
@@ -591,10 +587,7 @@ export async function GET(req: NextRequest) {
           const material = itemMaterial || "";
 
           const snapshotTax = Number(
-            itemRecord.costTaxIncluded ??
-              itemRecord.finalTaxIncluded ??
-              itemRecord.taxPrice ??
-              0
+            itemRecord.costTaxIncluded ?? itemRecord.finalTaxIncluded ?? itemRecord.taxPrice ?? 0
           );
           const snapshotNet = Number(
             itemRecord.costNet ?? itemRecord.finalNet ?? itemRecord.netPrice ?? 0
@@ -627,8 +620,7 @@ export async function GET(req: NextRequest) {
                 profitWithTax: toNumberOrNull(rawRecord.profitWithTax) ?? 0,
                 discountRate: toNumberOrNull(rawRecord.discountRate) ?? 0.08,
                 includeTax:
-                  rawRecord.includeTax === null ||
-                  rawRecord.includeTax === undefined
+                  rawRecord.includeTax === null || rawRecord.includeTax === undefined
                     ? true
                     : Boolean(rawRecord.includeTax),
               },
@@ -675,16 +667,16 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({
           ok: true,
           items: [
-          {
-            basePriceId: rawRecord.id,
-            snapshotType: "base",
-            productType: pType,
-            source: rawRecord.factory,
-            warehouseName: rawRecord.warehouseName,
-            updatedAt: rawRecord.updatedAt,
-            specCount: normalizedSpec.length,
-            spec: normalizedSpec,
-          },
+            {
+              basePriceId: rawRecord.id,
+              snapshotType: "base",
+              productType: pType,
+              source: rawRecord.factory,
+              warehouseName: rawRecord.warehouseName,
+              updatedAt: rawRecord.updatedAt,
+              specCount: normalizedSpec.length,
+              spec: normalizedSpec,
+            },
           ],
         });
       }
@@ -694,9 +686,7 @@ export async function GET(req: NextRequest) {
       // -----------------------------
       if (type === "pipe") {
         const pt =
-          normalizeProductType(rawRecord.productType) ||
-          (rawRecord.productType as string) ||
-          "";
+          normalizeProductType(rawRecord.productType) || (rawRecord.productType as string) || "";
         const normalizedSpec: SpecItem[] = (list || []).map((r) => {
           const rowRecord = asRecord(r) || {};
           const thickness = pickThickness(r, "");
@@ -756,9 +746,7 @@ export async function GET(req: NextRequest) {
           const rawModel = pickModel(r) || "未定义";
           const width = stripThicknessFromModel(rawModel, thickness); // ✅ 只在"厚度数字"时剥离
           const material = pickMaterial(r);
-          const tax = Number(
-            rowRecord.priceTax ? (rowRecord.taxPrice ? rowRecord.price : 0) : 0
-          );
+          const tax = Number(rowRecord.priceTax ? (rowRecord.taxPrice ? rowRecord.price : 0) : 0);
           const net = Number(rowRecord.priceNet ? (rowRecord.netPrice ? 0 : 0) : 0);
 
           return {

@@ -57,12 +57,7 @@ function formatDatePrefix(date: Date) {
 }
 
 function normalizePaymentMethod(value: unknown): PaymentMethod {
-  if (
-    value === "BANK_TRANSFER" ||
-    value === "WECHAT" ||
-    value === "ALIPAY" ||
-    value === "CASH"
-  ) {
+  if (value === "BANK_TRANSFER" || value === "WECHAT" || value === "ALIPAY" || value === "CASH") {
     return value;
   }
   return "OTHER";
@@ -167,11 +162,18 @@ function computeSummary(params: {
   const effectivePaidAmount = round2(params.paidAmount + acceptedShortfallAmount);
   const pendingAmount = round2(Math.max(0, payableTotalAmount - params.paidAmount));
   const unpaidAmount = round2(Math.max(0, payableTotalAmount - effectivePaidAmount));
-  const overpaidAmount = params.paidAmount > payableTotalAmount ? round2(params.paidAmount - payableTotalAmount) : 0;
+  const overpaidAmount =
+    params.paidAmount > payableTotalAmount ? round2(params.paidAmount - payableTotalAmount) : 0;
   const paymentProgress =
-    payableTotalAmount > 0 ? Math.min(100, round2((effectivePaidAmount / payableTotalAmount) * 100)) : 0;
+    payableTotalAmount > 0
+      ? Math.min(100, round2((effectivePaidAmount / payableTotalAmount) * 100))
+      : 0;
   const paymentStatus =
-    effectivePaidAmount <= 0 ? "UNPAID" : effectivePaidAmount < payableTotalAmount ? "PARTIAL" : "PAID";
+    effectivePaidAmount <= 0
+      ? "UNPAID"
+      : effectivePaidAmount < payableTotalAmount
+        ? "PARTIAL"
+        : "PAID";
   return {
     payableTotalAmount,
     effectivePaidAmount,
@@ -277,6 +279,56 @@ export async function getPurchasePaymentRecordDetailById(
   };
 }
 
+export async function listPurchasePaymentRecordsByUser(
+  userId: number,
+  params?: { purchaseOrderId?: number | null; contractId?: number | null }
+) {
+  const purchaseOrderId =
+    Number.isInteger(Number(params?.purchaseOrderId)) && Number(params?.purchaseOrderId) > 0
+      ? Number(params?.purchaseOrderId)
+      : null;
+  const contractId =
+    Number.isInteger(Number(params?.contractId)) && Number(params?.contractId) > 0
+      ? Number(params?.contractId)
+      : null;
+
+  const rows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        ppr.id,
+        ppr.payment_no AS paymentNo,
+        ppr.purchase_order_id AS purchaseOrderId,
+        po.purchase_no AS purchaseNo,
+        ppr.contract_id AS contractId,
+        ho.contract_no_snapshot AS contractNo,
+        ppr.supplier_name AS supplierName,
+        ppr.payment_date AS paymentDate,
+        ppr.payment_method AS paymentMethod,
+        ppr.amount,
+        ppr.account_name AS accountName,
+        ppr.account_no AS accountNo,
+        ppr.remark,
+        ppr.status,
+        ppr.created_at AS createdAt,
+        ppr.updated_at AS updatedAt
+      FROM purchase_payment_records ppr
+      LEFT JOIN purchase_orders po ON po.id = ppr.purchase_order_id
+      LEFT JOIN hold_orders ho ON ho.id = po.hold_order_id
+      WHERE ppr.user_id = ?
+        AND (? IS NULL OR ppr.purchase_order_id = ?)
+        AND (? IS NULL OR ppr.contract_id = ?)
+      ORDER BY ppr.payment_date DESC, ppr.id DESC
+    `,
+    userId,
+    purchaseOrderId,
+    purchaseOrderId,
+    contractId,
+    contractId
+  )) as PurchasePaymentRecordSqlRow[];
+
+  return rows.map(mapRow);
+}
+
 export async function createPurchasePaymentRecord(
   userId: number,
   payload: CreatePurchasePaymentRecordPayload
@@ -355,13 +407,16 @@ export async function updatePurchasePaymentRecord(
   }
 
   const paymentDate =
-    payload.paymentDate === undefined ? parsePaymentDate(existing.paymentDate) : parsePaymentDate(payload.paymentDate);
+    payload.paymentDate === undefined
+      ? parsePaymentDate(existing.paymentDate)
+      : parsePaymentDate(payload.paymentDate);
   const paymentMethod =
     payload.paymentMethod === undefined
       ? existing.paymentMethod
       : normalizePaymentMethod(payload.paymentMethod);
   const amount = payload.amount === undefined ? existing.amount : parseAmount(payload.amount);
-  const status = payload.status === undefined ? existing.status : normalizePaymentStatus(payload.status);
+  const status =
+    payload.status === undefined ? existing.status : normalizePaymentStatus(payload.status);
 
   await prisma.$executeRawUnsafe(
     `

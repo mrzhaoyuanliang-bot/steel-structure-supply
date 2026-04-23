@@ -48,12 +48,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, msg: "未登录" }, { status: 401 });
     }
 
-    const body = (await req.json().catch(() => null)) as
-      | {
-          listId?: unknown;
-          drafts?: unknown;
-        }
-      | null;
+    const body = (await req.json().catch(() => null)) as {
+      listId?: unknown;
+      drafts?: unknown;
+    } | null;
 
     const listId = parseListId(body?.listId == null ? null : String(body.listId));
     const denied = await assertListAccess(user.id, listId);

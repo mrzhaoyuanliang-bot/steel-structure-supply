@@ -7,6 +7,8 @@ export type LoadingOrderItemQuantityInput = {
   quantityTon?: number | null;
   quantityCase?: number | null;
   quantityPiece?: number | null;
+  packCountPerUnit?: string | null;
+  lineWeightTon?: number | null;
 };
 
 export type LoadingOrderUpdatePayload = {
@@ -86,6 +88,8 @@ export type LoadingOrderListRow = {
   itemCount: number;
   totalWeightKg: number | null;
   totalWeightTon: number | null;
+  isDelivered: boolean;
+  deliveryOrderId: number | null;
   remark: string | null;
   createdAt: string;
   updatedAt: string;

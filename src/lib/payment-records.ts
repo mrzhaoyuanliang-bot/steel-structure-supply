@@ -3,10 +3,7 @@
 import { parseBusinessDate, toBusinessIsoString } from "@/lib/date";
 import { getContractDetailById } from "@/lib/contracts";
 import { prisma } from "@/lib/prisma";
-import {
-  getSettlementOrderDetailById,
-  reconcileSettlementPayments,
-} from "@/lib/settlement-orders";
+import { getSettlementOrderDetailById, reconcileSettlementPayments } from "@/lib/settlement-orders";
 import type {
   ContractPaymentStatus,
   CreatePaymentRecordPayload,
@@ -76,12 +73,7 @@ function formatDatePrefix(date: Date) {
 }
 
 function normalizePaymentMethod(value: unknown): PaymentMethod {
-  if (
-    value === "BANK_TRANSFER" ||
-    value === "WECHAT" ||
-    value === "ALIPAY" ||
-    value === "CASH"
-  ) {
+  if (value === "BANK_TRANSFER" || value === "WECHAT" || value === "ALIPAY" || value === "CASH") {
     return value;
   }
   return "OTHER";
@@ -94,12 +86,7 @@ function normalizePaymentStatus(value: unknown): PaymentRecordStatus {
 }
 
 function normalizePaymentType(value: unknown): PaymentRecordType {
-  if (
-    value === "DEPOSIT" ||
-    value === "ADVANCE" ||
-    value === "GOODS" ||
-    value === "TAIL"
-  ) {
+  if (value === "DEPOSIT" || value === "ADVANCE" || value === "GOODS" || value === "TAIL") {
     return value;
   }
   return "OTHER";
@@ -149,8 +136,9 @@ function mapPaymentRecordRow(row: PaymentRecordSqlRow): PaymentRecordListRow {
 }
 
 async function getContractPaymentSummary(userId: number, contractId: number) {
-  const rows = (await prisma.$queryRawUnsafe(
-    `
+  const rows = (await prisma
+    .$queryRawUnsafe(
+      `
       SELECT
         COALESCE((
           SELECT SUM(so.total_amount)
@@ -170,25 +158,26 @@ async function getContractPaymentSummary(userId: number, contractId: number) {
           WHERE pr.user_id = ? AND pr.contract_id = ?
         ), 0) AS depositAmount
     `,
-    userId,
-    contractId,
-    contractId,
-    userId,
-    contractId,
-    userId,
-    contractId
-  ).catch((error) => {
-    const message = error instanceof Error ? error.message : String(error || "");
-    if (
-      message.includes("Unknown column") ||
-      message.includes("doesn't exist") ||
-      message.includes("does not exist") ||
-      message.includes("Table")
-    ) {
-      return [{ receivableAmount: 0, paidAmount: 0, depositAmount: 0 }];
-    }
-    throw error;
-  })) as Array<{
+      userId,
+      contractId,
+      contractId,
+      userId,
+      contractId,
+      userId,
+      contractId
+    )
+    .catch((error) => {
+      const message = error instanceof Error ? error.message : String(error || "");
+      if (
+        message.includes("Unknown column") ||
+        message.includes("doesn't exist") ||
+        message.includes("does not exist") ||
+        message.includes("Table")
+      ) {
+        return [{ receivableAmount: 0, paidAmount: 0, depositAmount: 0 }];
+      }
+      throw error;
+    })) as Array<{
     receivableAmount: string | number | null;
     paidAmount: string | number | null;
     depositAmount: string | number | null;
@@ -533,7 +522,8 @@ export async function getPaymentRecordDetailById(
   }
 
   const salesInvoiceRequired = settlement.priceMode === "INCLUDED";
-  const salesInvoiceAmount = salesInvoiceRequired && base.status === "POSTED" ? Number(base.amount || 0) : 0;
+  const salesInvoiceAmount =
+    salesInvoiceRequired && base.status === "POSTED" ? Number(base.amount || 0) : 0;
   const salesInvoiceCumulativeAmount = salesInvoiceRequired
     ? Number(settlement.paymentSummary.paidAmount || 0)
     : 0;
@@ -570,12 +560,16 @@ export async function createPaymentRecord(userId: number, payload: CreatePayment
       ? Number(payload.settlementOrderId)
       : null;
   const contractId =
-    payload.contractId != null && Number(payload.contractId) > 0 ? Number(payload.contractId) : null;
+    payload.contractId != null && Number(payload.contractId) > 0
+      ? Number(payload.contractId)
+      : null;
   if (!settlementOrderId && !contractId) {
     throw new Error("请先选择合同或结算单");
   }
 
-  const settlement = settlementOrderId ? await assertSettlementOrder(userId, settlementOrderId) : null;
+  const settlement = settlementOrderId
+    ? await assertSettlementOrder(userId, settlementOrderId)
+    : null;
   const effectiveContractId = settlement?.contractId || contractId;
   if (!effectiveContractId) {
     throw new Error("回款单缺少关联合同");
@@ -613,7 +607,7 @@ export async function createPaymentRecord(userId: number, payload: CreatePayment
             status,
             created_at,
             updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         `,
         paymentNo,
         settlementOrderId,
@@ -711,11 +705,15 @@ export async function updatePaymentRecord(
       ? existing.paymentMethod
       : normalizePaymentMethod(payload.paymentMethod);
   const paymentType =
-    payload.paymentType === undefined ? existing.paymentType : normalizePaymentType(payload.paymentType);
+    payload.paymentType === undefined
+      ? existing.paymentType
+      : normalizePaymentType(payload.paymentType);
   const status =
     payload.status === undefined ? existing.status : normalizePaymentStatus(payload.status);
   const accountName =
-    payload.accountName === undefined ? existing.accountName : toNullableString(payload.accountName);
+    payload.accountName === undefined
+      ? existing.accountName
+      : toNullableString(payload.accountName);
   const accountNo =
     payload.accountNo === undefined ? existing.accountNo : toNullableString(payload.accountNo);
   const remark = payload.remark === undefined ? existing.remark : toNullableString(payload.remark);
@@ -836,7 +834,11 @@ export async function deletePaymentRecord(userId: number, paymentRecordId: numbe
   return { id: paymentRecordId, settlementOrderId: existing.settlementOrderId };
 }
 
-export async function reversePaymentRecord(userId: number, paymentRecordId: number, reason?: string | null) {
+export async function reversePaymentRecord(
+  userId: number,
+  paymentRecordId: number,
+  reason?: string | null
+) {
   const existing = await getPaymentRecordDetailById(userId, paymentRecordId);
   if (!existing) {
     throw new Error("回款单不存在");

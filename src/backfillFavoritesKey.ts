@@ -46,16 +46,12 @@ function findHit(rows: unknown[], favSpec: string, favThickness: string): unknow
   // 1) spec + thickness
   if (th0) {
     const hit1 =
-      rows.find(
-        (r) => {
-          const rec = toRecord(r) || {};
-          return (
-            specLooseEq(norm(rec.spec), spec0) &&
-            normNumLike(rec.thickness) === th0 &&
-            norm(rec.key)
-          );
-        }
-      ) || null;
+      rows.find((r) => {
+        const rec = toRecord(r) || {};
+        return (
+          specLooseEq(norm(rec.spec), spec0) && normNumLike(rec.thickness) === th0 && norm(rec.key)
+        );
+      }) || null;
     const hitRec = toRecord(hit1);
     if (hitRec?.key) return hit1;
   }
@@ -73,9 +69,7 @@ function findHit(rows: unknown[], favSpec: string, favThickness: string): unknow
   const hit3 =
     rows.find((r) => {
       const rec = toRecord(r) || {};
-      const rs = norm(rec.spec)
-        .replace(/\s+/g, "")
-        .toLowerCase();
+      const rs = norm(rec.spec).replace(/\s+/g, "").toLowerCase();
       if (!rs) return false;
 
       const ok = rs.includes(specSlim) || specSlim.includes(rs);

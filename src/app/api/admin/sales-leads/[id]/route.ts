@@ -39,8 +39,7 @@ export async function PUT(req: Request) {
         wechat: body.wechat ?? undefined,
         productName: body.productName ?? undefined,
         productSpec: body.productSpec ?? undefined,
-        intentScore:
-          body.intentScore != null ? Number(body.intentScore) : undefined,
+        intentScore: body.intentScore != null ? Number(body.intentScore) : undefined,
         status: body.status ?? undefined,
         lastActionAt: body.lastActionAt ? new Date(body.lastActionAt) : undefined,
       },

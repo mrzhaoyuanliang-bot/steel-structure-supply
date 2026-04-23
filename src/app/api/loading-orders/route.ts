@@ -1,6 +1,6 @@
 // src/app/api/loading-orders/route.ts
 
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import { listLoadingOrdersByUser } from "@/lib/loading-orders";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
@@ -16,7 +16,12 @@ async function assertHoldOrderPermission(userId: number) {
   return null;
 }
 
-export async function GET() {
+function parseContractId(value: string | null) {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+export async function GET(req: NextRequest) {
   try {
     const user = await getUserFromRequest();
     if (!user?.id) {
@@ -26,7 +31,8 @@ export async function GET() {
     const denied = await assertHoldOrderPermission(user.id);
     if (denied) return denied;
 
-    const items = await listLoadingOrdersByUser(user.id);
+    const contractId = parseContractId(req.nextUrl.searchParams.get("contractId"));
+    const items = await listLoadingOrdersByUser(user.id, { contractId });
     return NextResponse.json({ ok: true, items });
   } catch (error) {
     console.error("获取装车单列表失败:", error);

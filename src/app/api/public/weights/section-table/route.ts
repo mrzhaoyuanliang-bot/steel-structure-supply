@@ -69,7 +69,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ok: true, rows: [] });
     }
 
-    const snapshots = await Promise.all(profileTypes.map((profileType) => readLatestSnapshotRows(profileType)));
+    const snapshots = await Promise.all(
+      profileTypes.map((profileType) => readLatestSnapshotRows(profileType))
+    );
     const merged = snapshots.flat();
     const deduped = new Map<string, { spec: string; weightPerPieceKg: number | null }>();
 

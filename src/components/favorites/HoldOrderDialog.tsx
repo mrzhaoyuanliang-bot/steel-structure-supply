@@ -1,7 +1,7 @@
 // src/components/favorites/HoldOrderDialog.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
@@ -105,9 +105,7 @@ function resolveHoldQuantityMode(input: { productName?: string | null; key?: str
   const keyText = String(input.key || "").trim();
   const keyHead = keyText.split("|")[0] || "";
   const productCode =
-    resolveProductCode(productName) ||
-    resolveProductCode(keyHead) ||
-    resolveProductCode(keyText);
+    resolveProductCode(productName) || resolveProductCode(keyHead) || resolveProductCode(keyText);
 
   if (
     productCode === "coil_galvanized" ||
@@ -119,11 +117,7 @@ function resolveHoldQuantityMode(input: { productName?: string | null; key?: str
     return "CASE" as const;
   }
 
-  if (
-    productCode === "c_steel" ||
-    productCode === "z_steel" ||
-    productName.includes("带钢")
-  ) {
+  if (productCode === "c_steel" || productCode === "z_steel" || productName.includes("带钢")) {
     return "TON" as const;
   }
 
@@ -147,11 +141,13 @@ function parseContractItemDraft(input: {
   productName?: string | null;
   key?: string | null;
   quantityText?: string | null;
+  quantityPiece?: number | null;
   weight?: number | null;
 }) {
   const mode = resolveHoldQuantityMode(input);
   const weightValue = Number(input.weight);
   const text = String(input.quantityText || "").trim();
+  const quantityPieceValue = input.quantityPiece;
 
   if (mode === "CASE") {
     const caseMatch = text.match(/([\d.]+)\s*件(?!\s*\+)/);
@@ -159,6 +155,9 @@ function parseContractItemDraft(input: {
   }
 
   if (mode === "PIECE") {
+    if (quantityPieceValue != null && quantityPieceValue > 0) {
+      return { tons: "", meters: "", pieces: String(quantityPieceValue) };
+    }
     const totalPieceMatch = text.match(/共\s*(\d+)\s*支/);
     const pieceMatch = text.match(/([\d.]+)\s*支(?!\s*\/\s*件)/);
     return { tons: "", meters: "", pieces: totalPieceMatch?.[1] || pieceMatch?.[1] || "" };
@@ -225,7 +224,6 @@ export default function HoldOrderDialog({
   open,
   listId,
   listName,
-  items,
   initialContractOrderId,
   onClose,
 }: HoldOrderDialogProps) {
@@ -246,29 +244,8 @@ export default function HoldOrderDialog({
     setSupplierNameSnapshot("");
     setRemark("");
     setContractOrderId(initialContractOrderId ? String(initialContractOrderId) : "");
-    setRows(
-      items.map((item) => ({
-        ...item,
-        contractSpecSnapshot: item.spec || "",
-        originalSpecSnapshot: item.originalSpecSnapshot || item.spec || "",
-        selected: false,
-        quantityTon: normalizeNumberText(item.draft.tons),
-        quantityCase: normalizeNumberText(item.draft.meters),
-        quantityPiece: normalizeNumberText(item.draft.pieces),
-        disabled: false,
-        originalQuantityTon: 0,
-        originalQuantityCase: 0,
-        originalQuantityPiece: 0,
-        heldQuantityTon: 0,
-        heldQuantityCase: 0,
-        heldQuantityPiece: 0,
-        remainingQuantityTon: 0,
-        remainingQuantityCase: 0,
-        remainingQuantityPiece: 0,
-        holdStatus: "unheld",
-      }))
-    );
-  }, [initialContractOrderId, items, open]);
+    setRows([]);
+  }, [initialContractOrderId, listId, open]);
 
   useEffect(() => {
     if (!open || !listId) return;
@@ -289,7 +266,10 @@ export default function HoldOrderDialog({
         const nextItems =
           res.ok && json?.ok && Array.isArray(json?.items) ? (json.items as ContractOption[]) : [];
         setContracts(nextItems);
-        if (initialContractOrderId && nextItems.some((item) => item.id === initialContractOrderId)) {
+        if (
+          initialContractOrderId &&
+          nextItems.some((item) => item.id === initialContractOrderId)
+        ) {
           setContractOrderId(String(initialContractOrderId));
         } else if (nextItems.length === 1) {
           setContractOrderId(String(nextItems[0].id));
@@ -307,7 +287,84 @@ export default function HoldOrderDialog({
     };
   }, [initialContractOrderId, listId, open]);
 
-  useEffect(() => {
+  const loadContractRows = async (normalizedContractId: number): Promise<EditableItem[]> => {
+    const res = await fetch(`/api/contracts/${normalizedContractId}`, { cache: "no-store" });
+    const json = (await res.json().catch(() => ({}))) as ContractDetailResponse;
+    if (!res.ok || json?.ok === false || !json?.order) {
+      throw new Error(json?.msg || "合同明细加载失败");
+    }
+
+    return json.order.items.map((item) => {
+      const itemKey = String(item.key || "").trim();
+      const resolvedItemKey = itemKey || `contract-item-${item.id}`;
+      const draft = parseContractItemDraft({
+        productName: item.productName,
+        key: resolvedItemKey,
+        quantityText: item.quantityText,
+        quantityPiece: (item as { quantityPiece?: number | null }).quantityPiece ?? null,
+        weight: item.weight,
+      });
+      const heldUsage = Array.isArray(json.heldItemUsages)
+        ? json.heldItemUsages.find((usage) => String(usage.key || "").trim() === resolvedItemKey)
+        : null;
+      const originalQuantityTon = Number(draft.tons || 0);
+      const originalQuantityCase = Number(draft.meters || 0);
+      const originalQuantityPiece = Number(draft.pieces || 0);
+      const heldQuantityTon = Number(heldUsage?.heldQuantityTon || 0);
+      const heldQuantityCase = Number(heldUsage?.heldQuantityCase || 0);
+      const heldQuantityPiece = Number(heldUsage?.heldQuantityPiece || 0);
+      const remainingQuantityTon = Math.max(0, originalQuantityTon - heldQuantityTon);
+      const remainingQuantityCase = Math.max(0, originalQuantityCase - heldQuantityCase);
+      const remainingQuantityPiece = Math.max(0, originalQuantityPiece - heldQuantityPiece);
+      const disabled =
+        remainingQuantityTon <= 0 && remainingQuantityCase <= 0 && remainingQuantityPiece <= 0;
+      const hasHeld = heldQuantityTon > 0 || heldQuantityCase > 0 || heldQuantityPiece > 0;
+      const hasRemaining =
+        remainingQuantityTon > 0 || remainingQuantityCase > 0 || remainingQuantityPiece > 0;
+      const holdStatus: EditableItem["holdStatus"] = disabled
+        ? "completed"
+        : hasHeld && hasRemaining
+          ? "partial"
+          : "unheld";
+
+      return {
+        key: resolvedItemKey,
+        productId: item.productId || 0,
+        productName: item.productName,
+        spec: item.specDisplay || item.spec || "",
+        contractSpecSnapshot: item.specDisplay || item.spec || "",
+        originalSpecSnapshot: item.specDisplay || item.spec || "",
+        warehouseName: null,
+        pack: null,
+        taxPrice: item.contractPrice ?? item.mappedPrice ?? null,
+        netPrice: item.contractPrice ?? null,
+        draft,
+        selected: false,
+        quantityTon: normalizeNumberText(
+          remainingQuantityTon > 0 ? String(remainingQuantityTon) : ""
+        ),
+        quantityCase: normalizeNumberText(
+          remainingQuantityCase > 0 ? String(remainingQuantityCase) : ""
+        ),
+        quantityPiece: normalizeNumberText(
+          remainingQuantityPiece > 0 ? String(remainingQuantityPiece) : ""
+        ),
+        disabled,
+        originalQuantityTon,
+        originalQuantityCase,
+        originalQuantityPiece,
+        heldQuantityTon,
+        heldQuantityCase,
+        heldQuantityPiece,
+        remainingQuantityTon,
+        remainingQuantityCase,
+        remainingQuantityPiece,
+        holdStatus,
+      };
+    });
+  };
+
+  const refreshContractRows = useCallback(async () => {
     if (!open) return;
 
     const normalizedContractId = Number(contractOrderId);
@@ -316,100 +373,42 @@ export default function HoldOrderDialog({
       return;
     }
 
-    let alive = true;
-    const run = async () => {
-      try {
-        setLoadingContractItems(true);
-        const res = await fetch(`/api/contracts/${normalizedContractId}`, { cache: "no-store" });
-        const json = (await res.json().catch(() => ({}))) as ContractDetailResponse;
-        if (!alive) return;
-        if (!res.ok || json?.ok === false || !json?.order) {
-          throw new Error(json?.msg || "合同明细加载失败");
-        }
+    try {
+      setLoadingContractItems(true);
+      const nextRows = await loadContractRows(normalizedContractId);
+      setRows(nextRows);
+    } catch (error) {
+      setRows([]);
+      toast.error(error instanceof Error ? error.message : "合同明细加载失败");
+    } finally {
+      setLoadingContractItems(false);
+    }
+  }, [contractOrderId, open]);
 
-        const heldItemKeySet = new Set(
-          Array.isArray(json.heldItemKeys) ? json.heldItemKeys.map((item) => String(item || "").trim()) : []
-        );
+  useEffect(() => {
+    void refreshContractRows();
+  }, [refreshContractRows]);
 
-        setRows(
-          json.order.items.map((item) => {
-            const itemKey = String(item.key || "").trim();
-            const draft = parseContractItemDraft({
-              productName: item.productName,
-              key: itemKey,
-              quantityText: item.quantityText,
-              weight: item.weight,
-            });
-            const heldUsage =
-              Array.isArray(json.heldItemUsages)
-                ? json.heldItemUsages.find((usage) => String(usage.key || "").trim() === itemKey)
-                : null;
-            const originalQuantityTon = Number(draft.tons || 0);
-            const originalQuantityCase = Number(draft.meters || 0);
-            const originalQuantityPiece = Number(draft.pieces || 0);
-            const heldQuantityTon = Number(heldUsage?.heldQuantityTon || 0);
-            const heldQuantityCase = Number(heldUsage?.heldQuantityCase || 0);
-            const heldQuantityPiece = Number(heldUsage?.heldQuantityPiece || 0);
-            const remainingQuantityTon = Math.max(0, originalQuantityTon - heldQuantityTon);
-            const remainingQuantityCase = Math.max(0, originalQuantityCase - heldQuantityCase);
-            const remainingQuantityPiece = Math.max(0, originalQuantityPiece - heldQuantityPiece);
-            const disabled =
-              itemKey
-                ? heldItemKeySet.has(itemKey) &&
-                  remainingQuantityTon <= 0 &&
-                  remainingQuantityCase <= 0 &&
-                  remainingQuantityPiece <= 0
-                : false;
-            const hasHeld =
-              heldQuantityTon > 0 || heldQuantityCase > 0 || heldQuantityPiece > 0;
-            const hasRemaining =
-              remainingQuantityTon > 0 || remainingQuantityCase > 0 || remainingQuantityPiece > 0;
-            const holdStatus = disabled ? "completed" : hasHeld && hasRemaining ? "partial" : "unheld";
+  useEffect(() => {
+    if (!open) return;
 
-            return {
-              key: itemKey || `contract-item-${item.id}`,
-              productId: item.productId || 0,
-              productName: item.productName,
-              spec: item.specDisplay || item.spec || "",
-              contractSpecSnapshot: item.specDisplay || item.spec || "",
-              originalSpecSnapshot: item.specDisplay || item.spec || "",
-              warehouseName: null,
-              pack: null,
-              taxPrice: item.contractPrice ?? item.mappedPrice ?? null,
-              netPrice: item.contractPrice ?? null,
-              draft,
-              selected: false,
-              quantityTon: normalizeNumberText(remainingQuantityTon > 0 ? String(remainingQuantityTon) : ""),
-              quantityCase: normalizeNumberText(remainingQuantityCase > 0 ? String(remainingQuantityCase) : ""),
-              quantityPiece: normalizeNumberText(remainingQuantityPiece > 0 ? String(remainingQuantityPiece) : ""),
-              disabled,
-              originalQuantityTon,
-              originalQuantityCase,
-              originalQuantityPiece,
-              heldQuantityTon,
-              heldQuantityCase,
-              heldQuantityPiece,
-              remainingQuantityTon,
-              remainingQuantityCase,
-              remainingQuantityPiece,
-              holdStatus,
-            };
-          })
-        );
-      } catch (error) {
-        if (!alive) return;
-        setRows([]);
-        toast.error(error instanceof Error ? error.message : "合同明细加载失败");
-      } finally {
-        if (alive) setLoadingContractItems(false);
+    const handleWindowFocus = () => {
+      void refreshContractRows();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refreshContractRows();
       }
     };
 
-    void run();
+    window.addEventListener("focus", handleWindowFocus);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
-      alive = false;
+      window.removeEventListener("focus", handleWindowFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [contractOrderId, open]);
+  }, [open, refreshContractRows]);
 
   const selectedCount = useMemo(
     () => rows.filter((item) => item.selected && !item.disabled).length,
@@ -425,7 +424,7 @@ export default function HoldOrderDialog({
   const handleSave = async () => {
     if (saving) return;
 
-    const selectedItems = rows.filter((item) => item.selected);
+    const selectedItems = rows.filter((item) => item.selected && !item.disabled);
     if (!selectedItems.length) {
       toast.error("请先勾选要留货的商品");
       return;
@@ -457,7 +456,8 @@ export default function HoldOrderDialog({
           items: selectedItems.map((item) => ({
             key: item.key,
             productNameSnapshot: item.productName,
-            originalSpecSnapshot: item.originalSpecSnapshot.trim() || item.contractSpecSnapshot.trim() || null,
+            originalSpecSnapshot:
+              item.originalSpecSnapshot.trim() || item.contractSpecSnapshot.trim() || null,
             specSnapshot: item.contractSpecSnapshot.trim() || null,
             warehouseSnapshot: item.warehouseName || null,
             packCountPerUnit: item.pack || null,
@@ -475,12 +475,39 @@ export default function HoldOrderDialog({
         throw new Error(json?.msg || "保存失败");
       }
 
-      toast.success("留货单已生成");
+      const createdHoldOrderId = Number(json?.order?.id || 0);
+      if (!Number.isInteger(createdHoldOrderId) || createdHoldOrderId <= 0) {
+        throw new Error("留货单已生成，但未返回有效留货单编号");
+      }
+
+      const inventoryRes = await fetch(`/api/hold-orders/${createdHoldOrderId}/create-inventory`, {
+        method: "POST",
+      });
+      const inventoryJson = await inventoryRes.json().catch(() => ({}));
+      if (!inventoryRes.ok || inventoryJson?.ok === false) {
+        throw new Error(inventoryJson?.msg || "留货单已生成，但自动建库存失败");
+      }
+
+      setLoadingContractItems(true);
+      const refreshedRows = await loadContractRows(normalizedContractOrderId);
+      setRows(refreshedRows);
+      const hasRemainingItems = refreshedRows.some((item) => !item.disabled);
+
+      if (hasRemainingItems) {
+        toast.success("留货单已生成并自动入库，可继续留货");
+        setFactoryName("");
+        setSupplierNameSnapshot("");
+        setRemark("");
+        return;
+      }
+
+      toast.success("留货单已生成并自动入库");
       onClose();
-      router.push(`/favorites/hold-orders?listId=${listId}`);
+      router.push(`/favorites/inventory?contractId=${normalizedContractOrderId}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "保存失败");
     } finally {
+      setLoadingContractItems(false);
       setSaving(false);
     }
   };
@@ -493,7 +520,11 @@ export default function HoldOrderDialog({
             <div className="text-lg font-bold text-gray-900">生成留货单</div>
             <div className="mt-1 text-sm text-gray-500">当前清单：{listName}</div>
           </div>
-          <Button variant="outline" onClick={onClose} className="h-8 rounded-full px-3 text-xs font-semibold">
+          <Button
+            variant="outline"
+            onClick={onClose}
+            className="h-8 rounded-full px-3 text-xs font-semibold"
+          >
             关闭
           </Button>
         </div>
@@ -505,7 +536,7 @@ export default function HoldOrderDialog({
               正在加载合同明细...
             </div>
           ) : rows.length ? (
-            rows.map((item) => (
+            rows.map((item) =>
               (() => {
                 const quantityFields = resolveQuantityFields(item);
                 return (
@@ -525,7 +556,9 @@ export default function HoldOrderDialog({
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <div className={`text-sm font-semibold ${item.disabled ? "text-gray-400" : "text-gray-900"}`}>
+                          <div
+                            className={`text-sm font-semibold ${item.disabled ? "text-gray-400" : "text-gray-900"}`}
+                          >
                             {item.productName}
                           </div>
                           {item.contractSpecSnapshot ? (
@@ -550,15 +583,33 @@ export default function HoldOrderDialog({
                         <div className="mt-1 flex flex-wrap gap-3 text-xs text-gray-500">
                           {item.pack ? <span>{item.pack}</span> : null}
                           {item.warehouseName ? <span>{item.warehouseName}</span> : null}
-                          {item.originalQuantityTon > 0 ? <span>原始：{formatNumber(item.originalQuantityTon)} 吨</span> : null}
-                          {item.originalQuantityCase > 0 ? <span>原始：{formatNumber(item.originalQuantityCase)} 件</span> : null}
-                          {item.originalQuantityPiece > 0 ? <span>原始：{formatNumber(item.originalQuantityPiece)} 支</span> : null}
-                          {item.heldQuantityTon > 0 ? <span>已留：{formatNumber(item.heldQuantityTon)} 吨</span> : null}
-                          {item.heldQuantityCase > 0 ? <span>已留：{formatNumber(item.heldQuantityCase)} 件</span> : null}
-                          {item.heldQuantityPiece > 0 ? <span>已留：{formatNumber(item.heldQuantityPiece)} 支</span> : null}
-                          {item.remainingQuantityTon > 0 ? <span>剩余：{formatNumber(item.remainingQuantityTon)} 吨</span> : null}
-                          {item.remainingQuantityCase > 0 ? <span>剩余：{formatNumber(item.remainingQuantityCase)} 件</span> : null}
-                          {item.remainingQuantityPiece > 0 ? <span>剩余：{formatNumber(item.remainingQuantityPiece)} 支</span> : null}
+                          {item.originalQuantityTon > 0 ? (
+                            <span>原始：{formatNumber(item.originalQuantityTon)} 吨</span>
+                          ) : null}
+                          {item.originalQuantityCase > 0 ? (
+                            <span>原始：{formatNumber(item.originalQuantityCase)} 件</span>
+                          ) : null}
+                          {item.originalQuantityPiece > 0 ? (
+                            <span>原始：{formatNumber(item.originalQuantityPiece)} 支</span>
+                          ) : null}
+                          {item.heldQuantityTon > 0 ? (
+                            <span>已留：{formatNumber(item.heldQuantityTon)} 吨</span>
+                          ) : null}
+                          {item.heldQuantityCase > 0 ? (
+                            <span>已留：{formatNumber(item.heldQuantityCase)} 件</span>
+                          ) : null}
+                          {item.heldQuantityPiece > 0 ? (
+                            <span>已留：{formatNumber(item.heldQuantityPiece)} 支</span>
+                          ) : null}
+                          {item.remainingQuantityTon > 0 ? (
+                            <span>剩余：{formatNumber(item.remainingQuantityTon)} 吨</span>
+                          ) : null}
+                          {item.remainingQuantityCase > 0 ? (
+                            <span>剩余：{formatNumber(item.remainingQuantityCase)} 件</span>
+                          ) : null}
+                          {item.remainingQuantityPiece > 0 ? (
+                            <span>剩余：{formatNumber(item.remainingQuantityPiece)} 支</span>
+                          ) : null}
                         </div>
                         <div className="mt-2 text-xs font-medium text-gray-500">
                           当前合同项按
@@ -566,7 +617,9 @@ export default function HoldOrderDialog({
                           口径留货
                         </div>
                         <label className="mt-3 block">
-                          <div className="mb-1 text-xs font-medium text-gray-500">原始采购规格 / 留货规格</div>
+                          <div className="mb-1 text-xs font-medium text-gray-500">
+                            原始采购规格 / 留货规格
+                          </div>
                           <input
                             value={item.originalSpecSnapshot}
                             onChange={(e) =>
@@ -595,11 +648,16 @@ export default function HoldOrderDialog({
                         >
                           {quantityFields.map((field) => (
                             <label key={field.key} className="block">
-                              <div className="mb-1 text-xs font-medium text-gray-500">{field.label}</div>
+                              <div className="mb-1 text-xs font-medium text-gray-500">
+                                {field.label}
+                              </div>
                               <input
                                 value={item[field.key]}
                                 onChange={(e) =>
-                                  updateRow(item.key, buildExclusiveQuantityPatch(field.key, e.target.value))
+                                  updateRow(
+                                    item.key,
+                                    buildExclusiveQuantityPatch(field.key, e.target.value)
+                                  )
                                 }
                                 disabled={item.disabled || !item.selected}
                                 placeholder={
@@ -620,7 +678,7 @@ export default function HoldOrderDialog({
                   </div>
                 );
               })()
-            ))
+            )
           ) : (
             <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
               {contractOrderId ? "当前合同暂无可留货明细。" : "请先选择合同。"}
@@ -635,7 +693,11 @@ export default function HoldOrderDialog({
             className="h-11 rounded-2xl border border-gray-200 px-4 text-sm text-gray-900 outline-none focus:border-gray-900"
           >
             <option value="">
-              {loadingContracts ? "正在加载合同..." : contracts.length ? "请选择合同" : "请先签合同"}
+              {loadingContracts
+                ? "正在加载合同..."
+                : contracts.length
+                  ? "请选择合同"
+                  : "请先签合同"}
             </option>
             {contracts.map((contract) => (
               <option key={contract.id} value={contract.id}>

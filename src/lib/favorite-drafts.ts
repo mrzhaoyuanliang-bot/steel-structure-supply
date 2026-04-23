@@ -41,12 +41,19 @@ function normalizeDraftMap(value: unknown): FavoriteDraftMap {
 function compactDraftMap(drafts: unknown) {
   return Object.fromEntries(
     Object.entries(normalizeDraftMap(drafts)).filter(([, draft]) =>
-      Boolean(String(draft.tons || "").trim() || String(draft.meters || "").trim() || String(draft.pieces || "").trim())
+      Boolean(
+        String(draft.tons || "").trim() ||
+        String(draft.meters || "").trim() ||
+        String(draft.pieces || "").trim()
+      )
     )
   ) as FavoriteDraftMap;
 }
 
-export async function getFavoriteDrafts(userId: number, listId: number | null): Promise<FavoriteDraftMap> {
+export async function getFavoriteDrafts(
+  userId: number,
+  listId: number | null
+): Promise<FavoriteDraftMap> {
   const scopeKey = createFavoriteDraftScopeKey(listId);
   const rows = (await prisma.$queryRawUnsafe(
     `
@@ -71,7 +78,11 @@ export async function getFavoriteDrafts(userId: number, listId: number | null): 
   );
 }
 
-export async function replaceFavoriteDrafts(userId: number, listId: number | null, drafts: unknown) {
+export async function replaceFavoriteDrafts(
+  userId: number,
+  listId: number | null,
+  drafts: unknown
+) {
   const scopeKey = createFavoriteDraftScopeKey(listId);
   const compacted = compactDraftMap(drafts);
 

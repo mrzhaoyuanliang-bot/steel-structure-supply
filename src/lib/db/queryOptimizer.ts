@@ -96,9 +96,7 @@ export class BatchQueryOptimizer {
         .concat(pipeSnapshots as unknown[], steelSnapshots as unknown[])
         .forEach((snapshot) => {
           const record =
-            snapshot && typeof snapshot === "object"
-              ? (snapshot as Record<string, unknown>)
-              : null;
+            snapshot && typeof snapshot === "object" ? (snapshot as Record<string, unknown>) : null;
           if (record?.key) {
             snapshotMap.set(record.key, snapshot);
           }

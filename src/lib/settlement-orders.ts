@@ -6,6 +6,7 @@ import { getDeliveryOrderDetailById } from "@/lib/delivery-orders";
 import type {
   CreateSettlementOrderPayload,
   SettlementFeeInput,
+  SettlementOrderItemInput,
   SettlementValidationDiff,
   SettlementValidationResult,
   SettlementOrderDetail,
@@ -946,12 +947,77 @@ async function getFlowRefs(
   };
 }
 
+async function buildExpectedSettlementItemsForValidation(
+  userId: number,
+  settlementOrderId: number,
+  deliveryOrderId: number,
+  contractId: number | null
+) {
+  const expectedSnapshots = (
+    await buildSettlementItemSnapshotsFromDelivery(userId, deliveryOrderId)
+  ).itemSnapshots;
+  return mapSnapshotsToSettlementItems(
+    settlementOrderId,
+    contractId != null
+      ? expectedSnapshots.filter((item) => item.contractId === contractId)
+      : expectedSnapshots
+  );
+}
+
+function applySettlementItemPatches(
+  items: SettlementOrderItemDetail[],
+  patches: SettlementOrderItemInput[] | undefined
+) {
+  if (patches === undefined) {
+    return { items, changedItemIds: new Set<number>() };
+  }
+
+  const patchMap = new Map<number, SettlementOrderItemInput>();
+  for (const patch of patches) {
+    const itemId = Number(patch.id);
+    if (!Number.isInteger(itemId) || itemId <= 0) {
+      throw new Error("结算明细ID无效");
+    }
+    patchMap.set(itemId, patch);
+  }
+
+  const changedItemIds = new Set<number>();
+  const nextItems = items.map((item, index) => {
+    const patch = patchMap.get(item.id);
+    if (!patch) return item;
+
+    patchMap.delete(item.id);
+    let nextWeight = item.weight;
+    if (patch.weight !== undefined) {
+      nextWeight = toPositiveNumber(patch.weight);
+      if (nextWeight == null) {
+        throw new Error(`第${index + 1}行结算重量无效`);
+      }
+    }
+
+    changedItemIds.add(item.id);
+    return {
+      ...item,
+      weight: nextWeight,
+      amount: calculateAmount(nextWeight, item.unitPrice),
+      updatedAt: new Date().toISOString(),
+    };
+  });
+
+  if (patchMap.size > 0) {
+    throw new Error("存在无效的结算明细");
+  }
+
+  return { items: nextItems, changedItemIds };
+}
+
 function summarizeSettlement(
   items: SettlementOrderItemDetail[],
   fees: Array<SettlementFeeInput | SettlementOrderFeeDetail>,
   paidAmount?: number | null,
   totalWeight?: number | null
 ): SettlementSummary {
+  const totalWeightRaw = items.reduce((sum, item) => sum + (item.weight || 0), 0);
   const cargoAmountRaw = items.reduce((sum, item) => sum + (item.amount || 0), 0);
   const totalFeesRaw = fees.reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
   const cargoAmount = cargoAmountRaw > 0 ? round2(cargoAmountRaw) : 0;
@@ -960,7 +1026,12 @@ function summarizeSettlement(
   const paid = Math.max(0, Number(paidAmount || 0));
 
   return {
-    totalWeight: toPositiveNumber(totalWeight),
+    totalWeight:
+      totalWeight === undefined
+        ? totalWeightRaw > 0
+          ? Math.round(totalWeightRaw * 1000) / 1000
+          : null
+        : toPositiveNumber(totalWeight),
     cargoAmount,
     totalFees,
     totalAmount,
@@ -1509,14 +1580,11 @@ export async function getSettlementOrderDetailById(
   let expectedItems: SettlementOrderItemDetail[] = [];
   if (mappedOrder.deliveryOrderId) {
     try {
-      const expectedSnapshots = (
-        await buildSettlementItemSnapshotsFromDelivery(userId, mappedOrder.deliveryOrderId)
-      ).itemSnapshots;
-      expectedItems = mapSnapshotsToSettlementItems(
+      expectedItems = await buildExpectedSettlementItemsForValidation(
+        userId,
         settlementOrderId,
-        mappedOrder.contractId != null
-          ? expectedSnapshots.filter((item) => item.contractId === mappedOrder.contractId)
-          : expectedSnapshots
+        mappedOrder.deliveryOrderId,
+        mappedOrder.contractId
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error || "");
@@ -1936,6 +2004,9 @@ export async function updateSettlementOrder(
 
   const nextStatus = payload.status ? normalizeStatus(payload.status) : existing.status;
   const locked = existing.status === "SETTLED" || existing.status === "ARCHIVED";
+  if (locked && payload.items) {
+    throw new Error("结算完成后明细重量不可修改");
+  }
   if (locked && payload.fees) {
     throw new Error("结算完成后费用不可修改");
   }
@@ -1963,13 +2034,29 @@ export async function updateSettlementOrder(
         }))
       : payload.fees;
   const { fees: nextFees, totalFees } = buildFeeTotals(nextFeesSource);
-  const paymentAggregate = await getSettlementPaymentAggregate(settlementOrderId);
-  const summary = summarizeSettlement(
+  const { items: nextItems, changedItemIds } = applySettlementItemPatches(
     existing.items,
-    nextFees,
-    paymentAggregate.paidAmount,
-    existing.totalWeight
+    payload.items
   );
+  const paymentAggregate = await getSettlementPaymentAggregate(settlementOrderId);
+  const summary = summarizeSettlement(nextItems, nextFees, paymentAggregate.paidAmount);
+
+  if (nextStatus === "PENDING_CONFIRMATION" || nextStatus === "SETTLED") {
+    const expectedItems = await buildExpectedSettlementItemsForValidation(
+      userId,
+      settlementOrderId,
+      existing.deliveryOrderId,
+      existing.contractId
+    );
+    const validation = buildSettlementValidation({
+      settlementItems: nextItems,
+      expectedItems,
+      cargoAmount: summary.cargoAmount,
+    });
+    if (!validation.canConfirm) {
+      throw new Error("发货校验未通过，请先查看差异或按发货单同步");
+    }
+  }
 
   await prisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe(
@@ -2000,6 +2087,26 @@ export async function updateSettlementOrder(
       settlementOrderId,
       userId
     );
+
+    if (payload.items !== undefined) {
+      for (const item of nextItems) {
+        if (!changedItemIds.has(item.id)) continue;
+        await tx.$executeRawUnsafe(
+          `
+            UPDATE settlement_items
+            SET
+              weight = ?,
+              amount = ?,
+              updated_at = NOW()
+            WHERE id = ? AND settlement_order_id = ?
+          `,
+          item.weight,
+          item.amount,
+          item.id,
+          settlementOrderId
+        );
+      }
+    }
 
     if (payload.fees !== undefined) {
       await tx.$executeRawUnsafe(

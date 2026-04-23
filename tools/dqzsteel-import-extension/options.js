@@ -36,7 +36,10 @@ function getExtensionStorage() {
       const data = values && typeof values === "object" ? values : {};
       Object.keys(data).forEach((key) => {
         try {
-          globalThis.localStorage.setItem(`${LOCAL_FALLBACK_PREFIX}${key}`, JSON.stringify(data[key]));
+          globalThis.localStorage.setItem(
+            `${LOCAL_FALLBACK_PREFIX}${key}`,
+            JSON.stringify(data[key])
+          );
         } catch {
           // ignore storage quota / access errors
         }

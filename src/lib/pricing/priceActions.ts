@@ -86,8 +86,7 @@ function cmpNum(a: unknown, b: unknown) {
 async function getCanSeeNet(): Promise<boolean> {
   try {
     const u = await getUserFromRequest();
-    const userId =
-      u && typeof u === "object" ? (u as Record<string, unknown>).id : undefined;
+    const userId = u && typeof u === "object" ? (u as Record<string, unknown>).id : undefined;
     if (userId) return true;
   } catch {
     // ignore
@@ -153,7 +152,9 @@ export async function getProductMatrixAction(input: unknown) {
     const args: GetProductMatrixArgs =
       typeof input === "string"
         ? { code: input }
-        : ({ ...(input && typeof input === "object" ? (input as Record<string, unknown>) : {}) } as GetProductMatrixArgs);
+        : ({
+            ...(input && typeof input === "object" ? (input as Record<string, unknown>) : {}),
+          } as GetProductMatrixArgs);
 
     const code = safeStr(args.code);
     if (!code) throw new Error("产品代码无效");
@@ -203,8 +204,7 @@ export async function getProductMatrixAction(input: unknown) {
     let filtered = rows as unknown[];
     if (hasQuery) {
       filtered = filtered.filter((r) => {
-        const record =
-          r && typeof r === "object" ? (r as Record<string, unknown>) : {};
+        const record = r && typeof r === "object" ? (r as Record<string, unknown>) : {};
         const spec = safeLower(record.spec);
         const wh = safeLower(record.warehouseName || record.factory);
         const mat = safeLower(record.material);
@@ -249,10 +249,7 @@ export async function getProductMatrixAction(input: unknown) {
       if (sort === "warehouse") {
         const aRec = a && typeof a === "object" ? (a as Record<string, unknown>) : {};
         const bRec = b && typeof b === "object" ? (b as Record<string, unknown>) : {};
-        const c = cmpStr(
-          aRec.warehouseName || aRec.factory,
-          bRec.warehouseName || bRec.factory
-        );
+        const c = cmpStr(aRec.warehouseName || aRec.factory, bRec.warehouseName || bRec.factory);
         return c * dirMul;
       }
 

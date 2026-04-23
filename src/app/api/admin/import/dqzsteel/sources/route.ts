@@ -4,7 +4,10 @@ import { prisma } from "@/lib/prisma";
 import * as cheerio from "cheerio";
 import { verifyAdminToken } from "@/lib/auth/adminAuth";
 import { resolveDqzsteelProductCodeWithSpec } from "@/lib/importers/dqzsteelProductMap";
-import { normalizeDqzsteelImportSpec, normalizeDqzsteelRawSpec } from "@/lib/importers/dqzsteelSpec";
+import {
+  normalizeDqzsteelImportSpec,
+  normalizeDqzsteelRawSpec,
+} from "@/lib/importers/dqzsteelSpec";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,7 +40,14 @@ function asRecord(v: unknown): LooseRecord {
 }
 
 function toNum(v: unknown): number | null {
-  const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g, "").trim());
+  const n =
+    typeof v === "number"
+      ? v
+      : Number(
+          String(v ?? "")
+            .replace(/,/g, "")
+            .trim()
+        );
   return Number.isFinite(n) ? n : null;
 }
 
@@ -96,7 +106,9 @@ function decodeHtml(buffer: ArrayBuffer) {
 }
 
 function cleanText(v: unknown) {
-  return String(v ?? "").replace(/\s+/g, " ").trim();
+  return String(v ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 type RichCellLike = {
@@ -107,10 +119,7 @@ type RichCellLike = {
 
 function readCellRichText(cell: RichCellLike | null | undefined) {
   if (!cell || cell.length === 0) return "";
-  const text = [
-    cell.attr("title"),
-    cell.text(),
-  ]
+  const text = [cell.attr("title"), cell.text()]
     .map((x) => cleanText(x))
     .filter(Boolean)
     .join(" ");
@@ -408,7 +417,10 @@ export async function POST(req: NextRequest) {
           throw new Error("没有可导入的有效数据");
         }
 
-        const grouped = new Map<string, Omit<Prisma.DqzsteelRawPriceCreateManyInput, "batchId">[]>();
+        const grouped = new Map<
+          string,
+          Omit<Prisma.DqzsteelRawPriceCreateManyInput, "batchId">[]
+        >();
         for (const row of preparedRows) {
           if (!grouped.has(row.productType)) grouped.set(row.productType, []);
           grouped.get(row.productType)!.push(row);

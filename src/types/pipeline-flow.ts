@@ -15,10 +15,7 @@ export type PipelineStageKey =
   | "invoice"
   | "profit";
 
-export type PipelineDocumentType = Exclude<
-  PipelineStageKey,
-  "salesInvoice" | "invoice"
->;
+export type PipelineDocumentType = Exclude<PipelineStageKey, "salesInvoice" | "invoice">;
 
 export type PipelineBranchKey = "main" | "sales" | "purchase";
 

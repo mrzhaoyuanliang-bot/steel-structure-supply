@@ -13,6 +13,7 @@ import type {
   PurchaseOrderItemUpdatePayload,
   PurchaseOrderUpdatePayload,
 } from "@/types/purchase-order";
+import type { LoadingOrderItemDetail } from "@/types/loading-order";
 
 type SqlDateValue = Date | string;
 
@@ -61,6 +62,8 @@ type PurchaseOrderItemSqlRow = {
   quantity: string | number | null;
   settlementQuantity: string | number | null;
   unit: string | null;
+  sourceQuantity?: string | number | null;
+  sourceUnit?: string | null;
   weight: string | number | null;
   pieceCount: number | null;
   unitPrice: string | number | null;
@@ -187,19 +190,71 @@ function resolvePurchaseOrderSpec(params: {
   return toNullableString(params.originalSpec) || toNullableString(params.currentSpec);
 }
 
-function resolveLoadingItemQuantity(item: {
+function resolveHoldMappedSourceQuantity(item: {
+  reservedQuantityTon?: number | null;
+  reservedQuantityCase?: number | null;
+  reservedQuantityPiece?: number | null;
   quantityTon?: number | null;
   quantityCase?: number | null;
   quantityPiece?: number | null;
 }) {
-  if (item.quantityTon != null) {
-    return { quantity: round3(Number(item.quantityTon || 0)), unit: "吨" };
+  if (item.reservedQuantityPiece != null && Number(item.reservedQuantityPiece) > 0) {
+    return {
+      quantity: Math.round(Number(item.reservedQuantityPiece)),
+      unit: "支",
+    };
   }
-  if (item.quantityPiece != null) {
-    return { quantity: round3(Number(item.quantityPiece || 0)), unit: "支" };
+  if (item.reservedQuantityTon != null && Number(item.reservedQuantityTon) > 0) {
+    return {
+      quantity: round3(Number(item.reservedQuantityTon)),
+      unit: "吨",
+    };
   }
-  if (item.quantityCase != null) {
-    return { quantity: round3(Number(item.quantityCase || 0)), unit: "件" };
+  if (item.reservedQuantityCase != null && Number(item.reservedQuantityCase) > 0) {
+    return {
+      quantity: round3(Number(item.reservedQuantityCase)),
+      unit: "件",
+    };
+  }
+  if (item.quantityPiece != null && Number(item.quantityPiece) > 0) {
+    return {
+      quantity: Math.round(Number(item.quantityPiece)),
+      unit: "支",
+    };
+  }
+  if (item.quantityTon != null && Number(item.quantityTon) > 0) {
+    return {
+      quantity: round3(Number(item.quantityTon)),
+      unit: "吨",
+    };
+  }
+  if (item.quantityCase != null && Number(item.quantityCase) > 0) {
+    return {
+      quantity: round3(Number(item.quantityCase)),
+      unit: "件",
+    };
+  }
+  return { quantity: 0, unit: null as string | null };
+}
+
+function resolveLoadingReservedSourceQuantity(item: LoadingOrderItemDetail) {
+  if (item.reservedQuantityPiece != null && Number(item.reservedQuantityPiece) > 0) {
+    return {
+      quantity: Math.round(Number(item.reservedQuantityPiece)),
+      unit: "支",
+    };
+  }
+  if (item.reservedQuantityTon != null && Number(item.reservedQuantityTon) > 0) {
+    return {
+      quantity: round3(Number(item.reservedQuantityTon)),
+      unit: "吨",
+    };
+  }
+  if (item.reservedQuantityCase != null && Number(item.reservedQuantityCase) > 0) {
+    return {
+      quantity: round3(Number(item.reservedQuantityCase)),
+      unit: "件",
+    };
   }
   return { quantity: 0, unit: null as string | null };
 }
@@ -371,6 +426,7 @@ function mapOrderRow(row: PurchaseOrderSqlRow): PurchaseOrderDetail {
     taxAmount: toNullableNumber(row.taxAmount),
     amountInclTax: toNullableNumber(row.amountInclTax),
     totalAmount: toNullableNumber(row.amountInclTax) ?? toNullableNumber(row.amountExclTax),
+    loadingPlace: null,
     remark: toNullableString(row.remark),
     status: String(row.status || "DRAFT").trim() || "DRAFT",
     fees: [],
@@ -410,6 +466,8 @@ function mapItemRow(row: PurchaseOrderItemSqlRow): PurchaseOrderItemDetail {
     quantity,
     settlementQuantity,
     unit: toNullableString(row.unit),
+    sourceQuantity: quantity,
+    sourceUnit: toNullableString(row.unit),
     weight: toNullableNumber(row.weight),
     pieceCount: row.pieceCount == null ? null : Number(row.pieceCount),
     unitPrice: toNullableNumber(row.unitPrice),
@@ -419,6 +477,7 @@ function mapItemRow(row: PurchaseOrderItemSqlRow): PurchaseOrderItemDetail {
     currentSpec: toNullableString(row.currentSpec),
     isConvertedFromInventory: Boolean(row.isConvertedFromInventory),
     conversionId: row.conversionId == null ? null : Number(row.conversionId),
+    loadingPlace: null,
     remark: toNullableString(row.remark),
     sortOrder: Number(row.sortOrder || 0),
     createdAt: toIsoString(row.createdAt),
@@ -443,6 +502,8 @@ function buildLegacyItem(order: PurchaseOrderDetail): PurchaseOrderItemDetail {
     quantity: order.quantity,
     settlementQuantity: order.quantity,
     unit: order.unit || null,
+    sourceQuantity: order.quantity,
+    sourceUnit: order.unit || null,
     weight: order.realWeight,
     pieceCount: null,
     unitPrice: order.unitPrice,
@@ -452,6 +513,7 @@ function buildLegacyItem(order: PurchaseOrderDetail): PurchaseOrderItemDetail {
     currentSpec: order.spec,
     isConvertedFromInventory: false,
     conversionId: null,
+    loadingPlace: null,
     remark: order.remark,
     sortOrder: 0,
     createdAt: order.createdAt,
@@ -493,37 +555,40 @@ async function listPurchaseOrderItems(purchaseOrderId: number) {
     const rows = (await prisma.$queryRawUnsafe(
       `
         SELECT
-          id,
-          purchase_order_id AS purchaseOrderId,
-          line_no AS lineNo,
-          source_inventory_id AS sourceInventoryId,
-          source_hold_order_id AS sourceHoldOrderId,
-          source_contract_id AS sourceContractId,
-          product_name AS productName,
-          product_category AS productCategory,
-          spec,
-          thickness,
-          width,
-          length,
-          quantity,
-          ${hasSettlementQuantity ? "settlement_quantity" : "quantity"} AS settlementQuantity,
-          unit,
-          weight,
-          piece_count AS pieceCount,
-          unit_price AS unitPrice,
-          tax_mode AS taxMode,
-          amount,
-          original_spec AS originalSpec,
-          current_spec AS currentSpec,
-          is_converted_from_inventory AS isConvertedFromInventory,
-          conversion_id AS conversionId,
-          remark,
-          sort_order AS sortOrder,
-          created_at AS createdAt,
-          updated_at AS updatedAt
-        FROM purchase_order_items
-        WHERE purchase_order_id = ?
-        ORDER BY sort_order ASC, line_no ASC, id ASC
+          poi.id,
+          poi.purchase_order_id AS purchaseOrderId,
+          poi.line_no AS lineNo,
+          poi.source_inventory_id AS sourceInventoryId,
+          poi.source_hold_order_id AS sourceHoldOrderId,
+          poi.source_contract_id AS sourceContractId,
+          poi.product_name AS productName,
+          poi.product_category AS productCategory,
+          poi.spec,
+          poi.thickness,
+          poi.width,
+          poi.length,
+          poi.quantity,
+          poi.${hasSettlementQuantity ? "settlement_quantity" : "quantity"} AS settlementQuantity,
+          poi.unit,
+          poi.quantity AS sourceQuantity,
+          poi.unit AS sourceUnit,
+          poi.weight,
+          poi.piece_count AS pieceCount,
+          poi.unit_price AS unitPrice,
+          poi.tax_mode AS taxMode,
+          poi.amount,
+          poi.original_spec AS originalSpec,
+          poi.current_spec AS currentSpec,
+          poi.is_converted_from_inventory AS isConvertedFromInventory,
+          poi.conversion_id AS conversionId,
+          poi.remark,
+          poi.sort_order AS sortOrder,
+          poi.created_at AS createdAt,
+          poi.updated_at AS updatedAt
+        FROM purchase_order_items poi
+        LEFT JOIN inventories i ON i.id = poi.source_inventory_id
+        WHERE poi.purchase_order_id = ?
+        ORDER BY poi.sort_order ASC, poi.line_no ASC, poi.id ASC
       `,
       purchaseOrderId
     )) as PurchaseOrderItemSqlRow[];
@@ -674,9 +739,10 @@ function normalizeItemPayload(
   index: number
 ): PurchaseOrderItemUpdatePayload {
   const quantity = toNullableNumber(item.quantity);
-  const settlementQuantity = toNullableNumber(item.settlementQuantity) ?? quantity;
+  const settlementQuantity = quantity;
+  const weight = toNullableNumber(item.weight);
   const unitPrice = toNullableNumber(item.unitPrice);
-  const amount = round2(Number(settlementQuantity || 0) * Number(unitPrice || 0));
+  const amount = round2(Number(weight || 0) * Number(unitPrice || 0));
   return {
     id: item.id == null ? null : Number(item.id),
     lineNo: item.lineNo == null ? index + 1 : Number(item.lineNo),
@@ -692,7 +758,7 @@ function normalizeItemPayload(
     quantity,
     settlementQuantity,
     unit: toNullableString(item.unit),
-    weight: toNullableNumber(item.weight),
+    weight,
     pieceCount: item.pieceCount == null ? null : Number(item.pieceCount),
     unitPrice,
     taxMode: toNullableString(item.taxMode) || "incl_tax",
@@ -784,14 +850,6 @@ async function validateSourceInventories(
       throw new Error(
         `明细数量不能超过来源库存可用量，库存 #${inventoryId} 最多 ${allowedQuantity}`
       );
-    }
-  }
-
-  for (const item of items) {
-    const sourceQuantity = Number(item.quantity || 0);
-    const settlementQuantity = Number((item.settlementQuantity ?? item.quantity) || 0);
-    if (settlementQuantity + 0.0001 < sourceQuantity) {
-      throw new Error("结算数量不能小于来源数量");
     }
   }
 }
@@ -914,10 +972,94 @@ export async function getPurchaseOrderById(
   }
 }
 
+export async function listPurchaseOrdersByUser(
+  userId: number,
+  params?: { contractId?: number | null }
+) {
+  const columns = await getPurchaseOrderColumns();
+  if (!columns.userId || !columns.inventoryId) return [] as PurchaseOrderDetail[];
+
+  try {
+    const rows = (await prisma.$queryRawUnsafe(
+      `
+        SELECT
+          po.id,
+          po.user_id AS userId,
+          po.contract_id AS contractId,
+          po.hold_order_id AS holdOrderId,
+          po.source_loading_order_id AS sourceLoadingOrderId,
+          po.inventory_id AS inventoryId,
+          po.supplier_id AS supplierId,
+          po.purchase_no AS purchaseNo,
+          ho.contract_no_snapshot AS contractNoSnapshot,
+          ho.buyer_name_snapshot AS buyerNameSnapshot,
+          ${columns.supplierNameSnapshot ? "po.supplier_name_snapshot" : "s.name"} AS supplierNameSnapshot,
+          po.product_name AS productName,
+          po.spec,
+          po.qty AS quantity,
+          po.unit,
+          po.weight AS realWeight,
+          po.unit_price AS unitPrice,
+          po.tax_mode AS taxMode,
+          po.tax_rate AS taxRate,
+          po.amount_excl_tax AS amountExclTax,
+          po.tax_amount AS taxAmount,
+          po.amount_incl_tax AS amountInclTax,
+          ${columns.remark ? "po.remark" : "NULL"} AS remark,
+          po.status,
+          po.created_at AS createdAt,
+          po.updated_at AS updatedAt
+        FROM purchase_orders po
+        LEFT JOIN hold_orders ho ON ho.id = po.hold_order_id
+        LEFT JOIN suppliers s ON s.id = po.supplier_id
+        WHERE po.user_id = ?
+          AND (? IS NULL OR po.contract_id = ?)
+        ORDER BY po.created_at DESC, po.id DESC
+      `,
+      userId,
+      params?.contractId ?? null,
+      params?.contractId ?? null
+    )) as PurchaseOrderSqlRow[];
+
+    return rows.map(mapOrderRow);
+  } catch (error) {
+    if (!isMissingColumnOrTable(error)) throw error;
+    return [] as PurchaseOrderDetail[];
+  }
+}
+
 export async function getPurchaseOrderDetail(userId: number, purchaseOrderId: number) {
   const order = await getPurchaseOrderById(userId, purchaseOrderId);
   if (!order) return null;
-  const items = await listPurchaseOrderItems(purchaseOrderId);
+  let items = await listPurchaseOrderItems(purchaseOrderId);
+  if (order.sourceLoadingOrderId) {
+    const loadingOrder = await getLoadingOrderDetailById(userId, order.sourceLoadingOrderId);
+    if (loadingOrder) {
+      const loadingItemByInventoryId = new Map(
+        loadingOrder.items
+          .filter((item) => item.sourceInventoryId != null)
+          .map((item) => [Number(item.sourceInventoryId), item] as const)
+      );
+
+      items = items.map((item) => {
+        const currentSourceQuantity = Number(item.sourceQuantity || 0);
+        if (currentSourceQuantity > 0) return item;
+        if (!item.sourceInventoryId) return item;
+
+        const matched = loadingItemByInventoryId.get(item.sourceInventoryId);
+        if (!matched) return item;
+
+        const fallback = resolveLoadingReservedSourceQuantity(matched);
+        if (fallback.quantity <= 0) return item;
+
+        return {
+          ...item,
+          sourceQuantity: fallback.quantity,
+          sourceUnit: fallback.unit || item.sourceUnit || item.unit,
+        };
+      });
+    }
+  }
   const fees = await listPurchaseOrderFees(purchaseOrderId);
   const paymentAdjustment = await getPurchaseOrderPaymentAdjustment(purchaseOrderId);
   const aggregate = await getPurchaseOrderPaymentAggregate(purchaseOrderId);
@@ -1263,10 +1405,11 @@ export async function createPurchaseOrderFromLoadingOrder(
     )
   );
   const createdId = await prisma.$transaction(async (tx) => {
-    const primarySpec = resolvePurchaseOrderSpec({
-      originalSpec: primary.inventory.originalSpec,
-      currentSpec: primary.inventory.currentSpec,
-    });
+    const primarySpec = toNullableString(primary.inventory.originalSpec)
+      || resolvePurchaseOrderSpec({
+        originalSpec: primary.inventory.originalSpec,
+        currentSpec: primary.inventory.currentSpec,
+      });
 
     await tx.$executeRawUnsafe(
       `
@@ -1297,7 +1440,7 @@ export async function createPurchaseOrderFromLoadingOrder(
           remark,
           created_at,
           updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'incl_tax', ?, ?, ?, ?, 0, NULL, NULL, 'DRAFT', NULL, NOW(), NOW())
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'incl_tax', ?, ?, ?, ?, 0, NULL, NULL, 'DRAFT', ?, NOW(), NOW())
       `,
       buildPurchaseNo(),
       supplierId,
@@ -1316,7 +1459,10 @@ export async function createPurchaseOrderFromLoadingOrder(
       null,
       null,
       null,
-      null
+      null,
+      toNullableString(primary.inventory.holdFactoryName) ||
+        toNullableString(loadingOrder.factoryName) ||
+        supplierName
     );
 
     const rows = (await tx.$queryRawUnsafe(`SELECT LAST_INSERT_ID() AS id`)) as Array<{
@@ -1326,11 +1472,20 @@ export async function createPurchaseOrderFromLoadingOrder(
 
     if (await hasPurchaseOrderItemsTable()) {
       for (const [index, entry] of inventoryRows.entries()) {
-        const purchaseSpec = resolvePurchaseOrderSpec({
-          originalSpec: entry.inventory.originalSpec,
-          currentSpec: entry.inventory.currentSpec,
-        });
-        const loadingQuantity = resolveLoadingItemQuantity(entry.item);
+        const purchaseProductName =
+          toNullableString(entry.item.productNameSnapshot) || entry.inventory.productName;
+        const purchaseSpec =
+          toNullableString(entry.inventory.originalSpec) ||
+          resolvePurchaseOrderSpec({
+            originalSpec: entry.inventory.originalSpec,
+            currentSpec: entry.inventory.currentSpec,
+          }) ||
+          toNullableString(entry.item.specSnapshot);
+        const sourceQuantity = resolveHoldMappedSourceQuantity(entry.item);
+        const defaultRemark =
+          toNullableString(entry.inventory.holdFactoryName) ||
+          toNullableString(loadingOrder.factoryName) ||
+          supplierName;
         if (hasSettlementQuantity) {
           await tx.$executeRawUnsafe(
             `
@@ -1360,27 +1515,28 @@ export async function createPurchaseOrderFromLoadingOrder(
                 sort_order,
                 created_at,
                 updated_at
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'incl_tax', 0, ?, ?, ?, NULL, NULL, ?, NOW(), NOW())
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'incl_tax', 0, ?, ?, ?, NULL, ?, ?, NOW(), NOW())
             `,
             nextId,
             index + 1,
             entry.inventory.id,
             entry.inventory.holdOrderId,
             entry.inventory.contractId,
-            entry.inventory.productName,
+            purchaseProductName,
             entry.inventory.productCategory,
             purchaseSpec,
             entry.inventory.thickness || parseThicknessFromSpec(purchaseSpec),
-            loadingQuantity.quantity,
-            loadingQuantity.quantity,
-            loadingQuantity.unit || entry.inventory.unit,
+            sourceQuantity.quantity,
+            sourceQuantity.quantity,
+            sourceQuantity.unit || entry.inventory.unit,
             entry.item.lineWeightTon,
-            loadingQuantity.unit === "支"
+            sourceQuantity.unit === "支"
               ? Math.max(0, Math.round(Number(entry.item.quantityPiece || 0)))
               : entry.inventory.pieceCount,
             entry.inventory.originalSpec,
             entry.inventory.currentSpec,
             entry.inventory.isConverted,
+            defaultRemark,
             index
           );
         } else {
@@ -1411,26 +1567,27 @@ export async function createPurchaseOrderFromLoadingOrder(
                 sort_order,
                 created_at,
                 updated_at
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'incl_tax', 0, ?, ?, ?, NULL, NULL, ?, NOW(), NOW())
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'incl_tax', 0, ?, ?, ?, NULL, ?, ?, NOW(), NOW())
             `,
             nextId,
             index + 1,
             entry.inventory.id,
             entry.inventory.holdOrderId,
             entry.inventory.contractId,
-            entry.inventory.productName,
+            purchaseProductName,
             entry.inventory.productCategory,
             purchaseSpec,
             entry.inventory.thickness || parseThicknessFromSpec(purchaseSpec),
-            loadingQuantity.quantity,
-            loadingQuantity.unit || entry.inventory.unit,
+            sourceQuantity.quantity,
+            sourceQuantity.unit || entry.inventory.unit,
             entry.item.lineWeightTon,
-            loadingQuantity.unit === "支"
+            sourceQuantity.unit === "支"
               ? Math.max(0, Math.round(Number(entry.item.quantityPiece || 0)))
               : entry.inventory.pieceCount,
             entry.inventory.originalSpec,
             entry.inventory.currentSpec,
             entry.inventory.isConverted,
+            defaultRemark,
             index
           );
         }

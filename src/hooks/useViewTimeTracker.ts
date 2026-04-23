@@ -43,17 +43,17 @@ export default function useViewTimeTracker(
 
       sendBehavior(
         {
-        page: sourcePage || path || "unknown",
-        behavior: "view_time",
-        detail: reason,
-        value: durationMs,
-        duration: durationMs,
-        productId: Number(productId || 0),
-        productName,
-        specification,
-        sourceUrl: href,
-        ua,
-        ts: now,
+          page: sourcePage || path || "unknown",
+          behavior: "view_time",
+          detail: reason,
+          value: durationMs,
+          duration: durationMs,
+          productId: Number(productId || 0),
+          productName,
+          specification,
+          sourceUrl: href,
+          ua,
+          ts: now,
         },
         { useBeacon: true, keepalive: true }
       );

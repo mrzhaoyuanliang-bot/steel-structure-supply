@@ -9,12 +9,9 @@ import {
   formatPackCountPerUnit,
   formatShipmentQuantity,
   parsePackCountPerUnit,
+  resolveCaseQuantityUnit,
 } from "@/lib/delivery-order-format";
-import {
-  isCaseAndWeightMode,
-  isPieceSplitMode,
-  isWeightOnlyMode,
-} from "@/lib/measurement-mode";
+import { isCaseAndWeightMode, isPieceSplitMode, isWeightOnlyMode } from "@/lib/measurement-mode";
 import { getDeliveryOrderStatusLabel } from "@/lib/delivery-order-status";
 import type { DeliveryOrderDetail, DeliveryOrderStatus } from "@/types/delivery-order";
 
@@ -57,7 +54,9 @@ function formatWeightTon(value: number | null) {
 export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEditorProps) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [customerNameSnapshot, setCustomerNameSnapshot] = useState(order.customerNameSnapshot || "");
+  const [customerNameSnapshot, setCustomerNameSnapshot] = useState(
+    order.customerNameSnapshot || ""
+  );
   const [consigneeName, setConsigneeName] = useState(order.consigneeName || "");
   const [consigneePhone, setConsigneePhone] = useState(order.consigneePhone || "");
   const [consigneeAddress, setConsigneeAddress] = useState(order.consigneeAddress || "");
@@ -89,7 +88,7 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
           ? toText(item.quantityCase)
           : isWeightOnlyMode(item)
             ? ""
-          : toText(parsePackCountPerUnit(item.packCountPerUnit)),
+            : toText(parsePackCountPerUnit(item.packCountPerUnit)),
         quantityPiece: isPieceSplitMode(item) ? toText(item.quantityPiece) : "",
         lineWeightTon: toText(item.lineWeightTon),
         remark: item.remark || "",
@@ -102,7 +101,10 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
   };
 
   const previewTotals = useMemo(() => {
-    const totalWeightTon = rows.reduce((sum, row) => sum + (toPositiveNumber(row.lineWeightTon) || 0), 0);
+    const totalWeightTon = rows.reduce(
+      (sum, row) => sum + (toPositiveNumber(row.lineWeightTon) || 0),
+      0
+    );
     return {
       totalWeightTon: totalWeightTon > 0 ? Math.round(totalWeightTon * 1000) / 1000 : null,
     };
@@ -127,7 +129,8 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
           status,
           remark: remark.trim() || null,
           items: rows.map((row, index) => ({
-            productNameSnapshot: row.productNameSnapshot.trim() || findItemMeta(row.id)?.productNameSnapshot || "",
+            productNameSnapshot:
+              row.productNameSnapshot.trim() || findItemMeta(row.id)?.productNameSnapshot || "",
             specSnapshot: row.specSnapshot.trim() || null,
             id: row.id,
             packCountPerUnit: isPieceSplitMode(findItemMeta(row.id))
@@ -141,7 +144,9 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
                   toPositiveInt(row.packCountInput) != null
                 ? Math.floor(Number(row.quantityPiece) / Number(row.packCountInput))
                 : null,
-            quantityPiece: isPieceSplitMode(findItemMeta(row.id)) ? toPositiveInt(row.quantityPiece) : null,
+            quantityPiece: isPieceSplitMode(findItemMeta(row.id))
+              ? toPositiveInt(row.quantityPiece)
+              : null,
             lineWeightTon: toPositiveNumber(row.lineWeightTon),
             remark: row.remark.trim() || null,
             sortOrder: index,
@@ -319,7 +324,7 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
         <div className="grid grid-cols-[1.2fr_1fr_150px_120px_140px] bg-gray-100 px-4 py-3 text-sm font-semibold text-gray-700">
           <div>商品</div>
           <div>规格</div>
-          <div>件数</div>
+          <div>数量</div>
           <div className="text-right">支数</div>
           <div className="text-right">重量</div>
         </div>
@@ -328,6 +333,7 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
           const isPieceSplit = isPieceSplitMode(item);
           const isCaseAndWeight = isCaseAndWeightMode(item);
           const isWeightOnly = isWeightOnlyMode(item);
+          const caseUnit = resolveCaseQuantityUnit(item);
           const perCaseCount = toPositiveInt(value?.packCountInput || "");
           const quantityPreview = formatShipmentQuantity({
             measurementMode: item.measurementMode,
@@ -336,7 +342,8 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
             packCountPerUnit: formatPackCountPerUnit(perCaseCount),
             quantityPiece: isPieceSplit ? toPositiveInt(value?.quantityPiece || "") : null,
             quantityCase: isCaseAndWeight ? toPositiveInt(value?.packCountInput || "") : null,
-            quantityTon: (isCaseAndWeight || isWeightOnly) ? toPositiveNumber(value?.lineWeightTon || "") : null,
+            quantityTon:
+              isCaseAndWeight || isWeightOnly ? toPositiveNumber(value?.lineWeightTon || "") : null,
             showTotalPiece: true,
           });
           return (
@@ -371,11 +378,11 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
                         updateRow(item.id, { packCountInput: e.target.value.replace(/[^\d]/g, "") })
                       }
                       disabled={!editing}
-                      placeholder={isCaseAndWeight ? "件数" : "每件多少支"}
+                      placeholder={isCaseAndWeight ? `${caseUnit}数` : "每件多少支"}
                       className="h-10 w-full rounded-xl border border-gray-200 px-3 pr-16 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
                     />
                     <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">
-                      {isCaseAndWeight ? "件" : "支/件"}
+                      {isCaseAndWeight ? caseUnit : "支/件"}
                     </div>
                   </div>
                 ) : (

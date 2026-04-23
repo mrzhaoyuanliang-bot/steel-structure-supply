@@ -56,7 +56,6 @@ export default function ProductCard({
   const thumb = getProductImageUrl(data);
   const galleryCount = Array.isArray(data.gallery) ? data.gallery.length : 0;
 
-
   // 统计页按 id，不变
   const statsPath = `/admin/products/stats/${data.id}`;
 

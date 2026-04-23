@@ -18,9 +18,7 @@ function canonicalNumberish(part: string): string {
 
 export function supportsFirstTwoSwap(parseStrategy?: string | null): boolean {
   return (
-    parseStrategy === "AB_C" ||
-    parseStrategy === "ABC_T" ||
-    parseStrategy === "MODEL_THICKNESS"
+    parseStrategy === "AB_C" || parseStrategy === "ABC_T" || parseStrategy === "MODEL_THICKNESS"
   );
 }
 

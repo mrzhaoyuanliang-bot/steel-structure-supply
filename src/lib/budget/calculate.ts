@@ -118,7 +118,8 @@ export function calculateBudgetLine(
         }
         break;
       case "section_lookup":
-        if (row.sectionWeightKgPerM && row.sectionWeightKgPerM > 0) kgPerM = row.sectionWeightKgPerM;
+        if (row.sectionWeightKgPerM && row.sectionWeightKgPerM > 0)
+          kgPerM = row.sectionWeightKgPerM;
         break;
       default:
         kgPerM = null;
@@ -177,11 +178,18 @@ export function convertTonPriceToUnitPrice(
 
 export function summarizeBudgetLines(lines: BudgetLineCalculation[]) {
   const totalRows = lines.filter((line) => line.hasEnoughParams || line.amount > 0).length;
-  const totalWeightKg = round(lines.reduce((sum, line) => sum + line.totalWeightKg, 0), 3);
-  const totalAmount = round(lines.reduce((sum, line) => sum + line.amount, 0), 2);
+  const totalWeightKg = round(
+    lines.reduce((sum, line) => sum + line.totalWeightKg, 0),
+    3
+  );
+  const totalAmount = round(
+    lines.reduce((sum, line) => sum + line.amount, 0),
+    2
+  );
   const totalAmountNoTax = round(totalAmount / 1.13, 2);
   const totalWeightTon = round(totalWeightKg / 1000, 3);
-  const averageTonPrice = totalWeightTon > 0 && totalAmount > 0 ? round(totalAmount / totalWeightTon, 2) : null;
+  const averageTonPrice =
+    totalWeightTon > 0 && totalAmount > 0 ? round(totalAmount / totalWeightTon, 2) : null;
 
   const summary: BudgetSummaryData = {
     totalRows,

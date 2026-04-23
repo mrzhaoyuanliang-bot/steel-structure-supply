@@ -21,10 +21,7 @@ export default function FormulaReference() {
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         {BUDGET_PRODUCT_RULES.map((item) => (
-          <article
-            key={item.key}
-            className="rounded-2xl border border-gray-200 bg-slate-50/70 p-4"
-          >
+          <article key={item.key} className="rounded-2xl border border-gray-200 bg-slate-50/70 p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-extrabold text-gray-900">{item.name}</h3>

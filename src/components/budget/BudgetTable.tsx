@@ -35,7 +35,10 @@ const INPUT_KEY_ORDER: BudgetInputKey[] = [
 
 function isVisibleInputForProduct(product: BudgetProductConfig | undefined, key: BudgetInputKey) {
   if (!product) return false;
-  if (key === "length" && (product.formulaKind === "strip" || product.formulaKind === "cz_purlin")) {
+  if (
+    key === "length" &&
+    (product.formulaKind === "strip" || product.formulaKind === "cz_purlin")
+  ) {
     return false;
   }
   return product.inputs.some((input) => input.key === key);

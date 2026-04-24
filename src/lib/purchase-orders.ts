@@ -1318,37 +1318,55 @@ export async function createPurchaseOrderFromLoadingOrder(
   );
   const useSelectedItems = selectedItemIds.length > 0;
 
-  if (!useSelectedItems) {
-    const existingRows = (await prisma
-      .$queryRawUnsafe(
-        `
-        SELECT id
-        FROM purchase_orders
-        WHERE user_id = ? AND source_loading_order_id = ?
-        ORDER BY id DESC
-        LIMIT 1
-      `,
-        userId,
-        loadingOrderId
-      )
-      .catch((error) => {
-        if (isMissingColumnOrTable(error)) return [] as Array<{ id: number }>;
-        throw error;
-      })) as Array<{ id: number }>;
+  const loadingOrder = await getLoadingOrderDetailById(userId, loadingOrderId);
+  if (!loadingOrder) throw new Error("装车单不存在");
+  const rawLoadingItems = useSelectedItems
+    ? loadingOrder.items.filter((item) => selectedItemIds.includes(item.id))
+    : loadingOrder.items;
+  if (!rawLoadingItems.length) throw new Error("装车单没有可生成进货单的明细");
 
-    if (existingRows[0]?.id) {
-      const existing = await getPurchaseOrderById(userId, Number(existingRows[0].id));
-      if (!existing) throw new Error("进货单不存在");
-      return existing;
+  const sourceInventoryIds = Array.from(
+    new Set(
+      rawLoadingItems
+        .map((item) => Number(item.sourceInventoryId || 0))
+        .filter((id) => Number.isInteger(id) && id > 0)
+    )
+  );
+  const generatedInventoryIds = new Set<number>();
+
+  if (sourceInventoryIds.length > 0 && (await hasPurchaseOrderItemsTable())) {
+    const rows = (await prisma.$queryRawUnsafe(
+      `
+        SELECT DISTINCT poi.source_inventory_id AS sourceInventoryId
+        FROM purchase_order_items poi
+        INNER JOIN purchase_orders po ON po.id = poi.purchase_order_id
+        WHERE po.user_id = ?
+          AND po.source_loading_order_id = ?
+          AND poi.source_inventory_id IS NOT NULL
+      `,
+      userId,
+      loadingOrderId
+    )) as Array<{ sourceInventoryId: number | null }>;
+    for (const row of rows) {
+      const inventoryId = Number(row.sourceInventoryId || 0);
+      if (Number.isInteger(inventoryId) && inventoryId > 0) {
+        generatedInventoryIds.add(inventoryId);
+      }
     }
   }
 
-  const loadingOrder = await getLoadingOrderDetailById(userId, loadingOrderId);
-  if (!loadingOrder) throw new Error("装车单不存在");
-  const loadingItems = useSelectedItems
-    ? loadingOrder.items.filter((item) => selectedItemIds.includes(item.id))
-    : loadingOrder.items;
-  if (!loadingItems.length) throw new Error("装车单没有可生成进货单的明细");
+  const loadingItems = rawLoadingItems.filter((item) => {
+    const inventoryId = Number(item.sourceInventoryId || 0);
+    if (!Number.isInteger(inventoryId) || inventoryId <= 0) return true;
+    return !generatedInventoryIds.has(inventoryId);
+  });
+  if (!loadingItems.length) {
+    throw new Error(
+      useSelectedItems
+        ? "所选商品已生成进货单，请不要重复生成"
+        : "该装车单商品已全部生成进货单"
+    );
+  }
 
   const inventoryRows = await Promise.all(
     loadingItems.map(async (item) => {

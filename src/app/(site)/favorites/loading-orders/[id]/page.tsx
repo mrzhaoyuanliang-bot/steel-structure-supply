@@ -73,6 +73,10 @@ export default function LoadingOrderDetailPage() {
         ? "库存来源"
         : "合同直达"
     : "—";
+  const pendingPurchaseItems = order
+    ? order.items.filter((item) => item.generatedPurchaseOrderId == null)
+    : [];
+  const hasPendingPurchaseItems = pendingPurchaseItems.length > 0;
 
   useEffect(() => {
     const loadOrder = async () => {
@@ -108,7 +112,11 @@ export default function LoadingOrderDetailPage() {
   useEffect(() => {
     if (!order) return;
     setSelectedDeliveryItemIds(order.items.map((item) => item.id));
-    setSelectedPurchaseItemIds(order.items.map((item) => item.id));
+    setSelectedPurchaseItemIds(
+      order.items
+        .filter((item) => item.generatedPurchaseOrderId == null)
+        .map((item) => item.id)
+    );
   }, [order]);
 
   useEffect(() => {
@@ -382,6 +390,10 @@ export default function LoadingOrderDetailPage() {
 
   const handleCreatePurchaseOrder = async () => {
     if (!order || creatingPurchaseOrder) return;
+    if (selectedPurchaseItemIds.length === 0) {
+      toast.error("请先勾选未生成进货单的商品");
+      return;
+    }
     try {
       setCreatingPurchaseOrder(true);
       const res = await fetch(`/api/loading-orders/${order.id}/create-purchase-order`, {
@@ -416,6 +428,9 @@ export default function LoadingOrderDetailPage() {
   };
 
   const togglePurchaseItem = (itemId: number) => {
+    if (!order) return;
+    const item = order.items.find((row) => row.id === itemId);
+    if (item?.generatedPurchaseOrderId != null) return;
     setSelectedPurchaseItemIds((prev) =>
       prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId]
     );
@@ -429,7 +444,11 @@ export default function LoadingOrderDetailPage() {
 
   const handleOpenPurchasePicker = () => {
     if (!order) return;
-    setSelectedPurchaseItemIds(order.items.map((item) => item.id));
+    if (!hasPendingPurchaseItems) {
+      toast("当前装车商品已全部生成进货单");
+      return;
+    }
+    setSelectedPurchaseItemIds(pendingPurchaseItems.map((item) => item.id));
     setPurchasePickerOpen(true);
   };
 
@@ -696,10 +715,14 @@ export default function LoadingOrderDetailPage() {
                   <Button
                     variant="outline"
                     onClick={handleOpenPurchasePicker}
-                    disabled={creatingPurchaseOrder}
+                    disabled={creatingPurchaseOrder || !hasPendingPurchaseItems}
                     className="col-span-2 h-11 rounded-2xl text-sm font-semibold"
                   >
-                    {creatingPurchaseOrder ? "生成中..." : "生成进货单"}
+                    {!hasPendingPurchaseItems
+                      ? "无可生成商品"
+                      : creatingPurchaseOrder
+                        ? "生成中..."
+                        : "生成进货单"}
                   </Button>
                   <Button
                     variant="outline"
@@ -794,10 +817,14 @@ export default function LoadingOrderDetailPage() {
                 <Button
                   variant="outline"
                   onClick={handleOpenPurchasePicker}
-                  disabled={creatingPurchaseOrder}
+                  disabled={creatingPurchaseOrder || !hasPendingPurchaseItems}
                   className="h-8 shrink-0 rounded-full px-3 text-xs font-semibold sm:h-9 sm:px-4 sm:text-sm"
                 >
-                  {creatingPurchaseOrder ? "生成中..." : "生成进货单"}
+                  {!hasPendingPurchaseItems
+                    ? "无可生成商品"
+                    : creatingPurchaseOrder
+                      ? "生成中..."
+                      : "生成进货单"}
                 </Button>
                 <Button
                   variant="outline"
@@ -1039,17 +1066,29 @@ export default function LoadingOrderDetailPage() {
                     {items.map((item) => (
                       <label
                         key={`purchase-picker-${item.id}`}
-                        className="flex cursor-pointer items-start gap-3 rounded-2xl border border-gray-200 px-4 py-3"
+                        className="flex items-start gap-3 rounded-2xl border border-gray-200 px-4 py-3"
                       >
                         <input
                           type="checkbox"
                           checked={selectedPurchaseItemIds.includes(item.id)}
                           onChange={() => togglePurchaseItem(item.id)}
+                          disabled={item.generatedPurchaseOrderId != null}
                           className="mt-1 h-4 w-4 rounded border-gray-300"
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="text-sm font-semibold text-gray-900">
-                            {item.productNameSnapshot}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="text-sm font-semibold text-gray-900">
+                              {item.productNameSnapshot}
+                            </div>
+                            {item.generatedPurchaseOrderId != null ? (
+                              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-500">
+                                已生成
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">
+                                可生成
+                              </span>
+                            )}
                           </div>
                           <div className="mt-1 text-xs text-gray-500">
                             合同：
@@ -1084,7 +1123,7 @@ export default function LoadingOrderDetailPage() {
                 </Button>
                 <Button
                   onClick={() => void handleCreatePurchaseOrder()}
-                  disabled={creatingPurchaseOrder}
+                  disabled={creatingPurchaseOrder || selectedPurchaseItemIds.length === 0}
                   className="rounded-full bg-gray-900 text-white hover:bg-black disabled:bg-gray-300"
                 >
                   {creatingPurchaseOrder ? "生成中..." : "生成进货单"}

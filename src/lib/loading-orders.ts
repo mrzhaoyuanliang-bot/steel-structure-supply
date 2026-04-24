@@ -71,6 +71,7 @@ type LoadingOrderItemSqlRow = {
   weightPerPieceKg: string | number | null;
   lineWeightKg: string | number | null;
   lineWeightTon: string | number | null;
+  generatedPurchaseOrderId: number | null;
   createdAt: SqlDateValue;
   updatedAt: SqlDateValue;
 };
@@ -156,6 +157,7 @@ function toNullableString(value: unknown) {
 }
 
 let holdOrderSupplierColumnExistsCache: boolean | null = null;
+let purchaseOrderItemsTableExistsCache: boolean | null = null;
 
 async function hasHoldOrderSupplierColumn() {
   if (holdOrderSupplierColumnExistsCache != null) return holdOrderSupplierColumnExistsCache;
@@ -168,6 +170,19 @@ async function hasHoldOrderSupplierColumn() {
     holdOrderSupplierColumnExistsCache = false;
   }
   return holdOrderSupplierColumnExistsCache;
+}
+
+async function hasPurchaseOrderItemsTable() {
+  if (purchaseOrderItemsTableExistsCache != null) return purchaseOrderItemsTableExistsCache;
+  try {
+    const rows = (await prisma.$queryRawUnsafe(
+      `SHOW TABLES LIKE 'purchase_order_items'`
+    )) as Array<Record<string, unknown>>;
+    purchaseOrderItemsTableExistsCache = rows.length > 0;
+  } catch {
+    purchaseOrderItemsTableExistsCache = false;
+  }
+  return purchaseOrderItemsTableExistsCache;
 }
 
 function toNullableNumber(value: unknown) {
@@ -700,6 +715,8 @@ function mapOrderItemRow(row: LoadingOrderItemSqlRow): LoadingOrderItemDetail {
     weightPerPieceKg: normalizePositiveNumber(row.weightPerPieceKg),
     lineWeightKg: normalizePositiveNumber(row.lineWeightKg),
     lineWeightTon: normalizePositiveNumber(row.lineWeightTon),
+    generatedPurchaseOrderId:
+      row.generatedPurchaseOrderId == null ? null : Number(row.generatedPurchaseOrderId),
     createdAt: toIsoString(row.createdAt),
     updatedAt: toIsoString(row.updatedAt),
   };
@@ -1157,6 +1174,25 @@ export async function getLoadingOrderDetailById(userId: number, loadingOrderId: 
   if (!orderRow) return null;
 
   const hasSupplierColumn = await hasHoldOrderSupplierColumn();
+  const hasPurchaseOrderItems = await hasPurchaseOrderItemsTable();
+  const linkedPurchaseSelect = hasPurchaseOrderItems
+    ? "linkedPurchase.generatedPurchaseOrderId"
+    : "NULL AS generatedPurchaseOrderId";
+  const linkedPurchaseJoin = hasPurchaseOrderItems
+    ? `
+      LEFT JOIN (
+        SELECT
+          poi.source_inventory_id AS sourceInventoryId,
+          MAX(poi.purchase_order_id) AS generatedPurchaseOrderId
+        FROM purchase_order_items poi
+        INNER JOIN purchase_orders po ON po.id = poi.purchase_order_id
+        WHERE po.user_id = ?
+          AND po.source_loading_order_id = ?
+          AND poi.source_inventory_id IS NOT NULL
+        GROUP BY poi.source_inventory_id
+      ) linkedPurchase ON linkedPurchase.sourceInventoryId = loi.source_inventory_id
+    `
+    : "";
   const itemRows = (await prisma.$queryRawUnsafe(
     `
       SELECT
@@ -1183,6 +1219,7 @@ export async function getLoadingOrderDetailById(userId: number, loadingOrderId: 
         loi.weightPerPieceKg,
         loi.lineWeightKg,
         loi.lineWeightTon,
+        ${linkedPurchaseSelect},
         loi.createdAt,
         loi.updatedAt
       FROM loading_order_items loi
@@ -1190,9 +1227,11 @@ export async function getLoadingOrderDetailById(userId: number, loadingOrderId: 
       LEFT JOIN inventories i ON i.id = loi.source_inventory_id
       LEFT JOIN contract_orders co ON co.id = i.contract_id
       LEFT JOIN hold_orders ho ON ho.id = i.hold_order_id
+      ${linkedPurchaseJoin}
       WHERE loadingOrderId = ?
       ORDER BY loi.id ASC
     `,
+    ...(hasPurchaseOrderItems ? [userId, loadingOrderId] : []),
     loadingOrderId
   )) as LoadingOrderItemSqlRow[];
   const baseItems = itemRows.map((row) => enrichLoadingOrderItem(mapOrderItemRow(row)));

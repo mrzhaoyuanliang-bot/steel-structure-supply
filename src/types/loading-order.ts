@@ -68,6 +68,7 @@ export type LoadingOrderItemDetail = {
   weightPerPieceKg: number | null;
   lineWeightKg: number | null;
   lineWeightTon: number | null;
+  generatedPurchaseOrderId: number | null;
   createdAt: string;
   updatedAt: string;
 };

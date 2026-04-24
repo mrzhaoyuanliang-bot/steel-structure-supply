@@ -212,6 +212,12 @@ export default function PurchaseOrderDetailPage() {
 
   const loadDetail = async () => {
     const res = await fetch(`/api/admin/purchase-orders/${params.id}`, { cache: "no-store" });
+    if (res.status === 401) {
+      throw new Error("NOT_AUTHENTICATED");
+    }
+    if (res.status === 403) {
+      throw new Error("NO_PERMISSION");
+    }
     const json = await res.json().catch(() => ({}));
     if (!res.ok || json?.ok === false || !json?.order) {
       throw new Error(json?.msg || "进货单加载失败");
@@ -231,7 +237,18 @@ export default function PurchaseOrderDetailPage() {
         setLoading(true);
         await loadDetail();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "进货单加载失败");
+        const message = error instanceof Error ? error.message : "";
+        if (message === "NOT_AUTHENTICATED") {
+          toast.error("请先登录后查看进货单");
+          router.replace("/favorites");
+          return;
+        }
+        if (message === "NO_PERMISSION") {
+          toast.error("当前账号未开通库存链路");
+          router.replace("/favorites");
+          return;
+        }
+        toast.error(message || "进货单加载失败");
       } finally {
         setLoading(false);
       }

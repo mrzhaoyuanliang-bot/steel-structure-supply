@@ -3,6 +3,22 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  Box,
+  ChartNoAxesColumnIncreasing,
+  ClipboardList,
+  CircleDollarSign,
+  Expand,
+  FileText,
+  Layers3,
+  Minus,
+  PackageCheck,
+  Plus,
+  ReceiptText,
+  ShoppingCart,
+  Truck,
+  WalletCards,
+} from "lucide-react";
 import { toast } from "react-hot-toast";
 import type { ReactNode } from "react";
 import type { PipelineFlow, PipelineNode, PipelineNodeState } from "@/types/pipeline-flow";
@@ -17,6 +33,7 @@ type FlowProgressProps = {
 type RowOptions = {
   compact?: boolean;
   dense?: boolean;
+  shape?: "square" | "circle";
   gapClass?: string;
   connectorColor?: string;
   connectorWidthClass?: string;
@@ -73,21 +90,46 @@ const STATE_TEXT: Record<PipelineNodeState, string> = {
   warning: "异常",
 };
 
+const MOBILE_STATE_TEXT: Record<PipelineNodeState, string> = {
+  completed: "已完成",
+  current: "当前",
+  upcoming: "未开始",
+  skipped: "已跳过",
+  optional: "未开始",
+  warning: "异常",
+};
+
+const NODE_ICON: Record<PipelineNode["key"], ReactNode> = {
+  contract: <FileText className="h-6 w-6" strokeWidth={1.8} />,
+  hold: <Box className="h-6 w-6" strokeWidth={1.8} />,
+  inventory: <Layers3 className="h-6 w-6" strokeWidth={1.8} />,
+  loading: <Truck className="h-7 w-7" strokeWidth={1.8} />,
+  delivery: <PackageCheck className="h-6 w-6" strokeWidth={1.8} />,
+  settlement: <ReceiptText className="h-6 w-6" strokeWidth={1.8} />,
+  payment: <CircleDollarSign className="h-6 w-6" strokeWidth={1.8} />,
+  salesInvoice: <FileText className="h-4 w-4" strokeWidth={1.8} />,
+  purchase: <ClipboardList className="h-6 w-6" strokeWidth={1.8} />,
+  payable: <WalletCards className="h-5 w-5" strokeWidth={1.8} />,
+  purchasePayment: <CircleDollarSign className="h-5 w-5" strokeWidth={1.8} />,
+  invoice: <FileText className="h-5 w-5" strokeWidth={1.8} />,
+  profit: <CircleDollarSign className="h-7 w-7" strokeWidth={1.8} />,
+};
+
 function clampNodes(nodes: PipelineNode[], size: number) {
   return nodes.slice(0, size);
 }
 
 function branchCardClasses(tone: "main" | "sales" | "purchase" | "result") {
   if (tone === "main") {
-    return "border-slate-200 bg-slate-50/80";
+    return "border-transparent bg-transparent";
   }
   if (tone === "sales") {
-    return "border-sky-100 bg-gradient-to-r from-sky-50 to-cyan-50/80";
+    return "border-blue-200 bg-blue-50/35";
   }
   if (tone === "purchase") {
-    return "border-emerald-100 bg-gradient-to-r from-emerald-50 to-teal-50/70";
+    return "border-emerald-200 bg-emerald-50/35";
   }
-  return "border-amber-100 bg-gradient-to-br from-amber-50 via-orange-50/90 to-white";
+  return "border-amber-200 bg-amber-50/50";
 }
 
 export default function FlowProgress({
@@ -178,12 +220,76 @@ export default function FlowProgress({
     opts?: {
       compact?: boolean;
       dense?: boolean;
+      shape?: "square" | "circle" | "result";
     }
   ) => {
     const compact = opts?.compact ?? false;
     const dense = opts?.dense ?? false;
+    const shape = opts?.shape || "circle";
     const styles = NODE_STYLES[node.state];
     const isCurrent = node.key === flow.currentStageKey;
+    const isCompleted = node.state === "completed";
+    const icon = NODE_ICON[node.key];
+
+    if (isCurrent) {
+      return (
+        <button
+          key={node.key}
+          type="button"
+          onClick={() => handleNodeClick(node)}
+          className={[
+            "group relative flex flex-col items-center rounded-[18px] border border-amber-300 bg-amber-50/95 px-4 py-3 text-center outline-none shadow-[0_0_0_8px_rgba(251,191,36,0.10)] transition-all duration-200",
+            node.isClickable ? "cursor-pointer hover:-translate-y-0.5" : "cursor-not-allowed",
+            dense ? "min-w-[74px]" : "min-w-[86px]",
+          ].join(" ")}
+        >
+          <span className="absolute -top-5 rounded-md border border-amber-300 bg-white px-2 py-0.5 text-xs font-bold text-amber-700 shadow-sm">
+            当前
+          </span>
+          <span
+            className={[
+              "flex items-center justify-center rounded-full border border-amber-300 bg-amber-100 text-amber-700",
+              dense ? "h-11 w-11" : compact ? "h-12 w-12" : "h-14 w-14",
+            ].join(" ")}
+          >
+            {icon}
+          </span>
+          <span className="mt-2 whitespace-nowrap text-sm font-black text-amber-700">
+            {node.label}
+          </span>
+          <span className="mt-1 rounded-md border border-amber-200 bg-white px-2 py-0.5 text-xs font-bold text-amber-700">
+            当前
+          </span>
+          {node.metaText ? (
+            <span className="mt-1 whitespace-nowrap text-[11px] font-semibold text-slate-500">
+              {node.metaText}
+            </span>
+          ) : null}
+        </button>
+      );
+    }
+
+    if (shape === "result") {
+      return (
+        <button
+          key={node.key}
+          type="button"
+          onClick={() => handleNodeClick(node)}
+          className={[
+            "group flex flex-col items-center text-center outline-none transition-all duration-200",
+            node.isClickable ? "cursor-pointer hover:-translate-y-0.5" : "cursor-not-allowed",
+          ].join(" ")}
+        >
+          <span className="flex h-16 w-16 items-center justify-center rounded-full border border-amber-300 bg-white text-slate-700 shadow-sm">
+            {icon}
+          </span>
+          <span className="mt-4 text-lg font-black text-slate-700">{node.label}</span>
+          <span className="mt-2 rounded-lg bg-slate-100 px-3 py-1 text-sm font-bold text-slate-600">
+            {STATE_TEXT[node.state]}
+          </span>
+        </button>
+      );
+    }
 
     return (
       <button
@@ -191,39 +297,43 @@ export default function FlowProgress({
         type="button"
         onClick={() => handleNodeClick(node)}
         className={[
-          "group flex flex-col items-center text-center outline-none transition-all duration-200",
+          "group relative flex flex-col items-center text-center outline-none transition-all duration-200",
           node.isClickable ? "cursor-pointer" : "cursor-not-allowed",
-          isCurrent ? "scale-[1.02]" : "hover:-translate-y-0.5",
+          "hover:-translate-y-0.5",
         ].join(" ")}
       >
+        {isCompleted ? (
+          <span className="absolute -top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500 text-base font-black text-white shadow-sm">
+            ✓
+          </span>
+        ) : (
+          <span className="absolute -top-1 z-20 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-slate-500 shadow-sm" />
+        )}
         <div
           className={[
-            "flex items-center justify-center rounded-full border-2 text-xs font-bold transition-all",
-            isCurrent
-              ? dense
-                ? "h-9 w-9 shadow-[0_0_0_7px_rgba(251,191,36,0.14)]"
-                : compact
-                  ? "h-11 w-11 shadow-[0_0_0_9px_rgba(251,191,36,0.14)]"
-                  : "h-12 w-12 shadow-[0_0_0_10px_rgba(251,191,36,0.14)]"
-              : dense
-                ? "h-7 w-7 shadow-[0_8px_18px_rgba(148,163,184,0.08)]"
-                : compact
-                  ? "h-8.5 w-8.5 shadow-[0_10px_24px_rgba(148,163,184,0.08)]"
-                  : "h-10 w-10 shadow-[0_12px_28px_rgba(148,163,184,0.10)]",
+            "flex items-center justify-center border bg-white text-slate-700 shadow-[0_8px_22px_rgba(148,163,184,0.12)] transition-all",
+            shape === "square" ? "rounded-xl" : "rounded-full",
+            dense
+              ? shape === "square"
+                ? "h-[54px] w-[54px]"
+                : "h-[58px] w-[58px]"
+              : compact
+                ? shape === "square"
+                  ? "h-[58px] w-[58px]"
+                  : "h-[62px] w-[62px]"
+                : shape === "square"
+                  ? "h-[66px] w-[66px]"
+                  : "h-[68px] w-[68px]",
             node.isClickable ? "group-hover:scale-[1.04]" : "",
-            styles.dot,
+            isCompleted ? "border-slate-200" : styles.dot,
           ].join(" ")}
         >
-          {node.state === "completed" ? (
-            "✓"
-          ) : (
-            <span className="h-2.5 w-2.5 rounded-full bg-current" />
-          )}
+          {icon}
         </div>
         <div
           className={[
-            dense ? "mt-1 text-[12px]" : compact ? "mt-1.5 text-[14px]" : "mt-2.5 text-[15px]",
-            "font-semibold",
+            dense ? "mt-2 text-[13px]" : compact ? "mt-2 text-sm" : "mt-2.5 text-base",
+            "whitespace-nowrap font-black",
             styles.text,
           ].join(" ")}
         >
@@ -231,8 +341,9 @@ export default function FlowProgress({
         </div>
         <div
           className={[
-            dense ? "mt-0.5 px-2 py-0.5" : compact ? "mt-1 px-2.5 py-1" : "mt-1.5 px-2.5 py-1",
-            "rounded-full text-[10px] font-medium",
+            dense ? "mt-1 px-2 py-0.5" : compact ? "mt-1 px-2.5 py-1" : "mt-1.5 px-3 py-1",
+            "rounded-md border text-xs font-bold",
+            isCompleted ? "border-emerald-200" : "border-slate-200",
             styles.tag,
           ].join(" ")}
         >
@@ -255,6 +366,7 @@ export default function FlowProgress({
   const renderRow = (nodes: PipelineNode[], opts?: RowOptions) => {
     const compact = opts?.compact ?? false;
     const dense = opts?.dense ?? false;
+    const shape = opts?.shape || "circle";
     const gapClass = opts?.gapClass || "gap-4";
     const connectorColor = opts?.connectorColor || "#cbd5e1";
     const connectorWidthClass = opts?.connectorWidthClass || "w-10";
@@ -263,10 +375,10 @@ export default function FlowProgress({
       <div className={`flex flex-wrap items-start ${gapClass}`}>
         {nodes.map((node, index) => (
           <div key={node.key} className="flex items-center">
-            {renderNode(node, { compact, dense })}
+            {renderNode(node, { compact, dense, shape })}
             {index < nodes.length - 1 ? (
               <div
-                className={`${dense ? "mx-1.5 mt-3" : "mx-2 mt-4"} h-[2px] ${connectorWidthClass} rounded-full`}
+                className={`${dense ? "mx-2 mt-6" : "mx-2 mt-8"} h-[2px] ${connectorWidthClass} rounded-full`}
                 style={{ backgroundColor: connectorColor }}
               />
             ) : null}
@@ -289,18 +401,20 @@ export default function FlowProgress({
   }) => (
     <div
       className={[
-        params.dense ? "rounded-[20px] px-4 py-3" : "rounded-[26px] px-5 py-4",
+        params.dense ? "rounded-[14px] px-5 py-4" : "rounded-[18px] px-6 py-5",
         "border",
         branchCardClasses(params.tone),
       ].join(" ")}
     >
       <div
         className={[
-          params.dense ? "mb-2 text-xs" : "mb-3 text-sm",
-          "font-semibold",
+          params.dense ? "mb-4 text-base" : "mb-5 text-lg",
+          "flex items-center gap-2 font-black",
           params.titleClassName,
         ].join(" ")}
       >
+        {params.tone === "sales" ? <ShoppingCart className="h-5 w-5" strokeWidth={2} /> : null}
+        {params.tone === "purchase" ? <ShoppingCart className="h-5 w-5" strokeWidth={2} /> : null}
         {params.title}
       </div>
       {renderRow(params.nodes, {
@@ -309,6 +423,7 @@ export default function FlowProgress({
         gapClass: params.gapClass,
         connectorColor: params.connectorColor,
         connectorWidthClass: params.connectorWidthClass,
+        shape: params.tone === "main" ? "square" : "circle",
       })}
     </div>
   );
@@ -346,21 +461,144 @@ export default function FlowProgress({
     </div>
   );
 
+  const mobileConnectorClass = (node: PipelineNode) =>
+    node.state === "completed" || node.state === "current" ? "bg-emerald-500" : "bg-slate-200";
+
+  const renderMobileFlowRow = (nodes: PipelineNode[], compact = false) => (
+    <div className="grid grid-cols-4 items-start gap-0">
+      {nodes.map((node, index) => {
+        const styles = NODE_STYLES[node.state];
+        return (
+          <div key={node.key} className="relative flex min-w-0 flex-col items-center text-center">
+            {index < nodes.length - 1 ? (
+              <div
+                className={[
+                  "absolute left-1/2 top-[18px] h-[2px] w-full translate-x-[18px]",
+                  mobileConnectorClass(node),
+                ].join(" ")}
+              />
+            ) : null}
+            <button
+              type="button"
+              onClick={() => handleNodeClick(node)}
+              className={[
+                "relative z-10 flex flex-col items-center text-center outline-none",
+                node.isClickable ? "cursor-pointer active:scale-95" : "cursor-not-allowed",
+              ].join(" ")}
+            >
+              <span
+                className={[
+                  "flex items-center justify-center rounded-full border-2 text-base font-black",
+                  compact ? "h-9 w-9" : "h-11 w-11",
+                  styles.dot,
+                ].join(" ")}
+              >
+                {node.state === "completed" ? (
+                  "✓"
+                ) : (
+                  <span className="h-2.5 w-2.5 rounded-full bg-current" />
+                )}
+              </span>
+              <span
+                className={[
+                  "mt-3 text-sm font-black leading-tight",
+                  node.state === "current" ? "text-amber-700" : styles.text,
+                ].join(" ")}
+              >
+                {node.label}
+              </span>
+              <span
+                className={[
+                  "mt-1 text-xs font-semibold leading-tight",
+                  node.state === "completed" ? "text-emerald-700" : "text-slate-500",
+                ].join(" ")}
+              >
+                {MOBILE_STATE_TEXT[node.state]}
+              </span>
+              {node.metaText ? (
+                <span className="mt-1 text-[11px] font-medium leading-tight text-slate-500">
+                  {node.metaText}
+                </span>
+              ) : null}
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+
   return (
     <section
       className={[
-        "overflow-hidden rounded-[30px] border border-slate-200 bg-white shadow-[0_16px_50px_rgba(15,23,42,0.06)]",
+        "overflow-hidden rounded-[14px] border border-slate-200 bg-white shadow-[0_6px_18px_rgba(15,23,42,0.06)]",
         className || "",
       ].join(" ")}
     >
       <div
         className={[
-          "bg-[radial-gradient(circle_at_top_left,rgba(186,230,253,0.22),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(253,230,138,0.18),transparent_24%)]",
-          isBoardVariant ? "px-3 py-4 md:px-4 md:py-4" : "px-4 py-4 md:px-5 md:py-4",
+          "bg-white",
+          isBoardVariant ? "px-3 py-4 md:px-4 md:py-4" : "px-4 py-4 md:px-7 md:py-6",
         ].join(" ")}
       >
         {header ? <div className="mb-4">{header}</div> : null}
-        <div className="space-y-6 lg:hidden">
+        <div className="space-y-4 md:hidden">
+          <div className="rounded-[14px] border border-slate-200 bg-white px-4 py-5 shadow-sm">
+            <div className="mb-6 text-lg font-black text-slate-950">主链</div>
+            {renderMobileFlowRow(mainNodes)}
+          </div>
+
+          <div className="overflow-hidden rounded-[14px] border border-sky-100 bg-white shadow-sm">
+            <div className="flex items-center justify-between border-b border-sky-100 bg-sky-50/70 px-4 py-3">
+              <div className="flex items-center gap-2 text-lg font-black text-blue-700">
+                <ShoppingCart className="h-6 w-6" strokeWidth={2} />
+                <span>销售链</span>
+              </div>
+              <span className="text-2xl leading-none text-slate-700">⌄</span>
+            </div>
+            <div className="px-4 py-5">{renderMobileFlowRow(salesNodes, true)}</div>
+            <div className="mx-4 border-t border-slate-100 py-3">
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="flex items-center gap-3">
+                  <span className="text-slate-500">合同编号</span>
+                  <span className="min-w-0 truncate font-black text-slate-950">—</span>
+                </div>
+                <div className="flex items-center justify-end gap-3">
+                  <span className="text-slate-500">合同金额</span>
+                  <span className="font-black text-slate-950">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-[14px] border border-emerald-100 bg-white shadow-sm">
+            <div className="flex items-center justify-between border-b border-emerald-100 bg-emerald-50/60 px-4 py-3">
+              <div className="flex items-center gap-2 text-lg font-black text-emerald-700">
+                <ShoppingCart className="h-6 w-6" strokeWidth={2} />
+                <span>采购链</span>
+              </div>
+              <span className="text-2xl leading-none text-slate-700">⌄</span>
+            </div>
+            <div className="px-4 py-5">{renderMobileFlowRow(purchaseNodes, true)}</div>
+            <div className="mx-4 border-t border-slate-100 py-3">
+              <div className="grid grid-cols-3 divide-x divide-slate-100 text-sm">
+                <div>
+                  <div className="text-slate-500">供应商</div>
+                  <div className="mt-1 truncate font-semibold text-slate-950">—</div>
+                </div>
+                <div className="px-3 text-center">
+                  <div className="text-slate-500">进货量</div>
+                  <div className="mt-1 font-semibold text-slate-950">—</div>
+                </div>
+                <div className="pl-3 text-right">
+                  <div className="text-slate-500">进货金额</div>
+                  <div className="mt-1 font-black text-slate-950">—</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="hidden space-y-6 md:block lg:hidden">
           {renderMainBranchCard({
             titleClassName: "text-slate-700",
           })}
@@ -399,80 +637,95 @@ export default function FlowProgress({
         </div>
 
         <div className="relative hidden lg:block">
-          <div className="mb-2 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={zoomOut}
-              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              -
-            </button>
-            <button
-              type="button"
-              onClick={resetFit}
-              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              适配
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAutoFit(false);
-                setDesktopScale(1);
-              }}
-              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              100%
-            </button>
-            <button
-              type="button"
-              onClick={setMaxScale}
-              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              最大
-            </button>
-            <button
-              type="button"
-              onClick={zoomIn}
-              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              +
-            </button>
-            <span className="min-w-[46px] text-right text-xs font-semibold text-slate-500">
-              {Math.round(desktopScale * 100)}%
-            </span>
+          <div className="mb-5 flex items-center justify-between gap-6">
+            <div className="flex items-center gap-4">
+              <div className="flex h-[52px] w-[52px] items-center justify-center rounded-xl bg-blue-100 text-blue-600">
+                <FileText className="h-8 w-8" strokeWidth={1.9} />
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-xl font-black text-slate-900">合同：</span>
+                <span className="rounded-lg bg-blue-50 px-3 py-1 text-base font-black text-blue-600">
+                  {flow.contractCloseStatusLabel || "未完结"}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={zoomOut}
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={resetFit}
+                className="flex h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 shadow-sm hover:bg-slate-50"
+              >
+                适配
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAutoFit(false);
+                  setDesktopScale(1);
+                }}
+                className="flex h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 shadow-sm hover:bg-slate-50"
+              >
+                100%
+              </button>
+              <button
+                type="button"
+                onClick={setMaxScale}
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50"
+              >
+                <Expand className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={zoomIn}
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
           </div>
           <div
             ref={desktopViewportRef}
-            className="overflow-hidden"
+            className="overflow-hidden pb-6"
             style={{ opacity: desktopReady ? 1 : 0, transition: "opacity .12s ease" }}
           >
             <div
               ref={desktopContentRef}
-              className="min-w-max p-1"
+              className="min-w-max px-1 py-6"
               style={!isBoardVariant ? { zoom: desktopScale } : undefined}
             >
               <div
-                className={`mx-auto flex items-center justify-center ${isBoardVariant ? "gap-3" : "gap-2.5"}`}
+                className={`mx-auto flex items-center justify-center ${isBoardVariant ? "gap-5" : "gap-6"}`}
               >
-                <div className="shrink-0">
-                  {renderMainBranchCard({
-                    titleClassName: "text-slate-700 tracking-[0.12em]",
+                <div className="flex shrink-0 items-center gap-5">
+                  <div className="flex items-center gap-3 text-lg font-black text-slate-800">
+                    <span className="h-5 w-1 rounded-full bg-blue-500" />
+                    主链
+                  </div>
+                  {renderRow(mainNodes, {
                     compact: true,
                     dense: desktopDense,
-                    gapClass: "gap-1",
-                    connectorWidthClass: "w-4",
+                    shape: "square",
+                    gapClass: "gap-0",
+                    connectorColor: "#cbd5e1",
+                    connectorWidthClass: "w-11",
                   })}
                 </div>
 
                 <div
                   className={`relative flex shrink-0 items-center justify-center ${
-                    isBoardVariant ? "h-[130px] w-[34px]" : "h-[122px] w-[32px]"
+                    isBoardVariant ? "h-[210px] w-[62px]" : "h-[210px] w-[62px]"
                   }`}
                 >
                   <svg
                     className="pointer-events-none absolute inset-0 h-full w-full"
-                    viewBox="0 0 54 164"
+                    viewBox="0 0 78 236"
                     preserveAspectRatio="none"
                     aria-hidden="true"
                   >
@@ -489,55 +742,53 @@ export default function FlowProgress({
                       </marker>
                     </defs>
                     <path
-                      d="M4 82 C18 82, 22 60, 50 46"
-                      stroke="#bfdbfe"
+                      d="M2 118 C24 118, 26 58, 76 58"
+                      stroke="#3b82f6"
                       strokeWidth="2"
                       fill="none"
-                      markerEnd="url(#split-arrow)"
                     />
                     <path
-                      d="M4 82 C18 82, 22 104, 50 118"
-                      stroke="#a7f3d0"
+                      d="M2 118 C24 118, 26 178, 76 178"
+                      stroke="#10b981"
                       strokeWidth="2"
                       fill="none"
-                      markerEnd="url(#split-arrow)"
                     />
                   </svg>
                 </div>
 
-                <div className={`shrink-0 ${isBoardVariant ? "space-y-2.5" : "space-y-2"}`}>
+                <div className={`shrink-0 ${isBoardVariant ? "space-y-5" : "space-y-5"}`}>
                   {renderBranchCard({
                     title: "销售链",
                     tone: "sales",
-                    titleClassName: "text-sky-700 tracking-[0.16em]",
+                    titleClassName: "text-blue-700",
                     nodes: salesNodes,
                     compact: true,
                     dense: desktopDense,
-                    gapClass: "gap-1",
-                    connectorColor: "#7dd3fc",
-                    connectorWidthClass: "w-4",
+                    gapClass: "gap-0",
+                    connectorColor: "#94a3b8",
+                    connectorWidthClass: "w-10",
                   })}
                   {renderBranchCard({
                     title: "采购链",
                     tone: "purchase",
-                    titleClassName: "text-emerald-700 tracking-[0.16em]",
+                    titleClassName: "text-emerald-700",
                     nodes: purchaseNodes,
                     compact: true,
                     dense: desktopDense,
-                    gapClass: "gap-1",
-                    connectorColor: "#86efac",
-                    connectorWidthClass: "w-4",
+                    gapClass: "gap-0",
+                    connectorColor: "#94a3b8",
+                    connectorWidthClass: "w-10",
                   })}
                 </div>
 
                 <div
                   className={`relative flex shrink-0 items-center justify-center ${
-                    isBoardVariant ? "h-[130px] w-[42px]" : "h-[122px] w-[40px]"
+                    isBoardVariant ? "h-[210px] w-[72px]" : "h-[210px] w-[72px]"
                   }`}
                 >
                   <svg
                     className="pointer-events-none absolute inset-0 h-full w-full"
-                    viewBox="0 0 64 164"
+                    viewBox="0 0 88 236"
                     preserveAspectRatio="none"
                     aria-hidden="true"
                   >
@@ -554,20 +805,20 @@ export default function FlowProgress({
                       </marker>
                     </defs>
                     <path
-                      d="M4 46 C26 46, 30 82, 50 82"
-                      stroke="#f5d88b"
+                      d="M2 58 C32 58, 36 118, 66 118"
+                      stroke="#3b82f6"
                       strokeWidth="2"
                       fill="none"
                     />
                     <path
-                      d="M4 118 C26 118, 30 82, 50 82"
-                      stroke="#f5d88b"
+                      d="M2 178 C32 178, 36 118, 66 118"
+                      stroke="#10b981"
                       strokeWidth="2"
                       fill="none"
                     />
                     <path
-                      d="M50 82 L62 82"
-                      stroke="#f5d88b"
+                      d="M66 118 L86 118"
+                      stroke="#f2bd45"
                       strokeWidth="2"
                       fill="none"
                       markerEnd="url(#merge-arrow)"
@@ -579,21 +830,24 @@ export default function FlowProgress({
                   <div
                     className={[
                       "shrink-0 border",
-                      isBoardVariant ? "rounded-[22px] px-4 py-4" : "rounded-[20px] px-4 py-4",
+                      isBoardVariant ? "rounded-[20px] px-8 py-7" : "rounded-[20px] px-8 py-7",
                       branchCardClasses("result"),
                     ].join(" ")}
                   >
-                    <div className="mb-3 text-center text-[11px] font-semibold tracking-[0.18em] text-amber-700">
-                      利润结果
+                    <div className="mb-6 flex items-center justify-center gap-3 text-xl font-black text-amber-700">
+                      <ChartNoAxesColumnIncreasing className="h-6 w-6" strokeWidth={2} />
+                      <span>利润结果</span>
                     </div>
-                    <div
-                      className={`flex flex-col items-center ${isBoardVariant ? "gap-2" : "gap-2"}`}
-                    >
-                      {renderNode(profitNode, { compact: true, dense: desktopDense })}
+                    <div className="flex flex-col items-center">
+                      {renderNode(profitNode, {
+                        compact: true,
+                        dense: desktopDense,
+                        shape: "result",
+                      })}
                       {flow.paymentStatusLabel ? (
-                        <div className="rounded-2xl bg-white/85 px-4 py-3 text-center text-xs leading-5 text-slate-600">
-                          结算状态
-                          <div className="font-semibold text-slate-900">
+                        <div className="mt-6 w-full border-t border-dashed border-amber-200 pt-5 text-center">
+                          <div className="text-base font-bold text-slate-600">结算状态</div>
+                          <div className="mt-2 rounded-xl bg-white px-5 py-2 text-lg font-black text-slate-950 shadow-sm">
                             {flow.paymentStatusLabel}
                           </div>
                         </div>

@@ -85,7 +85,30 @@ export default function SettlementOrderDetailPage() {
     <main className="min-h-screen bg-gray-50 pb-16">
       <div className="border-b border-gray-200 bg-white no-print">
         <div className="gxt-container px-4 py-6 md:px-8">
-          <div className="flex items-center justify-between gap-3">
+          <div className="md:hidden space-y-3">
+            <h1 className="text-2xl font-extrabold tracking-tight text-gray-900">结算单详情</h1>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => router.push("/favorites/settlement-orders")}
+                className="h-9 flex-1 rounded-full px-3 text-sm font-semibold"
+              >
+                <ChevronLeft className="mr-1 h-4 w-4" />
+                返回列表
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleDelete}
+                disabled={!order || deleting}
+                className="h-9 flex-1 rounded-full border-red-200 px-3 text-sm font-semibold text-red-600 hover:bg-red-50"
+              >
+                <Trash2 className="mr-1.5 h-4 w-4" />
+                {deleting ? "处理中..." : actionLabel}
+              </Button>
+            </div>
+          </div>
+
+          <div className="hidden md:flex items-center justify-between gap-3">
             <h1 className="text-3xl font-extrabold text-gray-900">结算单详情</h1>
             <div className="flex gap-3">
               <Button

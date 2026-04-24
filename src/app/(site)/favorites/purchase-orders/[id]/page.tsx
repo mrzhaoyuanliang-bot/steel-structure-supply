@@ -662,7 +662,7 @@ export default function PurchaseOrderDetailPage() {
             <div>
               <div className="text-base font-bold text-slate-950">进货明细表</div>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="hidden flex-wrap gap-2 md:flex">
               <Button
                 variant="outline"
                 onClick={handleAddBlankRow}
@@ -682,9 +682,157 @@ export default function PurchaseOrderDetailPage() {
                 </Button>
               ) : null}
             </div>
+            <div className="grid w-full grid-cols-2 gap-2 md:hidden">
+              <Button
+                variant="outline"
+                onClick={handleAddBlankRow}
+                className="h-10 rounded-xl border-slate-200 bg-white px-3 text-xs font-semibold"
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                添加空白明细
+              </Button>
+              {!isEditing ? (
+                <Button
+                  variant="outline"
+                  onClick={() => setIsEditing(true)}
+                  className="h-10 rounded-xl border-slate-200 bg-white px-3 text-xs font-semibold"
+                >
+                  <PencilLine className="mr-1 h-3.5 w-3.5" />
+                  编辑明细
+                </Button>
+              ) : (
+                <div />
+              )}
+            </div>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-slate-200">
+          <div className="space-y-3 md:hidden">
+            {displayItems.map((item, index) => {
+              const amount = calculateRowAmount(item);
+              const sourceDisplay = getDisplaySourceQuantity(item);
+              const specRelation = formatSpecRelation(item);
+              return (
+                <article
+                  key={`mobile-${item.id}-${index}`}
+                  className={`rounded-2xl border border-slate-200 bg-slate-50 p-4 ${
+                    isEditing ? "border-amber-200 bg-amber-50/20" : ""
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-slate-900">
+                        {index + 1}. {item.productName || "—"}
+                      </div>
+                      <div className="mt-1 text-xs text-slate-500">规格：{specRelation.purchaseSpec}</div>
+                      {specRelation.isConverted ? (
+                        <div className="mt-1 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-500">
+                          合同规格 {specRelation.contractSpec}
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="rounded-xl bg-white px-3 py-2 text-right shadow-sm">
+                      <div className="text-[11px] text-slate-400">金额</div>
+                      <div className="mt-1 text-base font-black text-slate-950">
+                        {formatAmount(amount)}元
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <label className="block">
+                      <div className="mb-1 text-[11px] text-slate-500">留货数量</div>
+                      {isEditing ? (
+                        <input
+                          value={formatSourceQuantityInput(sourceDisplay.quantity, {
+                            unit: sourceDisplay.unit,
+                          })}
+                          onChange={(e) => handleQuantityInputChange(item.id, e.target.value)}
+                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
+                        />
+                      ) : (
+                        <div className="h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-right text-sm font-medium text-slate-500">
+                          {sourceDisplay.quantity == null
+                            ? "—"
+                            : formatSourceQuantityInput(sourceDisplay.quantity, {
+                                unit: sourceDisplay.unit,
+                              })}
+                        </div>
+                      )}
+                    </label>
+
+                    <label className="block">
+                      <div className="mb-1 text-[11px] text-slate-500">重量（吨）</div>
+                      {isEditing ? (
+                        <input
+                          value={
+                            weightInputMap[item.id] ?? (item.weight == null ? "" : String(item.weight))
+                          }
+                          onChange={(e) => handleWeightInputChange(item.id, e.target.value)}
+                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
+                        />
+                      ) : (
+                        <div className="h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-right text-sm font-semibold text-slate-900">
+                          {formatWeight(item.weight)}
+                        </div>
+                      )}
+                    </label>
+
+                    <label className="block">
+                      <div className="mb-1 text-[11px] text-slate-500">单价</div>
+                      {isEditing ? (
+                        <input
+                          value={String(item.unitPrice ?? "")}
+                          onChange={(e) =>
+                            handleRowChange(item.id, "unitPrice", Number(e.target.value || 0))
+                          }
+                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
+                        />
+                      ) : (
+                        <div className="h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-right text-sm font-semibold text-slate-900">
+                          {item.unitPrice == null ? "—" : formatAmount(Number(item.unitPrice))}
+                        </div>
+                      )}
+                    </label>
+
+                    <label className="block">
+                      <div className="mb-1 text-[11px] text-slate-500">计税方式</div>
+                      {isEditing ? (
+                        <select
+                          value={item.taxMode || "incl_tax"}
+                          onChange={(e) => handleRowChange(item.id, "taxMode", e.target.value)}
+                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
+                        >
+                          <option value="incl_tax">含税</option>
+                          <option value="excl_tax">不含税</option>
+                        </select>
+                      ) : (
+                        <div className="h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                          {item.taxMode === "excl_tax" ? "不含税" : "含税"}
+                        </div>
+                      )}
+                    </label>
+                  </div>
+
+                  <label className="mt-2 block">
+                    <div className="mb-1 text-[11px] text-slate-500">备注</div>
+                    {isEditing ? (
+                      <input
+                        value={item.remark || ""}
+                        onChange={(e) => handleRowChange(item.id, "remark", e.target.value)}
+                        className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
+                      />
+                    ) : (
+                      <div className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
+                        {item.remark || "—"}
+                      </div>
+                    )}
+                  </label>
+                </article>
+              );
+            })}
+          </div>
+
+          <div className="hidden overflow-hidden rounded-2xl border border-slate-200 md:block">
             <div className="overflow-x-auto">
               <table className="min-w-full table-fixed border-collapse text-sm">
                 <colgroup>
@@ -867,7 +1015,32 @@ export default function PurchaseOrderDetailPage() {
             </div>
           </div>
 
-          <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50">
+          <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 md:hidden">
+            <div className="space-y-3 px-4 py-4">
+              <div>
+                <div className="text-sm font-semibold text-slate-900">汇总</div>
+                <div className="mt-1 text-xs text-slate-500">数量、重量与金额自动汇总。</div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-xl border border-slate-200 bg-white px-3 py-3">
+                  <div className="text-[11px] text-slate-500">总重量</div>
+                  <div className="mt-1 text-xl font-black tracking-tight text-slate-950">
+                    {formatQuantity(summary.totalWeight)}
+                    <span className="ml-1 text-sm font-bold text-slate-500">吨</span>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white px-3 py-3">
+                  <div className="text-[11px] text-slate-500">总金额</div>
+                  <div className="mt-1 text-xl font-black tracking-tight text-slate-950">
+                    {formatAmount(summary.totalAmount)}
+                    <span className="ml-1 text-sm font-bold text-slate-500">元</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-5 hidden rounded-2xl border border-slate-200 bg-slate-50 md:block">
             <div className="grid gap-px bg-slate-200 lg:grid-cols-[1.1fr_1fr_1fr]">
               <div className="bg-white px-5 py-4">
                 <div className="text-sm font-semibold text-slate-900">汇总</div>
@@ -891,7 +1064,7 @@ export default function PurchaseOrderDetailPage() {
           </div>
 
           <div className="mt-5 rounded-2xl border border-slate-200 bg-white px-5 py-5">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="hidden flex-col gap-4 lg:flex-row lg:items-center lg:justify-between md:flex">
               <div className="text-sm text-slate-500">单据操作沿用当前逻辑。</div>
               <div className="flex flex-wrap items-center justify-end gap-3">
                 <Button
@@ -918,6 +1091,40 @@ export default function PurchaseOrderDetailPage() {
                   onClick={() => void handleSave()}
                   disabled={saving}
                   className="h-11 rounded-2xl bg-slate-950 px-5 text-sm font-semibold text-white hover:bg-slate-800"
+                >
+                  {saving ? "保存中..." : isEditing ? "保存修改" : "保存当前单据"}
+                </Button>
+              </div>
+            </div>
+            <div className="md:hidden">
+              <div className="mb-3 text-xs text-slate-500">单据操作沿用当前逻辑。</div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    router.push(
+                      `/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`
+                    )
+                  }
+                  className="h-10 rounded-xl border-slate-200 bg-white px-3 text-xs font-semibold"
+                >
+                  生成付款单
+                </Button>
+                {isEditing ? (
+                  <Button
+                    variant="outline"
+                    onClick={handleCancelEdit}
+                    className="h-10 rounded-xl border-slate-200 bg-white px-3 text-xs font-semibold"
+                  >
+                    取消编辑
+                  </Button>
+                ) : (
+                  <div />
+                )}
+                <Button
+                  onClick={() => void handleSave()}
+                  disabled={saving}
+                  className="col-span-2 h-10 rounded-xl bg-slate-950 px-4 text-sm font-semibold text-white hover:bg-slate-800"
                 >
                   {saving ? "保存中..." : isEditing ? "保存修改" : "保存当前单据"}
                 </Button>

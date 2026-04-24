@@ -1063,7 +1063,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
               </section>
 
               <section className="print-card rounded-3xl border border-gray-200 bg-white p-5">
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="text-base font-bold text-gray-900">结算明细表</div>
                     <div className="mt-1 text-xs text-gray-500">
@@ -1076,7 +1076,78 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
                   </div>
                 </div>
 
-                <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200">
+                <div className="mt-4 space-y-3 md:hidden">
+                  {currentItems.map((item, index) => {
+                    const draftValue = itemDrafts[item.id] ?? "";
+                    const draftWeight = parseDraftWeight(draftValue);
+                    const isWeightInvalid = draftValue.trim() !== "" && draftWeight == null;
+                    return (
+                      <article
+                        key={item.id}
+                        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_0_rgba(15,23,42,0.03)]"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-sm font-bold text-slate-900">
+                              {index + 1}. {item.productName}
+                            </div>
+                            <div className="mt-1 text-xs text-slate-500">
+                              规格：{item.specification || "—"}
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="text-[11px] text-slate-400">金额</div>
+                            <div className="text-lg font-black tracking-tight text-slate-950">
+                              {formatSettlementMoney(item.amount)}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3">
+                          <div>
+                            <div className="text-[11px] text-slate-400">单价</div>
+                            <div className="mt-1 text-sm font-semibold text-slate-900">
+                              {formatSettlementMoney(item.unitPrice)}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[11px] text-slate-400">当前结算重量</div>
+                            <div className="mt-1 text-sm font-semibold text-slate-900">
+                              {formatSettlementWeight(item.weight)}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-3">
+                          <label className="block">
+                            <div className="mb-1.5 text-xs font-medium text-slate-500">
+                              结算重量（吨）
+                            </div>
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              step="0.001"
+                              min="0.001"
+                              value={draftValue}
+                              disabled={isLocked}
+                              onChange={(e) => updateItemWeight(item.id, e.target.value)}
+                              className={`h-11 w-full rounded-xl border bg-white px-3 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-100 ${
+                                isWeightInvalid
+                                  ? "border-rose-300 text-rose-600"
+                                  : "border-slate-200 text-slate-800"
+                              }`}
+                            />
+                          </label>
+                          <div className="mt-1 text-xs text-slate-400">
+                            {isWeightInvalid ? "请输入有效吨数" : "默认来源：发货单，可手动调整"}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-4 hidden overflow-hidden rounded-2xl border border-slate-200 md:block">
                   <div className="overflow-x-auto">
                   <table className="min-w-full table-fixed border-collapse text-sm">
                     <colgroup>
@@ -1528,7 +1599,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
             </aside>
           </div>
 
-          <div className="no-print mt-6 flex flex-wrap justify-start gap-3 border-t border-gray-200 pt-6">
+          <div className="no-print mt-6 hidden flex-wrap justify-start gap-3 border-t border-gray-200 pt-6 md:flex">
             <Button
               onClick={() => void handleSave()}
               disabled={saving || hasInvalidItemWeight}
@@ -1579,6 +1650,61 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
             >
               归档
             </Button>
+          </div>
+
+          <div className="no-print mt-6 border-t border-gray-200 pt-4 md:hidden">
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                onClick={() => void handleSave()}
+                disabled={saving || hasInvalidItemWeight}
+                className="h-10 rounded-xl bg-gray-900 px-3 text-sm font-semibold text-white hover:bg-black"
+              >
+                保存草稿
+              </Button>
+              <Button
+                variant="outline"
+                onClick={createPaymentRecord}
+                className="h-10 rounded-xl px-3 text-sm font-semibold"
+              >
+                新增收款
+              </Button>
+              <Button
+                variant="outline"
+                onClick={openReceivable}
+                className="h-10 rounded-xl px-3 text-sm font-semibold"
+              >
+                查看收款记录
+              </Button>
+              <Button
+                onClick={() => void handleSave("PENDING_CONFIRMATION")}
+                disabled={
+                  saving || hasInvalidItemWeight || status !== "DRAFT" || !validation.canConfirm
+                }
+                className="h-10 rounded-xl bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:bg-gray-300"
+              >
+                提交结算确认
+              </Button>
+              <Button
+                onClick={() => void handleSave("SETTLED")}
+                disabled={
+                  saving ||
+                  hasInvalidItemWeight ||
+                  status !== "PENDING_CONFIRMATION" ||
+                  !validation.canConfirm
+                }
+                className="h-10 rounded-xl bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-gray-300"
+              >
+                标记结算完成
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => void handleSave("ARCHIVED")}
+                disabled={saving || status !== "SETTLED"}
+                className="h-10 rounded-xl px-3 text-sm font-semibold"
+              >
+                归档
+              </Button>
+            </div>
           </div>
         </div>
       </div>

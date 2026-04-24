@@ -170,33 +170,60 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
 
   return (
     <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="text-base font-bold text-gray-900">编辑发货单</div>
         {!editing ? (
-          <Button
-            onClick={() => setEditing(true)}
-            className="h-9 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black"
-          >
-            编辑
-          </Button>
+          <>
+            <Button
+              onClick={() => setEditing(true)}
+              className="hidden h-9 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black md:inline-flex"
+            >
+              编辑
+            </Button>
+            <Button
+              onClick={() => setEditing(true)}
+              className="h-10 w-full rounded-xl bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black md:hidden"
+            >
+              编辑
+            </Button>
+          </>
         ) : (
-          <div className="flex gap-3">
-            <Button
-              variant="outline"
-              onClick={() => setEditing(false)}
-              className="h-9 rounded-full px-4 text-sm font-semibold"
-            >
-              取消
-            </Button>
-            <Button
-              onClick={handleSave}
-              disabled={saving}
-              className="h-9 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black disabled:bg-gray-300"
-            >
-              {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {saving ? "保存中..." : "保存"}
-            </Button>
-          </div>
+          <>
+            <div className="hidden gap-3 md:flex">
+              <Button
+                variant="outline"
+                onClick={() => setEditing(false)}
+                className="h-9 rounded-full px-4 text-sm font-semibold"
+              >
+                取消
+              </Button>
+              <Button
+                onClick={handleSave}
+                disabled={saving}
+                className="h-9 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black disabled:bg-gray-300"
+              >
+                {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {saving ? "保存中..." : "保存"}
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 gap-2 md:hidden">
+              <Button
+                variant="outline"
+                onClick={() => setEditing(false)}
+                className="h-10 rounded-xl px-4 text-sm font-semibold"
+              >
+                取消
+              </Button>
+              <Button
+                onClick={handleSave}
+                disabled={saving}
+                className="h-10 rounded-xl bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black disabled:bg-gray-300"
+              >
+                {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {saving ? "保存中..." : "保存"}
+              </Button>
+            </div>
+          </>
         )}
       </div>
 
@@ -320,7 +347,135 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
         </section>
       </div>
 
-      <div className="mt-5 overflow-hidden rounded-2xl border border-gray-200">
+      <div className="mt-5 space-y-3 md:hidden">
+        {order.items.map((item, index) => {
+          const value = rows.find((row) => row.id === item.id);
+          const isPieceSplit = isPieceSplitMode(item);
+          const isCaseAndWeight = isCaseAndWeightMode(item);
+          const isWeightOnly = isWeightOnlyMode(item);
+          const caseUnit = resolveCaseQuantityUnit(item);
+          const perCaseCount = toPositiveInt(value?.packCountInput || "");
+          const quantityPreview = formatShipmentQuantity({
+            measurementMode: item.measurementMode,
+            productType: item.productType,
+            productName: item.productNameSnapshot,
+            packCountPerUnit: formatPackCountPerUnit(perCaseCount),
+            quantityPiece: isPieceSplit ? toPositiveInt(value?.quantityPiece || "") : null,
+            quantityCase: isCaseAndWeight ? toPositiveInt(value?.packCountInput || "") : null,
+            quantityTon:
+              isCaseAndWeight || isWeightOnly ? toPositiveNumber(value?.lineWeightTon || "") : null,
+            showTotalPiece: true,
+          });
+
+          return (
+            <article
+              key={item.id}
+              className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4 shadow-[0_1px_0_rgba(15,23,42,0.03)]"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-gray-900">
+                    {index + 1}. {value?.productNameSnapshot || ""}
+                  </div>
+                  <div className="mt-1 text-xs text-gray-500">规格：{value?.specSnapshot || "—"}</div>
+                </div>
+                <div className="rounded-xl bg-white px-3 py-2 text-right shadow-sm">
+                  <div className="text-[11px] text-gray-400">重量</div>
+                  <div className="mt-1 text-sm font-semibold text-gray-900">
+                    {formatWeightTon(toPositiveNumber(value?.lineWeightTon || "") || null)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <label className="block">
+                  <div className="mb-1 text-[11px] text-gray-500">{isCaseAndWeight ? `${caseUnit}数` : "每件支数"}</div>
+                  {!isWeightOnly ? (
+                    <div className="relative">
+                      <input
+                        value={value?.packCountInput || ""}
+                        onChange={(e) =>
+                          updateRow(item.id, { packCountInput: e.target.value.replace(/[^\d]/g, "") })
+                        }
+                        disabled={!editing}
+                        placeholder={isCaseAndWeight ? `${caseUnit}数` : "每件多少支"}
+                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 pr-12 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                      />
+                      <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-gray-500">
+                        {isCaseAndWeight ? caseUnit : "支/件"}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="h-10 rounded-xl border border-gray-200 bg-gray-100 px-3 py-2 text-sm text-gray-400">
+                      —
+                    </div>
+                  )}
+                </label>
+                <label className="block">
+                  <div className="mb-1 text-[11px] text-gray-500">总支数</div>
+                  {isPieceSplit ? (
+                    <div className="relative">
+                      <input
+                        value={value?.quantityPiece || ""}
+                        onChange={(e) =>
+                          updateRow(item.id, { quantityPiece: e.target.value.replace(/[^\d]/g, "") })
+                        }
+                        disabled={!editing}
+                        placeholder="总支数"
+                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 pr-9 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                      />
+                      <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-gray-500">
+                        支
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="h-10 rounded-xl border border-gray-200 bg-gray-100 px-3 py-2 text-sm text-gray-400">
+                      —
+                    </div>
+                  )}
+                </label>
+                <label className="col-span-2 block">
+                  <div className="mb-1 text-[11px] text-gray-500">发货重量（吨）</div>
+                  <div className="relative">
+                    <input
+                      value={value?.lineWeightTon || ""}
+                      onChange={(e) => updateRow(item.id, { lineWeightTon: e.target.value })}
+                      disabled={!editing}
+                      placeholder="重量"
+                      className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 pr-9 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                    />
+                    <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-gray-500">
+                      吨
+                    </div>
+                  </div>
+                </label>
+              </div>
+
+              {editing ? (
+                <input
+                  value={value?.remark || ""}
+                  onChange={(e) => updateRow(item.id, { remark: e.target.value })}
+                  disabled={!editing}
+                  placeholder={
+                    quantityPreview === "数量未填写"
+                      ? isCaseAndWeight
+                        ? "可只填写吨数，也可同时填写件数和吨数"
+                        : isWeightOnly
+                          ? "只填写吨数即可"
+                          : "输入总支数后自动拆分件+支"
+                      : quantityPreview
+                  }
+                  className="mt-3 h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                />
+              ) : value?.remark ? (
+                <div className="mt-3 text-xs text-gray-500">{value.remark}</div>
+              ) : null}
+            </article>
+          );
+        })}
+      </div>
+
+      <div className="mt-5 hidden overflow-hidden rounded-2xl border border-gray-200 md:block">
         <div className="grid grid-cols-[1.2fr_1fr_150px_120px_140px] bg-gray-100 px-4 py-3 text-sm font-semibold text-gray-700">
           <div>商品</div>
           <div>规格</div>
@@ -448,7 +603,7 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
       </div>
 
       <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50/70 px-4 py-4">
-        <div className="flex items-end justify-between">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div className="text-sm text-gray-500">发货重量以当前明细为准</div>
           <div className="rounded-2xl bg-white px-4 py-3 text-right shadow-sm">
             <div className="text-xs font-medium tracking-wide text-gray-400">总重量</div>

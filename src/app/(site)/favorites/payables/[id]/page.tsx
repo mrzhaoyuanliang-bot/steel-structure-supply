@@ -179,7 +179,7 @@ export default function PayableDetailPage() {
     const run = async () => {
       try {
         setLoading(true);
-        const res = await fetch(`/api/admin/purchase-orders/${params.id}`, { cache: "no-store" });
+        const res = await fetch(`/api/purchase-orders/${params.id}`, { cache: "no-store" });
         const json = (await res.json().catch(() => ({}))) as Partial<PurchaseOrderResponse> & {
           ok?: boolean;
           msg?: string;
@@ -233,7 +233,7 @@ export default function PayableDetailPage() {
       try {
         setLoadingRelatedPayables(true);
         const query = new URLSearchParams({ contractId: String(order.contractId) });
-        const res = await fetch(`/api/admin/purchase-orders?${query.toString()}`, {
+        const res = await fetch(`/api/purchase-orders?${query.toString()}`, {
           cache: "no-store",
         });
         const json = await res.json().catch(() => ({}));
@@ -355,7 +355,7 @@ export default function PayableDetailPage() {
     if (!order || savingFees) return;
     try {
       setSavingFees(true);
-      const res = await fetch(`/api/admin/purchase-orders/${order.id}`, {
+      const res = await fetch(`/api/purchase-orders/${order.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -392,7 +392,7 @@ export default function PayableDetailPage() {
       if (numericAmount != null && (!Number.isFinite(numericAmount) || numericAmount < 0)) {
         throw new Error("结清调整金额不能小于 0");
       }
-      const res = await fetch(`/api/admin/purchase-orders/${order.id}`, {
+      const res = await fetch(`/api/purchase-orders/${order.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

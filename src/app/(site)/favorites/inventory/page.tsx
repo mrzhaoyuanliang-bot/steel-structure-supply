@@ -341,14 +341,51 @@ export default function InventoryListPage() {
   return (
     <main className="min-h-screen bg-[linear-gradient(180deg,#f8f8f6_0%,#f4f5f7_100%)] pb-16">
       <div className="border-b border-gray-200 bg-white/90 backdrop-blur">
-        <div className="gxt-container flex items-center justify-between px-4 py-6 md:px-8">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">库存列表</h1>
-            <p className="mt-1 text-sm text-gray-500">
-              以列表方式集中管理库存。装车入口统一从库存进入，编辑与规格转换在弹层里完成。
-            </p>
+        <div className="gxt-container px-4 py-6 md:px-8">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">库存列表</h1>
+              <p className="mt-1 text-sm text-gray-500">
+                以列表方式集中管理库存。装车入口统一从库存进入，编辑与规格转换在弹层里完成。
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="mt-4 flex flex-wrap items-center gap-2 md:hidden">
+            {!isGeneralInventoryView ? (
+              <Button
+                asChild
+                variant="outline"
+                className="h-9 rounded-full border-gray-200 px-4 text-sm font-semibold"
+              >
+                <Link href={globalLoadingHref}>进入总库装车</Link>
+              </Button>
+            ) : null}
+            {enteredFromContract ? (
+              <Button
+                asChild
+                variant="outline"
+                className="h-9 rounded-full border-gray-200 px-4 text-sm font-semibold"
+              >
+                <Link href={backToScopedInventoryHref}>返回本合同库存</Link>
+              </Button>
+            ) : null}
+            <Button
+              asChild
+              variant="outline"
+              className="h-9 rounded-full border-gray-200 px-4 text-sm font-semibold"
+            >
+              <Link href="/favorites/loading-orders">装车列表</Link>
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => router.back()}
+              className="h-9 rounded-full border-gray-200 px-4 text-sm font-semibold"
+            >
+              <ChevronLeft className="mr-1.5 h-4 w-4" />
+              返回
+            </Button>
+          </div>
+          <div className="mt-4 hidden items-center gap-2 md:flex">
             {!isGeneralInventoryView ? (
               <Button
                 asChild
@@ -409,7 +446,7 @@ export default function InventoryListPage() {
           </div>
         ) : (
           <section className="overflow-hidden rounded-[28px] border border-gray-200 bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+            <div className="hidden items-center justify-between border-b border-gray-100 px-5 py-4 md:flex">
               <div className="text-sm font-semibold text-gray-800">
                 当前共 <span className="font-extrabold text-gray-900">{rows.length}</span> 条库存
               </div>
@@ -424,8 +461,148 @@ export default function InventoryListPage() {
                 </Button>
               </div>
             </div>
+            <div className="border-b border-gray-100 px-4 py-3 md:hidden">
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-sm font-semibold text-gray-800">
+                  当前共 <span className="font-extrabold text-gray-900">{rows.length}</span> 条库存
+                </div>
+                <Button
+                  onClick={() => handleCreateLoadingOrder(selectedIds)}
+                  disabled={selectedIds.length === 0}
+                  className="h-8 rounded-full px-3 text-xs font-semibold"
+                >
+                  所选进入装车
+                </Button>
+              </div>
+              <div className="mt-2 flex items-center gap-4 text-xs text-gray-500">
+                <label className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={selectableRows.length > 0 && selectedIds.length === selectableRows.length}
+                    onChange={toggleSelectAll}
+                    className="h-4 w-4"
+                    aria-label="全选库存"
+                  />
+                  全选可装项
+                </label>
+              </div>
+            </div>
 
-            <div className="overflow-x-auto">
+            <div className="md:hidden space-y-3 p-3">
+              {rows.map((row) => {
+                const summary = getInventorySummary(row);
+                return (
+                  <article
+                    key={row.id}
+                    className="rounded-2xl border border-gray-200 bg-white p-3 shadow-[0_1px_0_rgba(15,23,42,0.03)]"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <label className="inline-flex items-start gap-2">
+                        <input
+                          type="checkbox"
+                          checked={selectedSet.has(row.id)}
+                          onChange={() => toggleRowSelection(row.id)}
+                          disabled={summary.availableQuantity <= 0}
+                          className="mt-0.5 h-4 w-4"
+                          aria-label={`选择库存${row.id}`}
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-gray-900">
+                            {row.productName}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-gray-500">
+                            当前库存 {row.currentSpec || "-"}
+                          </span>
+                          <span className="block text-xs text-gray-500">
+                            原始采购规格 {row.originalSpec || "-"}
+                          </span>
+                        </span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(row.id)}
+                        disabled={deletingId === row.id}
+                        className="inline-flex items-center text-xs font-medium text-red-500 transition hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <Trash2 className="mr-1 h-3.5 w-3.5" />
+                        {deletingId === row.id ? "撤销中" : "撤销"}
+                      </button>
+                    </div>
+
+                    <div className="mt-3 rounded-xl bg-gray-50 p-3 text-xs">
+                      <div className="text-gray-600">{formatSourceLabel(row.sourceType)}</div>
+                      {row.contractNoSnapshot ? (
+                        <div className="mt-1 text-gray-500">
+                          合同号 {row.contractNoSnapshot}
+                          {row.buyerNameSnapshot ? ` · ${row.buyerNameSnapshot}` : ""}
+                        </div>
+                      ) : null}
+                      <div className="mt-1 text-gray-500">批次 {row.inventoryBatchNo || `#${row.id}`}</div>
+                      <div className="mt-1 text-gray-500">更新于 {formatDate(row.updatedAt)}</div>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                      <div className="rounded-xl border border-gray-200 bg-white px-2 py-2">
+                        <div className="text-[11px] text-gray-500">总库存</div>
+                        <div className="mt-1 text-sm font-semibold text-gray-900">
+                          {formatNumber(summary.totalQuantity)}
+                          <span className="ml-1 text-[11px] text-gray-500">{row.unit}</span>
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-amber-200 bg-amber-50 px-2 py-2">
+                        <div className="text-[11px] text-amber-600">已装占用</div>
+                        <div className="mt-1 text-sm font-semibold text-amber-700">
+                          {formatNumber(summary.occupiedQuantity)}
+                          <span className="ml-1 text-[11px] text-amber-600">{row.unit}</span>
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-2">
+                        <div className="text-[11px] text-emerald-600">剩余可装</div>
+                        <div className="mt-1 text-sm font-extrabold text-emerald-700">
+                          {formatNumber(summary.availableQuantity)}
+                          <span className="ml-1 text-[11px] text-emerald-600">{row.unit}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleCreateLoadingOrder([row.id])}
+                        disabled={summary.availableQuantity <= 0}
+                        className="inline-flex h-9 items-center justify-center rounded-xl border border-gray-900 bg-gray-900 px-3 text-xs font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-400"
+                      >
+                        进入装车
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(row)}
+                        className="inline-flex h-9 items-center justify-center rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-gray-900 hover:text-gray-900"
+                      >
+                        <PencilLine className="mr-1 h-3.5 w-3.5" />
+                        编辑库存
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openConvertModal(row)}
+                        className="inline-flex h-9 items-center justify-center rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-gray-900 hover:text-gray-900"
+                      >
+                        <Scale className="mr-1 h-3.5 w-3.5" />
+                        规格转换
+                      </button>
+                      <Link
+                        href={buildRowActionHref(row)}
+                        className="inline-flex h-9 items-center justify-center rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition hover:border-gray-900 hover:text-gray-900"
+                      >
+                        {buildRowActionLabel(row)}
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
               <table className="min-w-full text-sm">
                 <thead className="bg-[linear-gradient(180deg,#fafaf9_0%,#f3f4f6_100%)] text-left text-gray-500">
                   <tr>

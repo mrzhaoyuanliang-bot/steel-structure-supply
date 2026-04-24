@@ -69,7 +69,7 @@ export default function PurchasePaymentRecordCreatePage() {
     const loadOrder = async () => {
       try {
         setLoading(true);
-        const res = await fetch(`/api/admin/purchase-orders/${purchaseOrderId}`, {
+        const res = await fetch(`/api/purchase-orders/${purchaseOrderId}`, {
           cache: "no-store",
         });
         const json = await res.json().catch(() => ({}));

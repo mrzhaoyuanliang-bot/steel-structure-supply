@@ -497,30 +497,30 @@ export default function LoadingOrderDetailPage() {
     : [];
 
   return (
-    <main className="-mt-[68px] min-h-screen bg-gray-50 pt-[72px] pb-28 md:mt-0 md:pt-0 md:pb-16">
+    <main className="-mt-[68px] min-h-screen bg-gray-50 pt-[60px] pb-28 md:mt-0 md:pt-0 md:pb-16">
       <div className="md:border-b md:border-gray-200 md:bg-white">
-        <div className="fixed inset-x-0 top-0 z-[60] grid h-[72px] grid-cols-[48px_1fr_auto] items-center gap-2 border-b border-gray-200 bg-white px-4 md:hidden">
+        <div className="fixed inset-x-0 top-0 z-[60] grid h-[60px] grid-cols-[40px_1fr_auto] items-center gap-2 border-b border-gray-200 bg-white px-4 md:hidden">
           <button
             type="button"
             onClick={() => router.push("/favorites/loading-orders")}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-gray-950 active:bg-gray-100"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-gray-950 active:bg-gray-100"
             aria-label="返回装车列表"
           >
-            <ChevronLeft className="h-8 w-8" />
+            <ChevronLeft className="h-6 w-6" />
           </button>
-          <h1 className="min-w-0 truncate text-center text-[24px] font-black tracking-tight text-gray-950">
+          <h1 className="min-w-0 truncate text-center text-xl font-bold tracking-tight text-gray-950">
             装车单详情
           </h1>
           <div className="flex items-center gap-1.5">
-            <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm font-bold text-amber-700">
+            <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
               合同未完结
             </span>
             <button
               type="button"
-              className="flex h-10 w-10 items-center justify-center rounded-full text-gray-950 active:bg-gray-100"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-gray-950 active:bg-gray-100"
               aria-label="更多"
             >
-              <MoreHorizontal className="h-6 w-6" />
+              <MoreHorizontal className="h-[18px] w-[18px]" />
             </button>
           </div>
         </div>
@@ -652,37 +652,39 @@ export default function LoadingOrderDetailPage() {
             ) : null}
 
             <div className="grid gap-4 md:hidden">
-              <section className="rounded-[14px] border border-gray-200 bg-white p-5 shadow-sm">
+              <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="text-xl font-black text-gray-950">装车信息</div>
-                    <span className="rounded-full bg-emerald-50 px-3 py-1 text-sm font-bold text-emerald-700">
+                    <div className="text-xl font-bold text-gray-950">装车信息</div>
+                    <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
                       当前节点
                     </span>
                   </div>
-                  <span className="text-4xl leading-none text-gray-600">›</span>
+                  <span className="text-3xl leading-none text-gray-600">›</span>
                 </div>
 
-                <div className="mt-5 space-y-3 text-base">
-                  <div className="grid grid-cols-[96px_1fr] items-center gap-2">
-                    <div className="font-medium text-slate-500">装货厂家</div>
-                    <div className="font-semibold text-slate-950">{order.factoryName}</div>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-gray-50 px-3 py-3 shadow-sm">
+                    <div className="text-xs text-slate-500">装货厂家</div>
+                    <div className="mt-1 truncate text-sm font-semibold text-slate-950">
+                      {order.factoryName}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-[96px_1fr] items-center gap-2">
-                    <div className="font-medium text-slate-500">创建时间</div>
-                    <div className="font-semibold text-slate-950">
+                  <div className="rounded-xl bg-gray-50 px-3 py-3 shadow-sm">
+                    <div className="text-xs text-slate-500">创建时间</div>
+                    <div className="mt-1 truncate text-sm font-semibold text-slate-950">
                       {formatLoadingOrderDateTime(order.createdAt)}
                     </div>
                   </div>
-                  <div className="grid grid-cols-[96px_1fr] items-center gap-2">
-                    <div className="font-medium text-slate-500">总重量</div>
-                    <div className="font-semibold text-slate-950">
+                  <div className="rounded-xl bg-gray-50 px-3 py-3 shadow-sm">
+                    <div className="text-xs text-slate-500">总重量</div>
+                    <div className="mt-1 text-sm font-semibold text-slate-950">
                       {formatWeight(order.totalWeightTon, "吨")}
                     </div>
                   </div>
-                  <div className="grid grid-cols-[96px_1fr] items-center gap-2">
-                    <div className="font-medium text-slate-500">状态</div>
-                    <div>
+                  <div className="rounded-xl bg-gray-50 px-3 py-3 shadow-sm">
+                    <div className="text-xs text-slate-500">状态</div>
+                    <div className="mt-1">
                       <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-bold text-amber-700">
                         进行中
                       </span>
@@ -691,10 +693,10 @@ export default function LoadingOrderDetailPage() {
                 </div>
               </section>
 
-              <section className="rounded-[28px] border border-gray-200 bg-white p-5 shadow-sm">
+              <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-base font-bold text-gray-900">装车内容</div>
+                    <div className="text-base font-bold text-gray-950">装车内容</div>
                     <div className="mt-1 text-sm text-gray-500">
                       生成时间：{formatLoadingOrderDateTime(order.createdAt)}
                     </div>
@@ -708,17 +710,26 @@ export default function LoadingOrderDetailPage() {
                   {order.items.map((item) => (
                     <div
                       key={item.id}
-                      className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4"
+                      className="rounded-[14px] border border-gray-200 bg-white px-4 py-4 shadow-sm"
                     >
-                      <div className="text-base font-semibold text-gray-900">
+                      <div className="text-base font-bold text-gray-950">
                         {item.productNameSnapshot}
                       </div>
-                      <div className="mt-1 text-sm text-gray-600">
-                        规格：{item.specSnapshot || "—"}
-                      </div>
-                      <div className="mt-1 text-sm text-gray-500">
-                        件支信息：
-                        {resolveLoadingOrderPackCountText(item) || item.warehouseSnapshot || "—"}
+                      <div className="mt-3 grid grid-cols-2 gap-3">
+                        <div className="rounded-xl bg-gray-50 px-3 py-3">
+                          <div className="text-xs text-gray-500">规格</div>
+                          <div className="mt-1 text-sm font-semibold text-gray-950">
+                            {item.specSnapshot || "—"}
+                          </div>
+                        </div>
+                        <div className="rounded-xl bg-gray-50 px-3 py-3">
+                          <div className="text-xs text-gray-500">件支信息</div>
+                          <div className="mt-1 text-sm font-semibold text-gray-950">
+                            {resolveLoadingOrderPackCountText(item) ||
+                              item.warehouseSnapshot ||
+                              "—"}
+                          </div>
+                        </div>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <span className="inline-flex rounded-full bg-red-50 px-3 py-1 text-sm font-semibold text-red-600">
@@ -939,53 +950,53 @@ export default function LoadingOrderDetailPage() {
         )}
       </div>
       {order ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[18px] border border-gray-200 bg-white px-6 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-4 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden">
-          <div className="grid grid-cols-5 items-start gap-2">
+        <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[16px] border border-gray-200 bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden">
+          <div className="grid grid-cols-5 items-start gap-1">
             <button
               type="button"
               onClick={handleCopy}
               disabled={copying}
-              className="flex flex-col items-center gap-2 text-sm font-medium text-gray-950 disabled:text-gray-400"
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
             >
-              <Copy className="h-7 w-7" />
+              <Copy className="h-[22px] w-[22px]" />
               <span>{copying ? "复制中" : "复制"}</span>
             </button>
             <button
               type="button"
               onClick={handleExportPdf}
               disabled={exporting}
-              className="flex flex-col items-center gap-2 text-sm font-medium text-gray-950 disabled:text-gray-400"
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
             >
-              <Download className="h-7 w-7" />
+              <Download className="h-[22px] w-[22px]" />
               <span>{exporting ? "导出中" : "PDF"}</span>
             </button>
             <button
               type="button"
               onClick={handleOpenDeliveryPicker}
-              className="flex flex-col items-center gap-2 text-sm font-medium text-gray-950"
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
             >
-              <Truck className="h-7 w-7" />
+              <Truck className="h-[22px] w-[22px]" />
               <span>发货单</span>
             </button>
             <button
               type="button"
               onClick={() => router.push("/favorites/loading-orders")}
-              className="flex flex-col items-center gap-2 text-sm font-medium text-gray-950"
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
             >
-              <FileText className="h-7 w-7" />
+              <FileText className="h-[22px] w-[22px]" />
               <span>装车列表</span>
             </button>
             <button
               type="button"
               onClick={handleDelete}
               disabled={deleting}
-              className="flex flex-col items-center gap-2 text-sm font-medium text-red-600 disabled:text-red-300"
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-red-600 disabled:text-red-300"
             >
-              <Trash2 className="h-7 w-7" />
+              <Trash2 className="h-[22px] w-[22px]" />
               <span>{deleting ? "撤销中" : "撤销"}</span>
             </button>
           </div>
-          <div className="mx-auto mt-5 h-1.5 w-36 rounded-full bg-black" />
+          <div className="mx-auto mt-3.5 h-1.5 w-32 rounded-full bg-black" />
         </div>
       ) : null}
       {deliveryPickerOpen && order ? (

@@ -264,10 +264,10 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
   };
 
   return (
-    <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+    <div className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-5">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div>
-          <div className="text-base font-bold text-gray-900">编辑装车单</div>
+          <div className="text-base font-bold text-gray-950 md:text-gray-900">编辑装车单</div>
           <div className="mt-1 text-sm text-gray-500">
             这里只调整装车信息与装车数量，不影响 PDF 样式和来源结构。
           </div>
@@ -286,7 +286,7 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
         {!editing ? (
           <Button
             onClick={() => setEditing(true)}
-            className="h-9 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black"
+            className="h-9 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black md:w-auto"
           >
             编辑
           </Button>
@@ -311,49 +311,49 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
         )}
       </div>
 
-      <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
+      <div className="mt-4 rounded-[14px] border border-gray-200 bg-gray-50/70 p-4 md:rounded-2xl">
         <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
           <div className="text-sm font-semibold text-gray-900">基础信息</div>
           <div className="text-xs text-gray-500">保存后会同步更新当前装车单详情展示。</div>
         </div>
         <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
-          <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
+          <div className="rounded-[14px] border border-gray-200 bg-white/80 p-4 md:rounded-2xl">
             <div className="text-xs font-semibold tracking-wide text-gray-500">提货信息</div>
-            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-              <label className="block">
+            <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-2">
+              <label className="block rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                 <div className="mb-1 text-xs text-gray-500">公司名称</div>
                 <input
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
                   disabled={!editing}
                   placeholder="例如：福王"
-                  className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                  className="h-10 w-full rounded-2xl border border-gray-200 px-3 text-sm font-semibold outline-none focus:border-gray-900 disabled:border-transparent disabled:bg-transparent disabled:px-0 disabled:text-gray-950 md:h-11 md:px-4 md:font-normal md:disabled:border-gray-200 md:disabled:bg-gray-50 md:disabled:px-4"
                 />
               </label>
-              <label className="block">
+              <label className="block rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                 <div className="mb-1 text-xs text-gray-500">提货人</div>
                 <input
                   value={pickupPerson}
                   onChange={(e) => setPickupPerson(e.target.value)}
                   disabled={!editing}
                   placeholder="例如：王娜"
-                  className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                  className="h-10 w-full rounded-2xl border border-gray-200 px-3 text-sm font-semibold outline-none focus:border-gray-900 disabled:border-transparent disabled:bg-transparent disabled:px-0 disabled:text-gray-950 md:h-11 md:px-4 md:font-normal md:disabled:border-gray-200 md:disabled:bg-gray-50 md:disabled:px-4"
                 />
               </label>
-              <label className="block md:col-span-2">
+              <label className="col-span-2 block rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                 <div className="mb-1 text-xs text-gray-500">车号</div>
                 <input
                   value={truckPlate}
                   onChange={(e) => setTruckPlate(e.target.value)}
                   disabled={!editing}
                   placeholder="可不填"
-                  className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                  className="h-10 w-full rounded-2xl border border-gray-200 px-3 text-sm font-semibold outline-none focus:border-gray-900 disabled:border-transparent disabled:bg-transparent disabled:px-0 disabled:text-gray-950 md:h-11 md:px-4 md:font-normal md:disabled:border-gray-200 md:disabled:bg-gray-50 md:disabled:px-4"
                 />
               </label>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-gray-200 bg-white/80 p-4">
+          <div className="rounded-[14px] border border-gray-200 bg-white/80 p-4 md:rounded-2xl">
             <div className="text-xs font-semibold tracking-wide text-gray-500">备注与说明</div>
             <div className="mt-3 space-y-3">
               <label className="block">
@@ -363,7 +363,7 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
                   onChange={(e) => setRemark(e.target.value)}
                   disabled={!editing}
                   placeholder="备注，可不填"
-                  className="h-11 w-full rounded-2xl border border-gray-200 px-4 text-sm outline-none focus:border-gray-900 disabled:bg-gray-50"
+                  className="h-10 w-full rounded-2xl border border-gray-200 px-3 text-sm font-semibold outline-none focus:border-gray-900 disabled:border-transparent disabled:bg-gray-50 disabled:text-gray-950 md:h-11 md:px-4 md:font-normal"
                 />
               </label>
               <div className="rounded-2xl bg-gray-50 px-4 py-3 text-xs leading-6 text-gray-500">
@@ -376,7 +376,7 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
         </div>
       </div>
 
-      <div className="mt-5 overflow-hidden rounded-2xl border border-gray-200">
+      <div className="mt-5 overflow-hidden rounded-[14px] border border-gray-200 md:rounded-2xl">
         <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-4 py-3">
           <div className="text-sm font-semibold text-gray-900">装车明细</div>
           <div className="rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-600 shadow-sm">
@@ -406,12 +406,14 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
               key={item.id}
               className="border-t border-gray-100 px-4 py-4 text-sm transition-colors hover:bg-gray-50/70"
             >
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-[56px_1.4fr_1fr_1fr_140px_130px] lg:items-start">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-[56px_1.4fr_1fr_1fr_140px_130px] lg:items-start">
                 <div className="hidden text-center text-sm font-medium text-gray-500 lg:block">
                   {index + 1}
                 </div>
-                <div>
-                  <div className="font-semibold text-gray-900">{item.productNameSnapshot}</div>
+                <div className="col-span-2 lg:col-span-1">
+                  <div className="text-base font-bold text-gray-950 lg:text-sm lg:font-semibold lg:text-gray-900">
+                    {item.productNameSnapshot}
+                  </div>
                   <div className="mt-1 text-xs text-gray-400 lg:hidden">No. {index + 1}</div>
                   {item.warehouseSnapshot ? (
                     <div className="mt-1 text-xs text-gray-400">{item.warehouseSnapshot}</div>
@@ -421,14 +423,18 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
                   <div className="text-[11px] font-medium tracking-wide text-gray-500 lg:hidden">
                     规格
                   </div>
-                  <div className="mt-1 text-gray-700 lg:mt-0">{item.specSnapshot || "—"}</div>
+                  <div className="mt-1 font-semibold text-gray-950 lg:mt-0 lg:font-normal lg:text-gray-700">
+                    {item.specSnapshot || "—"}
+                  </div>
                 </div>
                 <div className="px-0 lg:px-2">
                   <div className="rounded-xl bg-gray-50 px-3 py-3 lg:bg-transparent lg:px-0 lg:py-0">
                     <div className="text-[11px] font-medium tracking-wide text-gray-500 lg:hidden">
                       件支信息
                     </div>
-                    <div className="text-gray-700">{packCountText || "—"}</div>
+                    <div className="font-semibold text-gray-950 lg:font-normal lg:text-gray-700">
+                      {packCountText || "—"}
+                    </div>
                   </div>
                 </div>
                 <div className="px-0 lg:px-2">
@@ -437,7 +443,7 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
                       留货数量
                     </div>
                     {!editing ? (
-                      <div className="mt-1 font-medium text-gray-700 lg:mt-0">
+                      <div className="mt-1 font-semibold text-gray-950 lg:mt-0 lg:font-medium lg:text-gray-700">
                         {formatLoadingQuantity(item, caseUnit)}
                       </div>
                     ) : (
@@ -445,7 +451,10 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
                         <input
                           value={value?.[quantityMeta.field] || ""}
                           onChange={(e) =>
-                            updateRow(item.id, buildQuantityPatch(quantityMeta.field, e.target.value))
+                            updateRow(
+                              item.id,
+                              buildQuantityPatch(quantityMeta.field, e.target.value)
+                            )
                           }
                           disabled={!editing}
                           placeholder={quantityMeta.placeholder}
@@ -485,12 +494,14 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
         })}
       </div>
 
-      <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50/70 px-4 py-4">
-        <div className="flex items-end justify-between gap-4">
-          <div className="text-sm text-gray-500">编辑区仅调整装车数量，不改变来源与商品结构</div>
-          <div className="rounded-2xl bg-white px-4 py-3 text-right shadow-sm">
+      <div className="mt-4 rounded-[14px] border border-gray-200 bg-gray-50/70 px-4 py-4 md:rounded-2xl">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div className="text-sm leading-6 text-gray-500">
+            编辑区仅调整装车数量，不改变来源与商品结构
+          </div>
+          <div className="rounded-[14px] bg-white px-4 py-3 text-right shadow-sm md:min-w-32 md:rounded-2xl">
             <div className="text-xs font-medium tracking-wide text-gray-400">总重量</div>
-            <div className="mt-1 text-lg font-semibold text-gray-900">
+            <div className="mt-1 text-2xl font-bold text-gray-950 md:text-lg md:font-semibold md:text-gray-900">
               {formatWeight(previewTotals.totalWeightTon, "吨")}
             </div>
           </div>

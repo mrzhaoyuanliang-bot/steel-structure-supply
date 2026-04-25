@@ -127,6 +127,11 @@ export default function Navbar() {
     settings?.site_name_en ||
     "Tianjin Steel Xintong Trading Co., Ltd.";
   const logoSrc = settings?.logo_url || "/images/logo.webp";
+  const [resolvedLogoSrc, setResolvedLogoSrc] = useState(logoSrc);
+
+  useEffect(() => {
+    setResolvedLogoSrc(logoSrc);
+  }, [logoSrc]);
 
   /* ============================================================
      1. 页面滚动：向下隐藏导航栏、向上显示
@@ -437,11 +442,16 @@ export default function Navbar() {
         {/* LOGO */}
         <Link href="/" className="flex items-center space-x-2">
           <Image
-            src={logoSrc}
+            src={resolvedLogoSrc}
             alt="钢信通 Logo"
             width={40}
             height={40}
             className="object-contain"
+            onError={() => {
+              if (resolvedLogoSrc !== "/images/logo.webp") {
+                setResolvedLogoSrc("/images/logo.webp");
+              }
+            }}
           />
           <div className="flex flex-col leading-tight">
             <span className="font-bold text-lg text-gray-900">{companyName}</span>

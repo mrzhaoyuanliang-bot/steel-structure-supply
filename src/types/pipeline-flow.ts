@@ -73,4 +73,11 @@ export type PipelineFlow = {
   paymentProgressText: string | null;
   paymentStatusLabel: string | null;
   contractCloseStatusLabel: string | null;
+  mobileSummary?: {
+    contractNo: string | null;
+    contractAmountText: string | null;
+    purchaseSupplierName: string | null;
+    purchaseQuantityText: string | null;
+    purchaseAmountText: string | null;
+  } | null;
 };

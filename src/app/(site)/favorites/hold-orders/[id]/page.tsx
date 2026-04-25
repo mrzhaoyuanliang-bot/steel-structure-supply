@@ -2,7 +2,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Ban, ChevronLeft, Copy, Download, Loader2, Trash2 } from "lucide-react";
+import {
+  Ban,
+  ChevronLeft,
+  Copy,
+  Download,
+  Loader2,
+  MoreHorizontal,
+  PackageCheck,
+  Trash2,
+} from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import Link from "next/link";
@@ -374,9 +383,34 @@ export default function HoldOrderDetailPage() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-50 pb-16">
+    <main className="-mt-[68px] min-h-screen bg-gray-50 pt-[60px] pb-28 md:mt-0 md:pt-0 md:pb-16">
       <div className="border-b border-gray-200 bg-white">
-        <div className="gxt-container flex items-center justify-between px-4 py-6 md:px-8">
+        <div className="fixed inset-x-0 top-0 z-[60] grid h-[60px] grid-cols-[40px_1fr_auto] items-center gap-2 border-b border-gray-200 bg-white px-4 md:hidden">
+          <button
+            type="button"
+            onClick={() => router.push("/favorites/hold-orders")}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-gray-950 active:bg-gray-100"
+            aria-label="返回留货列表"
+          >
+            <ChevronLeft className="h-6 w-6" />
+          </button>
+          <h1 className="min-w-0 truncate text-center text-xl font-bold tracking-tight text-gray-950">
+            留货单详情
+          </h1>
+          <div className="flex items-center gap-1.5">
+            <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+              {order?.status === "VOID" ? "已作废" : "留货单"}
+            </span>
+            <button
+              type="button"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-gray-950 active:bg-gray-100"
+              aria-label="更多"
+            >
+              <MoreHorizontal className="h-[18px] w-[18px]" />
+            </button>
+          </div>
+        </div>
+        <div className="gxt-container hidden items-center justify-between px-4 py-6 md:flex md:px-8">
           <h1 className="text-3xl font-extrabold text-gray-900">留货单详情</h1>
           <Button
             variant="outline"
@@ -404,7 +438,7 @@ export default function HoldOrderDetailPage() {
             <DocumentFlowSection docType="hold" docId={order.id} />
 
             {order.contractOrderId ? (
-              <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+              <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-6">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-base font-semibold text-gray-900">本合同留货单</div>
@@ -417,73 +451,147 @@ export default function HoldOrderDetailPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 overflow-hidden rounded-2xl border border-gray-200">
+                <div className="mt-4 md:overflow-hidden md:rounded-2xl md:border md:border-gray-200">
                   {loadingRelatedOrders ? (
                     <div className="flex items-center justify-center gap-2 rounded-2xl border border-gray-100 bg-gray-50 px-4 py-8 text-sm text-gray-500">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       正在加载本合同留货单...
                     </div>
                   ) : relatedOrders.length ? (
-                    <div className="overflow-x-auto">
-                      <div className="min-w-[760px]">
-                        <div className="grid grid-cols-[1.2fr_1fr_1fr_1fr_120px] bg-gray-50 px-4 py-3 text-xs font-semibold tracking-wide text-gray-500">
-                          <div>留货单号</div>
-                          <div>留货地点</div>
-                          <div>供应商</div>
-                          <div>创建时间</div>
-                          <div className="text-right">状态</div>
-                        </div>
+                    <>
+                      <div className="space-y-3 md:hidden">
                         {relatedOrders.map((item) => {
                           const isCurrent = item.id === order.id;
-                          const rowClassName = isCurrent
-                            ? "bg-amber-50/70 text-amber-900"
-                            : "bg-white text-gray-800 hover:bg-gray-50";
-
-                          const row = (
+                          const card = (
                             <div
-                              className={`grid grid-cols-[1.2fr_1fr_1fr_1fr_120px] items-center gap-3 border-t border-gray-200 px-4 py-3 text-sm transition-colors ${rowClassName}`}
+                              className={[
+                                "rounded-[14px] border px-4 py-4 shadow-sm",
+                                isCurrent
+                                  ? "border-amber-200 bg-amber-50/70"
+                                  : "border-gray-200 bg-white active:bg-gray-50",
+                              ].join(" ")}
                             >
-                              <div className="flex items-center gap-2">
-                                <span className="font-semibold text-gray-900">
-                                  LH{String(item.id).padStart(6, "0")}
-                                </span>
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <div className="text-base font-bold text-gray-950">
+                                    LH{String(item.id).padStart(6, "0")}
+                                  </div>
+                                  <div className="mt-1 text-xs text-gray-500">
+                                    {formatHoldOrderDateTime(item.createdAt)}
+                                  </div>
+                                </div>
                                 <span
-                                  className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                                  className={[
+                                    "shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
                                     isCurrent
                                       ? "border-amber-200 bg-white text-amber-700"
-                                      : "border-gray-200 bg-gray-50 text-gray-600"
-                                  }`}
+                                      : "border-gray-200 bg-gray-50 text-gray-600",
+                                  ].join(" ")}
                                 >
-                                  {isCurrent ? "当前查看" : item.status === "VOID" ? "已作废" : "留货单"}
+                                  {isCurrent
+                                    ? "当前查看"
+                                    : item.status === "VOID"
+                                      ? "已作废"
+                                      : "查看详情"}
                                 </span>
                               </div>
-                              <div className="truncate text-gray-700">{item.factoryName || "—"}</div>
-                              <div className="truncate text-gray-700">
-                                {item.supplierNameSnapshot || "—"}
-                              </div>
-                              <div className="truncate text-gray-700">
-                                {formatHoldOrderDateTime(item.createdAt)}
-                              </div>
-                              <div className="text-right text-sm font-semibold">
-                                {isCurrent ? "当前页" : "查看详情"}
+                              <div className="mt-3 grid grid-cols-2 gap-3">
+                                <div className="rounded-xl bg-white/80 px-3 py-3">
+                                  <div className="text-xs text-gray-500">留货地点</div>
+                                  <div className="mt-1 truncate text-sm font-semibold text-gray-950">
+                                    {item.factoryName || "—"}
+                                  </div>
+                                </div>
+                                <div className="rounded-xl bg-white/80 px-3 py-3">
+                                  <div className="text-xs text-gray-500">供应商</div>
+                                  <div className="mt-1 truncate text-sm font-semibold text-gray-950">
+                                    {item.supplierNameSnapshot || "—"}
+                                  </div>
+                                </div>
                               </div>
                             </div>
                           );
 
                           return isCurrent ? (
-                            <div key={item.id}>{row}</div>
+                            <div key={item.id}>{card}</div>
                           ) : (
                             <Link
                               key={item.id}
                               href={`/favorites/hold-orders/${item.id}`}
                               className="block"
                             >
-                              {row}
+                              {card}
                             </Link>
                           );
                         })}
                       </div>
-                    </div>
+                      <div className="hidden overflow-x-auto md:block">
+                        <div className="min-w-[760px]">
+                          <div className="grid grid-cols-[1.2fr_1fr_1fr_1fr_120px] bg-gray-50 px-4 py-3 text-xs font-semibold tracking-wide text-gray-500">
+                            <div>留货单号</div>
+                            <div>留货地点</div>
+                            <div>供应商</div>
+                            <div>创建时间</div>
+                            <div className="text-right">状态</div>
+                          </div>
+                          {relatedOrders.map((item) => {
+                            const isCurrent = item.id === order.id;
+                            const rowClassName = isCurrent
+                              ? "bg-amber-50/70 text-amber-900"
+                              : "bg-white text-gray-800 hover:bg-gray-50";
+
+                            const row = (
+                              <div
+                                className={`grid grid-cols-[1.2fr_1fr_1fr_1fr_120px] items-center gap-3 border-t border-gray-200 px-4 py-3 text-sm transition-colors ${rowClassName}`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="font-semibold text-gray-900">
+                                    LH{String(item.id).padStart(6, "0")}
+                                  </span>
+                                  <span
+                                    className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                                      isCurrent
+                                        ? "border-amber-200 bg-white text-amber-700"
+                                        : "border-gray-200 bg-gray-50 text-gray-600"
+                                    }`}
+                                  >
+                                    {isCurrent
+                                      ? "当前查看"
+                                      : item.status === "VOID"
+                                        ? "已作废"
+                                        : "留货单"}
+                                  </span>
+                                </div>
+                                <div className="truncate text-gray-700">
+                                  {item.factoryName || "—"}
+                                </div>
+                                <div className="truncate text-gray-700">
+                                  {item.supplierNameSnapshot || "—"}
+                                </div>
+                                <div className="truncate text-gray-700">
+                                  {formatHoldOrderDateTime(item.createdAt)}
+                                </div>
+                                <div className="text-right text-sm font-semibold">
+                                  {isCurrent ? "当前页" : "查看详情"}
+                                </div>
+                              </div>
+                            );
+
+                            return isCurrent ? (
+                              <div key={item.id}>{row}</div>
+                            ) : (
+                              <Link
+                                key={item.id}
+                                href={`/favorites/hold-orders/${item.id}`}
+                                className="block"
+                              >
+                                {row}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
                   ) : (
                     <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
                       当前合同下暂无其他留货单。
@@ -494,20 +602,20 @@ export default function HoldOrderDetailPage() {
             ) : null}
 
             {order.status === "VOID" ? (
-              <section className="rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-700 shadow-sm">
+              <section className="rounded-[16px] border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-700 shadow-sm md:rounded-3xl md:px-5">
                 该留货单已作废。当前仅保留查看、复制、导出和删除能力，不允许再编辑或建立库存。
               </section>
             ) : null}
 
-            <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-              <div className="mb-5 flex flex-col gap-4 border-b border-gray-200 pb-5">
+            <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-6">
+              <div className="mb-4 flex flex-col gap-4 border-b border-gray-200 pb-4 md:mb-5 md:pb-5">
                 <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold tracking-[0.28em] text-slate-400">
+                    <div className="text-[11px] font-semibold tracking-[0.22em] text-slate-400 md:text-xs md:tracking-[0.28em]">
                       HOLD ORDER
                     </div>
                     <div className="mt-2 flex flex-wrap items-end gap-x-4 gap-y-2">
-                      <div className="text-2xl font-black tracking-tight text-gray-900">
+                      <div className="text-xl font-bold tracking-tight text-gray-950 md:text-2xl md:font-black md:text-gray-900">
                         LH{String(order.id).padStart(6, "0")}
                       </div>
                       <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
@@ -515,7 +623,7 @@ export default function HoldOrderDetailPage() {
                       </span>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                  <div className="hidden flex-wrap items-center gap-2 md:flex md:justify-end">
                     <Button
                       onClick={() => void handleCreateInventory()}
                       disabled={creatingInventory || order.status === "VOID"}
@@ -563,72 +671,72 @@ export default function HoldOrderDetailPage() {
                 </div>
               </div>
 
-              <div className="px-1">
-                <div className="grid gap-x-8 gap-y-4 md:grid-cols-3">
-                  <div className="min-w-0">
+              <div className="md:px-1">
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-x-8 md:gap-y-4">
+                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-xs text-gray-500">合同号</div>
                     <div
-                      className="mt-1 truncate text-lg font-semibold text-gray-900"
+                      className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-lg md:text-gray-900"
                       title={order.contractNoSnapshot || "—"}
                     >
                       {order.contractNoSnapshot || "—"}
                     </div>
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-xs text-gray-500">客户</div>
                     <div
-                      className="mt-1 truncate text-lg font-semibold text-gray-900"
+                      className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-lg md:text-gray-900"
                       title={order.buyerNameSnapshot || "—"}
                     >
                       {order.buyerNameSnapshot || "—"}
                     </div>
                   </div>
-                  <div className="min-w-0">
+                  <div className="col-span-2 min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:col-span-1 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-xs text-gray-500">创建时间</div>
                     <div
-                      className="mt-1 truncate text-lg font-semibold text-gray-900"
+                      className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-lg md:text-gray-900"
                       title={formatHoldOrderDateTime(order.createdAt)}
                     >
                       {formatHoldOrderDateTime(order.createdAt)}
                     </div>
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-xs text-gray-500">供应商</div>
                     <div
-                      className="mt-1 truncate text-base font-semibold text-gray-900"
+                      className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-base md:text-gray-900"
                       title={order.supplierNameSnapshot || "—"}
                     >
                       {order.supplierNameSnapshot || "—"}
                     </div>
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-xs text-gray-500">留货地点</div>
                     <div
-                      className="mt-1 truncate text-base font-semibold text-gray-900"
+                      className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-base md:text-gray-900"
                       title={order.factoryName}
                     >
                       {order.factoryName}
                     </div>
                   </div>
-                  <div className="min-w-0">
+                  <div className="col-span-2 min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:col-span-1 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-xs text-gray-500">来源清单</div>
                     <div
-                      className="mt-1 truncate text-base font-semibold text-gray-900"
+                      className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-base md:text-gray-900"
                       title={order.listNameSnapshot || "—"}
                     >
                       {order.listNameSnapshot || "—"}
                     </div>
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-xs text-gray-500">明细条数</div>
-                    <div className="mt-1 text-base font-semibold text-gray-900">
+                    <div className="mt-1 text-sm font-semibold text-gray-950 md:text-base md:text-gray-900">
                       {order.itemCount} 条
                     </div>
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-xs text-gray-500">备注</div>
                     <div
-                      className="mt-1 truncate text-base font-semibold text-gray-900"
+                      className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-base md:text-gray-900"
                       title={order.remark || "—"}
                     >
                       {order.remark || "—"}
@@ -642,6 +750,58 @@ export default function HoldOrderDetailPage() {
           </div>
         )}
       </div>
+      {order ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[16px] border border-gray-200 bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden">
+          <div className="grid grid-cols-5 items-start gap-1">
+            <button
+              type="button"
+              onClick={handleCopy}
+              disabled={copying}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
+            >
+              <Copy className="h-[22px] w-[22px]" />
+              <span>{copying ? "复制中" : "复制"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              disabled={exporting}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
+            >
+              <Download className="h-[22px] w-[22px]" />
+              <span>{exporting ? "导出中" : "PDF"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleCreateInventory()}
+              disabled={creatingInventory || order.status === "VOID"}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
+            >
+              <PackageCheck className="h-[22px] w-[22px]" />
+              <span>{creatingInventory ? "进入中" : "库存"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleVoid}
+              disabled={voiding || order.status === "VOID"}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-amber-700 disabled:text-gray-400"
+            >
+              <Ban className="h-[22px] w-[22px]" />
+              <span>{order.status === "VOID" ? "已作废" : voiding ? "作废中" : "作废"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={deleting}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-red-600 disabled:text-red-300"
+            >
+              <Trash2 className="h-[22px] w-[22px]" />
+              <span>{deleting ? "删除中" : "删除"}</span>
+            </button>
+          </div>
+          <div className="mx-auto mt-3.5 h-1.5 w-32 rounded-full bg-black" />
+        </div>
+      ) : null}
     </main>
   );
 }

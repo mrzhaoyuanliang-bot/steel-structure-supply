@@ -322,7 +322,7 @@ function NewsSectionLazy() {
             .finally(() => setLoaded(true));
         }
       },
-      { rootMargin: "0px 0px -10% 0px", threshold: 0.1 }
+      { rootMargin: "480px 0px 480px 0px", threshold: 0.01 }
     );
 
     io.observe(el);
@@ -400,13 +400,40 @@ type RightSidebarState = {
   note?: string;
 };
 
+function getShanghaiDateParts(date: Date) {
+  const parts = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value || "";
+  return {
+    year: pick("year"),
+    month: pick("month"),
+    day: pick("day"),
+    hour: pick("hour"),
+    minute: pick("minute"),
+  };
+}
+
 function formatTimeCN(iso?: string | null) {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  return `今天 ${hh}:${mm}`;
+
+  const current = getShanghaiDateParts(new Date());
+  const target = getShanghaiDateParts(d);
+  const time = `${target.hour}:${target.minute}`;
+  const sameDay =
+    current.year === target.year && current.month === target.month && current.day === target.day;
+
+  if (sameDay) return `今天 ${time}`;
+  return `${target.year}/${target.month}/${target.day} ${time}`;
 }
 
 function safeNum(v: unknown, fallback = 0) {
@@ -1019,6 +1046,29 @@ export default function HomeClient({
     () => filterUpdatedPriceGroups(finalPriceGroups),
     [finalPriceGroups]
   );
+  const hasPriceWatchBasket = finalPriceGroups.length > 0;
+  const hasTodayPriceMoves = activePriceGroups.length > 0;
+  const isLatestSnapshotMode =
+    !hasTodayPriceMoves && Boolean(rightSidebarNote?.includes("今日无更新"));
+  const marketPanelTitle = hasTodayPriceMoves ? "今日更新" : "报价状态";
+  const marketPanelSubtitle = hasTodayPriceMoves
+    ? "只显示今天确实发生变化的仓库报价"
+    : hasPriceWatchBasket
+      ? "今天暂无仓库报价异动，显示最近有效快照"
+      : "暂无可展示的仓库报价监控数据";
+  const marketEmptyTitle = isLatestSnapshotMode
+    ? "今天暂无新的仓库报价更新"
+    : hasPriceWatchBasket
+      ? "今天暂无仓库报价异动"
+      : "暂无仓库报价监控数据";
+  const marketEmptyDescription = isLatestSnapshotMode
+    ? "当前显示最近一次有效仓库快照，主报价表仍可正常参考；下单前建议再核库存和实时仓库价。"
+    : hasPriceWatchBasket
+      ? "监控品种已有最近快照，但今天没有出现涨跌变化；如有仓库价格调整，这里会优先展示。"
+      : "暂未读取到仓库快照数据，先以左侧主报价表为准。";
+  const marketEmptyAdvice = isLatestSnapshotMode
+    ? "今天无新报价不等于价格失效，当前更适合按最近快照询价，并在下单前再次确认库存。"
+    : "建议结合下方市场看法和指数走势，判断今天是无更新，还是市场整体偏稳。";
   const marketInsights = useMemo(
     () => buildMarketInsights(finalIndexData, finalPriceGroups),
     [finalIndexData, finalPriceGroups]
@@ -1053,7 +1103,7 @@ export default function HomeClient({
       className="min-h-screen bg-white overflow-hidden"
     >
       {/* ========================= 1) Hero 首屏 ========================= */}
-      <section className="relative w-full h-[72vh] md:h-[78vh] lg:h-[84vh] overflow-hidden">
+      <section className="relative w-full h-[72vh] md:h-[78vh] lg:h-[84vh] overflow-hidden bg-slate-950">
         <div className="absolute inset-0">
           <Image
             src={heroSrc}
@@ -1623,11 +1673,11 @@ export default function HomeClient({
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <div className="h-5 w-1 rounded-full bg-yellow-400" />
-                    <div className="text-sm font-extrabold text-gray-900">今日更新</div>
+                    <div className="text-sm font-extrabold text-gray-900">{marketPanelTitle}</div>
                   </div>
                   <div className={`whitespace-nowrap ${UI.Meta}`}>{finalPriceUpdatedAt}</div>
                 </div>
-                <div className={`mt-1 ${UI.Meta}`}>只显示今天确实发生变化的仓库报价</div>
+                <div className={`mt-1 ${UI.Meta}`}>{marketPanelSubtitle}</div>
                 {!activePriceGroups.length && rightSidebarNote ? (
                   <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
                     {rightSidebarNote}
@@ -1640,7 +1690,11 @@ export default function HomeClient({
                   className="h-full"
                   heightClassName="h-full"
                   priceUpdatedAt={finalPriceUpdatedAt}
-                  priceGroups={activePriceGroups}
+                  priceGroups={finalPriceGroups}
+                  emptyTitle={marketEmptyTitle}
+                  emptyDescription={marketEmptyDescription}
+                  emptyAdvice={marketEmptyAdvice}
+                  emptyBadge={isLatestSnapshotMode ? "最近快照" : "今日暂无异动"}
                 />
               </div>
 

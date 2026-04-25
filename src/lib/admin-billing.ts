@@ -46,6 +46,7 @@ type PurchaseOrderRow = {
 
 type ProfitFeeRow = {
   contractId: number;
+  feeType: string | null;
   amount: MoneyLike;
 };
 
@@ -300,7 +301,7 @@ async function getProfitFeeRows(userIds: number[]) {
   if (!inClause) return [];
   return (await prisma.$queryRawUnsafe(
     `
-      SELECT cpf.contract_order_id AS contractId, cpf.amount
+      SELECT cpf.contract_order_id AS contractId, cpf.fee_type AS feeType, cpf.amount
       FROM contract_profit_fees cpf
       INNER JOIN contract_orders co ON co.id = cpf.contract_order_id
       WHERE co.user_id IN (${inClause})
@@ -356,6 +357,11 @@ function getPurchasePayable(row: PurchaseOrderRow) {
   return round2(getPurchaseTotal(row) + toNumber(row.feeAmount));
 }
 
+function getProfitFeeSignedAmount(row: ProfitFeeRow) {
+  const amount = toNumber(row.amount);
+  return row.feeType === "PROCESSING_REBATE" ? -amount : amount;
+}
+
 function isPurchaseInvoiceRequired(row: PurchaseOrderRow) {
   return Boolean(row.invoiceRequired) || row.taxMode === "incl_tax";
 }
@@ -400,7 +406,7 @@ function buildProfitMap(
   feeRows.forEach((row) => {
     if (!row.contractId) return;
     ensure(Number(row.contractId)).profitFeeAmount = round2(
-      ensure(Number(row.contractId)).profitFeeAmount + toNumber(row.amount)
+      ensure(Number(row.contractId)).profitFeeAmount + getProfitFeeSignedAmount(row)
     );
   });
 

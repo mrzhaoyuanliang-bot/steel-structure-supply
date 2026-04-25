@@ -2,7 +2,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, Loader2, LockKeyhole, RotateCcw, Trash2, X } from "lucide-react";
+import {
+  ChevronLeft,
+  FileText,
+  Loader2,
+  LockKeyhole,
+  MoreHorizontal,
+  ReceiptText,
+  RotateCcw,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import ContractEditor from "@/components/favorites/ContractEditor";
@@ -140,23 +150,34 @@ export default function ContractDetailPage() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-50 pb-16">
+    <main className="-mt-[68px] min-h-screen bg-gray-50 pt-[60px] pb-28 md:mt-0 md:pt-0 md:pb-16">
       <div className="border-b border-gray-200 bg-white">
-        <div className="gxt-container px-4 py-6 md:px-8">
-          <div className="space-y-3 md:hidden">
-            <div>
-              <h1 className="text-2xl font-extrabold text-gray-900">合同详情</h1>
-              <div className="mt-1 text-sm text-gray-500">查看合同状态、回款和后续单据流转。</div>
-            </div>
-            <Button
-              variant="outline"
-              onClick={() => router.push("/favorites/contracts")}
-              className="h-10 w-full rounded-full px-4 text-sm font-semibold"
+        <div className="fixed inset-x-0 top-0 z-[60] grid h-[60px] grid-cols-[40px_1fr_auto] items-center gap-2 border-b border-gray-200 bg-white px-4 md:hidden">
+          <button
+            type="button"
+            onClick={() => router.push("/favorites/contracts")}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-gray-950 active:bg-gray-100"
+            aria-label="返回合同列表"
+          >
+            <ChevronLeft className="h-6 w-6" />
+          </button>
+          <h1 className="min-w-0 truncate text-center text-xl font-bold tracking-tight text-gray-950">
+            合同详情
+          </h1>
+          <div className="flex items-center gap-1.5">
+            <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+              {order?.closure ? "已完结" : "未完结"}
+            </span>
+            <button
+              type="button"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-gray-950 active:bg-gray-100"
+              aria-label="更多"
             >
-              <ChevronLeft className="mr-1.5 h-4 w-4" />
-              返回合同列表
-            </Button>
+              <MoreHorizontal className="h-[18px] w-[18px]" />
+            </button>
           </div>
+        </div>
+        <div className="gxt-container px-4 py-6 md:px-8">
           <div className="hidden items-center justify-between gap-3 md:flex">
             <h1 className="text-3xl font-extrabold text-gray-900">合同详情</h1>
             <Button
@@ -183,8 +204,12 @@ export default function ContractDetailPage() {
           </div>
         ) : (
           <div className="space-y-5">
-            <DocumentFlowSection docType="contract" docId={order.id} />
-            <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+            <DocumentFlowSection
+              docType="contract"
+              docId={order.id}
+              refreshKey={`${order.closure?.closeType || "OPEN"}-${order.closure?.closedAt || ""}`}
+            />
+            <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -201,7 +226,7 @@ export default function ContractDetailPage() {
                     定金计入累计已收金额，但不会提前点亮收款后续节点；后续仍按原结算链路开放。
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="hidden flex-wrap gap-2 md:flex">
                   <Button
                     onClick={() =>
                       router.push(`/favorites/payment-records/create?contractId=${order.id}`)
@@ -222,7 +247,7 @@ export default function ContractDetailPage() {
                 </div>
               </div>
 
-              <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+              <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-2 xl:grid-cols-4">
                 <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-4">
                   <div className="text-xs text-gray-500">合同应收</div>
                   <div className="mt-2 text-base font-semibold text-gray-900">
@@ -259,7 +284,7 @@ export default function ContractDetailPage() {
                 </div>
               )}
             </section>
-            <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+            <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -281,7 +306,7 @@ export default function ContractDetailPage() {
                     按合同总重量、累计发货/结算、销售回款和采购付款判断。超出重量容差时可走尾差/短结完结。
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="hidden flex-wrap gap-2 md:flex">
                   {order.closure ? (
                     <Button
                       variant="outline"
@@ -306,7 +331,7 @@ export default function ContractDetailPage() {
               </div>
 
               {order.closeCheck ? (
-                <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-2 xl:grid-cols-4">
                   <div className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-4">
                     <div className="text-xs text-gray-500">合同 / 履约重量</div>
                     <div className="mt-2 text-base font-semibold text-gray-900">
@@ -438,6 +463,61 @@ export default function ContractDetailPage() {
           </div>
         )}
       </div>
+      {order ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[16px] border border-gray-200 bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden">
+          <div className="grid grid-cols-4 items-start gap-1">
+            <button
+              type="button"
+              onClick={() =>
+                router.push(`/favorites/payment-records/create?contractId=${order.id}`)
+              }
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+            >
+              <ReceiptText className="h-[22px] w-[22px]" />
+              <span>收款</span>
+            </button>
+            {order.closure ? (
+              <button
+                type="button"
+                onClick={() => void handleReopenContract()}
+                disabled={closing}
+                className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
+              >
+                <RotateCcw className="h-[22px] w-[22px]" />
+                <span>{closing ? "处理中" : "撤完结"}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setClosePanelOpen(true)}
+                disabled={closing}
+                className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
+              >
+                <LockKeyhole className="h-[22px] w-[22px]" />
+                <span>完结</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => router.push("/favorites/contracts")}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+            >
+              <FileText className="h-[22px] w-[22px]" />
+              <span>合同列表</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleCancelContract}
+              disabled={canceling || !order.cancelCheck.canCancel}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-red-600 disabled:text-red-300"
+            >
+              <Trash2 className="h-[22px] w-[22px]" />
+              <span>{canceling ? "处理中" : "撤销"}</span>
+            </button>
+          </div>
+          <div className="mx-auto mt-3.5 h-1.5 w-32 rounded-full bg-black" />
+        </div>
+      ) : null}
     </main>
   );
 }

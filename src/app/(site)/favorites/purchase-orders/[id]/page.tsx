@@ -211,7 +211,7 @@ export default function PurchaseOrderDetailPage() {
   const [loadingRelatedOrders, setLoadingRelatedOrders] = useState(false);
 
   const loadDetail = async () => {
-    const res = await fetch(`/api/admin/purchase-orders/${params.id}`, { cache: "no-store" });
+    const res = await fetch(`/api/purchase-orders/${params.id}`, { cache: "no-store" });
     if (res.status === 401) {
       throw new Error("NOT_AUTHENTICATED");
     }
@@ -269,7 +269,7 @@ export default function PurchaseOrderDetailPage() {
       try {
         setLoadingRelatedOrders(true);
         const query = new URLSearchParams({ contractId: String(order.contractId) });
-        const res = await fetch(`/api/admin/purchase-orders?${query.toString()}`, {
+        const res = await fetch(`/api/purchase-orders?${query.toString()}`, {
           cache: "no-store",
         });
         const json = await res.json().catch(() => ({}));
@@ -372,7 +372,7 @@ export default function PurchaseOrderDetailPage() {
     if (!order || saving) return;
     try {
       setSaving(true);
-      const res = await fetch(`/api/admin/purchase-orders/${order.id}`, {
+      const res = await fetch(`/api/purchase-orders/${order.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -426,7 +426,7 @@ export default function PurchaseOrderDetailPage() {
 
     try {
       setDeleting(true);
-      const res = await fetch(`/api/admin/purchase-orders/${order.id}`, {
+      const res = await fetch(`/api/purchase-orders/${order.id}`, {
         method: "DELETE",
       });
       const json = await res.json().catch(() => ({}));
@@ -740,7 +740,9 @@ export default function PurchaseOrderDetailPage() {
                       <div className="text-sm font-bold text-slate-900">
                         {index + 1}. {item.productName || "—"}
                       </div>
-                      <div className="mt-1 text-xs text-slate-500">规格：{specRelation.purchaseSpec}</div>
+                      <div className="mt-1 text-xs text-slate-500">
+                        规格：{specRelation.purchaseSpec}
+                      </div>
                       {specRelation.isConverted ? (
                         <div className="mt-1 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-500">
                           合同规格 {specRelation.contractSpec}
@@ -782,7 +784,8 @@ export default function PurchaseOrderDetailPage() {
                       {isEditing ? (
                         <input
                           value={
-                            weightInputMap[item.id] ?? (item.weight == null ? "" : String(item.weight))
+                            weightInputMap[item.id] ??
+                            (item.weight == null ? "" : String(item.weight))
                           }
                           onChange={(e) => handleWeightInputChange(item.id, e.target.value)}
                           className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
@@ -911,7 +914,9 @@ export default function PurchaseOrderDetailPage() {
                             />
                           ) : (
                             <div className="min-w-0">
-                              <div className="font-semibold text-slate-950">{item.productName || "—"}</div>
+                              <div className="font-semibold text-slate-950">
+                                {item.productName || "—"}
+                              </div>
                             </div>
                           )}
                         </td>
@@ -996,13 +1001,9 @@ export default function PurchaseOrderDetailPage() {
                               <option value="excl_tax">不含税</option>
                             </select>
                           ) : item.taxMode === "excl_tax" ? (
-                            <span className="text-slate-700">
-                              不含税
-                            </span>
+                            <span className="text-slate-700">不含税</span>
                           ) : (
-                            <span className="text-slate-700">
-                              含税
-                            </span>
+                            <span className="text-slate-700">含税</span>
                           )}
                         </td>
                         <td className="border-b border-slate-100 px-4 py-4 text-right align-top">
@@ -1019,9 +1020,7 @@ export default function PurchaseOrderDetailPage() {
                               className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm outline-none focus:border-slate-900"
                             />
                           ) : (
-                            <div className="text-sm text-slate-600">
-                              {item.remark || "—"}
-                            </div>
+                            <div className="text-sm text-slate-600">{item.remark || "—"}</div>
                           )}
                         </td>
                       </tr>

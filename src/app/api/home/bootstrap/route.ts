@@ -369,13 +369,11 @@ export async function GET() {
         (await safeQueryProduct(
           db,
           `
-          SELECT id, name, title, slug, productType, product_type,
-                 main_image_thumb, mainImageThumb, main_image_thumb_url,
-                 main_image, mainImage, main_image_url, image_url, cover, cover_url
+          SELECT id, name, slug, productType, main_image_thumb, main_image
           FROM Product
-          WHERE (productType IN (${placeholders}) OR product_type IN (${placeholders}))
+          WHERE productType IN (${placeholders})
           `,
-          [...baseCodes, ...baseCodes]
+          [...baseCodes]
         )) || [];
 
       for (const p of baseProductRows) {

@@ -1,7 +1,6 @@
 // src/app/(site)/page.tsx
 
 import type { Metadata } from "next";
-import { cache } from "react";
 import HomeClient from "@/app/HomeClient";
 import { getDB } from "@/lib/db";
 import { BASE_PRICE_PRODUCTS, PRODUCT_CATALOG } from "@/lib/productCatalog";
@@ -42,15 +41,19 @@ async function safeQuery(db: DbLike, sql: string, params: unknown[] = []) {
   }
 }
 
-const getCachedSettings = cache(async (): Promise<SiteSettingsRow> => {
+async function getSiteSettings(): Promise<SiteSettingsRow> {
   const db = (await getDB()) as DbLike;
-  const rows =
-    (await safeQuery(db, "SELECT * FROM SiteSettings ORDER BY id DESC LIMIT 1")) ||
-    (await safeQuery(db, "SELECT * FROM site_settings ORDER BY id DESC LIMIT 1"));
+  let rows = await safeQuery(db, "SELECT * FROM SiteSettings ORDER BY id DESC LIMIT 1");
+  if (rows.length === 0) {
+    rows = await safeQuery(db, "SELECT * FROM sitesettings ORDER BY id DESC LIMIT 1");
+  }
+  if (rows.length === 0) {
+    rows = await safeQuery(db, "SELECT * FROM site_settings ORDER BY id DESC LIMIT 1");
+  }
   return rows?.[0] || {};
-});
+}
 
-const getCachedBanners = cache(async (limit = 6): Promise<BannerRow[]> => {
+async function getBanners(limit = 6): Promise<BannerRow[]> {
   const db = (await getDB()) as DbLike;
   let rows = await safeQuery(
     db,
@@ -63,7 +66,7 @@ const getCachedBanners = cache(async (limit = 6): Promise<BannerRow[]> => {
     );
   }
   return rows as BannerRow[];
-});
+}
 
 function pick<T>(row: AnyRow, keys: string[], fallback: T): T {
   for (const k of keys) {
@@ -132,8 +135,8 @@ function pickPrimaryPhone(input: unknown) {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getCachedSettings();
-  const banners = await getCachedBanners(1);
+  const settings = await getSiteSettings();
+  const banners = await getBanners(1);
 
   const ogImage = passthroughUrl(pick<string | null>(banners?.[0] || {}, ["image_url"], null));
 
@@ -172,8 +175,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page() {
-  const settings = await getCachedSettings();
-  const banners = await getCachedBanners(6);
+  const settings = await getSiteSettings();
+  const banners = await getBanners(6);
 
   const companyName: string =
     String(settings?.company_name || settings?.site_name || "").trim() ||

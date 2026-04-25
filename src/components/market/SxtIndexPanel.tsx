@@ -19,6 +19,25 @@ type SxtIndexPanelProps = {
   compact?: boolean;
 };
 
+function formatDateLabel(value?: string) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return value || "—";
+
+  const parts = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  const day = parts.find((part) => part.type === "day")?.value;
+
+  if (!year || !month || !day) return value || "—";
+  return `${year}/${month}/${day}`;
+}
+
 function PctPill({ pct }: { pct: number }) {
   const sign = pct >= 0 ? "+" : "";
   const text = `${sign}${pct.toFixed(1)}%`;
@@ -85,13 +104,14 @@ export default function SxtIndexPanel({ data, compact = false }: SxtIndexPanelPr
 
   const leftLabel = series.length ? series[0]?.label || "" : "";
   const rightLabel = series.length ? series[series.length - 1]?.label || "" : "";
+  const startDateLabel = formatDateLabel(data.startDate);
 
   return (
     <div className="flex flex-col min-h-0">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-sm font-extrabold text-gray-900">{data.title}</div>
-          <div className="mt-1 text-xs text-gray-500">起始日期：{data.startDate}</div>
+          <div className="mt-1 text-xs text-gray-500">基准日：{startDateLabel}</div>
         </div>
         <div className="text-xs text-gray-400 whitespace-nowrap">最新</div>
       </div>

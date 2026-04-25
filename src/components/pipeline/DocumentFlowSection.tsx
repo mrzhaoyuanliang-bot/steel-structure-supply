@@ -15,6 +15,7 @@ type DocumentFlowSectionProps = {
   docType: PipelineDocumentType;
   docId: number | null | undefined;
   previewTarget?: PipelinePreviewTarget | null;
+  refreshKey?: string | number | null;
   className?: string;
 };
 
@@ -22,6 +23,7 @@ export default function DocumentFlowSection({
   docType,
   docId,
   previewTarget = null,
+  refreshKey = null,
   className,
 }: DocumentFlowSectionProps) {
   const [flow, setFlow] = useState<PipelineFlow | null>(null);
@@ -66,7 +68,7 @@ export default function DocumentFlowSection({
     return () => {
       alive = false;
     };
-  }, [docId, docType, previewTarget]);
+  }, [docId, docType, previewTarget, refreshKey]);
 
   if (!docId) return null;
 

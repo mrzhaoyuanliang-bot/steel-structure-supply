@@ -389,10 +389,10 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
   };
 
   return (
-    <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+    <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="text-base font-bold text-gray-900">留货明细表</div>
+          <div className="text-base font-bold text-gray-950 md:text-gray-900">留货明细表</div>
           <div className="mt-1 text-sm text-gray-500">
             留货明细是库存的直接来源，一行代表一条独立留货记录。
           </div>
@@ -430,8 +430,8 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
         </div>
       </div>
 
-      <div className="mb-4 grid gap-3 md:grid-cols-3">
-        <label className="block">
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3">
+        <label className="block rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
           <div className="mb-1 text-xs text-gray-500">供应商</div>
           {editing ? (
             <input
@@ -440,12 +440,12 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
               className="h-10 w-full rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
             />
           ) : (
-            <div className="min-h-10 border-b border-gray-100 px-1 py-2 text-sm text-gray-700">
+            <div className="min-h-7 px-0 py-1 text-sm font-semibold text-gray-950 md:min-h-10 md:border-b md:border-gray-100 md:px-1 md:py-2 md:font-normal md:text-gray-700">
               {supplierNameSnapshot || "—"}
             </div>
           )}
         </label>
-        <label className="block">
+        <label className="block rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
           <div className="mb-1 text-xs text-gray-500">留货地点</div>
           {editing ? (
             <input
@@ -454,12 +454,12 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
               className="h-10 w-full rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
             />
           ) : (
-            <div className="min-h-10 border-b border-gray-100 px-1 py-2 text-sm text-gray-700">
+            <div className="min-h-7 px-0 py-1 text-sm font-semibold text-gray-950 md:min-h-10 md:border-b md:border-gray-100 md:px-1 md:py-2 md:font-normal md:text-gray-700">
               {factoryName || "—"}
             </div>
           )}
         </label>
-        <label className="block">
+        <label className="col-span-2 block rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:col-span-1 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
           <div className="mb-1 text-xs text-gray-500">备注</div>
           {editing ? (
             <input
@@ -469,14 +469,125 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
               className="h-10 w-full rounded-2xl border border-gray-200 px-3 text-sm outline-none focus:border-gray-900"
             />
           ) : (
-            <div className="min-h-10 border-b border-gray-100 px-1 py-2 text-sm text-gray-700">
+            <div className="min-h-7 px-0 py-1 text-sm font-semibold text-gray-950 md:min-h-10 md:border-b md:border-gray-100 md:px-1 md:py-2 md:font-normal md:text-gray-700">
               {remark || "—"}
             </div>
           )}
         </label>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200">
+      <div className="space-y-3 md:hidden">
+        {rows.map((row, index) => (
+          <div
+            key={`mobile-${row.localId}`}
+            className="rounded-[14px] border border-gray-200 bg-white px-4 py-4 shadow-sm"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold text-gray-400">No. {index + 1}</div>
+                {editing ? (
+                  <input
+                    value={row.productNameSnapshot}
+                    onChange={(e) =>
+                      updateRow(row.localId, { productNameSnapshot: e.target.value })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-gray-200 px-3 text-base font-bold text-gray-950 outline-none focus:border-gray-900"
+                  />
+                ) : (
+                  <div className="mt-1 text-base font-bold text-gray-950">
+                    {row.productNameSnapshot || "—"}
+                  </div>
+                )}
+              </div>
+              {editing ? (
+                <button
+                  type="button"
+                  onClick={() => removeRow(row.localId)}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-red-500 active:bg-red-50"
+                >
+                  删除
+                </button>
+              ) : null}
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <label className="rounded-xl bg-gray-50 px-3 py-3">
+                <div className="text-xs text-gray-500">合同规格</div>
+                {editing ? (
+                  <input
+                    value={row.specSnapshot}
+                    onChange={(e) => updateRow(row.localId, { specSnapshot: e.target.value })}
+                    className="mt-1 h-9 w-full rounded-xl border border-gray-200 px-3 text-sm font-semibold outline-none focus:border-gray-900"
+                  />
+                ) : (
+                  <div className="mt-1 text-sm font-semibold text-gray-950">
+                    {row.specSnapshot || "—"}
+                  </div>
+                )}
+              </label>
+
+              <label className="rounded-xl bg-gray-50 px-3 py-3">
+                <div className="text-xs text-gray-500">原始规格</div>
+                {editing ? (
+                  <input
+                    value={row.originalSpecSnapshot}
+                    onChange={(e) =>
+                      updateRow(row.localId, { originalSpecSnapshot: e.target.value })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-gray-200 px-3 text-sm font-semibold outline-none focus:border-gray-900"
+                  />
+                ) : (
+                  <div className="mt-1 text-sm font-semibold text-gray-950">
+                    {row.originalSpecSnapshot || "—"}
+                  </div>
+                )}
+              </label>
+
+              <label className="rounded-xl bg-gray-50 px-3 py-3">
+                <div className="text-xs text-gray-500">件支信息</div>
+                {editing ? (
+                  <input
+                    value={row.packCountPerUnit}
+                    onChange={(e) => updateRow(row.localId, { packCountPerUnit: e.target.value })}
+                    placeholder="如：100支/件"
+                    className="mt-1 h-9 w-full rounded-xl border border-gray-200 px-3 text-sm font-semibold outline-none focus:border-gray-900"
+                  />
+                ) : (
+                  <div className="mt-1 text-sm font-semibold text-gray-950">
+                    {row.packCountPerUnit || "—"}
+                  </div>
+                )}
+              </label>
+
+              <label className="rounded-xl bg-gray-950 px-3 py-3 text-white">
+                <div className="text-xs text-gray-300">数量</div>
+                {editing ? (
+                  <input
+                    value={row.quantityTon || row.quantityCase || row.quantityPiece}
+                    onChange={(e) => {
+                      const nextValue = normalizeNumberText(e.target.value);
+                      if (row.quantityTon) {
+                        updateRow(row.localId, { quantityTon: nextValue });
+                        return;
+                      }
+                      if (row.quantityCase) {
+                        updateRow(row.localId, { quantityCase: nextValue });
+                        return;
+                      }
+                      updateRow(row.localId, { quantityPiece: nextValue });
+                    }}
+                    className="mt-1 h-9 w-full rounded-xl border border-gray-700 bg-gray-900 px-3 text-sm font-bold text-white outline-none focus:border-white"
+                  />
+                ) : (
+                  <div className="mt-1 text-base font-bold">{formatRowQuantity(row)}</div>
+                )}
+              </label>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="hidden overflow-hidden rounded-2xl border border-gray-200 md:block">
         <div className="overflow-x-auto">
           <table className="min-w-full border-collapse text-sm">
             <thead>
@@ -602,25 +713,25 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
         </div>
       </div>
 
-      <div className="mt-4 rounded-3xl border border-gray-200 bg-gray-50 px-5 py-4">
+      <div className="mt-4 rounded-[14px] border border-gray-200 bg-gray-50 px-4 py-4 md:rounded-3xl md:px-5">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="text-sm text-gray-500">明细将作为后续库存入库来源。</div>
-          <div className="flex flex-wrap items-center gap-5 text-sm text-gray-600">
-            <div>
+          <div className="grid grid-cols-3 gap-3 text-sm text-gray-600 md:flex md:flex-wrap md:items-center md:gap-5">
+            <div className="rounded-xl bg-white px-3 py-3 text-center shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:text-left md:shadow-none">
               总吨数：
-              <span className="ml-2 text-lg font-extrabold text-gray-900">
+              <span className="block text-lg font-extrabold text-gray-900 md:ml-2 md:inline">
                 {formatSummaryNumber(summary.totalTon)}
               </span>
             </div>
-            <div>
+            <div className="rounded-xl bg-white px-3 py-3 text-center shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:text-left md:shadow-none">
               总件数：
-              <span className="ml-2 text-lg font-extrabold text-gray-900">
+              <span className="block text-lg font-extrabold text-gray-900 md:ml-2 md:inline">
                 {formatSummaryNumber(summary.totalCase)}
               </span>
             </div>
-            <div>
+            <div className="rounded-xl bg-white px-3 py-3 text-center shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:text-left md:shadow-none">
               总支数：
-              <span className="ml-2 text-lg font-extrabold text-gray-900">
+              <span className="block text-lg font-extrabold text-gray-900 md:ml-2 md:inline">
                 {formatSummaryNumber(summary.totalPiece)}
               </span>
             </div>

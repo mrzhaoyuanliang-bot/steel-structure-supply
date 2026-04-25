@@ -1,5 +1,11 @@
 export type ProfitOrderPaymentStatus = "UNPAID" | "PARTIAL" | "PAID";
-export type ProfitFeeType = "SHORT_HAUL" | "PROCESSING" | "DELIVERY" | "TAX" | "OTHER";
+export type ProfitFeeType =
+  | "SHORT_HAUL"
+  | "PROCESSING"
+  | "PROCESSING_REBATE"
+  | "DELIVERY"
+  | "TAX"
+  | "OTHER";
 
 export type ProfitFeeDetail = {
   id: number;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { ChevronLeft, FileText, Loader2, MoreHorizontal, Plus, Save, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
@@ -420,8 +420,22 @@ export default function PayableDetailPage() {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-gray-50 pb-16">
-        <div className="gxt-container px-4 py-10 md:px-8">
+      <main className="-mt-[68px] min-h-screen bg-gray-50 pt-[60px] pb-28 md:mt-0 md:pt-0 md:pb-16">
+        <div className="fixed inset-x-0 top-0 z-[60] grid h-[60px] grid-cols-[40px_1fr_40px] items-center gap-2 border-b border-gray-200 bg-white px-4 md:hidden">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-gray-950 active:bg-gray-100"
+            aria-label="返回"
+          >
+            <ChevronLeft className="h-6 w-6" />
+          </button>
+          <h1 className="min-w-0 truncate text-center text-xl font-bold tracking-tight text-gray-950">
+            应付货款详情
+          </h1>
+          <div />
+        </div>
+        <div className="gxt-container px-4 py-6 md:px-8 md:py-10">
           <div className="flex items-center justify-center gap-3 rounded-3xl border border-gray-200 bg-white py-16 text-sm text-gray-500 shadow-sm">
             <Loader2 className="h-4 w-4 animate-spin" />
             正在加载应付货款...
@@ -433,8 +447,22 @@ export default function PayableDetailPage() {
 
   if (!order || !payable) {
     return (
-      <main className="min-h-screen bg-gray-50 pb-16">
-        <div className="gxt-container px-4 py-10 md:px-8">
+      <main className="-mt-[68px] min-h-screen bg-gray-50 pt-[60px] pb-28 md:mt-0 md:pt-0 md:pb-16">
+        <div className="fixed inset-x-0 top-0 z-[60] grid h-[60px] grid-cols-[40px_1fr_40px] items-center gap-2 border-b border-gray-200 bg-white px-4 md:hidden">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-gray-950 active:bg-gray-100"
+            aria-label="返回"
+          >
+            <ChevronLeft className="h-6 w-6" />
+          </button>
+          <h1 className="min-w-0 truncate text-center text-xl font-bold tracking-tight text-gray-950">
+            应付货款详情
+          </h1>
+          <div />
+        </div>
+        <div className="gxt-container px-4 py-6 md:px-8 md:py-10">
           <div className="rounded-3xl border border-dashed border-gray-200 bg-white px-6 py-16 text-center text-sm text-gray-400 shadow-sm">
             未找到应付货款记录。
           </div>
@@ -453,641 +481,787 @@ export default function PayableDetailPage() {
         : `${formatQuantity(payable.totalQuantity)} ${payable.unit}`;
 
   return (
-    <main className="min-h-screen bg-gray-50 pb-16">
-      <div className="border-b border-gray-200 bg-white no-print">
-        <div className="gxt-container flex items-center justify-between px-4 py-6 md:px-8">
-          <h1 className="text-3xl font-extrabold text-gray-900">应付货款</h1>
-          <Button
-            variant="outline"
-            onClick={() => router.back()}
-            className="h-8 rounded-full px-3 text-xs font-semibold"
-          >
-            <ChevronLeft className="mr-1 h-3 w-3" />
-            返回
-          </Button>
-        </div>
-      </div>
-
-      <div className="gxt-container space-y-5 px-4 py-6 md:px-8">
-        <DocumentFlowSection docType="payable" docId={order.id} />
-
-        {order.contractId ? (
-          <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div className="text-base font-semibold text-gray-900">本合同应付款</div>
-                <div className="mt-1 text-sm text-gray-500">
-                  显示合同 {order.contractNoSnapshot || "—"} 下的全部应付款，点击可进入详情。
-                </div>
-              </div>
-              <div className="text-sm font-semibold text-gray-400">
-                共 {relatedPayables.length} 张
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-3">
-              {loadingRelatedPayables ? (
-                <div className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-sm text-gray-500">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  正在加载本合同应付款...
-                </div>
-              ) : relatedPayables.length > 0 ? (
-                relatedPayables.map((item) => {
-                  const isCurrent = item.id === order.id;
-                  const itemPayableAmount = Number(item.totalAmount || 0);
-                  const itemContent = (
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-lg font-semibold text-gray-900">
-                            {item.purchaseNo || `CG${String(item.id).padStart(6, "0")}`}
-                          </span>
-                          <span
-                            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                              isCurrent
-                                ? "border border-amber-200 bg-amber-50 text-amber-700"
-                                : "border border-gray-200 bg-white text-gray-600"
-                            }`}
-                          >
-                            {isCurrent ? "当前查看" : "查看详情"}
-                          </span>
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
-                          <span>供应商：{item.supplierNameSnapshot || "—"}</span>
-                          <span>创建时间：{formatDate(item.createdAt)}</span>
-                          <span>货款应付：{formatAmount(itemPayableAmount)} 元</span>
-                        </div>
-                      </div>
-                      <div className="text-sm font-medium text-gray-500">
-                        {isCurrent ? "当前页" : "进入应付"}
-                      </div>
-                    </div>
-                  );
-
-                  if (isCurrent) {
-                    return (
-                      <div
-                        key={item.id}
-                        className="rounded-2xl border border-amber-200 bg-amber-50/50 px-4 py-4"
-                      >
-                        {itemContent}
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <Link
-                      key={item.id}
-                      href={`/favorites/payables/${item.id}`}
-                      className="block rounded-2xl border border-gray-200 px-4 py-4 transition-colors hover:border-gray-300 hover:bg-gray-50"
-                    >
-                      {itemContent}
-                    </Link>
-                  );
-                })
-              ) : (
-                <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
-                  当前合同下暂无其他应付款。
-                </div>
-              )}
-            </div>
-          </section>
-        ) : null}
-
-        <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <div className="text-xs uppercase tracking-[0.35em] text-gray-400">
-                Accounts Payable
-              </div>
-              <div className="mt-2 text-3xl font-black tracking-tight text-gray-900">
-                {order.purchaseNo || "—"}
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-500">
-                <span>采购链下一步</span>
-                <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${taxMeta.badgeClassName}`}
-                >
-                  {taxMeta.label}
-                </span>
-                <span>来源进货单金额即当前应付货款</span>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <Link
-                href={`/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`}
-                className="inline-flex h-10 items-center rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800"
+    <>
+      <style jsx global>{`
+        @media (max-width: 767px) {
+          footer {
+            display: none !important;
+          }
+        }
+      `}</style>
+      <main className="-mt-[68px] min-h-screen bg-gray-50 pt-[60px] pb-28 md:mt-0 md:pt-0 md:pb-16">
+        <div className="border-b border-gray-200 bg-white no-print">
+          <div className="fixed inset-x-0 top-0 z-[60] grid h-[60px] grid-cols-[40px_1fr_auto] items-center gap-2 border-b border-gray-200 bg-white px-4 md:hidden">
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-gray-950 active:bg-gray-100"
+              aria-label="返回"
+            >
+              <ChevronLeft className="h-6 w-6" />
+            </button>
+            <h1 className="min-w-0 truncate text-center text-xl font-bold tracking-tight text-gray-950">
+              应付货款详情
+            </h1>
+            <div className="flex items-center gap-1.5">
+              <span
+                className={`rounded-full px-2.5 py-1 text-xs font-semibold ${paymentMeta.badgeClassName}`}
               >
-                进入付款
-              </Link>
-              <div className="rounded-2xl border border-gray-200 bg-gray-50/80 px-4 py-3 text-right">
-                <div className="text-[11px] font-medium tracking-[0.16em] text-gray-400">
-                  更新时间
-                </div>
-                <div className="mt-1 text-sm font-semibold text-gray-700">
-                  {formatDate(order.updatedAt)}
-                </div>
-              </div>
+                {paymentMeta.label}
+              </span>
+              <button
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-gray-950 active:bg-gray-100"
+                aria-label="更多"
+              >
+                <MoreHorizontal className="h-[18px] w-[18px]" />
+              </button>
             </div>
           </div>
+          <div className="gxt-container hidden items-center justify-between px-4 py-6 md:flex md:px-8">
+            <h1 className="text-3xl font-extrabold text-gray-900">应付货款</h1>
+            <Button
+              variant="outline"
+              onClick={() => router.back()}
+              className="h-8 rounded-full px-3 text-xs font-semibold"
+            >
+              <ChevronLeft className="mr-1 h-3 w-3" />
+              返回
+            </Button>
+          </div>
+        </div>
 
-          <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-            <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="gxt-container space-y-4 px-4 py-5 md:space-y-5 md:px-8 md:py-6">
+          <DocumentFlowSection docType="payable" docId={order.id} />
+
+          {order.contractId ? (
+            <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div className="text-base font-bold text-gray-900">基础信息</div>
-                  <div className="mt-1 text-xs text-gray-500">
-                    采购单号、供应商、税务口径和应付节点基础状态。
+                  <div className="text-base font-semibold text-gray-900">本合同应付款</div>
+                  <div className="mt-1 text-xs leading-5 text-gray-500 md:text-sm">
+                    显示合同 {order.contractNoSnapshot || "—"} 下的全部应付款，点击可进入详情。
                   </div>
                 </div>
-                <span
-                  className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${paymentMeta.badgeClassName}`}
-                >
-                  {paymentMeta.label}
-                </span>
-              </div>
-
-              <div className="mt-4 rounded-3xl border border-gray-200 bg-gray-50/80 p-5">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div>
-                    <div className="text-[11px] tracking-wide text-gray-400">进货单号</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">
-                      {order.purchaseNo || "—"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] tracking-wide text-gray-400">供应商</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">
-                      {order.supplierNameSnapshot || "—"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] tracking-wide text-gray-400">合同编号</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">
-                      {order.contractNoSnapshot || "—"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] tracking-wide text-gray-400">来源装车</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">
-                      {order.sourceLoadingOrderId
-                        ? `LC${String(order.sourceLoadingOrderId).padStart(6, "0")}`
-                        : "—"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] tracking-wide text-gray-400">税务口径</div>
-                    <div className="mt-1 flex items-center gap-2">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${taxMeta.badgeClassName}`}
-                      >
-                        {taxMeta.shortLabel}
-                      </span>
-                      <span className="text-sm text-gray-600">{taxMeta.desc}</span>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] tracking-wide text-gray-400">结算数量</div>
-                    <div className="mt-1 text-sm font-semibold text-gray-900">{quantityDisplayText}</div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 rounded-2xl border border-amber-100 bg-amber-50 px-4 py-4 text-sm text-amber-800">
-                口径说明：应付货款直接取自进货单最后汇总金额；如果明细税务口径不一致，会显示为“混合口径”，便于后续付款前核对。
-              </div>
-
-              {payable.acceptedShortfallAmount > 0 ? (
-                <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-800">
-                  已登记结清调整 {formatAmount(payable.acceptedShortfallAmount)} 元
-                  {order.shortfallRemark ? `，说明：${order.shortfallRemark}` : ""}
-                </div>
-              ) : null}
-            </section>
-
-            <aside className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-base font-bold text-gray-900">应付摘要</div>
-                  <div className="mt-1 text-xs text-gray-500">货款、费用与付款状态仅内部跟踪。</div>
-                </div>
-                <span
-                  className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${paymentMeta.badgeClassName}`}
-                >
-                  {paymentMeta.label}
-                </span>
-              </div>
-
-              <div className="mt-5 rounded-3xl bg-gray-900 p-5 text-white">
-                <div className="text-xs tracking-[0.2em] text-gray-400">总应付</div>
-                <div className="mt-2 whitespace-nowrap text-xl font-extrabold tabular-nums">
-                  {formatAmount(payable.totalPayable)} 元
-                </div>
-                <div className="mt-4 space-y-2 border-t border-white/15 pt-4 text-sm text-gray-200">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="shrink-0">货款应付</span>
-                    <span className="whitespace-nowrap text-right font-semibold tabular-nums">
-                      {formatAmount(payable.amount)} 元
-                    </span>
-                  </div>
-                  {payable.totalFees > 0 ? (
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="shrink-0">费用合计</span>
-                      <span className="whitespace-nowrap text-right font-semibold tabular-nums">
-                        {formatAmount(payable.totalFees)} 元
-                      </span>
-                    </div>
-                  ) : null}
-                  {payable.totalWeight > 0 ? (
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="shrink-0">总重量</span>
-                      <span className="whitespace-nowrap text-right font-semibold tabular-nums">
-                        {formatQuantity(payable.totalWeight)} 吨
-                      </span>
-                    </div>
-                  ) : null}
+                <div className="text-sm font-semibold text-gray-400">
+                  共 {relatedPayables.length} 张
                 </div>
               </div>
 
               <div className="mt-4 space-y-3">
-                <div className="flex items-center justify-between text-sm text-gray-700">
-                  <span>累计已付</span>
-                  <span className="font-semibold">{formatAmount(payable.paidAmount)} 元</span>
-                </div>
-                <div className="flex items-center justify-between text-sm text-gray-700">
-                  <span>待核未付</span>
-                  <span className="font-semibold">{formatAmount(payable.pendingAmount)} 元</span>
-                </div>
-                <div className="flex items-center justify-between text-sm text-gray-700">
-                  <span>剩余未付</span>
-                  <span className="font-semibold">{formatAmount(payable.unpaidAmount)} 元</span>
-                </div>
-                <div className="flex items-center justify-between text-sm text-gray-700">
-                  <span>付款进度</span>
-                  <span className="font-semibold">{formatAmount(payable.paymentProgress)}%</span>
-                </div>
-                <div className="flex items-center justify-between text-sm text-gray-700">
-                  <span>结清调整</span>
-                  <span className="font-semibold">
-                    {formatAmount(payable.acceptedShortfallAmount)} 元
-                  </span>
-                </div>
-              </div>
-            </aside>
-          </div>
-        </section>
-
-        <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="text-base font-bold text-gray-900">结清调整</div>
-                <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
-                  已减免 {formatAmount(payable.acceptedShortfallAmount)} 元
-                </span>
-              </div>
-              <div className="mt-1 text-sm text-gray-500">
-                用于登记供应商同意减免、抹零、尾差核销。该金额不算实际付款，但会参与结清判断。
-              </div>
-            </div>
-            <Button
-              onClick={() => void handleSaveAdjustment()}
-              disabled={savingAdjustment}
-              className="h-9 rounded-full px-4 text-sm font-semibold"
-            >
-              <Save className="mr-1.5 h-4 w-4" />
-              {savingAdjustment ? "保存中..." : "保存结清调整"}
-            </Button>
-          </div>
-
-          <div className="mt-4 grid gap-3 md:grid-cols-[200px_minmax(0,1fr)]">
-            <label className="block rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4">
-              <div className="mb-1 text-xs text-gray-500">减免 / 抹零金额</div>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={adjustmentAmount}
-                onChange={(e) => setAdjustmentAmount(e.target.value)}
-                placeholder="如 0.12 或 200"
-                className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
-              />
-            </label>
-            <label className="block rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4">
-              <div className="mb-1 text-xs text-gray-500">调整说明</div>
-              <input
-                value={adjustmentRemark}
-                onChange={(e) => setAdjustmentRemark(e.target.value)}
-                placeholder="例如：供应商同意尾差抹零 / 同意减免 200 元"
-                className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
-              />
-            </label>
-          </div>
-        </section>
-
-        <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="text-base font-bold text-gray-900">应付明细</div>
-              <div className="mt-1 text-sm text-gray-500">
-                当前直接复用进货单明细表，数量、规格、重量与金额口径保持一致。
-              </div>
-            </div>
-            <Link
-              href={`/favorites/purchase-orders/${order.id}`}
-              className="inline-flex h-10 items-center rounded-2xl border border-gray-200 px-4 text-sm font-semibold text-gray-700 transition hover:border-gray-300 hover:text-gray-900"
-            >
-              查看进货单
-            </Link>
-          </div>
-
-          <div className="mt-4 overflow-hidden rounded-2xl border border-gray-200">
-            <div className="overflow-x-auto">
-              <table className="min-w-full table-fixed border-collapse text-sm">
-                <colgroup>
-                  <col className="w-[6%]" />
-                  <col className="w-[16%]" />
-                  <col className="w-[20%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[12%]" />
-                  <col className="w-[7%]" />
-                </colgroup>
-                <thead>
-                  <tr className="bg-slate-100 text-left text-sm text-slate-700">
-                    <th className="border-b border-slate-200 px-4 py-3 font-semibold">行号</th>
-                    <th className="border-b border-slate-200 px-4 py-3 font-semibold">产品</th>
-                    <th className="border-b border-slate-200 px-4 py-3 font-semibold">规格</th>
-                    <th className="border-b border-slate-200 px-4 py-3 text-right font-semibold">
-                      留货数量
-                    </th>
-                    <th className="border-b border-slate-200 px-4 py-3 text-right font-semibold">
-                      重量
-                    </th>
-                    <th className="border-b border-slate-200 px-4 py-3 text-right font-semibold">
-                      单价
-                    </th>
-                    <th className="border-b border-slate-200 px-4 py-3 text-center font-semibold">
-                      计税方式
-                    </th>
-                    <th className="border-b border-slate-200 px-4 py-3 text-right font-semibold">
-                      金额
-                    </th>
-                    <th className="border-b border-slate-200 px-4 py-3 font-semibold">备注</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((item, index) => {
-                    const itemTaxMeta = getTaxModeMeta(item.taxMode || order.taxMode || "incl_tax");
-                    const specRelation = formatSpecRelation(item);
-                    const sourceDisplay = getDisplaySourceQuantity(item);
-                    return (
-                      <tr
-                        key={`${item.id}-${index}`}
-                        className="border-b border-slate-100 bg-white text-slate-700 transition-colors hover:bg-slate-50/80"
-                      >
-                        <td className="border-b border-slate-100 px-4 py-4 align-top text-center font-semibold text-slate-900">
-                          {index + 1}
-                        </td>
-                        <td className="border-b border-slate-100 px-4 py-4 align-top">
-                          <div className="min-w-0 font-semibold text-slate-950">
-                            {item.productName || "—"}
+                {loadingRelatedPayables ? (
+                  <div className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-sm text-gray-500">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    正在加载本合同应付款...
+                  </div>
+                ) : relatedPayables.length > 0 ? (
+                  relatedPayables.map((item) => {
+                    const isCurrent = item.id === order.id;
+                    const itemPayableAmount = Number(item.totalAmount || 0);
+                    const itemContent = (
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-base font-semibold text-gray-900 md:text-lg">
+                              {item.purchaseNo || `CG${String(item.id).padStart(6, "0")}`}
+                            </span>
+                            <span
+                              className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                                isCurrent
+                                  ? "border border-amber-200 bg-amber-50 text-amber-700"
+                                  : "border border-gray-200 bg-white text-gray-600"
+                              }`}
+                            >
+                              {isCurrent ? "当前查看" : "查看详情"}
+                            </span>
                           </div>
-                        </td>
-                        <td className="border-b border-slate-100 px-4 py-4 align-top">
-                          <div className="space-y-2">
-                            <div className="font-semibold text-slate-900">
-                              {specRelation.purchaseSpec}
-                            </div>
-                            {specRelation.isConverted ? (
-                              <div className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-500">
-                                合同规格 {specRelation.contractSpec}
-                              </div>
-                            ) : null}
+                          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 md:text-sm">
+                            <span>供应商：{item.supplierNameSnapshot || "—"}</span>
+                            <span>创建时间：{formatDate(item.createdAt)}</span>
+                            <span>货款应付：{formatAmount(itemPayableAmount)} 元</span>
                           </div>
-                        </td>
-                        <td className="border-b border-slate-100 px-4 py-4 text-right align-top">
-                          <span className="font-medium text-slate-400">
-                            {sourceDisplay.quantity == null
-                              ? "—"
-                              : formatSourceQuantityInput(sourceDisplay.quantity, {
-                                  unit: sourceDisplay.unit,
-                                })}
-                          </span>
-                        </td>
-                        <td className="border-b border-slate-100 px-4 py-4 text-right align-top">
-                          <span className="font-semibold text-slate-900">
-                            {formatWeight(item.weight)}
-                          </span>
-                        </td>
-                        <td className="border-b border-slate-100 px-4 py-4 text-right align-top">
-                          <span className="font-semibold text-slate-900">
-                            {item.unitPrice == null ? "—" : formatAmount(item.unitPrice)}
-                          </span>
-                        </td>
-                        <td className="border-b border-slate-100 px-4 py-4 text-center align-top">
-                          <span className="text-slate-700">{itemTaxMeta.shortLabel}</span>
-                        </td>
-                        <td className="border-b border-slate-100 px-4 py-4 text-right align-top">
-                          <div className="whitespace-nowrap text-lg font-black tracking-tight text-slate-950">
-                            {formatAmount(item.amount)}
-                            <span className="ml-1 text-sm font-semibold text-slate-500">元</span>
-                          </div>
-                        </td>
-                        <td className="border-b border-slate-100 px-4 py-4 align-top">
-                          <div className="text-sm text-slate-600">{item.remark || "—"}</div>
-                        </td>
-                      </tr>
+                        </div>
+                        <div className="text-sm font-medium text-gray-500">
+                          {isCurrent ? "当前页" : "进入应付"}
+                        </div>
+                      </div>
                     );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
 
-        <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="text-base font-bold text-gray-900">费用区</div>
-                {payable.totalFees > 0 ? (
-                  <>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                      {fees.length} 笔
-                    </span>
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                      合计 {formatAmount(payable.totalFees)} 元
-                    </span>
-                  </>
-                ) : null}
-              </div>
-              <div className="mt-1 text-sm text-gray-500">
-                支持给供货商补录运费、吊装费、拆包费等费用，费用会并入总应付。
-              </div>
-            </div>
-            <div className="flex gap-2">
-              {isEditingFees ? (
-                <Button
-                  onClick={() => void handleSaveFees()}
-                  disabled={savingFees}
-                  className="h-9 rounded-full px-4 text-sm font-semibold"
-                >
-                  <Save className="mr-1.5 h-4 w-4" />
-                  {savingFees ? "保存中..." : "保存费用"}
-                </Button>
-              ) : (
-                <Button
-                  variant="outline"
-                  onClick={() => setIsEditingFees(true)}
-                  className="h-9 rounded-full px-4 text-sm font-semibold"
-                >
-                  编辑费用
-                </Button>
-              )}
-            </div>
-          </div>
-
-          {isEditingFees ? (
-            <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3">
-              <div className="grid items-end gap-2 md:grid-cols-[160px_140px_minmax(0,1fr)_120px]">
-                <label className="block">
-                  <div className="mb-1 text-[11px] font-medium text-gray-500">费用类型</div>
-                  <select
-                    value={draftFee.feeType}
-                    onChange={(e) =>
-                      setDraftFee((prev) => ({
-                        ...prev,
-                        feeType: e.target.value as PurchaseOrderFeeType,
-                      }))
+                    if (isCurrent) {
+                      return (
+                        <div
+                          key={item.id}
+                          className="rounded-[14px] border border-amber-200 bg-amber-50/50 px-3.5 py-3.5 md:rounded-2xl md:px-4 md:py-4"
+                        >
+                          {itemContent}
+                        </div>
+                      );
                     }
-                    className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
-                  >
-                    {FEE_TYPE_OPTIONS.map((type) => (
-                      <option key={type} value={type}>
-                        {getSettlementFeeTypeLabel(type)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
 
-                <label className="block">
-                  <div className="mb-1 text-[11px] font-medium text-gray-500">金额</div>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={draftFee.amount ?? ""}
-                    onChange={(e) =>
-                      setDraftFee((prev) => ({
-                        ...prev,
-                        amount: e.target.value === "" ? null : Number(e.target.value),
-                      }))
-                    }
-                    className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
-                  />
-                </label>
-
-                <label className="block">
-                  <div className="mb-1 text-[11px] font-medium text-gray-500">备注</div>
-                  <input
-                    value={draftFee.remark || ""}
-                    onChange={(e) => setDraftFee((prev) => ({ ...prev, remark: e.target.value }))}
-                    placeholder="填写费用备注"
-                    className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
-                  />
-                </label>
-
-                <Button
-                  variant="outline"
-                  onClick={addFee}
-                  className="h-10 rounded-xl px-4 text-sm font-semibold"
-                >
-                  <Plus className="mr-1.5 h-4 w-4" />
-                  添加到列表
-                </Button>
+                    return (
+                      <Link
+                        key={item.id}
+                        href={`/favorites/payables/${item.id}`}
+                        className="block rounded-[14px] border border-gray-200 px-3.5 py-3.5 transition-colors hover:border-gray-300 hover:bg-gray-50 md:rounded-2xl md:px-4 md:py-4"
+                      >
+                        {itemContent}
+                      </Link>
+                    );
+                  })
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
+                    当前合同下暂无其他应付款。
+                  </div>
+                )}
               </div>
-            </div>
+            </section>
           ) : null}
 
-          {fees.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-5 text-sm text-gray-500">
-              暂无费用项。先在上方录入费用，再添加到下方列表。
-            </div>
-          ) : (
-            <div className="mt-4 space-y-2.5">
-              <div className="text-xs font-semibold text-gray-500">费用列表</div>
-              {fees.map((fee, index) => (
-                <div
-                  key={`${fee.id || "new"}-${index}`}
-                  className="rounded-2xl border border-gray-200 bg-gray-50 px-3 py-3"
+          <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <div className="text-[10px] uppercase tracking-[0.24em] text-gray-400 md:text-xs md:tracking-[0.35em]">
+                  Accounts Payable
+                </div>
+                <div className="mt-1 truncate text-xl font-bold tracking-tight text-gray-950 md:mt-2 md:text-3xl md:font-black md:text-gray-900">
+                  {order.purchaseNo || "—"}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs leading-5 text-gray-500 md:text-sm">
+                  <span>采购链下一步</span>
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${taxMeta.badgeClassName}`}
+                  >
+                    {taxMeta.label}
+                  </span>
+                  <span>来源进货单金额即当前应付货款</span>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Link
+                  href={`/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`}
+                  className="hidden h-10 items-center rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 md:inline-flex"
                 >
-                  <div className="grid items-end gap-2 md:grid-cols-[160px_140px_minmax(0,1fr)_52px]">
-                    <label className="block">
-                      <div className="mb-1 text-[11px] font-medium text-gray-500">费用类型</div>
-                      <select
-                        value={fee.feeType}
-                        disabled={!isEditingFees}
-                        onChange={(e) =>
-                          updateFee(index, { feeType: e.target.value as PurchaseOrderFeeType })
-                        }
-                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-100"
-                      >
-                        {FEE_TYPE_OPTIONS.map((type) => (
-                          <option key={type} value={type}>
-                            {getSettlementFeeTypeLabel(type)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                  进入付款
+                </Link>
+                <div className="rounded-[14px] border border-gray-200 bg-gray-50/80 px-3.5 py-3 text-right md:rounded-2xl md:px-4">
+                  <div className="text-[11px] font-medium tracking-[0.16em] text-gray-400">
+                    更新时间
+                  </div>
+                  <div className="mt-1 text-sm font-semibold text-gray-700">
+                    {formatDate(order.updatedAt)}
+                  </div>
+                </div>
+              </div>
+            </div>
 
-                    <label className="block">
-                      <div className="mb-1 text-[11px] font-medium text-gray-500">金额</div>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={fee.amount ?? ""}
-                        disabled={!isEditingFees}
-                        onChange={(e) =>
-                          updateFee(index, {
-                            amount: e.target.value === "" ? null : Number(e.target.value),
-                          })
-                        }
-                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-100"
-                      />
-                    </label>
+            <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+              <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-base font-bold text-gray-900">基础信息</div>
+                    <div className="mt-1 text-xs leading-5 text-gray-500">
+                      采购单号、供应商、税务口径和应付节点基础状态。
+                    </div>
+                  </div>
+                  <span
+                    className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${paymentMeta.badgeClassName}`}
+                  >
+                    {paymentMeta.label}
+                  </span>
+                </div>
 
-                    <label className="block">
-                      <div className="mb-1 text-[11px] font-medium text-gray-500">备注</div>
-                      <input
-                        value={fee.remark || ""}
-                        disabled={!isEditingFees}
-                        onChange={(e) => updateFee(index, { remark: e.target.value })}
-                        placeholder="填写费用备注"
-                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-100"
-                      />
-                    </label>
-
-                    <div className="flex items-end">
-                      <Button
-                        variant="outline"
-                        onClick={() => removeFee(index)}
-                        disabled={!isEditingFees}
-                        className="h-10 w-full rounded-xl border-red-200 px-0 text-sm font-semibold text-red-600 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                <div className="mt-4 rounded-[14px] border border-gray-200 bg-gray-50/80 p-4 md:rounded-3xl md:p-5">
+                  <div className="grid grid-cols-2 gap-x-5 gap-y-4 md:gap-4">
+                    <div className="min-w-0">
+                      <div className="text-[11px] tracking-wide text-gray-400">进货单号</div>
+                      <div className="mt-1 truncate text-sm font-semibold leading-5 text-gray-950 md:text-gray-900">
+                        {order.purchaseNo || "—"}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] tracking-wide text-gray-400">供应商</div>
+                      <div className="mt-1 truncate text-sm font-semibold leading-5 text-gray-950 md:text-gray-900">
+                        {order.supplierNameSnapshot || "—"}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] tracking-wide text-gray-400">合同编号</div>
+                      <div className="mt-1 truncate text-sm font-semibold leading-5 text-gray-950 md:text-gray-900">
+                        {order.contractNoSnapshot || "—"}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] tracking-wide text-gray-400">来源装车</div>
+                      <div className="mt-1 truncate text-sm font-semibold leading-5 text-gray-950 md:text-gray-900">
+                        {order.sourceLoadingOrderId
+                          ? `LC${String(order.sourceLoadingOrderId).padStart(6, "0")}`
+                          : "—"}
+                      </div>
+                    </div>
+                    <div className="col-span-2 min-w-0">
+                      <div className="text-[11px] tracking-wide text-gray-400">税务口径</div>
+                      <div className="mt-2 flex min-w-0 items-start gap-3 md:items-center">
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${taxMeta.badgeClassName}`}
+                        >
+                          {taxMeta.shortLabel}
+                        </span>
+                        <span className="min-w-0 text-sm leading-5 text-gray-600">
+                          {taxMeta.desc}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] tracking-wide text-gray-400">结算数量</div>
+                      <div className="mt-1 truncate text-sm font-semibold leading-5 text-gray-950 md:text-gray-900">
+                        {quantityDisplayText}
+                      </div>
                     </div>
                   </div>
                 </div>
-              ))}
+
+                <div className="mt-4 rounded-[14px] border border-amber-100 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-800 md:rounded-2xl md:py-4 md:text-sm">
+                  口径说明：应付货款直接取自进货单最后汇总金额；如果明细税务口径不一致，会显示为“混合口径”，便于后续付款前核对。
+                </div>
+
+                {payable.acceptedShortfallAmount > 0 ? (
+                  <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-800">
+                    已登记结清调整 {formatAmount(payable.acceptedShortfallAmount)} 元
+                    {order.shortfallRemark ? `，说明：${order.shortfallRemark}` : ""}
+                  </div>
+                ) : null}
+              </section>
+
+              <aside className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-base font-bold text-gray-900">应付摘要</div>
+                    <div className="mt-1 text-xs text-gray-500">
+                      货款、费用与付款状态仅内部跟踪。
+                    </div>
+                  </div>
+                  <span
+                    className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${paymentMeta.badgeClassName}`}
+                  >
+                    {paymentMeta.label}
+                  </span>
+                </div>
+
+                <div className="mt-4 rounded-[14px] bg-gray-900 p-4 text-white md:mt-5 md:rounded-3xl md:p-5">
+                  <div className="text-xs tracking-[0.2em] text-gray-400">总应付</div>
+                  <div className="mt-2 whitespace-nowrap text-lg font-bold tabular-nums md:text-xl md:font-extrabold">
+                    {formatAmount(payable.totalPayable)} 元
+                  </div>
+                  <div className="mt-4 space-y-2 border-t border-white/15 pt-4 text-sm text-gray-200">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="shrink-0">货款应付</span>
+                      <span className="whitespace-nowrap text-right font-semibold tabular-nums">
+                        {formatAmount(payable.amount)} 元
+                      </span>
+                    </div>
+                    {payable.totalFees > 0 ? (
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="shrink-0">费用合计</span>
+                        <span className="whitespace-nowrap text-right font-semibold tabular-nums">
+                          {formatAmount(payable.totalFees)} 元
+                        </span>
+                      </div>
+                    ) : null}
+                    {payable.totalWeight > 0 ? (
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="shrink-0">总重量</span>
+                        <span className="whitespace-nowrap text-right font-semibold tabular-nums">
+                          {formatQuantity(payable.totalWeight)} 吨
+                        </span>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  <div className="flex items-center justify-between text-sm text-gray-700">
+                    <span>累计已付</span>
+                    <span className="font-semibold">{formatAmount(payable.paidAmount)} 元</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm text-gray-700">
+                    <span>待核未付</span>
+                    <span className="font-semibold">{formatAmount(payable.pendingAmount)} 元</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm text-gray-700">
+                    <span>剩余未付</span>
+                    <span className="font-semibold">{formatAmount(payable.unpaidAmount)} 元</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm text-gray-700">
+                    <span>付款进度</span>
+                    <span className="font-semibold">{formatAmount(payable.paymentProgress)}%</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm text-gray-700">
+                    <span>结清调整</span>
+                    <span className="font-semibold">
+                      {formatAmount(payable.acceptedShortfallAmount)} 元
+                    </span>
+                  </div>
+                </div>
+              </aside>
             </div>
-          )}
-        </section>
-      </div>
-    </main>
+          </section>
+
+          <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="text-base font-bold text-gray-900">结清调整</div>
+                  <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                    已减免 {formatAmount(payable.acceptedShortfallAmount)} 元
+                  </span>
+                </div>
+                <div className="mt-1 text-xs leading-5 text-gray-500 md:text-sm">
+                  用于登记供应商同意减免、抹零、尾差核销。该金额不算实际付款，但会参与结清判断。
+                </div>
+              </div>
+              <Button
+                onClick={() => void handleSaveAdjustment()}
+                disabled={savingAdjustment}
+                className="h-9 rounded-full px-4 text-sm font-semibold max-md:w-full"
+              >
+                <Save className="mr-1.5 h-4 w-4" />
+                {savingAdjustment ? "保存中..." : "保存结清调整"}
+              </Button>
+            </div>
+
+            <div className="mt-4 grid gap-3 md:grid-cols-[200px_minmax(0,1fr)]">
+              <label className="block rounded-[14px] border border-gray-200 bg-gray-50 px-3.5 py-3.5 md:rounded-2xl md:px-4 md:py-4">
+                <div className="mb-1 text-xs text-gray-500">减免 / 抹零金额</div>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={adjustmentAmount}
+                  onChange={(e) => setAdjustmentAmount(e.target.value)}
+                  placeholder="如 0.12 或 200"
+                  className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                />
+              </label>
+              <label className="block rounded-[14px] border border-gray-200 bg-gray-50 px-3.5 py-3.5 md:rounded-2xl md:px-4 md:py-4">
+                <div className="mb-1 text-xs text-gray-500">调整说明</div>
+                <input
+                  value={adjustmentRemark}
+                  onChange={(e) => setAdjustmentRemark(e.target.value)}
+                  placeholder="例如：供应商同意尾差抹零 / 同意减免 200 元"
+                  className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                />
+              </label>
+            </div>
+          </section>
+
+          <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-base font-bold text-gray-900">应付明细</div>
+                <div className="mt-1 text-xs leading-5 text-gray-500 md:text-sm">
+                  当前直接复用进货单明细表，数量、规格、重量与金额口径保持一致。
+                </div>
+              </div>
+              <Link
+                href={`/favorites/purchase-orders/${order.id}`}
+                className="inline-flex h-9 items-center rounded-full border border-gray-200 px-3 text-xs font-semibold text-gray-700 transition hover:border-gray-300 hover:text-gray-900 md:h-10 md:rounded-2xl md:px-4 md:text-sm"
+              >
+                查看进货单
+              </Link>
+            </div>
+
+            <div className="mt-4 space-y-3 md:hidden">
+              {items.map((item, index) => {
+                const itemTaxMeta = getTaxModeMeta(item.taxMode || order.taxMode || "incl_tax");
+                const specRelation = formatSpecRelation(item);
+                const sourceDisplay = getDisplaySourceQuantity(item);
+                return (
+                  <article
+                    key={`${item.id}-${index}-mobile`}
+                    className="rounded-[14px] border border-slate-200 bg-white p-3.5 shadow-[0_1px_6px_rgba(15,23,42,0.04)]"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-bold text-slate-900">
+                          {index + 1}. {item.productName || "—"}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-500">
+                          规格：{specRelation.purchaseSpec}
+                        </div>
+                        {specRelation.isConverted ? (
+                          <div className="mt-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-500">
+                            合同规格 {specRelation.contractSpec}
+                          </div>
+                        ) : null}
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[11px] text-slate-400">金额</div>
+                        <div className="text-base font-bold tracking-tight text-slate-950">
+                          {formatAmount(item.amount)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2 rounded-[12px] bg-slate-50 p-3">
+                      <div>
+                        <div className="text-[11px] text-slate-400">留货数量</div>
+                        <div className="mt-1 text-sm font-semibold text-slate-900">
+                          {sourceDisplay.quantity == null
+                            ? "—"
+                            : formatSourceQuantityInput(sourceDisplay.quantity, {
+                                unit: sourceDisplay.unit,
+                              })}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-slate-400">重量</div>
+                        <div className="mt-1 text-sm font-semibold text-slate-900">
+                          {formatWeight(item.weight)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-slate-400">单价</div>
+                        <div className="mt-1 text-sm font-semibold text-slate-900">
+                          {item.unitPrice == null ? "—" : formatAmount(item.unitPrice)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-slate-400">计税方式</div>
+                        <div className="mt-1 text-sm font-semibold text-slate-900">
+                          {itemTaxMeta.shortLabel}
+                        </div>
+                      </div>
+                    </div>
+                    {item.remark ? (
+                      <div className="mt-3 text-xs text-slate-500">备注：{item.remark}</div>
+                    ) : null}
+                  </article>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 hidden overflow-hidden rounded-2xl border border-gray-200 md:block">
+              <div className="overflow-x-auto">
+                <table className="min-w-full table-fixed border-collapse text-sm">
+                  <colgroup>
+                    <col className="w-[6%]" />
+                    <col className="w-[16%]" />
+                    <col className="w-[20%]" />
+                    <col className="w-[11%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[7%]" />
+                  </colgroup>
+                  <thead>
+                    <tr className="bg-slate-100 text-left text-sm text-slate-700">
+                      <th className="border-b border-slate-200 px-4 py-3 font-semibold">行号</th>
+                      <th className="border-b border-slate-200 px-4 py-3 font-semibold">产品</th>
+                      <th className="border-b border-slate-200 px-4 py-3 font-semibold">规格</th>
+                      <th className="border-b border-slate-200 px-4 py-3 text-right font-semibold">
+                        留货数量
+                      </th>
+                      <th className="border-b border-slate-200 px-4 py-3 text-right font-semibold">
+                        重量
+                      </th>
+                      <th className="border-b border-slate-200 px-4 py-3 text-right font-semibold">
+                        单价
+                      </th>
+                      <th className="border-b border-slate-200 px-4 py-3 text-center font-semibold">
+                        计税方式
+                      </th>
+                      <th className="border-b border-slate-200 px-4 py-3 text-right font-semibold">
+                        金额
+                      </th>
+                      <th className="border-b border-slate-200 px-4 py-3 font-semibold">备注</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((item, index) => {
+                      const itemTaxMeta = getTaxModeMeta(
+                        item.taxMode || order.taxMode || "incl_tax"
+                      );
+                      const specRelation = formatSpecRelation(item);
+                      const sourceDisplay = getDisplaySourceQuantity(item);
+                      return (
+                        <tr
+                          key={`${item.id}-${index}`}
+                          className="border-b border-slate-100 bg-white text-slate-700 transition-colors hover:bg-slate-50/80"
+                        >
+                          <td className="border-b border-slate-100 px-4 py-4 align-top text-center font-semibold text-slate-900">
+                            {index + 1}
+                          </td>
+                          <td className="border-b border-slate-100 px-4 py-4 align-top">
+                            <div className="min-w-0 font-semibold text-slate-950">
+                              {item.productName || "—"}
+                            </div>
+                          </td>
+                          <td className="border-b border-slate-100 px-4 py-4 align-top">
+                            <div className="space-y-2">
+                              <div className="font-semibold text-slate-900">
+                                {specRelation.purchaseSpec}
+                              </div>
+                              {specRelation.isConverted ? (
+                                <div className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-500">
+                                  合同规格 {specRelation.contractSpec}
+                                </div>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className="border-b border-slate-100 px-4 py-4 text-right align-top">
+                            <span className="font-medium text-slate-400">
+                              {sourceDisplay.quantity == null
+                                ? "—"
+                                : formatSourceQuantityInput(sourceDisplay.quantity, {
+                                    unit: sourceDisplay.unit,
+                                  })}
+                            </span>
+                          </td>
+                          <td className="border-b border-slate-100 px-4 py-4 text-right align-top">
+                            <span className="font-semibold text-slate-900">
+                              {formatWeight(item.weight)}
+                            </span>
+                          </td>
+                          <td className="border-b border-slate-100 px-4 py-4 text-right align-top">
+                            <span className="font-semibold text-slate-900">
+                              {item.unitPrice == null ? "—" : formatAmount(item.unitPrice)}
+                            </span>
+                          </td>
+                          <td className="border-b border-slate-100 px-4 py-4 text-center align-top">
+                            <span className="text-slate-700">{itemTaxMeta.shortLabel}</span>
+                          </td>
+                          <td className="border-b border-slate-100 px-4 py-4 text-right align-top">
+                            <div className="whitespace-nowrap text-lg font-black tracking-tight text-slate-950">
+                              {formatAmount(item.amount)}
+                              <span className="ml-1 text-sm font-semibold text-slate-500">元</span>
+                            </div>
+                          </td>
+                          <td className="border-b border-slate-100 px-4 py-4 align-top">
+                            <div className="text-sm text-slate-600">{item.remark || "—"}</div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="text-base font-bold text-gray-900">费用区</div>
+                  {payable.totalFees > 0 ? (
+                    <>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+                        {fees.length} 笔
+                      </span>
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                        合计 {formatAmount(payable.totalFees)} 元
+                      </span>
+                    </>
+                  ) : null}
+                </div>
+                <div className="mt-1 text-xs leading-5 text-gray-500 md:text-sm">
+                  支持给供货商补录运费、吊装费、拆包费等费用，费用会并入总应付。
+                </div>
+              </div>
+              <div className="flex gap-2">
+                {isEditingFees ? (
+                  <Button
+                    onClick={() => void handleSaveFees()}
+                    disabled={savingFees}
+                    className="h-9 rounded-full px-4 text-sm font-semibold"
+                  >
+                    <Save className="mr-1.5 h-4 w-4" />
+                    {savingFees ? "保存中..." : "保存费用"}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsEditingFees(true)}
+                    className="h-9 rounded-full px-4 text-sm font-semibold"
+                  >
+                    编辑费用
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {isEditingFees ? (
+              <div className="mt-4 rounded-[14px] border border-slate-200 bg-slate-50 px-3 py-3 md:rounded-2xl">
+                <div className="grid items-end gap-2 md:grid-cols-[160px_140px_minmax(0,1fr)_120px]">
+                  <label className="block">
+                    <div className="mb-1 text-[11px] font-medium text-gray-500">费用类型</div>
+                    <select
+                      value={draftFee.feeType}
+                      onChange={(e) =>
+                        setDraftFee((prev) => ({
+                          ...prev,
+                          feeType: e.target.value as PurchaseOrderFeeType,
+                        }))
+                      }
+                      className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                    >
+                      {FEE_TYPE_OPTIONS.map((type) => (
+                        <option key={type} value={type}>
+                          {getSettlementFeeTypeLabel(type)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block">
+                    <div className="mb-1 text-[11px] font-medium text-gray-500">金额</div>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={draftFee.amount ?? ""}
+                      onChange={(e) =>
+                        setDraftFee((prev) => ({
+                          ...prev,
+                          amount: e.target.value === "" ? null : Number(e.target.value),
+                        }))
+                      }
+                      className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <div className="mb-1 text-[11px] font-medium text-gray-500">备注</div>
+                    <input
+                      value={draftFee.remark || ""}
+                      onChange={(e) => setDraftFee((prev) => ({ ...prev, remark: e.target.value }))}
+                      placeholder="填写费用备注"
+                      className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
+                    />
+                  </label>
+
+                  <Button
+                    variant="outline"
+                    onClick={addFee}
+                    className="h-10 rounded-xl px-4 text-sm font-semibold"
+                  >
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    添加到列表
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
+            {fees.length === 0 ? (
+              <div className="mt-4 rounded-[14px] border border-dashed border-gray-200 bg-gray-50 px-4 py-5 text-sm text-gray-500 md:rounded-2xl">
+                暂无费用项。先在上方录入费用，再添加到下方列表。
+              </div>
+            ) : (
+              <div className="mt-4 space-y-2.5">
+                <div className="text-xs font-semibold text-gray-500">费用列表</div>
+                {fees.map((fee, index) => (
+                  <div
+                    key={`${fee.id || "new"}-${index}`}
+                    className="rounded-[14px] border border-gray-200 bg-gray-50 px-3 py-3 md:rounded-2xl"
+                  >
+                    <div className="grid items-end gap-2 md:grid-cols-[160px_140px_minmax(0,1fr)_52px]">
+                      <label className="block">
+                        <div className="mb-1 text-[11px] font-medium text-gray-500">费用类型</div>
+                        <select
+                          value={fee.feeType}
+                          disabled={!isEditingFees}
+                          onChange={(e) =>
+                            updateFee(index, { feeType: e.target.value as PurchaseOrderFeeType })
+                          }
+                          className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-100"
+                        >
+                          {FEE_TYPE_OPTIONS.map((type) => (
+                            <option key={type} value={type}>
+                              {getSettlementFeeTypeLabel(type)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="block">
+                        <div className="mb-1 text-[11px] font-medium text-gray-500">金额</div>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={fee.amount ?? ""}
+                          disabled={!isEditingFees}
+                          onChange={(e) =>
+                            updateFee(index, {
+                              amount: e.target.value === "" ? null : Number(e.target.value),
+                            })
+                          }
+                          className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-100"
+                        />
+                      </label>
+
+                      <label className="block">
+                        <div className="mb-1 text-[11px] font-medium text-gray-500">备注</div>
+                        <input
+                          value={fee.remark || ""}
+                          disabled={!isEditingFees}
+                          onChange={(e) => updateFee(index, { remark: e.target.value })}
+                          placeholder="填写费用备注"
+                          className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900 disabled:bg-gray-100"
+                        />
+                      </label>
+
+                      <div className="flex items-end">
+                        <Button
+                          variant="outline"
+                          onClick={() => removeFee(index)}
+                          disabled={!isEditingFees}
+                          className="h-10 w-full rounded-xl border-red-200 px-0 text-sm font-semibold text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+        <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[16px] border border-gray-200 bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden">
+          <div className="grid grid-cols-3 items-start gap-3">
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+            >
+              <ChevronLeft className="h-[22px] w-[22px]" />
+              <span>返回</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push(`/favorites/purchase-orders/${order.id}`)}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+            >
+              <FileText className="h-[22px] w-[22px]" />
+              <span>进货单</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                router.push(
+                  `/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`
+                )
+              }
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-emerald-700"
+            >
+              <Plus className="h-[22px] w-[22px]" />
+              <span>付款</span>
+            </button>
+          </div>
+          <div className="mx-auto mt-3.5 h-1.5 w-32 rounded-full bg-black" />
+        </div>
+      </main>
+    </>
   );
 }

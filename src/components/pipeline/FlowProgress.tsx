@@ -15,6 +15,7 @@ import {
   PackageCheck,
   Plus,
   ReceiptText,
+  ShoppingBag,
   ShoppingCart,
   Truck,
   WalletCards,
@@ -473,7 +474,7 @@ export default function FlowProgress({
             {index < nodes.length - 1 ? (
               <div
                 className={[
-                  "absolute left-1/2 top-[18px] h-[2px] w-full translate-x-[18px]",
+                  "absolute left-1/2 top-[16px] h-px w-full translate-x-[16px]",
                   mobileConnectorClass(node),
                 ].join(" ")}
               />
@@ -488,8 +489,8 @@ export default function FlowProgress({
             >
               <span
                 className={[
-                  "flex items-center justify-center rounded-full border-2 text-base font-black",
-                  compact ? "h-9 w-9" : "h-11 w-11",
+                  "flex items-center justify-center rounded-full border-2 text-sm font-bold",
+                  compact ? "h-8 w-8" : "h-10 w-10",
                   styles.dot,
                 ].join(" ")}
               >
@@ -501,7 +502,7 @@ export default function FlowProgress({
               </span>
               <span
                 className={[
-                  "mt-3 text-sm font-black leading-tight",
+                  "mt-2.5 text-[13px] font-bold leading-tight",
                   node.state === "current" ? "text-amber-700" : styles.text,
                 ].join(" ")}
               >
@@ -509,14 +510,14 @@ export default function FlowProgress({
               </span>
               <span
                 className={[
-                  "mt-1 text-xs font-semibold leading-tight",
+                  "mt-1 text-[12px] font-medium leading-tight",
                   node.state === "completed" ? "text-emerald-700" : "text-slate-500",
                 ].join(" ")}
               >
                 {MOBILE_STATE_TEXT[node.state]}
               </span>
               {node.metaText ? (
-                <span className="mt-1 text-[11px] font-medium leading-tight text-slate-500">
+                <span className="mt-1 text-[10px] font-medium leading-tight text-slate-500">
                   {node.metaText}
                 </span>
               ) : null}
@@ -530,68 +531,78 @@ export default function FlowProgress({
   return (
     <section
       className={[
-        "overflow-hidden rounded-[14px] border border-slate-200 bg-white shadow-[0_6px_18px_rgba(15,23,42,0.06)]",
+        "md:overflow-hidden md:rounded-[14px] md:border md:border-slate-200 md:bg-white md:shadow-[0_6px_18px_rgba(15,23,42,0.06)]",
         className || "",
       ].join(" ")}
     >
       <div
         className={[
-          "bg-white",
-          isBoardVariant ? "px-3 py-4 md:px-4 md:py-4" : "px-4 py-4 md:px-7 md:py-6",
+          "bg-transparent p-0 md:bg-white",
+          isBoardVariant ? "md:px-4 md:py-4" : "md:px-7 md:py-6",
         ].join(" ")}
       >
         {header ? <div className="mb-4">{header}</div> : null}
-        <div className="space-y-4 md:hidden">
-          <div className="rounded-[14px] border border-slate-200 bg-white px-4 py-5 shadow-sm">
-            <div className="mb-6 text-lg font-black text-slate-950">主链</div>
+        <div className="space-y-3.5 md:hidden">
+          <div className="rounded-[14px] border border-slate-200 bg-white px-4 py-4 shadow-sm">
+            <div className="mb-5 text-[17px] font-bold text-slate-950">主链</div>
             {renderMobileFlowRow(mainNodes)}
           </div>
 
           <div className="overflow-hidden rounded-[14px] border border-sky-100 bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-sky-100 bg-sky-50/70 px-4 py-3">
-              <div className="flex items-center gap-2 text-lg font-black text-blue-700">
-                <ShoppingCart className="h-6 w-6" strokeWidth={2} />
+            <div className="flex items-center justify-between border-b border-sky-100 bg-sky-50/70 px-4 py-2.5">
+              <div className="flex items-center gap-2 text-[17px] font-bold text-blue-700">
+                <ShoppingBag className="h-5 w-5" strokeWidth={1.9} />
                 <span>销售链</span>
               </div>
-              <span className="text-2xl leading-none text-slate-700">⌄</span>
+              <span className="text-xl leading-none text-slate-700">⌄</span>
             </div>
-            <div className="px-4 py-5">{renderMobileFlowRow(salesNodes, true)}</div>
-            <div className="mx-4 border-t border-slate-100 py-3">
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="flex items-center gap-3">
-                  <span className="text-slate-500">合同编号</span>
-                  <span className="min-w-0 truncate font-black text-slate-950">—</span>
+            <div className="px-4 py-4">{renderMobileFlowRow(salesNodes, true)}</div>
+            <div className="mx-4 border-t border-slate-100 py-2.5">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-[12px]">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 whitespace-nowrap text-slate-500">合同编号</span>
+                  <span className="min-w-0 truncate font-bold text-slate-950">
+                    {flow.mobileSummary?.contractNo || "—"}
+                  </span>
                 </div>
-                <div className="flex items-center justify-end gap-3">
-                  <span className="text-slate-500">合同金额</span>
-                  <span className="font-black text-slate-950">—</span>
+                <div className="flex shrink-0 items-center justify-end gap-2">
+                  <span className="whitespace-nowrap text-slate-500">合同金额</span>
+                  <span className="whitespace-nowrap font-bold text-slate-950">
+                    {flow.mobileSummary?.contractAmountText || "—"}
+                  </span>
                 </div>
               </div>
             </div>
           </div>
 
           <div className="overflow-hidden rounded-[14px] border border-emerald-100 bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-emerald-100 bg-emerald-50/60 px-4 py-3">
-              <div className="flex items-center gap-2 text-lg font-black text-emerald-700">
-                <ShoppingCart className="h-6 w-6" strokeWidth={2} />
+            <div className="flex items-center justify-between border-b border-emerald-100 bg-emerald-50/60 px-4 py-2.5">
+              <div className="flex items-center gap-2 text-[17px] font-bold text-emerald-700">
+                <ShoppingCart className="h-5 w-5" strokeWidth={1.9} />
                 <span>采购链</span>
               </div>
-              <span className="text-2xl leading-none text-slate-700">⌄</span>
+              <span className="text-xl leading-none text-slate-700">⌄</span>
             </div>
-            <div className="px-4 py-5">{renderMobileFlowRow(purchaseNodes, true)}</div>
-            <div className="mx-4 border-t border-slate-100 py-3">
-              <div className="grid grid-cols-3 divide-x divide-slate-100 text-sm">
+            <div className="px-4 py-4">{renderMobileFlowRow(purchaseNodes, true)}</div>
+            <div className="mx-4 border-t border-slate-100 py-2.5">
+              <div className="grid grid-cols-3 divide-x divide-slate-100 text-[13px]">
                 <div>
                   <div className="text-slate-500">供应商</div>
-                  <div className="mt-1 truncate font-semibold text-slate-950">—</div>
+                  <div className="mt-1 truncate font-semibold text-slate-950">
+                    {flow.mobileSummary?.purchaseSupplierName || "—"}
+                  </div>
                 </div>
                 <div className="px-3 text-center">
                   <div className="text-slate-500">进货量</div>
-                  <div className="mt-1 font-semibold text-slate-950">—</div>
+                  <div className="mt-1 font-semibold text-slate-950">
+                    {flow.mobileSummary?.purchaseQuantityText || "—"}
+                  </div>
                 </div>
                 <div className="pl-3 text-right">
                   <div className="text-slate-500">进货金额</div>
-                  <div className="mt-1 font-black text-slate-950">—</div>
+                  <div className="mt-1 font-bold text-slate-950">
+                    {flow.mobileSummary?.purchaseAmountText || "—"}
+                  </div>
                 </div>
               </div>
             </div>

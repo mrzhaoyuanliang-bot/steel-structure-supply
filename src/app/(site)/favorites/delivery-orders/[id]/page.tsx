@@ -4,7 +4,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { ChevronLeft, Copy, FileDown, Loader2, Trash2 } from "lucide-react";
+import {
+  ChevronLeft,
+  Copy,
+  FileDown,
+  FileText,
+  Loader2,
+  MoreHorizontal,
+  ReceiptText,
+  Trash2,
+} from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import DeliveryOrderEditor from "@/components/favorites/DeliveryOrderEditor";
@@ -375,32 +384,35 @@ export default function DeliveryOrderDetailPage() {
         : "生成结算单";
 
   return (
-    <main className="min-h-screen bg-gray-50 pb-16">
+    <main className="min-h-screen bg-gray-50 pt-[60px] pb-28 md:pt-0 md:pb-16">
       <div className="border-b border-gray-200 bg-white">
-        <div className="gxt-container px-4 py-6 md:px-8">
-          <div className="md:hidden">
-            <div className="rounded-[28px] border border-gray-100 bg-gradient-to-b from-white to-gray-50/80 px-5 py-6 shadow-sm">
-              <div className="text-center">
-                <h1 className="text-[30px] font-extrabold tracking-tight text-gray-900">
-                  发货单详情
-                </h1>
-                <p className="mt-2 text-sm text-gray-500">
-                  面向手机端整理发货信息、单据动作和结算入口。
-                </p>
-              </div>
-              <div className="mt-5 flex justify-center">
-                <Button
-                  variant="outline"
-                  onClick={() => router.push("/favorites/delivery-orders")}
-                  className="h-11 rounded-full px-5 text-base font-semibold shadow-sm"
-                >
-                  <ChevronLeft className="mr-1.5 h-4 w-4" />
-                  返回发货单列表
-                </Button>
-              </div>
-            </div>
+        <div className="fixed inset-x-0 top-0 z-[60] grid h-[60px] grid-cols-[40px_1fr_auto] items-center gap-2 border-b border-gray-200 bg-white px-4 md:hidden">
+          <button
+            type="button"
+            onClick={() => router.push("/favorites/delivery-orders")}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-gray-950 active:bg-gray-100"
+            aria-label="返回发货单列表"
+          >
+            <ChevronLeft className="h-6 w-6" />
+          </button>
+          <h1 className="min-w-0 truncate text-center text-xl font-bold tracking-tight text-gray-950">
+            发货单详情
+          </h1>
+          <div className="flex items-center gap-1.5">
+            <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+              {settlementRows[0]?.id ? "已结算" : "待结算"}
+            </span>
+            <button
+              type="button"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-gray-950 active:bg-gray-100"
+              aria-label="更多"
+            >
+              <MoreHorizontal className="h-[18px] w-[18px]" />
+            </button>
           </div>
+        </div>
 
+        <div className="gxt-container px-4 py-6 md:px-8">
           <div className="hidden items-center justify-between gap-3 md:flex">
             <h1 className="text-3xl font-extrabold text-gray-900">发货单详情</h1>
             <Button
@@ -478,7 +490,7 @@ export default function DeliveryOrderDetailPage() {
                 </div>
               </section>
 
-              <section className="rounded-[28px] border border-gray-200 bg-white p-4 shadow-sm">
+              <section className="hidden rounded-[28px] border border-gray-200 bg-white p-4 shadow-sm">
                 <div className="grid grid-cols-2 gap-3">
                   <Button
                     onClick={handleCopy}
@@ -820,6 +832,61 @@ export default function DeliveryOrderDetailPage() {
           </div>
         )}
       </div>
+      {order ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[16px] border border-gray-200 bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden">
+          <div className="grid grid-cols-5 items-start gap-1">
+            <button
+              type="button"
+              onClick={handleCopy}
+              disabled={copying}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
+            >
+              <Copy className="h-[22px] w-[22px]" />
+              <span>{copying ? "复制中" : "复制"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              disabled={exporting}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
+            >
+              <FileDown className="h-[22px] w-[22px]" />
+              <span>{exporting ? "导出中" : "PDF"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                settlementContractRefs.length === 1
+                  ? void handleCreateSettlement(settlementContractRefs[0]?.contractId)
+                  : undefined
+              }
+              disabled={creatingSettlement || settlementContractRefs.length > 1}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
+            >
+              <ReceiptText className="h-[22px] w-[22px]" />
+              <span>{creatingSettlement ? "处理中" : "结算"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push("/favorites/delivery-orders")}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+            >
+              <FileText className="h-[22px] w-[22px]" />
+              <span>发货列表</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={deleting}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-red-600 disabled:text-red-300"
+            >
+              <Trash2 className="h-[22px] w-[22px]" />
+              <span>{deleting ? "作废中" : "作废"}</span>
+            </button>
+          </div>
+          <div className="mx-auto mt-3.5 h-1.5 w-32 rounded-full bg-black" />
+        </div>
+      ) : null}
     </main>
   );
 }

@@ -68,10 +68,23 @@ function getResultTone(value: number) {
 }
 
 function normalizeProfitFeeType(value: unknown): ProfitFeeType {
-  if (value === "SHORT_HAUL" || value === "PROCESSING" || value === "DELIVERY" || value === "TAX") {
+  if (
+    value === "SHORT_HAUL" ||
+    value === "PROCESSING" ||
+    value === "PROCESSING_REBATE" ||
+    value === "DELIVERY" ||
+    value === "TAX"
+  ) {
     return value;
   }
   return "OTHER";
+}
+
+function getProfitFeeSignedAmount(
+  fee: Pick<ProfitFeeInput | ProfitFeeDetail, "feeType" | "amount">
+) {
+  const amount = Number(fee.amount || 0);
+  return fee.feeType === "PROCESSING_REBATE" ? -amount : amount;
 }
 
 function mapProfitFeeRow(row: ProfitFeeSqlRow): ProfitFeeDetail {
@@ -310,7 +323,7 @@ export async function getContractProfitSummary(
     }
   );
 
-  const expenseAmount = round2(fees.reduce((sum, fee) => sum + Number(fee.amount || 0), 0));
+  const expenseAmount = round2(fees.reduce((sum, fee) => sum + getProfitFeeSignedAmount(fee), 0));
   const bookProfit = round2(sales.totalAmount - purchase.totalAmount);
   const netProfit = round2(bookProfit - expenseAmount);
   const cashNetAmount = round2(sales.paidAmount - purchase.paidAmount);

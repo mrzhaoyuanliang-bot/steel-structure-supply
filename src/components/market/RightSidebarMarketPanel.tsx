@@ -8,11 +8,19 @@ export default function RightSidebarMarketPanel({
   heightClassName = "",
   priceUpdatedAt,
   priceGroups,
+  emptyTitle = "今天暂无新的仓库报价更新",
+  emptyDescription = "当前主报价表仍可正常参考，如有仓库价格调整，这里会优先展示异动品种和仓库。",
+  emptyAdvice = "建议结合下方市场看法和指数走势，判断今天是无更新，还是市场整体偏稳。",
+  emptyBadge = "今日暂无异动",
 }: {
   className?: string;
   heightClassName?: string;
   priceUpdatedAt?: string;
   priceGroups?: PriceDeltaGroup[];
+  emptyTitle?: string;
+  emptyDescription?: string;
+  emptyAdvice?: string;
+  emptyBadge?: string;
 }) {
   const enableDemo = false;
 
@@ -49,13 +57,11 @@ export default function RightSidebarMarketPanel({
           ) : (
             <div className="rounded-2xl border border-dashed border-gray-200 bg-gradient-to-b from-gray-50 to-white px-4 py-5">
               <div className="inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-bold text-gray-500 shadow-sm ring-1 ring-gray-100">
-                今日暂无异动
+                {emptyBadge}
               </div>
-              <div className="mt-4 text-base font-extrabold text-gray-900">
-                今天暂无新的仓库报价更新
-              </div>
+              <div className="mt-4 text-base font-extrabold text-gray-900">{emptyTitle}</div>
               <div className="mt-2 text-sm leading-6 text-gray-500">
-                当前主报价表仍可正常参考，如有仓库价格调整，这里会优先展示异动品种和仓库。
+                {emptyDescription}
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-3">
@@ -72,7 +78,7 @@ export default function RightSidebarMarketPanel({
               </div>
 
               <div className="mt-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-700">
-                建议结合下方市场看法和指数走势，判断今天是无更新，还是市场整体偏稳。
+                {emptyAdvice}
               </div>
             </div>
           )}

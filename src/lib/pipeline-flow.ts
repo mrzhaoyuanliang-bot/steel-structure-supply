@@ -83,8 +83,12 @@ type PurchaseRef = {
   holdOrderId: number | null;
   sourceLoadingOrderId: number | null;
   inventoryId: number | null;
+  supplierNameSnapshot: string | null;
   status: string | null;
   taxMode: string | null;
+  qty: number | null;
+  weight: number | null;
+  unit: string | null;
   totalAmount: number | null;
   paidAmount: number | null;
   paymentStatus: "UNPAID" | "PARTIAL" | "PAID";
@@ -96,6 +100,10 @@ type PurchaseSummaryRef = {
   orderCount: number;
   paymentRecordCount: number;
   totalAmount: number;
+  supplierName: string | null;
+  totalQuantity: number | null;
+  totalWeightTon: number | null;
+  quantityUnit: string | null;
   paidAmount: number;
   unpaidAmount: number;
   paymentStatus: "UNPAID" | "PARTIAL" | "PAID";
@@ -181,6 +189,29 @@ function formatPipelineAmount(value: number | null) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(Number(value || 0));
+}
+
+function formatPipelineNumber(value: number | null, maximumFractionDigits = 3) {
+  if (value == null || value <= 0) return null;
+  return new Intl.NumberFormat("zh-CN", {
+    maximumFractionDigits,
+  }).format(value);
+}
+
+function buildPipelinePurchaseQuantityText(summary: PurchaseSummaryRef | null) {
+  if (!summary) return null;
+  const pieces =
+    summary.totalQuantity != null && summary.quantityUnit
+      ? `${formatPipelineNumber(summary.totalQuantity, 3)}${summary.quantityUnit}`
+      : null;
+  const weight =
+    summary.totalWeightTon != null ? `${formatPipelineNumber(summary.totalWeightTon, 3)}吨` : null;
+  return [pieces, weight].filter(Boolean).join(" · ") || null;
+}
+
+function buildPipelinePurchaseWeightText(purchase: PurchaseRef | null) {
+  const weightText = formatPipelineNumber(purchase?.weight ?? null, 3);
+  return weightText ? `${weightText}吨` : null;
 }
 
 function getContractCloseStatusLabel(value?: string | null) {
@@ -275,11 +306,21 @@ function hasPaymentProgress(ctx: FlowContext) {
   );
 }
 
+function hasPurchasePaymentProgress(ctx: FlowContext) {
+  return (
+    !!ctx.purchasePayment ||
+    Number(ctx.purchase?.paidAmount || 0) > 0 ||
+    Number(ctx.purchaseSummary?.paidAmount || 0) > 0
+  );
+}
+
 function isSettlementReadyForPayment(status?: string | null) {
   const normalized = String(status || "")
     .trim()
     .toUpperCase();
-  return normalized === "PENDING_CONFIRMATION" || normalized === "SETTLED" || normalized === "ARCHIVED";
+  return (
+    normalized === "PENDING_CONFIRMATION" || normalized === "SETTLED" || normalized === "ARCHIVED"
+  );
 }
 
 function getPurchasePaymentStatus(paidAmount: number | null, totalAmount: number | null) {
@@ -306,12 +347,29 @@ function buildPurchaseSummary(
   const totalAmount = round2(
     purchases.reduce((sum, item) => sum + Number(item.totalAmount || 0), 0)
   );
+  const supplierNames = Array.from(
+    new Set(purchases.map((item) => String(item.supplierNameSnapshot || "").trim()).filter(Boolean))
+  );
+  const quantityUnits = Array.from(
+    new Set(purchases.map((item) => String(item.unit || "").trim()).filter(Boolean))
+  );
+  const totalQuantity = purchases.reduce((sum, item) => sum + Number(item.qty || 0), 0);
+  const totalWeightTon = purchases.reduce((sum, item) => sum + Number(item.weight || 0), 0);
   const paidAmount = round2(purchases.reduce((sum, item) => sum + Number(item.paidAmount || 0), 0));
   const unpaidAmount = round2(Math.max(0, totalAmount - paidAmount));
   return {
     orderCount: purchases.length,
     paymentRecordCount: purchasePayments.length,
     totalAmount,
+    supplierName:
+      supplierNames.length === 0
+        ? null
+        : supplierNames.length === 1
+          ? supplierNames[0]
+          : `${supplierNames[0]}等${supplierNames.length}家`,
+    totalQuantity: totalQuantity > 0 ? totalQuantity : null,
+    totalWeightTon: totalWeightTon > 0 ? totalWeightTon : null,
+    quantityUnit: quantityUnits.length === 1 ? quantityUnits[0] : null,
     paidAmount,
     unpaidAmount,
     paymentStatus: getPurchasePaymentStatus(paidAmount, totalAmount),
@@ -456,8 +514,12 @@ async function getPurchaseRef(userId: number, purchaseId: number): Promise<Purch
           hold_order_id AS holdOrderId,
           source_loading_order_id AS sourceLoadingOrderId,
           inventory_id AS inventoryId,
+          supplier_name_snapshot AS supplierNameSnapshot,
           status,
           tax_mode AS taxMode,
+          qty,
+          weight,
+          unit,
           COALESCE(amount_incl_tax, amount_excl_tax, 0) AS totalAmount,
           (
             SELECT COALESCE(SUM(CASE WHEN status = 'POSTED' THEN amount ELSE 0 END), 0)
@@ -478,8 +540,12 @@ async function getPurchaseRef(userId: number, purchaseId: number): Promise<Purch
       holdOrderId: number | null;
       sourceLoadingOrderId: number | null;
       inventoryId: number | null;
+      supplierNameSnapshot: string | null;
       status: string | null;
       taxMode: string | null;
+      qty: string | number | null;
+      weight: string | number | null;
+      unit: string | null;
       totalAmount: string | number | null;
       paidAmount: string | number | null;
       createdAt: Date;
@@ -493,8 +559,12 @@ async function getPurchaseRef(userId: number, purchaseId: number): Promise<Purch
           holdOrderId: row.holdOrderId,
           sourceLoadingOrderId: row.sourceLoadingOrderId,
           inventoryId: row.inventoryId,
+          supplierNameSnapshot: row.supplierNameSnapshot,
           status: row.status,
           taxMode: row.taxMode,
+          qty: toNumber(row.qty),
+          weight: toNumber(row.weight),
+          unit: row.unit,
           totalAmount: toNumber(row.totalAmount),
           paidAmount: toNumber(row.paidAmount),
           paymentStatus: getPurchasePaymentStatus(
@@ -579,12 +649,12 @@ async function getSettlementRef(
     const row = rows[0];
     return row
       ? {
-        id: row.id,
-        deliveryOrderId: row.deliveryOrderId,
-        contractId: row.contractId,
-        status: row.status,
-        priceMode:
-          row.priceMode === "INCLUDED" || row.priceMode === "EXCLUDED" ? row.priceMode : null,
+          id: row.id,
+          deliveryOrderId: row.deliveryOrderId,
+          contractId: row.contractId,
+          status: row.status,
+          priceMode:
+            row.priceMode === "INCLUDED" || row.priceMode === "EXCLUDED" ? row.priceMode : null,
           paymentStatus: row.paymentStatus,
           paidAmount: toNumber(row.paidAmount),
           totalAmount: toNumber(row.totalAmount),
@@ -610,12 +680,12 @@ async function getSettlementRef(
     });
     return row
       ? {
-        id: row.id,
-        deliveryOrderId: row.deliveryOrderId,
-        contractId: row.contractId,
-        status: row.status,
-        priceMode:
-          row.priceMode === "INCLUDED" || row.priceMode === "EXCLUDED" ? row.priceMode : null,
+          id: row.id,
+          deliveryOrderId: row.deliveryOrderId,
+          contractId: row.contractId,
+          status: row.status,
+          priceMode:
+            row.priceMode === "INCLUDED" || row.priceMode === "EXCLUDED" ? row.priceMode : null,
           paymentStatus: row.paymentStatus,
           paidAmount: toNumber(row.paidAmount),
           totalAmount: toNumber(row.totalAmount),
@@ -781,8 +851,12 @@ async function getContractChainRefs(userId: number, contractId: number) {
                 hold_order_id AS holdOrderId,
                 source_loading_order_id AS sourceLoadingOrderId,
                 inventory_id AS inventoryId,
+                supplier_name_snapshot AS supplierNameSnapshot,
                 status,
                 tax_mode AS taxMode,
+                qty,
+                weight,
+                unit,
                 COALESCE(amount_incl_tax, amount_excl_tax, 0) AS totalAmount,
                 (
                   SELECT COALESCE(SUM(CASE WHEN status = 'POSTED' THEN amount ELSE 0 END), 0)
@@ -945,8 +1019,12 @@ async function getContractChainRefs(userId: number, contractId: number) {
       holdOrderId: row.holdOrderId,
       sourceLoadingOrderId: row.sourceLoadingOrderId,
       inventoryId: row.inventoryId,
+      supplierNameSnapshot: row.supplierNameSnapshot,
       status: row.status,
       taxMode: row.taxMode,
+      qty: toNumber(row.qty),
+      weight: toNumber(row.weight),
+      unit: row.unit,
       totalAmount: toNumber(row.totalAmount),
       paidAmount: toNumber(row.paidAmount),
       paymentStatus: getPurchasePaymentStatus(toNumber(row.paidAmount), toNumber(row.totalAmount)),
@@ -1586,6 +1664,7 @@ function buildActualPathKeys(ctx: FlowContext) {
     ctx.purchase &&
     (ctx.currentStageKey === "payable" ||
       ctx.currentStageKey === "purchasePayment" ||
+      hasPurchasePaymentProgress(ctx) ||
       isPurchaseReadyForPayable(ctx.purchase.status))
   ) {
     keys.push("payable");
@@ -2088,6 +2167,21 @@ export async function resolvePipelineFlow(
           : "已收款"
         : null,
     contractCloseStatusLabel: getContractCloseStatusLabel(ctx.contract.closeType),
+    mobileSummary: {
+      contractNo: ctx.contract.contractNo,
+      contractAmountText:
+        ctx.contract.totalAmount != null
+          ? `¥${formatPipelineAmount(ctx.contract.totalAmount)}`
+          : null,
+      purchaseSupplierName: ctx.purchaseSummary?.supplierName || null,
+      purchaseQuantityText:
+        buildPipelinePurchaseWeightText(ctx.purchase) ||
+        buildPipelinePurchaseQuantityText(ctx.purchaseSummary),
+      purchaseAmountText:
+        ctx.purchaseSummary && ctx.purchaseSummary.totalAmount > 0
+          ? `¥${formatPipelineAmount(ctx.purchaseSummary.totalAmount)}`
+          : null,
+    },
   };
 }
 

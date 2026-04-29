@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getDB } from "@/lib/db";
 import { BASE_PRICE_PRODUCTS, PRODUCT_CATALOG } from "@/lib/productCatalog";
+import { normalizeBaseMatrixRows } from "@/lib/pricing/unifiedSnapshot";
 import { parseSpecWT } from "@/lib/pricing/unifiedSnapshot";
 import type { HomePriceRow } from "@/app/HomeClient";
 
@@ -34,6 +35,74 @@ async function safeQueryProduct(db: DbLike, sqlProduct: string, params: unknown[
   const lowerSql = sqlProduct.replace(/\bProduct\b/g, "product");
   if (lowerSql === sqlProduct) return rows;
   return safeQuery(db, lowerSql, params);
+}
+
+async function loadBasePriceFallbackRows(
+  db: DbLike,
+  productType: string,
+  limit: number
+): Promise<AnyRow[]> {
+  const baseRows = await safeQuery(
+    db,
+    `
+    SELECT
+      id,
+      productType,
+      factory,
+      warehouseName,
+      latitude,
+      longitude,
+      updatedAt,
+      specJson,
+      sourceType,
+      sourceKey,
+      sourceName
+    FROM product_base_price
+    WHERE productType = ?
+      AND specJson IS NOT NULL
+    ORDER BY updatedAt DESC, id DESC
+    LIMIT 3
+    `,
+    [productType]
+  );
+
+  const rows: AnyRow[] = [];
+  const seen = new Set<string>();
+
+  for (const base of baseRows || []) {
+    const normalized = normalizeBaseMatrixRows(productType, base, { dropInvalidPrice: true });
+    for (const row of normalized) {
+      const key =
+        row.key ||
+        [
+          row.productType,
+          row.spec,
+          row.thickness || "",
+          row.material || "",
+          row.sourceKey || row.sourceName || "",
+        ].join("|");
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+
+      rows.push({
+        productType,
+        spec: row.spec,
+        thickness: row.thickness,
+        material: row.material,
+        priceTax: row.priceTax,
+        priceNet: row.priceNet,
+        warehouseName: row.warehouseName,
+        sourceName: row.sourceName,
+        key,
+        updatedAt: row.updatedAt,
+        width: row.width,
+      });
+
+      if (rows.length >= limit) return rows;
+    }
+  }
+
+  return rows;
 }
 
 function pick<T>(row: AnyRow, keys: string[], fallback: T): T {
@@ -170,10 +239,19 @@ async function loadProductTypeMap(db: DbLike | null, productTypes: string[]) {
   return map;
 }
 
-async function loadHomePriceRows(db: DbLike | null): Promise<HomePriceRow[]> {
-  const orderedTypes = (BASE_PRICE_PRODUCTS || [])
-    .map((item) => String(item.code || "").trim())
+export async function loadHomePriceRows(
+  db: DbLike | null,
+  options: {
+    productTypes?: string[];
+    limitPerType?: number;
+  } = {}
+): Promise<HomePriceRow[]> {
+  const requestedTypes = (options.productTypes || [])
+    .map((item) => String(item || "").trim())
     .filter(Boolean);
+  const orderedTypes = requestedTypes.length
+    ? requestedTypes
+    : (BASE_PRICE_PRODUCTS || []).map((item) => String(item.code || "").trim()).filter(Boolean);
   if (!orderedTypes.length) return [];
 
   const productMap = await loadProductTypeMap(db, orderedTypes);
@@ -181,10 +259,12 @@ async function loadHomePriceRows(db: DbLike | null): Promise<HomePriceRow[]> {
 
   if (!db) return [];
 
-  const placeholders = orderedTypes.map(() => "?").join(",");
-  const rows = await safeQuery(
-    db,
-    `
+  const limitPerType = Math.max(10, Math.min(80, Number(options.limitPerType) || 24));
+  const rows: AnyRow[] = [];
+  for (const productType of orderedTypes) {
+    let productRows = await safeQuery(
+      db,
+      `
     SELECT
       productType,
       spec,
@@ -197,13 +277,20 @@ async function loadHomePriceRows(db: DbLike | null): Promise<HomePriceRow[]> {
       \`key\`,
       updatedAt
     FROM product_price_flat
-    WHERE productType IN (${placeholders})
+    WHERE productType = ?
       AND priceTax IS NOT NULL
     ORDER BY updatedAt DESC
-    LIMIT 160
+    LIMIT ?
     `,
-    orderedTypes
-  );
+      [productType, limitPerType]
+    );
+
+    if (!productRows.length) {
+      productRows = await loadBasePriceFallbackRows(db, productType, limitPerType);
+    }
+
+    rows.push(...productRows);
+  }
 
   const result: HomePriceRow[] = [];
   const seen = new Set<string>();
@@ -255,8 +342,6 @@ async function loadHomePriceRows(db: DbLike | null): Promise<HomePriceRow[]> {
       thickness: wt.thickness,
       material: material || null,
     });
-
-    if (result.length >= 80) break;
   }
 
   return result.sort((a, b) => {

@@ -43,8 +43,9 @@ import {
 
 // ✅ 新右侧栏：价格涨跌 + 指数（通用组件）
 import PriceDeltaPanel, { type PriceDeltaGroup } from "@/components/market/PriceDeltaPanel";
-import SxtIndexPanel, { type SxtIndexData } from "@/components/market/SxtIndexPanel";
+import type { SxtIndexData } from "@/components/market/SxtIndexPanel";
 import { formatDateInShanghai } from "@/lib/date";
+import { renderPriceSpecWithThickness } from "@/lib/priceSpecDisplay";
 
 /* ============================================================
 🧠 动态路径解析与类型定义
@@ -86,6 +87,11 @@ type HomeBootstrapResponse = {
   ok?: boolean;
   priceRows?: HomePriceRow[];
   projects?: ProjectItem[];
+};
+
+type HomeSnapshotTabResponse = {
+  ok?: boolean;
+  priceRows?: HomePriceRow[];
 };
 
 type PublishedProductLite = {
@@ -451,51 +457,6 @@ function filterUpdatedPriceGroups(groups?: PriceDeltaGroup[]): PriceDeltaGroup[]
     .filter((group) => group.items.length > 0);
 }
 
-function buildMarketInsights(indexData?: SxtIndexData, priceGroups?: PriceDeltaGroup[]): string[] {
-  const activeGroups = filterUpdatedPriceGroups(priceGroups);
-  const movers = activeGroups
-    .flatMap((group) =>
-      (group.items || []).map((item) => ({
-        productName: group.productName,
-        warehouse: item.warehouse,
-        delta: Number(item.delta) || 0,
-      }))
-    )
-    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
-
-  const lines: string[] = [];
-  const pct = Number(indexData?.changePct || 0);
-
-  if (!movers.length) {
-    lines.push("今天暂无新的仓库报价更新，右侧不再重复显示 0 涨跌，当前先以左侧主报价表为准。");
-  } else {
-    const topMover = movers[0];
-    const topProducts = Array.from(new Set(movers.slice(0, 3).map((item) => item.productName)));
-    lines.push(
-      `今天共有 ${activeGroups.length} 个品种出现报价更新，异动主要集中在 ${topProducts.join("、")}。`
-    );
-    lines.push(
-      `${topMover.productName}${topMover.warehouse} ${topMover.delta > 0 ? "上调" : "下调"} ${Math.abs(topMover.delta)} 元/吨，是当前最明显的仓库变动。`
-    );
-  }
-
-  if (indexData) {
-    if (pct > 0.2) {
-      lines.push(
-        `钢信通指数日内上涨 ${pct.toFixed(1)}%，市场情绪偏强，但仍要继续核对真实成交跟进。`
-      );
-    } else if (pct < -0.2) {
-      lines.push(
-        `钢信通指数日内回落 ${Math.abs(pct).toFixed(1)}%，短线偏谨慎，建议优先盯住实际有更新的仓库。`
-      );
-    } else {
-      lines.push("钢信通指数整体波动不大，当前更像局部仓库调整，而不是全面行情切换。");
-    }
-  }
-
-  return lines;
-}
-
 /* ============================================================
 ✅ 行情快照：左侧表格排序（默认按宽→厚）
 ============================================================ */
@@ -600,6 +561,8 @@ export default function HomeClient({
   const [homeDataLoading, setHomeDataLoading] = useState(
     (priceRows?.length || 0) === 0 && (projects?.length || 0) === 0
   );
+  const [snapshotTabLoading, setSnapshotTabLoading] = useState<string | null>(null);
+  const fetchedSnapshotTypesRef = useRef(new Set<string>());
   const hasInitialHomeData = (priceRows?.length || 0) > 0 || (projects?.length || 0) > 0;
 
   // ✅ 默认选中第一个主营品类（已去掉“全部”）
@@ -941,11 +904,74 @@ export default function HomeClient({
     return rows.filter((r) => (r.productType || "") === snapshotTab.key);
   }, [resolvedPriceRows, snapshotTab]);
 
+  useEffect(() => {
+    const code = String(snapshotTab?.key || "").trim();
+    if (!code || homeDataLoading) return;
+    if (fetchedSnapshotTypesRef.current.has(code)) return;
+
+    const hasRowsForCurrentTab = (resolvedPriceRows || []).some((row) => {
+      if ((row?.productType || "") !== code) return false;
+      const tax = row.priceTax ?? row.taxPrice ?? null;
+      return tax !== null && tax !== undefined && formatPriceDisplay(tax) !== "--";
+    });
+    if (hasRowsForCurrentTab) return;
+
+    let alive = true;
+    fetchedSnapshotTypesRef.current.add(code);
+    setSnapshotTabLoading(code);
+
+    fetch(`/api/home/snapshot-tab?code=${encodeURIComponent(code)}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((raw: HomeSnapshotTabResponse | null) => {
+        if (!alive || !raw?.ok || !Array.isArray(raw.priceRows)) return;
+        setResolvedPriceRows((prev) => {
+          const next = [...prev];
+          const seen = new Set(
+            next.map((row) =>
+              String(
+                row.key ||
+                  row.k ||
+                  row.favoriteKey ||
+                  row.favorite_key ||
+                  `${row.productType || ""}|${row.spec || ""}|${row.thickness || ""}|${
+                    row.material || ""
+                  }`
+              )
+            )
+          );
+
+          for (const row of raw.priceRows || []) {
+            const rowKey = String(
+              row.key ||
+                row.k ||
+                row.favoriteKey ||
+                row.favorite_key ||
+                `${row.productType || ""}|${row.spec || ""}|${row.thickness || ""}|${
+                  row.material || ""
+                }`
+            );
+            if (!rowKey || seen.has(rowKey)) continue;
+            seen.add(rowKey);
+            next.push(row);
+          }
+
+          return next;
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!alive) return;
+        setSnapshotTabLoading(null);
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [homeDataLoading, resolvedPriceRows, snapshotTab]);
+
   // ✅ 左侧快照：默认按「宽→厚→价」排序，支持升/降
   const snapshotRowsForRender = useMemo(() => {
-    const base = (
-      filteredSnapshotRows.length ? filteredSnapshotRows : resolvedPriceRows || []
-    ).slice(0);
+    const base = (snapshotTab?.key ? filteredSnapshotRows : resolvedPriceRows || []).slice(0);
 
     const dir = snapshotDir === "desc" ? -1 : 1;
 
@@ -990,10 +1016,10 @@ export default function HomeClient({
 
     // ✅ 固定显示 10 条（手机/桌面都生效）
     return base.slice(0, 10);
-  }, [filteredSnapshotRows, resolvedPriceRows, snapshotDir]);
+  }, [filteredSnapshotRows, resolvedPriceRows, snapshotDir, snapshotTab]);
 
   const snapshotUpdatedText = useMemo(() => {
-    const rows = filteredSnapshotRows.length ? filteredSnapshotRows : resolvedPriceRows || [];
+    const rows = snapshotTab?.key ? filteredSnapshotRows : resolvedPriceRows || [];
     const times = rows
       .map((r) => (r.updatedAt ? new Date(r.updatedAt).getTime() : 0))
       .filter((t) => t > 0);
@@ -1005,7 +1031,7 @@ export default function HomeClient({
     return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(
       d.getDate()
     ).padStart(2, "0")} 更新`;
-  }, [filteredSnapshotRows, resolvedPriceRows]);
+  }, [filteredSnapshotRows, resolvedPriceRows, snapshotTab]);
 
   // ✅ 桌面端：让“左快照”和“右侧栏”同高（左右底部对齐）
   const DESKTOP_MARKET_PANEL_H = 680;
@@ -1026,68 +1052,42 @@ export default function HomeClient({
   );
   const hasPriceWatchBasket = finalPriceGroups.length > 0;
   const hasTodayPriceMoves = activePriceGroups.length > 0;
-  const isLatestSnapshotMode =
-    !hasTodayPriceMoves && Boolean(rightSidebarNote?.includes("今日无更新"));
   const marketMoveCount = activePriceGroups.reduce(
     (sum, group) => sum + (group.items?.length || 0),
     0
   );
-  const marketLatestRows = useMemo(
-    () =>
-      finalPriceGroups
-        .map((group) => {
-          const item = (group.items || []).find((entry) => Number(entry.marketPrice) > 0);
-          if (!item) return null;
-          return {
-            productName: group.productName,
-            warehouse: item.warehouse,
-            marketPrice: item.marketPrice,
-            trend: item.trend || "flat",
-            delta: Number(item.delta) || 0,
-          };
-        })
-        .filter(
-          (
-            item
-          ): item is {
-            productName: string;
-            warehouse: string;
-            marketPrice: number;
-            trend: "up" | "down" | "flat";
-            delta: number;
-          } => !!item
-        )
-        .slice(0, 4),
-    [finalPriceGroups]
-  );
-  const marketStatusLabel = hasTodayPriceMoves ? "有异动" : hasPriceWatchBasket ? "稳定" : "待接入";
-  const marketStatusClass = hasTodayPriceMoves
-    ? "border-rose-200 bg-rose-50 text-rose-700"
+  const purchaseDecisionTitle = hasTodayPriceMoves
+    ? "今天建议先核价再锁单"
     : hasPriceWatchBasket
-      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-      : "border-gray-200 bg-gray-50 text-gray-600";
-  const marketStatusTitle = hasTodayPriceMoves
-    ? "今日仓库报价有异动"
+      ? "今天适合按需询价"
+      : "先查看主营报价";
+  const purchaseDecisionDesc = hasTodayPriceMoves
+    ? "仓库价有变，先核规格与可发量。"
     : hasPriceWatchBasket
-      ? "暂无仓库报价异动"
-      : "暂无仓库报价监控数据";
-  const marketStatusDescription = hasTodayPriceMoves
-    ? "右侧优先展示今天确实发生变化的仓库报价，下单前继续核实时库存。"
-    : isLatestSnapshotMode
-      ? "展示最近一次有效快照；今天无新报价不等于价格失效。"
-      : hasPriceWatchBasket
-        ? "监控品种已有最近快照，今天没有出现涨跌变化。"
-        : "暂未读取到仓库快照数据，先以左侧主报价表为准。";
-  const marketActionHint = hasTodayPriceMoves
-    ? "判断：优先跟进异动仓库，锁单前确认最新报价。"
-    : hasPriceWatchBasket
-      ? "判断：按左侧主营报价询价，成交前二次确认库存与仓库价。"
-      : "判断：当前先看主报价表，仓库监控恢复后再给出异动提示。";
-  const marketInsights = useMemo(
-    () => buildMarketInsights(finalIndexData, finalPriceGroups),
-    [finalIndexData, finalPriceGroups]
-  );
-
+      ? "报价稳定，先确认规格与可发量。"
+      : "先按主营报价沟通采购需求。";
+  const decisionMetrics = [
+    {
+      label: "报价状态",
+      value: hasTodayPriceMoves ? "有异动" : hasPriceWatchBasket ? "稳定" : "待接入",
+    },
+    { label: "库存确认", value: "需复核" },
+    { label: "成交建议", value: hasTodayPriceMoves ? "先核价" : "按需锁价" },
+  ];
+  const decisionSignals = [
+    {
+      title: hasPriceWatchBasket ? "主报价可参考" : "主报价优先",
+      desc: "左侧报价表为当前主营报价入口。",
+    },
+    {
+      title: hasTodayPriceMoves ? `${marketMoveCount} 个仓库价有变化` : "仓库报价无明显异动",
+      desc: hasTodayPriceMoves ? "成交前建议逐项核对。" : "今天可按常规询价节奏推进。",
+    },
+    {
+      title: "成交前确认库存",
+      desc: "大批量或指定仓库，以客服实时确认为准。",
+    },
+  ];
   const heroPills = useMemo<HeroCategoryPill[]>(
     () =>
       getProductBrowseCategories()
@@ -1102,6 +1102,8 @@ export default function HomeClient({
     const arr = Array.isArray(snapshotRowsForRender) ? snapshotRowsForRender : [];
     return arr.slice(0, SNAPSHOT_LIMIT);
   }, [snapshotRowsForRender]);
+  const snapshotRowsLoading =
+    homeDataLoading || (!!snapshotTab?.key && snapshotTabLoading === snapshotTab.key);
 
   // ✅ “查看更多”跳转：跟随当前 tab
   const moreHref = useMemo(() => {
@@ -1442,7 +1444,7 @@ export default function HomeClient({
               <div className="flex-1 min-h-0">
                 {/* Mobile list */}
                 <div className="block md:hidden">
-                  {homeDataLoading && snapshotRowsView.length === 0 ? (
+                  {snapshotRowsLoading && snapshotRowsView.length === 0 ? (
                     <div className="p-3 space-y-3">
                       {Array.from({ length: 4 }).map((_, i) => (
                         <div
@@ -1467,7 +1469,12 @@ export default function HomeClient({
                         const thickness =
                           item.thickness != null ? String(item.thickness) : fb.thickness;
 
-                        const specPretty = renderSpecPretty(width, thickness, spec);
+                        const specForFavoriteKey = renderSpecPretty(width, thickness, spec);
+                        const specPretty = renderPriceSpecWithThickness({
+                          productType: item.productType || snapshotTab?.key,
+                          spec: specForFavoriteKey,
+                          thickness,
+                        });
 
                         // ✅ 修复：首页收藏 key 必须可靠（兼容不同字段名 + 强制兜底）
                         const keyValue = String(
@@ -1478,7 +1485,7 @@ export default function HomeClient({
                           keyValue ||
                           [
                             String(item.productType || ""),
-                            String(specPretty || spec || ""),
+                            String(specForFavoriteKey || spec || ""),
                             String(thickness || ""),
                             String(material || ""),
                           ]
@@ -1508,9 +1515,6 @@ export default function HomeClient({
                                 <div className="mt-2 flex flex-wrap gap-2">
                                   <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
                                     {specPretty || "—"}
-                                  </span>
-                                  <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
-                                    厚 {thickness || "—"}
                                   </span>
                                   <span className="inline-flex items-center bg-slate-50 text-gray-700 px-2.5 py-1 rounded-full text-xs font-bold border border-gray-100">
                                     {material ? String(material).toUpperCase() : "—"}
@@ -1560,7 +1564,6 @@ export default function HomeClient({
                       <thead className="bg-white text-gray-700 sticky top-0 z-10 border-b">
                         <tr>
                           <th className="py-3 px-4">规格</th>
-                          <th className="py-3 px-4">厚度</th>
                           <th className="py-3 px-4">材质</th>
                           <th className="py-3 px-4">含税</th>
                           <th className="py-3 px-4">不含税</th>
@@ -1570,8 +1573,8 @@ export default function HomeClient({
                       <tbody className="divide-y divide-gray-100">
                         {snapshotRowsView.length === 0 ? (
                           <tr>
-                            <td colSpan={5} className="py-16 text-gray-400">
-                              {homeDataLoading ? "加载中..." : "暂无报价"}
+                            <td colSpan={4} className="py-16 text-gray-400">
+                              {snapshotRowsLoading ? "加载中..." : "暂无报价"}
                             </td>
                           </tr>
                         ) : (
@@ -1587,7 +1590,12 @@ export default function HomeClient({
                             const thickness =
                               item.thickness != null ? String(item.thickness) : fb.thickness;
 
-                            const specPretty = renderSpecPretty(width, thickness, spec);
+                            const specForFavoriteKey = renderSpecPretty(width, thickness, spec);
+                            const specPretty = renderPriceSpecWithThickness({
+                              productType: item.productType || snapshotTab?.key,
+                              spec: specForFavoriteKey,
+                              thickness,
+                            });
 
                             // ✅ 修复：首页收藏 key 必须可靠（兼容不同字段名 + 强制兜底）
                             const keyValue = String(
@@ -1598,7 +1606,7 @@ export default function HomeClient({
                               keyValue ||
                               [
                                 String(item.productType || ""),
-                                String(specPretty || spec || ""),
+                                String(specForFavoriteKey || spec || ""),
                                 String(thickness || ""),
                                 String(material || ""),
                               ]
@@ -1623,8 +1631,6 @@ export default function HomeClient({
                                 <td className="py-3 px-4 text-gray-900 font-semibold">
                                   {specPretty || "—"}
                                 </td>
-
-                                <td className="py-3 px-4 text-gray-600">{thickness || "—"}</td>
 
                                 <td className="py-3 px-4 text-gray-600">
                                   {material ? String(material).toUpperCase() : "—"}
@@ -1682,166 +1688,80 @@ export default function HomeClient({
             </div>
 
             {/* ===================== 右侧：市场判断 ===================== */}
-            <aside className="flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm lg:h-[680px]">
-              <div className="bg-gray-950 px-4 py-4 text-white sm:px-5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <div className="h-5 w-1 rounded-full bg-yellow-400" />
-                      <div className="text-sm font-extrabold">行情判断</div>
-                    </div>
-                    <div className="mt-1 text-xs text-gray-300">
-                      报价可用性、今日异动和成交提醒集中展示
-                    </div>
+            <aside className="flex flex-col rounded-2xl border border-gray-200 bg-white shadow-sm lg:h-[680px] lg:overflow-hidden">
+              <div className="flex flex-1 flex-col p-4 sm:p-5 lg:min-h-0">
+                <div className="rounded-2xl border border-gray-100 bg-gray-950 p-5 text-white shadow-sm">
+                  <div className="inline-flex rounded-full bg-yellow-400/10 px-3 py-1 text-xs font-extrabold text-yellow-300">
+                    今日采购建议
                   </div>
-                  <span
-                    className={`shrink-0 rounded-full border px-3 py-1 text-xs font-extrabold ${marketStatusClass}`}
+                  <div className="mt-4 text-[22px] font-black leading-snug sm:text-2xl">
+                    {purchaseDecisionTitle}
+                  </div>
+                  <div
+                    className="mt-3 truncate text-sm font-medium leading-6 text-gray-300"
+                    title={purchaseDecisionDesc}
                   >
-                    {marketStatusLabel}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex flex-1 flex-col p-4 sm:p-5">
-                <div className="rounded-2xl border border-amber-100 bg-amber-50/70 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-xs font-bold text-amber-700">今日状态</div>
-                      <div className="mt-2 text-lg font-extrabold text-gray-950">
-                        {marketStatusTitle}
-                      </div>
-                    </div>
-                    <div className="text-right text-xs text-amber-700">
-                      <div className="font-bold">最近快照</div>
-                      <div className="mt-1 tabular-nums">{finalPriceUpdatedAt}</div>
-                    </div>
+                    {purchaseDecisionDesc}
                   </div>
-                  <p className="mt-3 text-sm leading-6 text-amber-800">{marketStatusDescription}</p>
-                  {!hasTodayPriceMoves && rightSidebarNote ? (
-                    <div className="mt-3 rounded-xl border border-amber-200 bg-white/70 px-3 py-2 text-xs font-semibold text-amber-700">
-                      {rightSidebarNote}
-                    </div>
-                  ) : null}
+                  <div className="mt-4 border-t border-white/10 pt-3 text-xs font-semibold text-gray-500">
+                    数据时间
+                    <span className="ml-2 tabular-nums text-gray-300">{finalPriceUpdatedAt}</span>
+                  </div>
                 </div>
 
                 <div className="mt-4 grid grid-cols-3 gap-3">
-                  {[
-                    { label: "监控品种", value: hasPriceWatchBasket ? finalPriceGroups.length : 0 },
-                    { label: "今日异动", value: marketMoveCount },
-                    {
-                      label: "价格指数",
-                      value: finalIndexData ? Math.round(finalIndexData.value) : "—",
-                    },
-                  ].map((item) => (
+                  {decisionMetrics.map((item) => (
                     <div
                       key={item.label}
                       className="rounded-2xl border border-gray-100 bg-gray-50 px-3 py-3"
                     >
                       <div className="text-[11px] font-bold text-gray-400">{item.label}</div>
-                      <div className="mt-2 truncate text-xl font-extrabold text-gray-950 tabular-nums">
+                      <div className="mt-2 truncate text-base font-extrabold text-gray-950">
                         {item.value}
                       </div>
                     </div>
                   ))}
                 </div>
 
-                <div className="mt-5 min-h-0 flex-1 overflow-auto">
-                  {hasTodayPriceMoves ? (
-                    <div>
-                      <div className="mb-3 text-sm font-extrabold text-gray-950">今日异动仓库</div>
-                      <PriceDeltaPanel groups={activePriceGroups} maxPerProduct={3} />
-                    </div>
-                  ) : (
-                    <div>
-                      <div className="mb-3 text-sm font-extrabold text-gray-950">最近有效快照</div>
-                      {marketLatestRows.length ? (
-                        <div className="space-y-2">
-                          {marketLatestRows.map((row) => (
-                            <div
-                              key={`${row.productName}-${row.warehouse}`}
-                              className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-white px-3 py-3"
-                            >
-                              <div className="min-w-0">
-                                <div className="truncate text-sm font-extrabold text-gray-800">
-                                  {row.productName}
-                                </div>
-                                <div className="mt-1 truncate text-xs text-gray-400">
-                                  {row.warehouse || "主仓"}
-                                </div>
-                              </div>
-                              <div className="text-right">
-                                <div className="text-sm font-extrabold text-red-600 tabular-nums">
-                                  {formatPriceDisplay(row.marketPrice)}
-                                </div>
-                                <div className="mt-1 text-[11px] font-bold text-gray-400">
-                                  元/吨
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
-                          暂无可展示的仓库快照
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-5 rounded-2xl bg-yellow-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-800">
-                  {marketActionHint}
-                </div>
-              </div>
-            </aside>
-          </div>
-
-          {finalIndexData ? (
-            <section className="mt-5 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-              <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px]">
-                <div className="p-5 sm:p-6">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <div className="h-5 w-1 rounded-full bg-yellow-400" />
-                        <div className="text-sm font-extrabold text-gray-950">市场研判</div>
-                      </div>
-                      <div className="mt-2 text-sm leading-6 text-gray-500">
-                        把今日仓库报价、主营报价和指数走势汇总成一个采购判断。
-                      </div>
-                    </div>
-                    <span
-                      className={`inline-flex w-fit items-center rounded-full border px-3 py-1 text-xs font-extrabold ${marketStatusClass}`}
-                    >
-                      {marketStatusLabel}
-                    </span>
-                  </div>
-
-                  <div className="mt-5 rounded-2xl bg-gray-950 px-4 py-4 text-white">
-                    <div className="text-xs font-bold text-yellow-300">今日结论</div>
-                    <div className="mt-2 text-lg font-extrabold">{marketStatusTitle}</div>
-                    <div className="mt-2 text-sm leading-6 text-gray-300">{marketActionHint}</div>
-                  </div>
-
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    {marketInsights.slice(0, 2).map((line, index) => (
+                <div className="mt-5 min-h-0 flex-1 overflow-y-auto pr-1">
+                  <div className="mb-3 text-sm font-extrabold text-gray-950">采购信号</div>
+                  <div className="space-y-3">
+                    {decisionSignals.map((item) => (
                       <div
-                        key={`market-insight-${index}`}
-                        className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-3 text-sm leading-6 text-gray-700"
+                        key={item.title}
+                        className="flex gap-3 rounded-2xl border border-gray-100 bg-white px-4 py-3"
                       >
-                        <span className="mr-2 inline-block h-2 w-2 rounded-full bg-yellow-400 align-middle" />
-                        {line}
+                        <span className="mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-sm font-extrabold text-gray-900">{item.title}</div>
+                          <div className="mt-1 text-xs leading-5 text-gray-500">{item.desc}</div>
+                        </div>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="border-t border-gray-100 bg-gray-50/70 p-5 sm:p-6 lg:border-l lg:border-t-0">
-                  <SxtIndexPanel data={finalIndexData} compact />
+                <div className="mt-4 grid shrink-0 grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => router.push(moreHref)}
+                    className="inline-flex items-center justify-center rounded-full bg-gray-950 px-4 py-3 text-sm font-extrabold text-white transition hover:bg-gray-800"
+                  >
+                    查看报价
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => router.push("/contact")}
+                    className="inline-flex items-center justify-center rounded-full border border-gray-200 bg-white px-4 py-3 text-sm font-extrabold text-gray-900 transition hover:bg-gray-50"
+                  >
+                    确认库存
+                  </button>
                 </div>
               </div>
-            </section>
-          ) : null}
+            </aside>
+          </div>
         </div>
       </section>
 

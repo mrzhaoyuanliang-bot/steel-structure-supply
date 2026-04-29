@@ -4,6 +4,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Search } from "lucide-react";
 import WheelPicker from "@/components/common/WheelPicker";
+import {
+  renderPriceSpecWithThickness,
+  shouldShowSeparateThicknessColumn,
+} from "@/lib/priceSpecDisplay";
 
 export type UnifiedPriceRow = {
   key?: string | null;
@@ -343,16 +347,13 @@ export default function PriceQuerySection(props: {
     const hasThickness =
       !hideWeightColumn &&
       displayRows.some((row) => {
-        if (row.thickness !== null && row.thickness !== undefined) {
-          return !!readDisplayValue(row.thickness);
-        }
-        return false;
+        return shouldShowSeparateThicknessColumn(productType, row.thickness);
       });
     const hasMaterial = displayRows.some((row) => !!readDisplayValue(row.material));
     const hasPack = displayRows.some((row) => !!readDisplayValue(row.pack));
 
     return { hasThickness, hasMaterial, hasPack };
-  }, [displayRows, hideWeightColumn]);
+  }, [displayRows, hideWeightColumn, productType]);
 
   const desktopGridTemplate = [
     "minmax(0,2fr)",
@@ -722,7 +723,11 @@ export default function PriceQuerySection(props: {
                         <div className="text-sm font-extrabold text-gray-900 truncate">{wh}</div>
                         <div className="mt-2 flex flex-wrap gap-2">
                           <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
-                            {spec}
+                            {renderPriceSpecWithThickness({
+                              productType,
+                              spec,
+                              thickness: thk,
+                            })}
                           </span>
                           {columnVisibility.hasThickness && (
                             <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
@@ -848,7 +853,11 @@ export default function PriceQuerySection(props: {
                       <div className="font-semibold text-gray-900 truncate">{wh}</div>
                       <div>
                         <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
-                          {spec}
+                          {renderPriceSpecWithThickness({
+                            productType,
+                            spec,
+                            thickness: thk,
+                          })}
                         </span>
                         {!showDesktopWeightColumn && weightText ? (
                           <span className="ml-2 inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">

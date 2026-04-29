@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, FileText, Loader2, MoreHorizontal, Trash2 } from "lucide-react";
+import { ChevronLeft, Loader2, MoreHorizontal, Trash2 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import SettlementOrderEditor from "@/components/favorites/SettlementOrderEditor";
@@ -160,34 +160,18 @@ export default function SettlementOrderDetailPage() {
           ) : (
             <div className="space-y-5">
               <DocumentFlowSection docType="settlement" docId={order.id} />
-              <SettlementOrderEditor order={order} onSaved={setOrder} />
+              <SettlementOrderEditor
+                order={order}
+                onSaved={setOrder}
+                onBackToList={() => router.push("/favorites/settlement-orders")}
+                onReverse={handleDelete}
+                reverseLabel={actionLabel}
+                reverseDisabled={!order || deleting}
+                reverseLoading={deleting}
+              />
             </div>
           )}
         </div>
-        {order ? (
-          <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[16px] border border-gray-200 bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden">
-            <div className="grid grid-cols-2 items-start gap-3">
-              <button
-                type="button"
-                onClick={() => router.push("/favorites/settlement-orders")}
-                className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
-              >
-                <FileText className="h-[22px] w-[22px]" />
-                <span>结算列表</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleDelete}
-                disabled={!order || deleting}
-                className="flex flex-col items-center gap-1.5 text-xs font-medium text-red-600 disabled:text-red-300"
-              >
-                <Trash2 className="h-[22px] w-[22px]" />
-                <span>{deleting ? "处理中" : actionLabel}</span>
-              </button>
-            </div>
-            <div className="mx-auto mt-3.5 h-1.5 w-32 rounded-full bg-black" />
-          </div>
-        ) : null}
       </main>
     </>
   );

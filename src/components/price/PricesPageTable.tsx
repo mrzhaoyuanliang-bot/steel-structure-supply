@@ -9,6 +9,10 @@ import {
   getProductCategory,
   shouldShowPriceTableWeight,
 } from "@/lib/productCatalog";
+import {
+  renderPriceSpecWithThickness,
+  shouldShowSeparateThicknessColumn,
+} from "@/lib/priceSpecDisplay";
 
 type SortKey = "price" | "updated";
 
@@ -697,12 +701,15 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
   }, [rows, asc, selectedCode]);
 
   const columnVisibility = useMemo(() => {
-    const hasThickness = rows.some((row) => !!readDisplayValue((toRecord(row) || {}).thickness));
+    const hasThickness = rows.some((row) => {
+      const thickness = readDisplayValue((toRecord(row) || {}).thickness);
+      return shouldShowSeparateThicknessColumn(selectedCode, thickness);
+    });
     const hasMaterial = rows.some((row) => !!readDisplayValue((toRecord(row) || {}).material));
     const hasPack = rows.some((row) => !!readDisplayValue((toRecord(row) || {}).pack));
 
     return { hasThickness, hasMaterial, hasPack };
-  }, [rows]);
+  }, [rows, selectedCode]);
   const allowWeightDisplay = shouldShowPriceTableWeight(selectedCode);
   const showDesktopWeightColumn =
     allowWeightDisplay && visibleRows.some((row) => !!getWeightBadgeText(toRecord(row) || {}));
@@ -772,33 +779,58 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
           </p>
         </header>
 
-        {/* ✅ 品类 Pills（轻信息，不做按钮阵列） */}
+        {/* ✅ 品类选择：桌面端紧凑分组，手机端下拉 */}
         <section className="mt-6">
-          <div className={`${UI.Card} p-2`}>
-            <div className="flex items-center gap-2 py-1 px-1 md:flex-col md:items-stretch xl:flex-row xl:items-start">
-              <div className="hidden min-w-0 flex-1 md:block">
-                <div className="grid grid-cols-3 gap-2 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-                  {[
-                    ...groupedTabOptions.base,
-                    ...groupedTabOptions.pipe,
-                    ...groupedTabOptions.steel,
-                    ...groupedTabOptions.other,
-                  ].map((prod) => (
-                    <button
-                      key={prod.code}
-                      onClick={() => setSelectedCode(prod.code)}
-                      className={`min-w-0 w-full px-3 py-1.5 text-center ${UI.PillText} ${
-                        selectedCode === prod.code ? UI.Pill : UI.PillIdle
-                      }`}
-                      title={prod.label}
-                    >
-                      <span className="block truncate">{prod.label}</span>
-                    </button>
-                  ))}
+          <div className={`${UI.Card} overflow-hidden`}>
+            <div className="hidden p-4 md:block">
+              <div className="flex items-center justify-between gap-4 border-b border-gray-100 pb-3">
+                <div>
+                  <div className="text-sm font-extrabold text-gray-950">选择品种</div>
+                  <div className="mt-1 text-xs text-gray-500">当前：{selectedLabel}</div>
+                </div>
+                <div className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-bold text-gray-500">
+                  {tabOptions.length} 个可查品种
                 </div>
               </div>
 
-              <div className="md:hidden relative flex-1">
+              <div className="mt-3 space-y-3">
+                {[
+                  { label: "主营", items: groupedTabOptions.base },
+                  { label: "管材", items: groupedTabOptions.pipe },
+                  { label: "型钢", items: groupedTabOptions.steel },
+                  { label: "其他", items: groupedTabOptions.other },
+                ]
+                  .filter((group) => group.items.length > 0)
+                  .map((group) => (
+                    <div
+                      key={group.label}
+                      className="grid grid-cols-[52px_minmax(0,1fr)] items-start gap-3"
+                    >
+                      <div className="pt-1 text-xs font-extrabold text-gray-400">{group.label}</div>
+                      <div className="flex flex-wrap gap-2">
+                        {group.items.map((prod) => (
+                          <button
+                            key={prod.code}
+                            type="button"
+                            onClick={() => setSelectedCode(prod.code)}
+                            className={`inline-flex h-8 max-w-[180px] items-center rounded-full border px-3 text-[13px] font-bold transition ${
+                              selectedCode === prod.code
+                                ? "border-gray-950 bg-gray-950 text-white shadow-sm"
+                                : "border-gray-200 bg-gray-50 text-gray-700 hover:border-yellow-300 hover:bg-yellow-50 hover:text-gray-950"
+                            }`}
+                            title={prod.label}
+                          >
+                            <span className="truncate">{prod.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 p-2 md:hidden">
+              <div className="relative flex-1">
                 <button
                   type="button"
                   onClick={() => setMobileTabMenuOpen((open) => !open)}
@@ -848,69 +880,13 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                 )}
               </div>
 
-              <div className="md:hidden flex w-[148px] shrink-0 items-center gap-2 rounded-2xl border border-gray-200 bg-white px-3 py-2 shadow-sm">
+              <div className="flex w-[148px] shrink-0 items-center gap-2 rounded-2xl border border-gray-200 bg-white px-3 py-2 shadow-sm">
                 <span className="mobile-menu-hint-arrow shrink-0 text-base font-bold">←</span>
                 <span className="mobile-menu-hint-line h-px flex-1" />
                 <span className="shrink-0 text-[13px] font-semibold tracking-[0.02em] text-gray-900">
                   选择品种
                 </span>
               </div>
-
-              <select
-                className="hidden h-9 self-end rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 md:block md:min-w-[168px] md:max-w-[220px] xl:mt-1 xl:self-center"
-                value={selectedCode}
-                onChange={(e) => setSelectedCode(e.target.value)}
-                title="已发布产品快捷选择"
-              >
-                {tabOptions.length === 0 && <option value={selectedCode}>已发布产品</option>}
-                {!tabOptions.some((opt) => opt.code === selectedCode) && (
-                  <option value={selectedCode}>{selectedLabel || "当前产品"}</option>
-                )}
-
-                {groupedTabOptions.base.length > 0 && (
-                  <>
-                    <option disabled>基础价格类</option>
-                    {groupedTabOptions.base.map((opt) => (
-                      <option key={opt.code} value={opt.code}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </>
-                )}
-
-                {groupedTabOptions.pipe.length > 0 && (
-                  <>
-                    <option disabled>管类</option>
-                    {groupedTabOptions.pipe.map((opt) => (
-                      <option key={opt.code} value={opt.code}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </>
-                )}
-
-                {groupedTabOptions.steel.length > 0 && (
-                  <>
-                    <option disabled>型钢类</option>
-                    {groupedTabOptions.steel.map((opt) => (
-                      <option key={opt.code} value={opt.code}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </>
-                )}
-
-                {groupedTabOptions.other.length > 0 && (
-                  <>
-                    <option disabled>其他</option>
-                    {groupedTabOptions.other.map((opt) => (
-                      <option key={opt.code} value={opt.code}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </>
-                )}
-              </select>
             </div>
           </div>
         </section>
@@ -996,7 +972,12 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                               </div>
                               <div className="mt-2 flex flex-wrap gap-2">
                                 <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
-                                  {spec || "-"}
+                                  {renderPriceSpecWithThickness({
+                                    productType: selectedCode,
+                                    spec,
+                                    thickness,
+                                    fallback: "-",
+                                  })}
                                 </span>
                                 {columnVisibility.hasThickness && (
                                   <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
@@ -1108,6 +1089,12 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                         const record = toRecord(row) || {};
                         const thickness = readDisplayValue(record.thickness);
                         const spec = String(record.spec ?? "");
+                        const displaySpec = renderPriceSpecWithThickness({
+                          productType: selectedCode,
+                          spec,
+                          thickness,
+                          fallback: "-",
+                        });
                         const weightText = allowWeightDisplay ? getWeightBadgeText(record) : null;
                         const warehouseName = readString(record.warehouseName) || "-";
                         const material = readDisplayValue(record.material);
@@ -1129,7 +1116,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                             </div>
                             <div>
                               <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
-                                {spec || "-"}
+                                {displaySpec}
                               </span>
                               {!showDesktopWeightColumn && weightText ? (
                                 <span className="ml-2 inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">

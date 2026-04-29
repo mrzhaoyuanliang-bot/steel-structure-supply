@@ -21,6 +21,7 @@ function parseDocType(value: string | null) {
     value === "delivery" ||
     value === "settlement" ||
     value === "payment" ||
+    value === "purchasePayment" ||
     value === "profit"
   ) {
     return value;

@@ -29,6 +29,7 @@ import {
 } from "@/lib/user-feature-permission-keys";
 import { isMeterOnlySteelType, isPipeType, isProfileType } from "@/lib/weightCalc";
 import { buildSteelHashRangeCandidates } from "@/lib/specParser";
+import { renderPriceSpecWithThickness } from "@/lib/priceSpecDisplay";
 import { applyChineseFont } from "@/utils/jspdf-chinese-font";
 
 interface FavoriteItem {
@@ -2006,6 +2007,12 @@ export default function FavoritesPage() {
                   row.netPrice != null && computedWeightTons > 0
                     ? row.netPrice * computedWeightTons
                     : null;
+                const displaySpec = renderPriceSpecWithThickness({
+                  productType: resolveRowProductType(row.item.productType, row.productName),
+                  spec: row.spec,
+                  thickness: row.thickness,
+                  fallback: "未标注规格",
+                });
 
                 return (
                   <div
@@ -2034,16 +2041,8 @@ export default function FavoritesPage() {
 
                         <div className="mt-2 flex flex-wrap gap-2">
                           <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-800">
-                            {row.spec || "未标注规格"}
+                            {displaySpec}
                           </span>
-                          {normalizeDisplayText(row.thickness) && (
-                            <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-800">
-                              {isRoundSteelRow(row.item.productType, row.productName)
-                                ? "直径"
-                                : "厚"}{" "}
-                              {row.thickness}
-                            </span>
-                          )}
                           {row.material && (
                             <span className="inline-flex items-center rounded-full border border-gray-100 bg-slate-50 px-2.5 py-1 text-xs font-bold text-gray-700">
                               {row.material}

@@ -10,6 +10,7 @@ import {
   MoreHorizontal,
   ReceiptText,
   RotateCcw,
+  TrendingUp,
   Trash2,
   X,
 } from "lucide-react";
@@ -222,9 +223,6 @@ export default function ContractDetailPage() {
                       {getContractPaymentStatusLabel(order.paymentSummary.paymentStatus)}
                     </span>
                   </div>
-                  <div className="mt-1 text-sm text-gray-500">
-                    定金计入累计已收金额，但不会提前点亮收款后续节点；后续仍按原结算链路开放。
-                  </div>
                 </div>
                 <div className="hidden flex-wrap gap-2 md:flex">
                   <Button
@@ -274,15 +272,6 @@ export default function ContractDetailPage() {
                 </div>
               </div>
 
-              {!order.cancelCheck.canCancel && order.cancelCheck.blockingReasons.length > 0 ? (
-                <div className="mt-4 rounded-2xl border border-amber-100 bg-amber-50 px-4 py-4 text-sm text-amber-800">
-                  合同暂不可撤销：{order.cancelCheck.blockingReasons.join("；")}
-                </div>
-              ) : (
-                <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-4 text-sm text-emerald-800">
-                  当前无后续业务动作，可直接撤销合同。
-                </div>
-              )}
             </section>
             <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -465,7 +454,7 @@ export default function ContractDetailPage() {
       </div>
       {order ? (
         <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[16px] border border-gray-200 bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden">
-          <div className="grid grid-cols-4 items-start gap-1">
+          <div className="grid grid-cols-5 items-start gap-1">
             <button
               type="button"
               onClick={() =>
@@ -475,6 +464,14 @@ export default function ContractDetailPage() {
             >
               <ReceiptText className="h-[22px] w-[22px]" />
               <span>收款</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push(`/favorites/profits/${order.id}`)}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+            >
+              <TrendingUp className="h-[22px] w-[22px]" />
+              <span>利润</span>
             </button>
             {order.closure ? (
               <button

@@ -8,7 +8,8 @@
 
 | 功能                                   | 文件                                                        | 状态   | 下一步                                                               |
 | -------------------------------------- | ----------------------------------------------------------- | ------ | -------------------------------------------------------------------- |
-| 首页性能与行情 UI 优化                 | `plans/home-performance-and-market-ui.md`                   | 已完成 | 后续可继续处理 Logo 404、重复站点设置 / 登录态请求等第二层性能噪音   |
+| 采购链付款流程链路检查                 | `plans/purchase-chain-payment-flow-check.md`                | 已完成 | 手工打开付款单详情页，确认流程链路不再提示“链路参数无效”             |
+| 首页性能与行情 UI 优化                 | `plans/home-performance-and-market-ui.md`                   | 已完成 | 手工复核首页行情判断卡片，确认最近有效快照完整展示                   |
 | 首页行情数据与 UI 状态优化             | `plans/home-ui-data-optimization.md`                        | 已完成 | 手工复核首页排版；生产环境发布后确认 Logo 404 消失                   |
 | 结算单明细样式与确认后收款入口         | `plans/settlement-detail-style-and-payment-entry.md`        | 已完成 | 手工验证结算确认后收款节点点亮，以及结算明细表桌面端列宽与输入体验   |
 | 进货确认后点亮应付货款并对齐应付明细表 | `plans/purchase-confirm-payable-and-detail-align.md`        | 已完成 | 手工验证进货单确认后采购链点亮与应付页明细列口径                     |
@@ -32,6 +33,8 @@
 
 | 功能                                 | 文件                                              | 日期       |
 | ------------------------------------ | ------------------------------------------------- | ---------- |
+| 结算详情操作按钮收敛                 | `plans/settlement-detail-actions-ui-polish.md`    | 2026-04-29 |
+| 合同手机端利润入口                   | `plans/contract-mobile-profit-entry.md`           | 2026-04-29 |
 | 合同数量输入规则                     | `plans/contract-quantity-input-rules.md`          | 2026-04-17 |
 | Admin 合同看板鉴权修复               | `plans/admin-contract-pipeline-auth-fix.md`       | 2026-04-18 |
 | 严格单合同发货                       | `plans/strict-single-contract-delivery.md`        | 2026-04-18 |

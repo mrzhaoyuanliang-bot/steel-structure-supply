@@ -7,11 +7,11 @@ import autoTable from "jspdf-autotable";
 import {
   AlertTriangle,
   ChevronDown,
+  Copy,
   FileDown,
-  Loader2,
+  FileText,
   Lock,
   Plus,
-  Save,
   Trash2,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -51,6 +51,11 @@ import { applyChineseFont } from "@/utils/jspdf-chinese-font";
 type SettlementOrderEditorProps = {
   order: SettlementOrderDetail;
   onSaved: (order: SettlementOrderDetail) => void;
+  onBackToList?: () => void;
+  onReverse?: () => void;
+  reverseLabel?: string;
+  reverseDisabled?: boolean;
+  reverseLoading?: boolean;
 };
 
 type SettlementItemDraft = Record<number, string>;
@@ -164,7 +169,15 @@ function ValidationBadge({ status, text }: { status: SettlementValidationStatus;
   );
 }
 
-export default function SettlementOrderEditor({ order, onSaved }: SettlementOrderEditorProps) {
+export default function SettlementOrderEditor({
+  order,
+  onSaved,
+  onBackToList,
+  onReverse,
+  reverseLabel = "反结算",
+  reverseDisabled = false,
+  reverseLoading = false,
+}: SettlementOrderEditorProps) {
   const router = useRouter();
   const sellerContactName = order.sellerContactName || order.salesperson || "—";
   const sellerContactPhone = order.sellerContactPhone || "—";
@@ -830,7 +843,7 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
             ) : null}
           </div>
 
-          <div className="grid w-full grid-cols-3 gap-2 md:flex md:w-auto md:flex-wrap md:gap-3">
+          <div className="hidden w-full grid-cols-2 gap-2 md:flex md:w-auto md:flex-wrap md:gap-3">
             <Button
               variant="outline"
               onClick={handleCopy}
@@ -847,18 +860,6 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
             >
               <FileDown className="mr-1 h-3.5 w-3.5 md:mr-1.5 md:h-4 md:w-4" />
               {exporting ? "导出中" : "PDF"}
-            </Button>
-            <Button
-              onClick={() => void handleSave()}
-              disabled={saving || hasInvalidItemWeight}
-              className="h-9 rounded-full bg-gray-900 px-3 text-xs font-semibold text-white hover:bg-black md:px-4 md:text-sm"
-            >
-              {saving ? (
-                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-              ) : (
-                <Save className="mr-1.5 h-4 w-4" />
-              )}
-              保存
             </Button>
           </div>
         </div>
@@ -1608,115 +1609,172 @@ export default function SettlementOrderEditor({ order, onSaved }: SettlementOrde
             </aside>
           </div>
 
-          <div className="no-print mt-6 hidden flex-wrap justify-start gap-3 border-t border-gray-200 pt-6 md:flex">
-            <Button
-              onClick={() => void handleSave()}
-              disabled={saving || hasInvalidItemWeight}
-              className="h-10 rounded-full bg-gray-900 px-5 text-sm font-semibold text-white hover:bg-black"
-            >
-              保存草稿
-            </Button>
-            <Button
-              variant="outline"
-              onClick={createPaymentRecord}
-              className="h-10 rounded-full px-5 text-sm font-semibold"
-            >
-              新增收款
-            </Button>
-            <Button
-              variant="outline"
-              onClick={openReceivable}
-              className="h-10 rounded-full px-5 text-sm font-semibold"
-            >
-              查看收款记录
-            </Button>
-            <Button
-              onClick={() => void handleSave("PENDING_CONFIRMATION")}
-              disabled={
-                saving || hasInvalidItemWeight || status !== "DRAFT" || !validation.canConfirm
-              }
-              className="h-10 rounded-full bg-emerald-600 px-5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:bg-gray-300"
-            >
-              提交结算确认
-            </Button>
-            <Button
-              onClick={() => void handleSave("SETTLED")}
-              disabled={
-                saving ||
-                hasInvalidItemWeight ||
-                status !== "PENDING_CONFIRMATION" ||
-                !validation.canConfirm
-              }
-              className="h-10 rounded-full bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-gray-300"
-            >
-              标记结算完成
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => void handleSave("ARCHIVED")}
-              disabled={saving || status !== "SETTLED"}
-              className="h-10 rounded-full px-5 text-sm font-semibold"
-            >
-              归档
-            </Button>
+          <div className="no-print mt-6 hidden border-t border-gray-200 pt-6 md:block">
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
+                <div className="text-sm font-bold text-gray-900">编辑与收款</div>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <Button
+                    onClick={() => void handleSave()}
+                    disabled={saving || hasInvalidItemWeight || isLocked}
+                    className="h-10 rounded-full bg-gray-900 px-5 text-sm font-semibold text-white hover:bg-black"
+                  >
+                    保存草稿
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={createPaymentRecord}
+                    className="h-10 rounded-full px-5 text-sm font-semibold"
+                  >
+                    新增收款
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={openReceivable}
+                    className="h-10 rounded-full px-5 text-sm font-semibold"
+                  >
+                    查看收款记录
+                  </Button>
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
+                <div className="text-sm font-bold text-gray-900">结算流转</div>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <Button
+                    onClick={() => void handleSave("PENDING_CONFIRMATION")}
+                    disabled={
+                      saving || hasInvalidItemWeight || status !== "DRAFT" || !validation.canConfirm
+                    }
+                    className="h-10 rounded-full bg-emerald-600 px-5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:bg-gray-300"
+                  >
+                    提交结算确认
+                  </Button>
+                  <Button
+                    onClick={() => void handleSave("SETTLED")}
+                    disabled={
+                      saving ||
+                      hasInvalidItemWeight ||
+                      status !== "PENDING_CONFIRMATION" ||
+                      !validation.canConfirm
+                    }
+                    className="h-10 rounded-full bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-gray-300"
+                  >
+                    标记结算完成
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => void handleSave("ARCHIVED")}
+                    disabled={saving || status !== "SETTLED"}
+                    className="h-10 rounded-full px-5 text-sm font-semibold"
+                  >
+                    归档
+                  </Button>
+                </div>
+              </section>
+            </div>
           </div>
 
           <div className="no-print mt-5 rounded-[16px] border border-gray-200 bg-white p-3 shadow-sm md:hidden">
             <div className="mb-2 px-1 text-sm font-bold text-gray-950">结算操作</div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-3">
               <Button
                 onClick={() => void handleSave()}
-                disabled={saving || hasInvalidItemWeight}
-                className="h-9 rounded-full bg-gray-900 px-3 text-xs font-semibold text-white hover:bg-black"
+                disabled={saving || hasInvalidItemWeight || isLocked}
+                className="h-10 w-full rounded-full bg-gray-900 px-3 text-sm font-semibold text-white hover:bg-black"
               >
                 保存草稿
               </Button>
-              <Button
-                variant="outline"
-                onClick={createPaymentRecord}
-                className="h-9 rounded-full px-3 text-xs font-semibold"
-              >
-                新增收款
-              </Button>
-              <Button
-                variant="outline"
-                onClick={openReceivable}
-                className="h-9 rounded-full px-3 text-xs font-semibold"
-              >
-                查看收款记录
-              </Button>
-              <Button
-                onClick={() => void handleSave("PENDING_CONFIRMATION")}
-                disabled={
-                  saving || hasInvalidItemWeight || status !== "DRAFT" || !validation.canConfirm
-                }
-                className="h-9 rounded-full bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 disabled:bg-gray-300"
-              >
-                提交结算确认
-              </Button>
-              <Button
-                onClick={() => void handleSave("SETTLED")}
-                disabled={
-                  saving ||
-                  hasInvalidItemWeight ||
-                  status !== "PENDING_CONFIRMATION" ||
-                  !validation.canConfirm
-                }
-                className="h-9 rounded-full bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700 disabled:bg-gray-300"
-              >
-                标记结算完成
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => void handleSave("ARCHIVED")}
-                disabled={saving || status !== "SETTLED"}
-                className="h-9 rounded-full px-3 text-xs font-semibold"
-              >
-                归档
-              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="outline"
+                  onClick={createPaymentRecord}
+                  className="h-9 rounded-full px-3 text-xs font-semibold"
+                >
+                  新增收款
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={openReceivable}
+                  className="h-9 rounded-full px-3 text-xs font-semibold"
+                >
+                  收款记录
+                </Button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <Button
+                  onClick={() => void handleSave("PENDING_CONFIRMATION")}
+                  disabled={
+                    saving || hasInvalidItemWeight || status !== "DRAFT" || !validation.canConfirm
+                  }
+                  className="h-9 rounded-full bg-emerald-600 px-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:bg-gray-300"
+                >
+                  提交确认
+                </Button>
+                <Button
+                  onClick={() => void handleSave("SETTLED")}
+                  disabled={
+                    saving ||
+                    hasInvalidItemWeight ||
+                    status !== "PENDING_CONFIRMATION" ||
+                    !validation.canConfirm
+                  }
+                  className="h-9 rounded-full bg-blue-600 px-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:bg-gray-300"
+                >
+                  结算完成
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => void handleSave("ARCHIVED")}
+                  disabled={saving || status !== "SETTLED"}
+                  className="h-9 rounded-full px-2 text-xs font-semibold"
+                >
+                  归档
+                </Button>
+              </div>
             </div>
           </div>
         </div>
+      </div>
+      <div className="no-print fixed inset-x-0 bottom-0 z-40 rounded-t-[16px] border border-gray-200 bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden">
+        <div className="grid grid-cols-4 items-start gap-1">
+          <button
+            type="button"
+            onClick={handleCopy}
+            disabled={copying}
+            className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
+          >
+            <Copy className="h-[22px] w-[22px]" />
+            <span>{copying ? "复制中" : "复制"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleExportPdf()}
+            disabled={exporting || !validation.canExport}
+            className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
+          >
+            <FileDown className="h-[22px] w-[22px]" />
+            <span>{exporting ? "导出中" : "PDF"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onBackToList}
+            className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+          >
+            <FileText className="h-[22px] w-[22px]" />
+            <span>结算列表</span>
+          </button>
+          <button
+            type="button"
+            onClick={onReverse}
+            disabled={reverseDisabled || reverseLoading}
+            className="flex flex-col items-center gap-1.5 text-xs font-medium text-red-600 disabled:text-red-300"
+          >
+            <Trash2 className="h-[22px] w-[22px]" />
+            <span>{reverseLoading ? "处理中" : reverseLabel}</span>
+          </button>
+        </div>
+        <div className="mx-auto mt-3.5 h-1.5 w-32 rounded-full bg-black" />
       </div>
     </>
   );

@@ -42,8 +42,7 @@ import {
 } from "@/lib/productCatalog";
 
 // ✅ 新右侧栏：价格涨跌 + 指数（通用组件）
-import RightSidebarMarketPanel from "@/components/market/RightSidebarMarketPanel";
-import type { PriceDeltaGroup } from "@/components/market/PriceDeltaPanel";
+import PriceDeltaPanel, { type PriceDeltaGroup } from "@/components/market/PriceDeltaPanel";
 import SxtIndexPanel, { type SxtIndexData } from "@/components/market/SxtIndexPanel";
 import { formatDateInShanghai } from "@/lib/date";
 
@@ -601,6 +600,7 @@ export default function HomeClient({
   const [homeDataLoading, setHomeDataLoading] = useState(
     (priceRows?.length || 0) === 0 && (projects?.length || 0) === 0
   );
+  const hasInitialHomeData = (priceRows?.length || 0) > 0 || (projects?.length || 0) > 0;
 
   // ✅ 默认选中第一个主营品类（已去掉“全部”）
   const [snapshotTab, setSnapshotTab] = useState<SnapshotTab>(
@@ -630,6 +630,11 @@ export default function HomeClient({
   }, [projects]);
 
   useEffect(() => {
+    if (hasInitialHomeData) {
+      setHomeDataLoading(false);
+      return;
+    }
+
     let alive = true;
     setHomeDataLoading(true);
 
@@ -654,7 +659,7 @@ export default function HomeClient({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [hasInitialHomeData]);
 
   useEffect(() => {
     let alive = true;
@@ -693,33 +698,6 @@ export default function HomeClient({
 
         if (!alive) return;
 
-        const candidates = Array.from(dedup.values());
-        const checks = await Promise.all(
-          candidates.map(async (item) => {
-            try {
-              const usp = new URLSearchParams();
-              usp.set("code", item.type);
-              usp.set("page", "1");
-              usp.set("pageSize", "1");
-
-              const res = await fetch(`/api/public/matrix?${usp.toString()}`, {
-                cache: "no-store",
-                credentials: "include",
-              });
-              const data = (await res.json().catch(() => null)) as {
-                ok?: boolean;
-                total?: number;
-              } | null;
-              if (!res.ok || !data?.ok) return null;
-              return Number(data.total || 0) > 0 ? item : null;
-            } catch {
-              return null;
-            }
-          })
-        );
-
-        if (!alive) return;
-
         const categoryRank = (code: string) => {
           if (BASE_PRICE_PRODUCTS.some((item) => item.code === code)) return 0;
           const category = getProductCategory(code);
@@ -728,8 +706,7 @@ export default function HomeClient({
           return 9;
         };
 
-        const next = checks
-          .filter((item): item is { label: string; type: string } => !!item)
+        const next = Array.from(dedup.values())
           .sort((a, b) => {
             const rankDiff = categoryRank(a.type) - categoryRank(b.type);
             if (rankDiff !== 0) return rankDiff;
@@ -739,7 +716,8 @@ export default function HomeClient({
             if (orderA !== orderB) return orderA - orderB;
 
             return a.label.localeCompare(b.label, "zh-CN");
-          });
+          })
+          .slice(0, 12);
 
         setPublishedProductTags(next);
       } catch {
@@ -1050,25 +1028,61 @@ export default function HomeClient({
   const hasTodayPriceMoves = activePriceGroups.length > 0;
   const isLatestSnapshotMode =
     !hasTodayPriceMoves && Boolean(rightSidebarNote?.includes("今日无更新"));
-  const marketPanelTitle = hasTodayPriceMoves ? "今日更新" : "报价状态";
-  const marketPanelSubtitle = hasTodayPriceMoves
-    ? "只显示今天确实发生变化的仓库报价"
+  const marketMoveCount = activePriceGroups.reduce(
+    (sum, group) => sum + (group.items?.length || 0),
+    0
+  );
+  const marketLatestRows = useMemo(
+    () =>
+      finalPriceGroups
+        .map((group) => {
+          const item = (group.items || []).find((entry) => Number(entry.marketPrice) > 0);
+          if (!item) return null;
+          return {
+            productName: group.productName,
+            warehouse: item.warehouse,
+            marketPrice: item.marketPrice,
+            trend: item.trend || "flat",
+            delta: Number(item.delta) || 0,
+          };
+        })
+        .filter(
+          (
+            item
+          ): item is {
+            productName: string;
+            warehouse: string;
+            marketPrice: number;
+            trend: "up" | "down" | "flat";
+            delta: number;
+          } => !!item
+        )
+        .slice(0, 4),
+    [finalPriceGroups]
+  );
+  const marketStatusLabel = hasTodayPriceMoves ? "有异动" : hasPriceWatchBasket ? "稳定" : "待接入";
+  const marketStatusClass = hasTodayPriceMoves
+    ? "border-rose-200 bg-rose-50 text-rose-700"
     : hasPriceWatchBasket
-      ? "今天暂无仓库报价异动，显示最近有效快照"
-      : "暂无可展示的仓库报价监控数据";
-  const marketEmptyTitle = isLatestSnapshotMode
-    ? "今天暂无新的仓库报价更新"
+      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+      : "border-gray-200 bg-gray-50 text-gray-600";
+  const marketStatusTitle = hasTodayPriceMoves
+    ? "今日仓库报价有异动"
     : hasPriceWatchBasket
-      ? "今天暂无仓库报价异动"
+      ? "暂无仓库报价异动"
       : "暂无仓库报价监控数据";
-  const marketEmptyDescription = isLatestSnapshotMode
-    ? "当前显示最近一次有效仓库快照，主报价表仍可正常参考；下单前建议再核库存和实时仓库价。"
+  const marketStatusDescription = hasTodayPriceMoves
+    ? "右侧优先展示今天确实发生变化的仓库报价，下单前继续核实时库存。"
+    : isLatestSnapshotMode
+      ? "展示最近一次有效快照；今天无新报价不等于价格失效。"
+      : hasPriceWatchBasket
+        ? "监控品种已有最近快照，今天没有出现涨跌变化。"
+        : "暂未读取到仓库快照数据，先以左侧主报价表为准。";
+  const marketActionHint = hasTodayPriceMoves
+    ? "判断：优先跟进异动仓库，锁单前确认最新报价。"
     : hasPriceWatchBasket
-      ? "监控品种已有最近快照，但今天没有出现涨跌变化；如有仓库价格调整，这里会优先展示。"
-      : "暂未读取到仓库快照数据，先以左侧主报价表为准。";
-  const marketEmptyAdvice = isLatestSnapshotMode
-    ? "今天无新报价不等于价格失效，当前更适合按最近快照询价，并在下单前再次确认库存。"
-    : "建议结合下方市场看法和指数走势，判断今天是无更新，还是市场整体偏稳。";
+      ? "判断：按左侧主营报价询价，成交前二次确认库存与仓库价。"
+      : "判断：当前先看主报价表，仓库监控恢复后再给出异动提示。";
   const marketInsights = useMemo(
     () => buildMarketInsights(finalIndexData, finalPriceGroups),
     [finalIndexData, finalPriceGroups]
@@ -1667,67 +1681,166 @@ export default function HomeClient({
               </div>
             </div>
 
-            {/* ===================== 右侧：市场数据（与左侧同高对齐） ===================== */}
-            <div className={`${UI.Card} overflow-hidden flex flex-col lg:h-[680px]`}>
-              <div className="px-4 sm:px-5 py-4 bg-gray-50 border-b border-gray-200 shrink-0">
+            {/* ===================== 右侧：市场判断 ===================== */}
+            <aside className="flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm lg:h-[680px]">
+              <div className="bg-gray-950 px-4 py-4 text-white sm:px-5">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <div className="h-5 w-1 rounded-full bg-yellow-400" />
-                    <div className="text-sm font-extrabold text-gray-900">{marketPanelTitle}</div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <div className="h-5 w-1 rounded-full bg-yellow-400" />
+                      <div className="text-sm font-extrabold">行情判断</div>
+                    </div>
+                    <div className="mt-1 text-xs text-gray-300">
+                      报价可用性、今日异动和成交提醒集中展示
+                    </div>
                   </div>
-                  <div className={`whitespace-nowrap ${UI.Meta}`}>{finalPriceUpdatedAt}</div>
+                  <span
+                    className={`shrink-0 rounded-full border px-3 py-1 text-xs font-extrabold ${marketStatusClass}`}
+                  >
+                    {marketStatusLabel}
+                  </span>
                 </div>
-                <div className={`mt-1 ${UI.Meta}`}>{marketPanelSubtitle}</div>
-                {!activePriceGroups.length && rightSidebarNote ? (
-                  <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-                    {rightSidebarNote}
-                  </div>
-                ) : null}
               </div>
 
-              <div className="p-4 sm:p-5 flex-1 min-h-0 overflow-auto">
-                <RightSidebarMarketPanel
-                  className="h-full"
-                  heightClassName="h-full"
-                  priceUpdatedAt={finalPriceUpdatedAt}
-                  priceGroups={finalPriceGroups}
-                  emptyTitle={marketEmptyTitle}
-                  emptyDescription={marketEmptyDescription}
-                  emptyAdvice={marketEmptyAdvice}
-                  emptyBadge={isLatestSnapshotMode ? "最近快照" : "今日暂无异动"}
-                />
-              </div>
-
-              <div className="px-4 sm:px-5 py-3 border-t bg-white shrink-0" />
-            </div>
-          </div>
-
-          {finalIndexData ? (
-            <div className="mt-5 grid grid-cols-1 lg:grid-cols-[minmax(280px,0.9fr)_minmax(0,1.1fr)] gap-5">
-              <div className={`${UI.Card} p-5 sm:p-6`}>
-                <div className="flex items-center gap-2">
-                  <div className="h-5 w-1 rounded-full bg-yellow-400" />
-                  <div className="text-sm font-extrabold text-gray-900">市场看法</div>
+              <div className="flex flex-1 flex-col p-4 sm:p-5">
+                <div className="rounded-2xl border border-amber-100 bg-amber-50/70 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-bold text-amber-700">今日状态</div>
+                      <div className="mt-2 text-lg font-extrabold text-gray-950">
+                        {marketStatusTitle}
+                      </div>
+                    </div>
+                    <div className="text-right text-xs text-amber-700">
+                      <div className="font-bold">最近快照</div>
+                      <div className="mt-1 tabular-nums">{finalPriceUpdatedAt}</div>
+                    </div>
+                  </div>
+                  <p className="mt-3 text-sm leading-6 text-amber-800">{marketStatusDescription}</p>
+                  {!hasTodayPriceMoves && rightSidebarNote ? (
+                    <div className="mt-3 rounded-xl border border-amber-200 bg-white/70 px-3 py-2 text-xs font-semibold text-amber-700">
+                      {rightSidebarNote}
+                    </div>
+                  ) : null}
                 </div>
-                <div className="mt-2 text-sm text-gray-500">
-                  基于今日更新仓库与钢信通指数，先给首页一个快速判断。
-                </div>
-                <div className="mt-5 space-y-3">
-                  {marketInsights.map((line, index) => (
+
+                <div className="mt-4 grid grid-cols-3 gap-3">
+                  {[
+                    { label: "监控品种", value: hasPriceWatchBasket ? finalPriceGroups.length : 0 },
+                    { label: "今日异动", value: marketMoveCount },
+                    {
+                      label: "价格指数",
+                      value: finalIndexData ? Math.round(finalIndexData.value) : "—",
+                    },
+                  ].map((item) => (
                     <div
-                      key={`market-insight-${index}`}
-                      className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-3 text-sm leading-7 text-gray-700"
+                      key={item.label}
+                      className="rounded-2xl border border-gray-100 bg-gray-50 px-3 py-3"
                     >
-                      {line}
+                      <div className="text-[11px] font-bold text-gray-400">{item.label}</div>
+                      <div className="mt-2 truncate text-xl font-extrabold text-gray-950 tabular-nums">
+                        {item.value}
+                      </div>
                     </div>
                   ))}
                 </div>
-              </div>
 
-              <div className={`${UI.Card} p-5 sm:p-6`}>
-                <SxtIndexPanel data={finalIndexData} />
+                <div className="mt-5 min-h-0 flex-1 overflow-auto">
+                  {hasTodayPriceMoves ? (
+                    <div>
+                      <div className="mb-3 text-sm font-extrabold text-gray-950">今日异动仓库</div>
+                      <PriceDeltaPanel groups={activePriceGroups} maxPerProduct={3} />
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="mb-3 text-sm font-extrabold text-gray-950">最近有效快照</div>
+                      {marketLatestRows.length ? (
+                        <div className="space-y-2">
+                          {marketLatestRows.map((row) => (
+                            <div
+                              key={`${row.productName}-${row.warehouse}`}
+                              className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-white px-3 py-3"
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate text-sm font-extrabold text-gray-800">
+                                  {row.productName}
+                                </div>
+                                <div className="mt-1 truncate text-xs text-gray-400">
+                                  {row.warehouse || "主仓"}
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <div className="text-sm font-extrabold text-red-600 tabular-nums">
+                                  {formatPriceDisplay(row.marketPrice)}
+                                </div>
+                                <div className="mt-1 text-[11px] font-bold text-gray-400">
+                                  元/吨
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
+                          暂无可展示的仓库快照
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-5 rounded-2xl bg-yellow-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-800">
+                  {marketActionHint}
+                </div>
               </div>
-            </div>
+            </aside>
+          </div>
+
+          {finalIndexData ? (
+            <section className="mt-5 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+              <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px]">
+                <div className="p-5 sm:p-6">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <div className="h-5 w-1 rounded-full bg-yellow-400" />
+                        <div className="text-sm font-extrabold text-gray-950">市场研判</div>
+                      </div>
+                      <div className="mt-2 text-sm leading-6 text-gray-500">
+                        把今日仓库报价、主营报价和指数走势汇总成一个采购判断。
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-flex w-fit items-center rounded-full border px-3 py-1 text-xs font-extrabold ${marketStatusClass}`}
+                    >
+                      {marketStatusLabel}
+                    </span>
+                  </div>
+
+                  <div className="mt-5 rounded-2xl bg-gray-950 px-4 py-4 text-white">
+                    <div className="text-xs font-bold text-yellow-300">今日结论</div>
+                    <div className="mt-2 text-lg font-extrabold">{marketStatusTitle}</div>
+                    <div className="mt-2 text-sm leading-6 text-gray-300">{marketActionHint}</div>
+                  </div>
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    {marketInsights.slice(0, 2).map((line, index) => (
+                      <div
+                        key={`market-insight-${index}`}
+                        className="rounded-2xl border border-gray-100 bg-gray-50 px-4 py-3 text-sm leading-6 text-gray-700"
+                      >
+                        <span className="mr-2 inline-block h-2 w-2 rounded-full bg-yellow-400 align-middle" />
+                        {line}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="border-t border-gray-100 bg-gray-50/70 p-5 sm:p-6 lg:border-l lg:border-t-0">
+                  <SxtIndexPanel data={finalIndexData} compact />
+                </div>
+              </div>
+            </section>
           ) : null}
         </div>
       </section>

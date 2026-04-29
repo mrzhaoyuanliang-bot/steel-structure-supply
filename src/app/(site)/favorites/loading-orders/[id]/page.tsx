@@ -980,11 +980,14 @@ export default function LoadingOrderDetailPage() {
             </button>
             <button
               type="button"
-              onClick={() => router.push("/favorites/loading-orders")}
-              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+              onClick={handleOpenPurchasePicker}
+              disabled={creatingPurchaseOrder || !hasPendingPurchaseItems}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
             >
               <FileText className="h-[22px] w-[22px]" />
-              <span>装车列表</span>
+              <span>
+                {!hasPendingPurchaseItems ? "无进货" : creatingPurchaseOrder ? "生成中" : "进货单"}
+              </span>
             </button>
             <button
               type="button"

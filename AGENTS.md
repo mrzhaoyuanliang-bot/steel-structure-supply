@@ -223,10 +223,10 @@ src/
 ### 🌿 Branch Protection Rules (Must Follow)
 
 - `main` branch is read-only for coding agents: no file edits, no commits, no direct push
-- Any code change, optimization, or refactor must be done on `dev` branch first
+- Any code change, optimization, or refactor may be done on any non-`main` branch
 - Before any write action, check current branch:
   - If current branch is `main`, stop immediately
-  - Remind user to switch to `dev`
+  - Remind user to switch to a non-`main` branch
   - Refuse to modify code until branch is switched
 
 ---

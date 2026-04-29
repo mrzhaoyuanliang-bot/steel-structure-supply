@@ -1,9 +1,11 @@
 // src/app/(site)/page.tsx
 
 import type { Metadata } from "next";
+import { cache } from "react";
 import HomeClient from "@/app/HomeClient";
 import { getDB } from "@/lib/db";
 import { BASE_PRICE_PRODUCTS, PRODUCT_CATALOG } from "@/lib/productCatalog";
+import { loadHomeInitialData } from "@/lib/homeInitialData";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,7 +43,7 @@ async function safeQuery(db: DbLike, sql: string, params: unknown[] = []) {
   }
 }
 
-async function getSiteSettings(): Promise<SiteSettingsRow> {
+const getSiteSettings = cache(async (): Promise<SiteSettingsRow> => {
   const db = (await getDB()) as DbLike;
   let rows = await safeQuery(db, "SELECT * FROM SiteSettings ORDER BY id DESC LIMIT 1");
   if (rows.length === 0) {
@@ -51,9 +53,9 @@ async function getSiteSettings(): Promise<SiteSettingsRow> {
     rows = await safeQuery(db, "SELECT * FROM site_settings ORDER BY id DESC LIMIT 1");
   }
   return rows?.[0] || {};
-}
+});
 
-async function getBanners(limit = 6): Promise<BannerRow[]> {
+const getBanners = cache(async (limit = 6): Promise<BannerRow[]> => {
   const db = (await getDB()) as DbLike;
   let rows = await safeQuery(
     db,
@@ -66,7 +68,7 @@ async function getBanners(limit = 6): Promise<BannerRow[]> {
     );
   }
   return rows as BannerRow[];
-}
+});
 
 function pick<T>(row: AnyRow, keys: string[], fallback: T): T {
   for (const k of keys) {
@@ -135,8 +137,7 @@ function pickPrimaryPhone(input: unknown) {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings();
-  const banners = await getBanners(1);
+  const [settings, banners] = await Promise.all([getSiteSettings(), getBanners(1)]);
 
   const ogImage = passthroughUrl(pick<string | null>(banners?.[0] || {}, ["image_url"], null));
 
@@ -175,8 +176,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page() {
-  const settings = await getSiteSettings();
-  const banners = await getBanners(6);
+  const [settings, banners, initialData] = await Promise.all([
+    getSiteSettings(),
+    getBanners(6),
+    loadHomeInitialData(),
+  ]);
 
   const companyName: string =
     String(settings?.company_name || settings?.site_name || "").trim() ||
@@ -214,7 +218,12 @@ export default async function Page() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <HomeClient settings={settings} banners={banners} priceRows={[]} projects={[]} />
+      <HomeClient
+        settings={settings}
+        banners={banners}
+        priceRows={initialData.priceRows}
+        projects={initialData.projects}
+      />
     </>
   );
 }

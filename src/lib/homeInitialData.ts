@@ -1,0 +1,287 @@
+import { prisma } from "@/lib/prisma";
+import { getDB } from "@/lib/db";
+import { BASE_PRICE_PRODUCTS, PRODUCT_CATALOG } from "@/lib/productCatalog";
+import { parseSpecWT } from "@/lib/pricing/unifiedSnapshot";
+import type { HomePriceRow } from "@/app/HomeClient";
+
+type AnyRow = Record<string, unknown>;
+type DbQueryResult = [unknown[], unknown];
+type DbLike = {
+  query: (sql: string, params: unknown[]) => Promise<DbQueryResult>;
+};
+type HomeProject = {
+  id: number;
+  name: string;
+  summary: string | null;
+  mainImageUrl: string | null;
+  href: string;
+  code: string;
+};
+
+async function safeQuery(db: DbLike, sql: string, params: unknown[] = []) {
+  try {
+    const [rows] = await db.query(sql, params);
+    return (rows || []) as AnyRow[];
+  } catch {
+    return [] as AnyRow[];
+  }
+}
+
+async function safeQueryProduct(db: DbLike, sqlProduct: string, params: unknown[] = []) {
+  const rows = await safeQuery(db, sqlProduct, params);
+  if (rows.length > 0) return rows;
+
+  const lowerSql = sqlProduct.replace(/\bProduct\b/g, "product");
+  if (lowerSql === sqlProduct) return rows;
+  return safeQuery(db, lowerSql, params);
+}
+
+function pick<T>(row: AnyRow, keys: string[], fallback: T): T {
+  for (const key of keys) {
+    const value = row?.[key];
+    if (value !== undefined && value !== null && value !== "") return value as T;
+  }
+  return fallback;
+}
+
+function toNumber(value: unknown, fallback = 0) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function passthroughUrl(url: string | null | undefined) {
+  return url || null;
+}
+
+function asNum(value: unknown): number | null {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function parseWTAny(row: AnyRow): { width: number | null; thickness: number | null } {
+  const widthRaw = row?.width ?? row?.stripWidth ?? row?.w;
+  const thicknessRaw = row?.thickness ?? row?.t;
+
+  const width = Number(widthRaw);
+  const thickness = Number(thicknessRaw);
+  const hasWidth = Number.isFinite(width) && width > 0;
+  const hasThickness = Number.isFinite(thickness) && thickness > 0;
+
+  if (hasWidth || hasThickness) {
+    return {
+      width: hasWidth ? width : null,
+      thickness: hasThickness ? thickness : null,
+    };
+  }
+
+  const spec = String(row?.spec ?? "").trim();
+  if (!spec) return { width: null, thickness: null };
+
+  try {
+    const parsed = parseSpecWT(spec);
+    const w = parsed?.w != null ? Number(parsed.w) : null;
+    const t = parsed?.t != null ? Number(parsed.t) : null;
+    return {
+      width: w != null && Number.isFinite(w) && w > 0 ? w : null,
+      thickness: t != null && Number.isFinite(t) && t > 0 ? t : null,
+    };
+  } catch {}
+
+  const parts = spec
+    .replace(/[xX＊*]/g, "×")
+    .split("×")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  if (parts.length < 2) return { width: null, thickness: null };
+
+  const first = Number(parts[0]);
+  const last = Number(parts[parts.length - 1]);
+  return {
+    width: Number.isFinite(first) && first > 0 ? first : null,
+    thickness: Number.isFinite(last) && last > 0 ? last : null,
+  };
+}
+
+async function loadHomeProjects(limit = 6): Promise<HomeProject[]> {
+  try {
+    const rows = await prisma.project.findMany({
+      where: { isPublished: true },
+      orderBy: [{ sort: "asc" }, { updatedAt: "desc" }],
+      take: limit,
+      select: {
+        id: true,
+        code: true,
+        title: true,
+        summary: true,
+        heroImage: true,
+        heroImageThumb: true,
+      },
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.title,
+      summary: row.summary || null,
+      mainImageUrl: passthroughUrl(row.heroImageThumb || row.heroImage),
+      href: `/projects/${encodeURIComponent(row.code)}`,
+      code: row.code,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+async function loadProductTypeMap(db: DbLike | null, productTypes: string[]) {
+  const map = new Map<
+    string,
+    { id: number; name: string; slug: string | null; href: string; productType: string }
+  >();
+  if (!db || productTypes.length === 0) return map;
+
+  const placeholders = productTypes.map(() => "?").join(",");
+  const rows = await safeQueryProduct(
+    db,
+    `
+    SELECT id, name, slug, productType, main_image_thumb, main_image
+    FROM Product
+    WHERE productType IN (${placeholders})
+    `,
+    productTypes
+  );
+
+  for (const row of rows) {
+    const productType = pick<string | null>(row, ["productType", "product_type"], null);
+    if (!productType) continue;
+
+    const id = toNumber(row.id);
+    const slug = pick<string | null>(row, ["slug"], null);
+    const name = pick<string>(row, ["name", "title"], `产品-${id}`);
+
+    map.set(productType.trim(), {
+      id,
+      name,
+      slug,
+      productType,
+      href: slug ? `/products/${slug}` : `/products/p-${id}`,
+    });
+  }
+
+  return map;
+}
+
+async function loadHomePriceRows(db: DbLike | null): Promise<HomePriceRow[]> {
+  const orderedTypes = (BASE_PRICE_PRODUCTS || [])
+    .map((item) => String(item.code || "").trim())
+    .filter(Boolean);
+  if (!orderedTypes.length) return [];
+
+  const productMap = await loadProductTypeMap(db, orderedTypes);
+  const catalogLabelMap = new Map(PRODUCT_CATALOG.map((item) => [item.code, item.label]));
+
+  if (!db) return [];
+
+  const placeholders = orderedTypes.map(() => "?").join(",");
+  const rows = await safeQuery(
+    db,
+    `
+    SELECT
+      productType,
+      spec,
+      thickness,
+      material,
+      priceTax,
+      priceNet,
+      warehouseName,
+      sourceName,
+      \`key\`,
+      updatedAt
+    FROM product_price_flat
+    WHERE productType IN (${placeholders})
+      AND priceTax IS NOT NULL
+    ORDER BY updatedAt DESC
+    LIMIT 160
+    `,
+    orderedTypes
+  );
+
+  const result: HomePriceRow[] = [];
+  const seen = new Set<string>();
+
+  for (const row of rows || []) {
+    const productType = String(row?.productType || row?.code || "").trim();
+    if (!productType || !orderedTypes.includes(productType)) continue;
+
+    const taxRaw = row?.priceTax ?? row?.taxPrice ?? row?.tax_price ?? row?.price_tax;
+    const taxPrice = Number(taxRaw);
+    if (!Number.isFinite(taxPrice)) continue;
+
+    const wt = parseWTAny(row);
+    const material = row?.material ? String(row.material).trim().toUpperCase() : "";
+    const spec = String(row?.spec ?? "—");
+    const key = String(row?.key ?? row?.k ?? row?.keyValue ?? row?.rowKey ?? "").trim();
+    const dedupeKey =
+      key ||
+      [productType, spec.trim(), wt.thickness != null ? String(wt.thickness) : "", material]
+        .filter(Boolean)
+        .join("|");
+
+    if (!dedupeKey || seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    const product = productMap.get(productType) || null;
+    const netRaw = row?.priceNet ?? row?.netPrice ?? row?.net_price ?? row?.price_net;
+    const netPrice = netRaw == null ? null : Number(netRaw);
+    const updatedRaw = row?.updatedAt || row?.updated_at || row?.asOf || null;
+    const updatedAt = (() => {
+      if (!updatedRaw) return null;
+      const date =
+        updatedRaw instanceof Date ? updatedRaw : new Date(updatedRaw as string | number);
+      return Number.isNaN(date.getTime()) ? null : date.toISOString();
+    })();
+
+    result.push({
+      productId: product?.id || 0,
+      productName: product?.name || catalogLabelMap.get(productType) || productType,
+      productType,
+      key: key || null,
+      spec,
+      taxPrice,
+      netPrice: netRaw == null ? null : Number.isFinite(netPrice) ? netPrice : null,
+      factory: row?.factory ? String(row.factory) : null,
+      updatedAt,
+      href: product?.href || `/prices?code=${encodeURIComponent(productType)}`,
+      width: wt.width,
+      thickness: wt.thickness,
+      material: material || null,
+    });
+
+    if (result.length >= 80) break;
+  }
+
+  return result.sort((a, b) => {
+    const typeDiff =
+      orderedTypes.indexOf(a.productType || "") - orderedTypes.indexOf(b.productType || "");
+    if (typeDiff !== 0) return typeDiff;
+
+    const widthA = asNum(a.width) ?? Number.MAX_SAFE_INTEGER;
+    const widthB = asNum(b.width) ?? Number.MAX_SAFE_INTEGER;
+    if (widthA !== widthB) return widthB - widthA;
+
+    const thicknessA = asNum(a.thickness) ?? Number.MAX_SAFE_INTEGER;
+    const thicknessB = asNum(b.thickness) ?? Number.MAX_SAFE_INTEGER;
+    return thicknessB - thicknessA;
+  });
+}
+
+export async function loadHomeInitialData() {
+  let db: DbLike | null = null;
+  try {
+    db = (await getDB()) as DbLike;
+  } catch {
+    db = null;
+  }
+
+  const [priceRows, projects] = await Promise.all([loadHomePriceRows(db), loadHomeProjects(6)]);
+  return { priceRows, projects };
+}

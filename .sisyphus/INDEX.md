@@ -8,7 +8,7 @@
 
 | 功能                                   | 文件                                                        | 状态   | 下一步                                                                   |
 | -------------------------------------- | ----------------------------------------------------------- | ------ | ------------------------------------------------------------------------ |
-| 每日价格表新闻                         | `plans/daily-price-report-news.md`                          | 已完成 | 手工执行 SQL 后 `npx prisma generate`，再运行 `npm run news:daily-price` |
+| 每日价格表新闻                         | `plans/daily-price-report-news.md`                          | 已完成 | 观察 PM2 09:15 生成与 09:35 百度推送日志，确认无价格更新时不生成新日报   |
 | SEO 技术基础收口                       | `plans/seo-technical-foundation.md`                         | 已完成 | 发布后重提 sitemap，并确认生产百度推送日志与 state 文件持久化            |
 | 采购链付款流程链路检查                 | `plans/purchase-chain-payment-flow-check.md`                | 已完成 | 手工打开付款单详情页，确认流程链路不再提示“链路参数无效”                 |
 | 首页性能与行情 UI 优化                 | `plans/home-performance-and-market-ui.md`                   | 已完成 | 手工复核首页行情判断卡片，确认最近有效快照完整展示                       |

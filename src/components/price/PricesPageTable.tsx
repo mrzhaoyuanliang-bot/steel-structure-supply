@@ -781,7 +781,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
         {/* ✅ 品类选择：桌面端紧凑分组，手机端下拉 */}
         <section className="mt-6">
-          <div className={`${UI.Card} overflow-hidden`}>
+          <div className={`${UI.Card} overflow-visible md:overflow-hidden`}>
             <div className="hidden p-4 md:block">
               <div className="flex items-center justify-between gap-4 border-b border-gray-100 pb-3">
                 <div>
@@ -880,7 +880,18 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                 )}
               </div>
 
-              <div className="flex w-[148px] shrink-0 items-center gap-2 rounded-2xl border border-gray-200 bg-white px-3 py-2 shadow-sm">
+              <div
+                className="flex w-[148px] shrink-0 items-center gap-2 rounded-2xl border border-gray-200 bg-white px-3 py-2 shadow-sm"
+                role="button"
+                tabIndex={0}
+                onClick={() => setMobileTabMenuOpen((open) => !open)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setMobileTabMenuOpen((open) => !open);
+                  }
+                }}
+              >
                 <span className="mobile-menu-hint-arrow shrink-0 text-base font-bold">←</span>
                 <span className="mobile-menu-hint-line h-px flex-1" />
                 <span className="shrink-0 text-[13px] font-semibold tracking-[0.02em] text-gray-900">

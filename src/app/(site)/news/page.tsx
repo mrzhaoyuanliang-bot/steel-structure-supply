@@ -18,8 +18,19 @@ export default async function NewsPage() {
 
   return (
     <main className="max-w-5xl mx-auto px-4 py-12">
-      <div className="mb-8 flex items-center justify-center sm:justify-between">
-        <h1 className="text-center text-3xl font-bold text-gray-900 sm:text-left">行业新闻</h1>
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-center text-3xl font-bold text-gray-900 sm:text-left">行业新闻</h1>
+          <p className="mt-2 text-center text-sm text-gray-500 sm:text-left">
+            行业动态、每日价格表与钢材市场信息。
+          </p>
+        </div>
+        <Link
+          href="/price-reports"
+          className="inline-flex items-center justify-center rounded-md border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 transition hover:border-blue-300 hover:bg-blue-100"
+        >
+          每日价格表
+        </Link>
       </div>
 
       {/* 2. 无新闻时的处理 */}

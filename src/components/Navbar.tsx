@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { X, Heart } from "lucide-react";
 import { connectWebSocket } from "@/lib/socket";
@@ -116,6 +116,8 @@ export default function Navbar() {
   const [isLogin, setIsLogin] = useState<boolean | null>(null); // null = 加载中
   const [authUserId, setAuthUserId] = useState<string>("");
   const [isStandalone, setIsStandalone] = useState(false);
+  const visibleRef = useRef(true);
+  const scrolledRef = useRef(false);
 
   const pathname = usePathname();
   const router = useRouter();
@@ -138,17 +140,33 @@ export default function Navbar() {
   ============================================================ */
   useEffect(() => {
     let lastScrollY = window.scrollY;
+    let ticking = false;
 
     const handleScroll = () => {
-      const currentY = window.scrollY;
-      if (currentY > lastScrollY && currentY > 100) setVisible(false);
-      else setVisible(true);
+      if (ticking) return;
+      ticking = true;
 
-      setScrolled(currentY > 20);
-      lastScrollY = currentY;
+      window.requestAnimationFrame(() => {
+        const currentY = window.scrollY;
+        const nextVisible = !(currentY > lastScrollY + 8 && currentY > 100);
+        const nextScrolled = currentY > 20;
+
+        if (visibleRef.current !== nextVisible) {
+          visibleRef.current = nextVisible;
+          setVisible(nextVisible);
+        }
+
+        if (scrolledRef.current !== nextScrolled) {
+          scrolledRef.current = nextScrolled;
+          setScrolled(nextScrolled);
+        }
+
+        lastScrollY = currentY;
+        ticking = false;
+      });
     };
 
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
@@ -441,18 +459,24 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto flex items-center justify-between px-4 py-2 md:py-3">
         {/* LOGO */}
         <Link href="/" className="flex items-center space-x-2">
-          <Image
-            src={resolvedLogoSrc}
-            alt="钢信通 Logo"
-            width={40}
-            height={40}
-            className="object-contain"
-            onError={() => {
-              if (resolvedLogoSrc !== "/images/logo.webp") {
-                setResolvedLogoSrc("/images/logo.webp");
-              }
-            }}
-          />
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center [backface-visibility:hidden] [transform:translateZ(0)]">
+            <Image
+              src={resolvedLogoSrc}
+              alt="钢信通 Logo"
+              width={40}
+              height={40}
+              priority
+              loading="eager"
+              sizes="40px"
+              className="h-10 w-10 object-contain"
+              draggable={false}
+              onError={() => {
+                if (resolvedLogoSrc !== "/images/logo.webp") {
+                  setResolvedLogoSrc("/images/logo.webp");
+                }
+              }}
+            />
+          </span>
           <div className="flex flex-col leading-tight">
             <span className="font-bold text-lg text-gray-900">{companyName}</span>
             <span className="text-xs text-gray-500">{companyNameEn}</span>

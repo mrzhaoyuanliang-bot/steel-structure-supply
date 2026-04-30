@@ -17,6 +17,8 @@
 - 每日价格表新闻主入口使用 `/price-reports`，详情使用 `/price-reports/[slug]`。
 - 每日生成 4 类日报：天津带钢、大邱庄方管、天津镀锌管、天津型钢。
 - 数据表采用 `daily_price_reports` 与 `daily_price_report_items`，通过 `newsId` 关联现有 `news`。
+- 生成脚本只在当天价格源有更新时生成日报，避免无更新时制造重复低质量页面。
+- 价格表“涨跌”按上一期同类日报中同规格、同材质、同仓库的含税价差值计算。
 
 ## 涉及文件
 
@@ -24,6 +26,7 @@
 - `docs/sql/daily-price-reports.sql`
 - `src/lib/daily-price-reports.ts`
 - `scripts/daily-price-report-news.ts`
+- `src/app/(site)/news/page.tsx`
 - `src/app/(site)/price-reports/page.tsx`
 - `src/app/(site)/price-reports/[slug]/page.tsx`
 - `src/app/(site)/price-reports/[slug]/DailyPriceReportDetailClient.tsx`
@@ -38,8 +41,11 @@
 - 已新增 `daily_price_reports` 与 `daily_price_report_items` Prisma 模型。
 - 已提供手工 SQL DDL：`docs/sql/daily-price-reports.sql`。
 - 已新增 `npm run news:daily-price` 生成脚本，每日按 4 类日报生成/更新新闻、日报与明细。
+- 已增加当天价格源更新校验：无当天更新则跳过生成。
+- 已将涨跌计算改为对比上一期同类日报的同规格含税价。
 - 已将日报数据源扩展为 `product_price_flat` + 统一快照读取器，覆盖带钢、方管、镀锌管、型钢。
 - 已新增 `/price-reports` 聚合页和 `/price-reports/[slug]` 详情页。
+- 已在 `/news` 行业新闻页顶部增加“每日价格表”二级入口。
 - 已新增价格明细分页 API 与历史日报 API，详情页默认 30 条、历史默认 30 天。
 - 已将 `/price-reports` 与日报详情纳入 sitemap，并让关联的 `/news/[id]` canonical 指向日报详情。
 - 已通过 `npm run type-check`、`npm run build` 和本地 production curl 验证。
@@ -48,7 +54,7 @@
 ## 下一步
 
 - 发布后打开 `/price-reports` 检查四类日报入口。
-- 将 `npm run news:daily-price` 接入每日定时任务。
+- PM2 已按每日 09:15 运行 `npm run news:daily-price`，百度推送定时器按 09:35 执行。
 - 观察 Google/Baidu 对 `/price-reports/*` 的收录表现。
 
 ## 风险与禁止项

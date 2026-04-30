@@ -203,6 +203,20 @@ function composeSpec(spec: string, thickness?: string | null) {
   return s.endsWith(suffix) ? s : `${s}${suffix}`;
 }
 
+function getReportItemMatchKey(input: {
+  productName: string;
+  spec: string;
+  material?: string | null;
+  warehouseName?: string | null;
+}) {
+  return [
+    normalizeSpecText(input.productName),
+    normalizeSpecText(input.spec),
+    normalizeSpecText(input.material || ""),
+    normalizeWarehouseName(input.warehouseName || ""),
+  ].join("|");
+}
+
 function buildReportText(input: {
   config: DailyPriceReportConfig;
   dateKey: string;
@@ -239,19 +253,94 @@ function buildReportText(input: {
   return { title, seoTitle, summary, analysis, purchaseAdvice, seoDescription, seoKeywords };
 }
 
-async function getChangeAmount(productType: string, warehouseName: string | null) {
-  const keyWarehouse = normalizeWarehouseName(warehouseName || "");
-  const rows = await prisma.$queryRaw<Array<{ basePrice: unknown }>>(Prisma.sql`
-    SELECT basePrice
-    FROM market_base_price_snapshot
-    WHERE productType = ${productType}
-      AND (${keyWarehouse} = '' OR TRIM(warehouseName) = TRIM(${keyWarehouse}))
-    ORDER BY snapshotAt DESC
-    LIMIT 2
+async function hasPriceSourceUpdatedOnDate(config: DailyPriceReportConfig, dateKey: string) {
+  const [flatRows, pipeRows, steelRows] = await Promise.all([
+    prisma.$queryRaw<Array<{ total: number }>>(Prisma.sql`
+      SELECT COUNT(*) AS total
+      FROM product_price_flat
+      WHERE productType IN (${Prisma.join(config.productTypes)})
+        AND updatedAt >= ${dateKey}
+        AND updatedAt < DATE_ADD(${dateKey}, INTERVAL 1 DAY)
+    `),
+    prisma.$queryRaw<Array<{ total: number }>>(Prisma.sql`
+      SELECT COUNT(*) AS total
+      FROM pipe_snapshot
+      WHERE productType IN (${Prisma.join(config.productTypes)})
+        AND createdAt >= ${dateKey}
+        AND createdAt < DATE_ADD(${dateKey}, INTERVAL 1 DAY)
+    `),
+    prisma.$queryRaw<Array<{ total: number }>>(Prisma.sql`
+      SELECT COUNT(*) AS total
+      FROM steel_snapshot
+      WHERE profileType IN (${Prisma.join(config.productTypes)})
+        AND createdAt >= ${dateKey}
+        AND createdAt < DATE_ADD(${dateKey}, INTERVAL 1 DAY)
+    `),
+  ]);
+
+  return (
+    Number(flatRows[0]?.total || 0) > 0 ||
+    Number(pipeRows[0]?.total || 0) > 0 ||
+    Number(steelRows[0]?.total || 0) > 0
+  );
+}
+
+async function buildPreviousPriceMap(config: DailyPriceReportConfig, dateKey: string) {
+  const reportRows = await prisma.$queryRaw<Array<{ id: number }>>(Prisma.sql`
+    SELECT id
+    FROM daily_price_reports
+    WHERE report_date < ${dateKey}
+      AND area = ${config.area}
+      AND product_type = ${config.productType}
+    ORDER BY report_date DESC, id DESC
+    LIMIT 1
+  `);
+  const reportId = reportRows[0]?.id;
+  const map = new Map<string, number>();
+  if (!reportId) return map;
+
+  const previousItems = await prisma.$queryRaw<
+    Array<{
+      productName: string;
+      spec: string;
+      material: string | null;
+      warehouseName: string | null;
+      taxPrice: unknown;
+    }>
+  >(Prisma.sql`
+    SELECT
+      product_name AS productName,
+      spec,
+      material,
+      warehouse_name AS warehouseName,
+      tax_price AS taxPrice
+    FROM daily_price_report_items
+    WHERE report_id = ${reportId}
+      AND tax_price IS NOT NULL
+      AND tax_price > 0
+    ORDER BY sort_order ASC, id ASC
   `);
 
-  if (rows.length < 2) return 0;
-  return (toNum(rows[0].basePrice) || 0) - (toNum(rows[1].basePrice) || 0);
+  for (const item of previousItems) {
+    const key = getReportItemMatchKey(item);
+    if (!map.has(key)) {
+      map.set(key, toNum(item.taxPrice) || 0);
+    }
+  }
+
+  return map;
+}
+
+function applyRealChangeAmounts(items: ReportDraftItem[], previousPriceMap: Map<string, number>) {
+  return items.map((item) => {
+    const currentPrice = toNum(item.taxPrice);
+    const previousPrice = previousPriceMap.get(getReportItemMatchKey(item));
+    return {
+      ...item,
+      changeAmount:
+        currentPrice && previousPrice && previousPrice > 0 ? currentPrice - previousPrice : 0,
+    };
+  });
 }
 
 async function buildReportItems(config: DailyPriceReportConfig) {
@@ -265,7 +354,6 @@ async function buildReportItems(config: DailyPriceReportConfig) {
     LIMIT 500
   `);
 
-  const changeCache = new Map<string, number>();
   const items: ReportDraftItem[] = [];
   const seen = new Set<string>();
 
@@ -296,11 +384,6 @@ async function buildReportItems(config: DailyPriceReportConfig) {
     const material = String(row.material || "").trim() || null;
     const warehouseName = normalizeWarehouseName(row.warehouseName || "") || null;
 
-    const changeKey = `${row.productType}|${warehouseName || ""}`;
-    if (!changeCache.has(changeKey)) {
-      changeCache.set(changeKey, await getChangeAmount(row.productType, warehouseName));
-    }
-
     pushItem({
       productName,
       spec,
@@ -308,7 +391,7 @@ async function buildReportItems(config: DailyPriceReportConfig) {
       taxPrice: toNum(row.priceTax),
       netPrice: toNum(row.priceNet),
       warehouseName,
-      changeAmount: changeCache.get(changeKey) || 0,
+      changeAmount: 0,
       sourceTable: row.sourceTable || "product_price_flat",
     });
   }
@@ -329,10 +412,6 @@ async function buildReportItems(config: DailyPriceReportConfig) {
 
       const productName = getProductLabel(row.productType);
       const warehouseName = normalizeWarehouseName(row.warehouseName || row.factory || "") || null;
-      const changeKey = `${row.productType}|${warehouseName || ""}`;
-      if (!changeCache.has(changeKey)) {
-        changeCache.set(changeKey, await getChangeAmount(row.productType, warehouseName));
-      }
 
       pushItem({
         productName,
@@ -341,7 +420,7 @@ async function buildReportItems(config: DailyPriceReportConfig) {
         taxPrice: toNum(row.priceTax),
         netPrice: toNum(row.priceNet),
         warehouseName,
-        changeAmount: changeCache.get(changeKey) || 0,
+        changeAmount: 0,
         sourceTable: row.sourceTable || "unified_snapshot",
       });
     }
@@ -356,7 +435,12 @@ export async function generateDailyPriceReports(input?: { date?: Date | string }
 
   for (const config of DAILY_PRICE_REPORT_CONFIGS) {
     const slug = buildDailyPriceReportSlug(config, dateKey);
-    const items = await buildReportItems(config);
+    const sourceUpdated = await hasPriceSourceUpdatedOnDate(config, dateKey);
+    if (!sourceUpdated) continue;
+
+    const rawItems = await buildReportItems(config);
+    const previousPriceMap = await buildPreviousPriceMap(config, dateKey);
+    const items = applyRealChangeAmounts(rawItems, previousPriceMap);
     if (!items.length) continue;
 
     const upCount = items.filter((item) => (toNum(item.changeAmount) || 0) > 0).length;

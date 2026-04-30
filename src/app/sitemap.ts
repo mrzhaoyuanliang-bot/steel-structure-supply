@@ -1,6 +1,7 @@
 // src/app/sitemap.ts
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
+import { listDailyPriceReports } from "@/lib/daily-price-reports";
 
 export const runtime = "nodejs";
 export const revalidate = 3600;
@@ -19,7 +20,7 @@ function maxDate(input: Array<Date | null | undefined>): Date {
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = getBaseUrl();
 
-  const [products, newsList, projects] = await Promise.all([
+  const [products, newsList, projects, dailyReports] = await Promise.all([
     prisma.product.findMany({
       select: { id: true, slug: true, updatedAt: true },
       orderBy: { updatedAt: "desc" },
@@ -39,6 +40,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       select: { code: true, updatedAt: true },
       orderBy: { updatedAt: "desc" },
     }),
+    listDailyPriceReports(200),
   ]);
 
   const latestProductUpdatedAt = maxDate(products.map((p) => p.updatedAt));
@@ -81,6 +83,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: latestNewsUpdatedAt,
       changeFrequency: "daily",
       priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/price-reports`,
+      lastModified: maxDate(dailyReports.map((report) => new Date(report.updatedAt))),
+      changeFrequency: "daily",
+      priority: 0.85,
     },
     {
       url: `${baseUrl}/company-news`,
@@ -140,5 +148,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
     }));
 
-  return [...staticPages, ...productPages, ...newsPages, ...projectPages];
+  const dailyReportPages: MetadataRoute.Sitemap = dailyReports.map((report) => ({
+    url: `${baseUrl}/price-reports/${report.slug}`,
+    lastModified: new Date(report.updatedAt),
+    changeFrequency: "daily",
+    priority: 0.78,
+  }));
+
+  return [...staticPages, ...productPages, ...newsPages, ...projectPages, ...dailyReportPages];
 }

@@ -16,6 +16,7 @@
     "backup": "git add . && git commit -m \"自动备份：$(date '+%Y-%m-%d %H:%M:%S')\" || echo '✅ 无改动，无需备份'",
     "format": "prettier --write .",
     "news:update": "tsx scripts/auto-news-update.ts",
+    "news:daily-price": "tsx scripts/daily-price-report-news.ts",
     "news:sync": "tsx scripts/sync-news-to-db.ts",
     "news:schedule": "tsx scripts/auto-news-schedule.ts",
     "slug:fix": "tsx scripts/fix-slugs.ts",

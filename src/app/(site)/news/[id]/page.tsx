@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { BASE_PRICE_PRODUCTS } from "@/lib/productCatalog";
+import { getDailyPriceReportByNewsId } from "@/lib/daily-price-reports";
 
 interface NewsDetailProps {
   params: Promise<{ id: string }>;
@@ -89,7 +90,8 @@ export async function generateMetadata({ params }: NewsDetailProps): Promise<Met
     String(news.keywords || "").trim() ||
     [news.category, "钢材行情", "钢材价格", "钢信通"].filter(Boolean).join("，");
   const baseUrl = getSiteBaseUrl();
-  const canonicalPath = `/news/${news.id}`;
+  const linkedReport = await getDailyPriceReportByNewsId(news.id);
+  const canonicalPath = linkedReport ? `/price-reports/${linkedReport.slug}` : `/news/${news.id}`;
 
   return {
     metadataBase: baseUrl,
@@ -119,6 +121,8 @@ export default async function NewsDetail({ params }: NewsDetailProps) {
   const news = await prisma.news.findUnique({ where: { id } });
 
   if (!news) return notFound();
+
+  const linkedReport = await getDailyPriceReportByNewsId(news.id);
 
   const rawContent = String(news.content || "(暂无正文)");
   const displayContent = rawContent
@@ -159,6 +163,18 @@ export default async function NewsDetail({ params }: NewsDetailProps) {
       <article className="prose prose-gray max-w-none whitespace-pre-line">
         {displayContent}
       </article>
+
+      {linkedReport ? (
+        <div className="mt-8 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-gray-700">
+          完整价格表：
+          <Link
+            href={`/price-reports/${linkedReport.slug}`}
+            className="ml-2 font-semibold text-blue-700 underline hover:text-blue-800"
+          >
+            查看{linkedReport.title}
+          </Link>
+        </div>
+      ) : null}
 
       <div className="mt-8 rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-sm text-gray-700">
         相关产品：

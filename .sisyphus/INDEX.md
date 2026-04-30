@@ -6,29 +6,31 @@
 
 ## 当前进行中
 
-| 功能                                   | 文件                                                        | 状态   | 下一步                                                               |
-| -------------------------------------- | ----------------------------------------------------------- | ------ | -------------------------------------------------------------------- |
-| SEO 技术基础收口                       | `plans/seo-technical-foundation.md`                         | 已完成 | 发布后重提 sitemap，并确认生产百度推送日志与 state 文件持久化        |
-| 采购链付款流程链路检查                 | `plans/purchase-chain-payment-flow-check.md`                | 已完成 | 手工打开付款单详情页，确认流程链路不再提示“链路参数无效”             |
-| 首页性能与行情 UI 优化                 | `plans/home-performance-and-market-ui.md`                   | 已完成 | 手工复核首页行情判断卡片，确认最近有效快照完整展示                   |
-| 首页行情数据与 UI 状态优化             | `plans/home-ui-data-optimization.md`                        | 已完成 | 手工复核首页排版；生产环境发布后确认 Logo 404 消失                   |
-| 结算单明细样式与确认后收款入口         | `plans/settlement-detail-style-and-payment-entry.md`        | 已完成 | 手工验证结算确认后收款节点点亮，以及结算明细表桌面端列宽与输入体验   |
-| 进货确认后点亮应付货款并对齐应付明细表 | `plans/purchase-confirm-payable-and-detail-align.md`        | 已完成 | 手工验证进货单确认后采购链点亮与应付页明细列口径                     |
-| 进货单来源数量改为留货映射             | `plans/purchase-order-source-quantity-from-hold-mapping.md` | 已完成 | 手工验证带钢/方矩管场景，确认来源数量与合同下一步悬浮窗一致          |
-| 装车转进货详情读取修复                 | `plans/loading-to-purchase-detail-fetch-fix.md`             | 已完成 | 手工从装车单再次生成进货单，确认详情页不再报“未找到进货单”           |
-| 进货单详情页 UI 重设计                 | `plans/purchase-order-detail-ui-redesign.md`                | 已完成 | 手工验证桌面端与窄屏下阅读/编辑体验，确认导入、保存和付款入口正常    |
-| 装车单计划装车数量 / 过磅重量重构      | `plans/loading-order-planned-vs-weighed-refactor.md`        | 待开始 | 明确字段与页面映射表，再按“详情页/编辑页 -> PDF -> 复制文案”顺序改造 |
-| 发货单创建页 UI 与收货映射修复         | `plans/delivery-order-create-ui-and-consignee-mapping.md`   | 已完成 | 手工验证合同直发/装车转发货两条入口，确认创建页映射与 PDF 保持分离   |
-| 发货单复制文案重量重复修复             | `plans/delivery-order-copy-text-weight-dup-fix.md`          | 已完成 | 手工验证重量型明细复制文本，确认只保留一份重量描述                   |
-| 发货单编辑区 UI 收敛                   | `plans/delivery-order-editor-ui-polish.md`                  | 开发中 | 手工验证详情区与编辑区“卷/件”口径一致后，继续收敛编辑区布局          |
-| 装车单编辑区 UI 收敛                   | `plans/loading-order-editor-ui-polish.md`                   | 已完成 | 手工验证桌面端与手机端装车单编辑页，确认输入保存与补差提示正常       |
-| 装车单复制文案实际重量对齐             | `plans/loading-order-copy-text-actual-weight-align.md`      | 已完成 | 手工验证复制文案明细与总重量都按实际重量口径展示                     |
-| 装车单复制文案按司机装货口径           | `plans/loading-order-copy-text-driver-instruction-align.md` | 已完成 | 手工验证复制文案只显示装货数量，不带过磅重量                         |
-| 装车单 PDF 明细数量与重量口径调整      | `plans/loading-order-pdf-quantity-weight-label-align.md`    | 已完成 | 手工重新导出装车单 PDF，确认明细表改为留货数量和过磅重量             |
-| 装车单编辑区件支列错位修复             | `plans/loading-order-editor-packcount-column-fix.md`        | 已完成 | 手工验证吨/件/支三种装车场景，确认件支列只显示自动映射信息           |
-| 装车单手机端进货单入口                 | `plans/loading-order-mobile-purchase-action.md`             | 已完成 | 手机端手工打开装车单详情，确认底部“进货单”可唤起选择弹窗             |
-| 留货单中间信息卡片表格化               | `plans/hold-order-related-cards-table-ui.md`                | 已完成 | 手工验证列表区对齐、当前页高亮与跳转行为                             |
-| 合同页链路看板按当前账号隔离修复       | `plans/contracts-pipeline-viewer-scope-fix.md`              | 已完成 | 手工验证切换账号后链路卡片与合同列表一致，节点可进入                 |
+| 功能                                   | 文件                                                        | 状态   | 下一步                                                                   |
+| -------------------------------------- | ----------------------------------------------------------- | ------ | ------------------------------------------------------------------------ |
+| 每日价格表新闻                         | `plans/daily-price-report-news.md`                          | 已完成 | 手工执行 SQL 后 `npx prisma generate`，再运行 `npm run news:daily-price` |
+| SEO 技术基础收口                       | `plans/seo-technical-foundation.md`                         | 已完成 | 发布后重提 sitemap，并确认生产百度推送日志与 state 文件持久化            |
+| 采购链付款流程链路检查                 | `plans/purchase-chain-payment-flow-check.md`                | 已完成 | 手工打开付款单详情页，确认流程链路不再提示“链路参数无效”                 |
+| 首页性能与行情 UI 优化                 | `plans/home-performance-and-market-ui.md`                   | 已完成 | 手工复核首页行情判断卡片，确认最近有效快照完整展示                       |
+| 首页行情数据与 UI 状态优化             | `plans/home-ui-data-optimization.md`                        | 已完成 | 手工复核首页排版；生产环境发布后确认 Logo 404 消失                       |
+| 结算单明细样式与确认后收款入口         | `plans/settlement-detail-style-and-payment-entry.md`        | 已完成 | 手工验证结算确认后收款节点点亮，以及结算明细表桌面端列宽与输入体验       |
+| 进货确认后点亮应付货款并对齐应付明细表 | `plans/purchase-confirm-payable-and-detail-align.md`        | 已完成 | 手工验证进货单确认后采购链点亮与应付页明细列口径                         |
+| 进货单来源数量改为留货映射             | `plans/purchase-order-source-quantity-from-hold-mapping.md` | 已完成 | 手工验证带钢/方矩管场景，确认来源数量与合同下一步悬浮窗一致              |
+| 装车转进货详情读取修复                 | `plans/loading-to-purchase-detail-fetch-fix.md`             | 已完成 | 手工从装车单再次生成进货单，确认详情页不再报“未找到进货单”               |
+| 进货单详情页 UI 重设计                 | `plans/purchase-order-detail-ui-redesign.md`                | 已完成 | 手工验证桌面端与窄屏下阅读/编辑体验，确认导入、保存和付款入口正常        |
+| 装车单计划装车数量 / 过磅重量重构      | `plans/loading-order-planned-vs-weighed-refactor.md`        | 待开始 | 明确字段与页面映射表，再按“详情页/编辑页 -> PDF -> 复制文案”顺序改造     |
+| 发货单创建页 UI 与收货映射修复         | `plans/delivery-order-create-ui-and-consignee-mapping.md`   | 已完成 | 手工验证合同直发/装车转发货两条入口，确认创建页映射与 PDF 保持分离       |
+| 发货单复制文案重量重复修复             | `plans/delivery-order-copy-text-weight-dup-fix.md`          | 已完成 | 手工验证重量型明细复制文本，确认只保留一份重量描述                       |
+| 发货单编辑区 UI 收敛                   | `plans/delivery-order-editor-ui-polish.md`                  | 开发中 | 手工验证详情区与编辑区“卷/件”口径一致后，继续收敛编辑区布局              |
+| 装车单编辑区 UI 收敛                   | `plans/loading-order-editor-ui-polish.md`                   | 已完成 | 手工验证桌面端与手机端装车单编辑页，确认输入保存与补差提示正常           |
+| 装车单复制文案实际重量对齐             | `plans/loading-order-copy-text-actual-weight-align.md`      | 已完成 | 手工验证复制文案明细与总重量都按实际重量口径展示                         |
+| 装车单复制文案按司机装货口径           | `plans/loading-order-copy-text-driver-instruction-align.md` | 已完成 | 手工验证复制文案只显示装货数量，不带过磅重量                             |
+| 装车单 PDF 明细数量与重量口径调整      | `plans/loading-order-pdf-quantity-weight-label-align.md`    | 已完成 | 手工重新导出装车单 PDF，确认明细表改为留货数量和过磅重量                 |
+| 装车单编辑区件支列错位修复             | `plans/loading-order-editor-packcount-column-fix.md`        | 已完成 | 手工验证吨/件/支三种装车场景，确认件支列只显示自动映射信息               |
+| 装车单手机端进货单入口                 | `plans/loading-order-mobile-purchase-action.md`             | 已完成 | 手机端手工打开装车单详情，确认底部“进货单”可唤起选择弹窗                 |
+| 留货单中间信息卡片表格化               | `plans/hold-order-related-cards-table-ui.md`                | 已完成 | 手工验证列表区对齐、当前页高亮与跳转行为                                 |
+| 合同页链路看板按当前账号隔离修复       | `plans/contracts-pipeline-viewer-scope-fix.md`              | 已完成 | 手工验证切换账号后链路卡片与合同列表一致，节点可进入                     |
+| 利润详情手机端费用保存按钮修复         | `plans/profit-mobile-fee-save-button-fix.md`                | 已完成 | 手机端手工添加一笔利润费用，确认底部“保存费用”按钮可见且保存成功         |
 
 ## 已完成功能
 

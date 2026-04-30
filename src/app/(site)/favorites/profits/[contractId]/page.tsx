@@ -660,32 +660,34 @@ export default function ProfitDetailPage() {
 
         {isFeeEditorOpen ? (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 md:items-center md:p-4">
-            <div className="max-h-[90vh] w-full max-w-5xl overflow-hidden rounded-t-[18px] border border-gray-200 bg-white shadow-2xl md:max-h-[88vh] md:rounded-3xl">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-200 px-4 py-4 md:px-5">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="text-base font-bold text-gray-950 md:text-lg md:text-gray-900">
-                      利润费用编辑
+            <div className="flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-[18px] border border-gray-200 bg-white shadow-2xl md:max-h-[88vh] md:rounded-3xl">
+              <div className="shrink-0 border-b border-gray-200 px-4 py-4 md:px-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="text-base font-bold text-gray-950 md:text-lg md:text-gray-900">
+                        利润费用编辑
+                      </div>
+                      <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                        净调整 {formatAmount(draftExpenseAmount)} 元
+                      </span>
                     </div>
-                    <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
-                      净调整 {formatAmount(draftExpenseAmount)} 元
-                    </span>
+                    <div className="mt-1 text-xs leading-5 text-gray-500 md:text-sm">
+                      合同做完后，把倒短运费、加工费、送货运费、税务费用等录入这里；加工费返还填正数，系统会自动冲减利润费用。
+                    </div>
                   </div>
-                  <div className="mt-1 text-xs leading-5 text-gray-500 md:text-sm">
-                    合同做完后，把倒短运费、加工费、送货运费、税务费用等录入这里；加工费返还填正数，系统会自动冲减利润费用。
-                  </div>
+                  <Button
+                    variant="outline"
+                    onClick={closeFeeEditor}
+                    disabled={savingFees}
+                    className="h-9 rounded-full px-3 text-sm font-semibold"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
                 </div>
-                <Button
-                  variant="outline"
-                  onClick={closeFeeEditor}
-                  disabled={savingFees}
-                  className="h-9 rounded-full px-3 text-sm font-semibold"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
               </div>
 
-              <div className="max-h-[calc(90vh-136px)] overflow-y-auto px-4 py-4 md:max-h-[calc(88vh-80px)] md:px-5">
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-5">
                 <div className="rounded-[14px] border border-amber-100 bg-amber-50/50 px-3 py-3 md:rounded-2xl">
                   <div className="grid items-end gap-2 md:grid-cols-[160px_140px_minmax(0,1fr)_120px]">
                     <label className="block">
@@ -824,7 +826,7 @@ export default function ProfitDetailPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2 border-t border-gray-200 px-4 py-4 md:flex md:justify-end md:px-5">
+              <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-gray-200 bg-white px-4 py-4 pb-[calc(env(safe-area-inset-bottom)+16px)] md:flex md:justify-end md:px-5 md:pb-4">
                 <Button
                   variant="outline"
                   onClick={closeFeeEditor}

@@ -5,11 +5,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 // 音效开关常量
 const ENABLE_PICKER_TICK = true;
 
-// WebAudio 哒哒音效管理
+// WebAudio 滚轮轻触音效管理
 class PickerAudioManager {
   private audioContext: AudioContext | null = null;
   private lastPlayTime = 0;
-  private minInterval = 50; // 最小播放间隔 50ms
+  private minInterval = 42; // 最小播放间隔，贴近滚轮快速拨动节奏
 
   constructor() {
     this.initAudioContext();
@@ -35,7 +35,7 @@ class PickerAudioManager {
     }
   }
 
-  // 播放哒哒音效
+  // 播放接近 iOS 滚轮的轻短 tick 音效
   playTick() {
     if (!ENABLE_PICKER_TICK || !this.audioContext) return;
 
@@ -45,37 +45,54 @@ class PickerAudioManager {
 
     try {
       const ctx = this.audioContext;
-      const oscMain = ctx.createOscillator();
-      const oscSub = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const filter = ctx.createBiquadFilter();
+      const nowTime = ctx.currentTime;
+      const tickOsc = ctx.createOscillator();
+      const tickGain = ctx.createGain();
+      const noiseSource = ctx.createBufferSource();
+      const noiseFilter = ctx.createBiquadFilter();
+      const noiseGain = ctx.createGain();
+      const masterGain = ctx.createGain();
 
-      oscMain.connect(filter);
-      oscSub.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
+      const noiseBuffer = ctx.createBuffer(
+        1,
+        Math.max(1, Math.floor(ctx.sampleRate * 0.018)),
+        ctx.sampleRate
+      );
+      const noiseData = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < noiseData.length; i += 1) {
+        noiseData[i] = (Math.random() * 2 - 1) * (1 - i / noiseData.length);
+      }
 
-      // 更柔和的短促拨片感，避免原来方波过尖
-      oscMain.type = "triangle";
-      oscSub.type = "sine";
-      oscMain.frequency.setValueAtTime(620, ctx.currentTime);
-      oscMain.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 0.045);
-      oscSub.frequency.setValueAtTime(310, ctx.currentTime);
-      oscSub.frequency.exponentialRampToValueAtTime(220, ctx.currentTime + 0.05);
+      tickOsc.connect(tickGain);
+      tickGain.connect(masterGain);
+      noiseSource.buffer = noiseBuffer;
+      noiseSource.connect(noiseFilter);
+      noiseFilter.connect(noiseGain);
+      noiseGain.connect(masterGain);
+      masterGain.connect(ctx.destination);
 
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(1400, ctx.currentTime);
-      filter.Q.value = 0.7;
+      tickOsc.type = "sine";
+      tickOsc.frequency.setValueAtTime(1180, nowTime);
+      tickOsc.frequency.exponentialRampToValueAtTime(760, nowTime + 0.026);
 
-      // 音量包络：轻起音，快速自然收尾
-      gain.gain.setValueAtTime(0, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.045, ctx.currentTime + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.07);
+      tickGain.gain.setValueAtTime(0, nowTime);
+      tickGain.gain.linearRampToValueAtTime(0.018, nowTime + 0.004);
+      tickGain.gain.exponentialRampToValueAtTime(0.0001, nowTime + 0.04);
 
-      oscMain.start(ctx.currentTime);
-      oscSub.start(ctx.currentTime);
-      oscMain.stop(ctx.currentTime + 0.07);
-      oscSub.stop(ctx.currentTime + 0.07);
+      noiseFilter.type = "bandpass";
+      noiseFilter.frequency.setValueAtTime(2600, nowTime);
+      noiseFilter.Q.value = 1.8;
+
+      noiseGain.gain.setValueAtTime(0, nowTime);
+      noiseGain.gain.linearRampToValueAtTime(0.012, nowTime + 0.003);
+      noiseGain.gain.exponentialRampToValueAtTime(0.0001, nowTime + 0.024);
+
+      masterGain.gain.setValueAtTime(0.58, nowTime);
+
+      tickOsc.start(nowTime);
+      noiseSource.start(nowTime);
+      tickOsc.stop(nowTime + 0.045);
+      noiseSource.stop(nowTime + 0.028);
 
       // 震动反馈（Android）
       if (navigator.vibrate) {

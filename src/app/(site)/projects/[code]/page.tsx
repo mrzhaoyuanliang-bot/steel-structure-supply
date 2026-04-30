@@ -7,6 +7,15 @@ import ProjectDetailClient from "./ProjectDetailClient";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function getSiteBaseUrl() {
+  const raw = process.env.NEXT_PUBLIC_BASE_URL || "https://gangxintong.com";
+  try {
+    return new URL(raw.replace(/\/+$/, ""));
+  } catch {
+    return new URL("https://gangxintong.com");
+  }
+}
+
 export async function generateMetadata(ctx: {
   params: Promise<{ code: string }>;
 }): Promise<Metadata> {
@@ -28,9 +37,25 @@ export async function generateMetadata(ctx: {
     },
   });
   if (!p) return { title: "项目不存在" };
+
+  const baseUrl = getSiteBaseUrl();
+  const canonicalPath = `/projects/${encodeURIComponent(p.code)}`;
+  const description = p.summary || `${p.title}：按需给方案、给交期、给报价。`;
+
   return {
+    metadataBase: baseUrl,
     title: `${p.title} | 项目与加工定制`,
-    description: p.summary || `${p.title}：按需给方案、给交期、给报价。`,
+    description,
+    alternates: { canonical: canonicalPath },
+    robots: { index: true, follow: true },
+    openGraph: {
+      type: "article",
+      url: new URL(canonicalPath, baseUrl).toString(),
+      title: `${p.title} | 项目与加工定制`,
+      description,
+      images: p.heroImageThumb || p.heroImage ? [p.heroImageThumb || p.heroImage || ""] : undefined,
+      siteName: "钢信通",
+    },
   };
 }
 

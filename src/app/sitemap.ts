@@ -65,6 +65,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     },
     {
+      url: `${baseUrl}/products/caogang`,
+      lastModified: latestProductUpdatedAt,
+      changeFrequency: "weekly",
+      priority: 0.75,
+    },
+    {
       url: `${baseUrl}/projects`,
       lastModified: latestProjectUpdatedAt,
       changeFrequency: "weekly",
@@ -77,10 +83,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     },
     {
+      url: `${baseUrl}/company-news`,
+      lastModified: latestNewsUpdatedAt,
+      changeFrequency: "weekly",
+      priority: 0.65,
+    },
+    {
       url: `${baseUrl}/contact`,
       lastModified: latestProjectUpdatedAt,
       changeFrequency: "monthly",
       priority: 0.6,
+    },
+    {
+      url: `${baseUrl}/standards`,
+      lastModified: maxDate([latestProductUpdatedAt, latestNewsUpdatedAt]),
+      changeFrequency: "monthly",
+      priority: 0.65,
+    },
+    {
+      url: `${baseUrl}/weights`,
+      lastModified: latestProductUpdatedAt,
+      changeFrequency: "monthly",
+      priority: 0.55,
     },
     {
       url: `${baseUrl}/weights/universal`,

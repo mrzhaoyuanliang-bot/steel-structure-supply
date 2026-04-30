@@ -1,4 +1,5 @@
 // src/app/(site)/news/[id]/page.tsx
+import type { Metadata } from "next";
 import { formatDateInShanghai } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
@@ -7,6 +8,27 @@ import { BASE_PRICE_PRODUCTS } from "@/lib/productCatalog";
 
 interface NewsDetailProps {
   params: Promise<{ id: string }>;
+}
+
+function getSiteBaseUrl() {
+  const raw = process.env.NEXT_PUBLIC_BASE_URL || "https://gangxintong.com";
+  try {
+    return new URL(raw.replace(/\/+$/, ""));
+  } catch {
+    return new URL("https://gangxintong.com");
+  }
+}
+
+function toPlainText(input?: string | null) {
+  return String(input || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function truncateText(input: string, maxLength: number) {
+  if (input.length <= maxLength) return input;
+  return `${input.slice(0, maxLength - 1)}…`;
 }
 
 function detectProductTypeFromNews(input: {
@@ -25,6 +47,65 @@ function detectProductTypeFromNews(input: {
   return hit
     ? { code: String(hit.code || ""), label: String(hit.label || hit.code || "相关产品") }
     : null;
+}
+
+export async function generateMetadata({ params }: NewsDetailProps): Promise<Metadata> {
+  const resolvedParams = await params;
+  const id = parseInt(resolvedParams.id, 10);
+
+  if (isNaN(id)) {
+    return {
+      title: "新闻不存在",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const news = await prisma.news.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      keywords: true,
+      content: true,
+      category: true,
+      updatedAt: true,
+    },
+  });
+
+  if (!news) {
+    return {
+      title: "新闻不存在",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const titleText = String(news.title || "钢材行情资讯").trim();
+  const description =
+    toPlainText(news.description) ||
+    truncateText(toPlainText(news.content), 150) ||
+    "钢信通钢材行情资讯，覆盖带钢、管材、型钢、镀锌材料等价格与采购参考。";
+  const keywordText =
+    String(news.keywords || "").trim() ||
+    [news.category, "钢材行情", "钢材价格", "钢信通"].filter(Boolean).join("，");
+  const baseUrl = getSiteBaseUrl();
+  const canonicalPath = `/news/${news.id}`;
+
+  return {
+    metadataBase: baseUrl,
+    title: `${titleText} - 钢信通行情资讯`,
+    description: truncateText(description, 160),
+    keywords: keywordText,
+    alternates: { canonical: canonicalPath },
+    robots: { index: true, follow: true },
+    openGraph: {
+      type: "article",
+      url: new URL(canonicalPath, baseUrl).toString(),
+      title: titleText,
+      description: truncateText(description, 160),
+      siteName: "钢信通",
+    },
+  };
 }
 
 export default async function NewsDetail({ params }: NewsDetailProps) {

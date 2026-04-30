@@ -31,6 +31,17 @@ const nextConfig: NextConfig = {
     ];
   },
 
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.gangxintong.com" }],
+        destination: "https://gangxintong.com/:path*",
+        permanent: true,
+      },
+    ];
+  },
+
   async rewrites() {
     const rules = [
       {

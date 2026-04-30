@@ -74,6 +74,15 @@ type ProductData = {
 
 const SIGN_URL_EXPIRES = 3600 * 24; // 24h
 
+function getSiteBaseUrl() {
+  const raw = process.env.NEXT_PUBLIC_BASE_URL || "https://gangxintong.com";
+  try {
+    return new URL(raw.replace(/\/+$/, ""));
+  } catch {
+    return new URL("https://gangxintong.com");
+  }
+}
+
 function shouldSignOssUrl(url?: string | null) {
   if (!url) return false;
   const u = String(url).trim();
@@ -369,15 +378,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ogImage = await signUrlFromOssUrl(ogImage!, 3600 * 48);
   }
 
+  const baseUrl = getSiteBaseUrl();
+  const canonicalPath = `/products/${product.slug || `p-${product.id}`}`;
+  const canonicalUrl = new URL(canonicalPath, baseUrl).toString();
+
   return {
+    metadataBase: baseUrl,
     title: `${productName}${displaySpec ? `(${displaySpec})` : ""} - 厂家现货报价 - ${companyName}`,
     description: `为您提供${productName}${displaySpec ? `(规格:${displaySpec})` : ""}的最新${intents
       .slice(0, 5)
       .join("/")}信息。已关联${specVariants.join("及")}查询，厂家直供，现货充足。`,
     keywords: allKeywords,
+    alternates: { canonical: canonicalPath },
+    robots: { index: true, follow: true },
     openGraph: {
       title: `${productName}_${displaySpec}_价格行情`,
       description: product.description?.slice(0, 100),
+      url: canonicalUrl,
       images: ogImage ? [ogImage] : undefined,
     },
   };

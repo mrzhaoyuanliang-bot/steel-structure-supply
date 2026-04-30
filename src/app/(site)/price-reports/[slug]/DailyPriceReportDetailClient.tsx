@@ -103,9 +103,6 @@ export default function DailyPriceReportDetailClient({
             {report.title}
           </h1>
           <div className="mt-4 text-sm text-gray-500">更新时间：{updatedText || "—"}</div>
-          {report.summary ? (
-            <p className="mt-5 max-w-3xl text-base leading-8 text-gray-700">{report.summary}</p>
-          ) : null}
         </header>
 
         <section className="py-8">

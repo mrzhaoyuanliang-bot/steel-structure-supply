@@ -33,6 +33,8 @@
 | 利润详情手机端费用保存按钮修复         | `plans/profit-mobile-fee-save-button-fix.md`                | 已完成 | 手机端手工添加一笔利润费用，确认底部“保存费用”按钮可见且保存成功       |
 | 采购付款单测试清理删除入口             | `plans/purchase-payment-record-delete-for-test-cleanup.md`  | 已完成 | 删除测试付款单后，回到进货单改草稿并继续删除采购链路                   |
 | 销售收款单测试清理删除入口             | `plans/sales-payment-record-delete-for-test-cleanup.md`     | 已完成 | 删除测试收款单后，继续清理销售链结算单、发货单等上游单据               |
+| 库存脏数据清理指引                     | `plans/inventory-dirty-data-cleanup-guidance.md`            | 已完成 | 手工打开库存详情，确认能看到关联装车单并按链路处理                     |
+| 合同列表隐藏空未完成链路               | `plans/contracts-hide-empty-in-progress-flow.md`            | 已完成 | 手工复核合同列表页无未完成合同时不显示链路区                           |
 
 ## 已完成功能
 

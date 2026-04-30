@@ -148,53 +148,55 @@ export default function ContractsPage() {
       </div>
 
       <div className="gxt-container px-4 py-6 md:px-8">
-        <section className="mb-5 space-y-4">
-          <div className="flex justify-end">
-            <div className="inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
-              未完成合同：{inProgressContracts.length}
-            </div>
-          </div>
+        {(loading || inProgressContracts.length > 0) && (
+          <section className="mb-5 space-y-4">
+            {inProgressContracts.length > 0 && (
+              <div className="flex justify-end">
+                <div className="inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                  未完成合同：{inProgressContracts.length}
+                </div>
+              </div>
+            )}
 
-          {loading ? (
-            <div className="flex items-center gap-3 rounded-3xl border border-gray-200 bg-white px-5 py-8 text-sm text-gray-500 shadow-sm">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              正在加载未完成进度...
-            </div>
-          ) : inProgressContracts.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-gray-200 bg-white px-5 py-10 text-center text-sm text-gray-400 shadow-sm">
-              当前没有未完成合同，已全部回款完成。
-            </div>
-          ) : (
-            <div className="space-y-5">
-              {inProgressContracts.map((item) => (
-                <FlowProgress
-                  key={item.id}
-                  flow={item.flow}
-                  header={
-                    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                      <div className="min-w-0 space-y-2">
-                        <div className="text-base font-bold text-gray-900">{item.contractNo}</div>
-                        <div className="flex flex-wrap gap-3 text-sm text-gray-500">
-                          <span>客户：{item.customerName}</span>
-                          <span>{item.amount}</span>
-                          <span>当前阶段：{item.currentStage}</span>
-                          <span>更新时间：{item.updatedAt}</span>
+            {loading ? (
+              <div className="flex items-center gap-3 rounded-3xl border border-gray-200 bg-white px-5 py-8 text-sm text-gray-500 shadow-sm">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                正在加载未完成进度...
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {inProgressContracts.map((item) => (
+                  <FlowProgress
+                    key={item.id}
+                    flow={item.flow}
+                    header={
+                      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                        <div className="min-w-0 space-y-2">
+                          <div className="text-base font-bold text-gray-900">{item.contractNo}</div>
+                          <div className="flex flex-wrap gap-3 text-sm text-gray-500">
+                            <span>客户：{item.customerName}</span>
+                            <span>{item.amount}</span>
+                            <span>当前阶段：{item.currentStage}</span>
+                            <span>更新时间：{item.updatedAt}</span>
+                          </div>
                         </div>
+                        <Button
+                          variant="outline"
+                          onClick={() =>
+                            router.push(`/favorites/contracts/${item.flow.contractId}`)
+                          }
+                          className="h-9 rounded-full px-4 text-sm font-semibold"
+                        >
+                          查看合同
+                        </Button>
                       </div>
-                      <Button
-                        variant="outline"
-                        onClick={() => router.push(`/favorites/contracts/${item.flow.contractId}`)}
-                        className="h-9 rounded-full px-4 text-sm font-semibold"
-                      >
-                        查看合同
-                      </Button>
-                    </div>
-                  }
-                />
-              ))}
-            </div>
-          )}
-        </section>
+                    }
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         <div className="mb-4 rounded-3xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="flex flex-col gap-3 md:flex-row">

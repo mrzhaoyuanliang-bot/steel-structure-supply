@@ -7,6 +7,7 @@ import type {
   InventoryConvertPayload,
   InventoryConversionRow,
   InventoryDetail,
+  InventoryLoadingOrderRef,
   InventoryRow,
   InventoryUpdatePayload,
 } from "@/types/inventory";
@@ -52,6 +53,17 @@ type InventoryConversionSqlRow = {
   targetSpec: string | null;
   convertQuantity: string | number;
   lossQuantity: string | number;
+  createdAt: SqlDateValue;
+};
+
+type InventoryLoadingOrderSqlRow = {
+  id: number;
+  contractNoSnapshot: string | null;
+  factoryName: string | null;
+  itemCount: number | null;
+  totalWeightTon: string | number | null;
+  isDelivered: number | boolean | null;
+  deliveryOrderId: number | null;
   createdAt: SqlDateValue;
 };
 
@@ -167,6 +179,19 @@ function mapConversionRow(row: InventoryConversionSqlRow): InventoryConversionRo
   };
 }
 
+function mapLoadingOrderRef(row: InventoryLoadingOrderSqlRow): InventoryLoadingOrderRef {
+  return {
+    id: Number(row.id),
+    contractNoSnapshot: toNullableString(row.contractNoSnapshot),
+    factoryName: toNullableString(row.factoryName),
+    itemCount: Number(row.itemCount || 0),
+    totalWeightTon: toNullableNumber(row.totalWeightTon),
+    isDelivered: Boolean(row.isDelivered),
+    deliveryOrderId: row.deliveryOrderId == null ? null : Number(row.deliveryOrderId),
+    createdAt: toIsoString(row.createdAt),
+  };
+}
+
 async function loadConversionRows(params: {
   field: "from_inventory_id" | "to_inventory_id";
   inventoryId: number;
@@ -191,6 +216,47 @@ async function loadConversionRows(params: {
     )) as InventoryConversionSqlRow[];
 
     return rows.map(mapConversionRow);
+  } catch (error) {
+    if (!isMissingColumnOrTable(error)) throw error;
+    return [];
+  }
+}
+
+async function loadLoadingOrderRefsByInventory(
+  userId: number,
+  inventoryId: number
+): Promise<InventoryLoadingOrderRef[]> {
+  try {
+    const rows = (await prisma.$queryRawUnsafe(
+      `
+        SELECT
+          lo.id,
+          lo.contract_no_snapshot AS contractNoSnapshot,
+          lo.factoryName,
+          lo.itemCount,
+          lo.totalWeightTon,
+          CASE WHEN MAX(dolo.delivery_order_id) IS NULL THEN 0 ELSE 1 END AS isDelivered,
+          MAX(dolo.delivery_order_id) AS deliveryOrderId,
+          lo.createdAt
+        FROM loading_orders lo
+        INNER JOIN loading_order_items loi ON loi.loadingOrderId = lo.id
+        LEFT JOIN delivery_order_loading_orders dolo ON dolo.loading_order_id = lo.id
+        WHERE lo.userId = ?
+          AND loi.source_inventory_id = ?
+        GROUP BY
+          lo.id,
+          lo.contract_no_snapshot,
+          lo.factoryName,
+          lo.itemCount,
+          lo.totalWeightTon,
+          lo.createdAt
+        ORDER BY lo.createdAt DESC, lo.id DESC
+      `,
+      userId,
+      inventoryId
+    )) as InventoryLoadingOrderSqlRow[];
+
+    return rows.map(mapLoadingOrderRef);
   } catch (error) {
     if (!isMissingColumnOrTable(error)) throw error;
     return [];
@@ -393,6 +459,7 @@ export async function getInventoryById(
       purchaseOrderId: await loadPurchaseOrderIdByInventory(userId, inventoryId),
       conversionsFrom: await loadConversionRows({ field: "from_inventory_id", inventoryId }),
       conversionsTo: await loadConversionRows({ field: "to_inventory_id", inventoryId }),
+      loadingOrders: await loadLoadingOrderRefsByInventory(userId, inventoryId),
     };
   } catch (error) {
     if (!isMissingColumnOrTable(error)) throw error;
@@ -779,13 +846,13 @@ export async function deleteInventory(userId: number, inventoryId: number) {
   ]);
 
   if (Number(conversionRows[0]?.total || 0) > 0) {
-    throw new Error("该库存已发生规格转换，不能撤销入库");
+    throw new Error("该库存已发生规格转换，请先在库存详情撤销规格转换后再撤销入库");
   }
   if (Number(loadingRows[0]?.total || 0) > 0) {
-    throw new Error("该库存已进入装车流程，不能撤销入库");
+    throw new Error("该库存已进入装车流程，请先在库存详情查看并撤销相关装车单后再撤销入库");
   }
   if (Number(purchaseRows[0]?.total || 0) > 0) {
-    throw new Error("该库存已生成进货单，不能撤销入库");
+    throw new Error("该库存已生成进货单，请先处理进货单后再撤销入库");
   }
 
   await prisma.$transaction(async (tx) => {

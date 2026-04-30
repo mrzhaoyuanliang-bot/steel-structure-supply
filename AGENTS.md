@@ -208,6 +208,18 @@ src/
 - All changes must pass TypeScript type checking
 - If unsure, STOP and ask instead of guessing
 
+### 🧭 Opportunistic Improvement Boundaries
+
+> 允许发现，鼓励建议；直接修改必须和当前问题同链路、同风险域。
+
+- AI 可以主动发现隐藏错误、不合理交互和潜在风险，但不能把无关优化混进当前任务。
+- 当前任务内的问题可以直接修：必须属于同一功能、同一用户操作路径、同一业务链路或同一风险域。
+- P0/P1 问题可以直接修：会导致运行时报错、数据错误、当前流程无法继续、保存/删除/支付等关键操作失败。
+- P2 问题先说明再改：影响体验、边界状态或相邻流程，但不阻塞当前任务时，先用一句话说明影响并等待确认。
+- P3 问题只记录建议：代码清理、抽象复用、风格统一、轻微视觉优化，不在当前任务里顺手改。
+- 公共组件和高风险模块默认只建议不顺手改；如确需修改，必须先说明原因、影响范围和验证方式。
+- “只改用户本次明确指出的问题”优先级高于代码清理、抽象复用和视觉优化。
+
 ### ⚖️ Unified Weight Module Rules
 
 - All future theoretical weight and piece-weight changes must go through `src/lib/steelWeight.ts`

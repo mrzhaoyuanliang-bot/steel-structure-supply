@@ -40,6 +40,17 @@ export type InventoryConversionRow = {
   createdAt: string;
 };
 
+export type InventoryLoadingOrderRef = {
+  id: number;
+  contractNoSnapshot: string | null;
+  factoryName: string | null;
+  itemCount: number;
+  totalWeightTon: number | null;
+  isDelivered: boolean;
+  deliveryOrderId: number | null;
+  createdAt: string;
+};
+
 export type InventoryDetail = InventoryRow & {
   contractNoSnapshot: string | null;
   buyerNameSnapshot: string | null;
@@ -47,6 +58,7 @@ export type InventoryDetail = InventoryRow & {
   supplierNameSnapshot: string | null;
   conversionsFrom: InventoryConversionRow[];
   conversionsTo: InventoryConversionRow[];
+  loadingOrders: InventoryLoadingOrderRef[];
   purchaseOrderId: number | null;
 };
 

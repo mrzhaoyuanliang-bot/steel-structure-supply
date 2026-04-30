@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, Loader2, RotateCcw, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import { formatDateTimeInShanghai } from "@/lib/date";
@@ -111,6 +112,8 @@ export default function InventoryDetailPage() {
       </main>
     );
   }
+
+  const loadingOrders = inventory.loadingOrders ?? [];
 
   const backHref = buildInventoryListHref({
     contractId: inventory.contractId,
@@ -282,6 +285,60 @@ export default function InventoryDetailPage() {
             </div>
           </div>
         </section>
+
+        {loadingOrders.length > 0 && (
+          <section className="mt-5 rounded-[28px] border border-amber-200 bg-amber-50/70 p-6 shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="text-base font-bold text-amber-900">装车占用记录</div>
+                <div className="mt-1 text-sm text-amber-700">
+                  这条库存已进入装车流程。如需撤销入库，请先处理下面的装车单。
+                </div>
+              </div>
+              <div className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-amber-700">
+                共 {loadingOrders.length} 张
+              </div>
+            </div>
+            <div className="mt-4 grid gap-3">
+              {loadingOrders.map((order) => (
+                <div
+                  key={order.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-100 bg-white px-4 py-4 text-sm"
+                >
+                  <div>
+                    <div className="font-semibold text-gray-900">
+                      装车单 #{order.id}
+                      {order.contractNoSnapshot ? ` · ${order.contractNoSnapshot}` : ""}
+                    </div>
+                    <div className="mt-1 text-gray-500">
+                      {order.factoryName || "-"} · {order.itemCount} 条明细
+                      {order.totalWeightTon != null
+                        ? ` · ${formatNumber(order.totalWeightTon)} 吨`
+                        : ""}
+                    </div>
+                    <div className="mt-1 text-xs text-gray-400">{formatDate(order.createdAt)}</div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {order.isDelivered && order.deliveryOrderId ? (
+                      <Link
+                        href={`/favorites/delivery-orders/${order.deliveryOrderId}`}
+                        className="inline-flex h-8 items-center rounded-full border border-orange-200 bg-orange-50 px-3 text-xs font-semibold text-orange-700 transition hover:bg-orange-100"
+                      >
+                        先处理发货单
+                      </Link>
+                    ) : null}
+                    <Link
+                      href={`/favorites/loading-orders/${order.id}`}
+                      className="inline-flex h-8 items-center rounded-full border border-amber-200 bg-white px-3 text-xs font-semibold text-amber-700 transition hover:bg-amber-50"
+                    >
+                      查看装车单
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="mt-5 rounded-[28px] border border-gray-200 bg-white p-6 shadow-sm">
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

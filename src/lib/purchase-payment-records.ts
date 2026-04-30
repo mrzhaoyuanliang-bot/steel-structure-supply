@@ -449,3 +449,21 @@ export async function updatePurchasePaymentRecord(
   }
   return updated;
 }
+
+export async function deletePurchasePaymentRecord(userId: number, paymentRecordId: number) {
+  const existing = await getPurchasePaymentRecordDetailById(userId, paymentRecordId);
+  if (!existing) {
+    throw new Error("付款单不存在");
+  }
+
+  await prisma.$executeRawUnsafe(
+    `
+      DELETE FROM purchase_payment_records
+      WHERE id = ? AND user_id = ?
+    `,
+    paymentRecordId,
+    userId
+  );
+
+  return { ok: true, purchaseOrderId: existing.purchaseOrderId };
+}

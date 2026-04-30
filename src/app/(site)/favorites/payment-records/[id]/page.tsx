@@ -105,6 +105,30 @@ export default function PaymentRecordDetailPage() {
     }
   };
 
+  const handleForceDelete = async () => {
+    if (!record || deleting) return;
+    if (!window.confirm(`确认删除收款单 ${record.paymentNo} 吗？删除后不可恢复。`)) return;
+
+    try {
+      setDeleting(true);
+      const res = await fetch(`/api/payment-records/${record.id}`, { method: "DELETE" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false) {
+        throw new Error(json?.msg || "删除收款单失败");
+      }
+      toast.success("收款单已删除");
+      router.push(
+        record.settlementOrderId
+          ? `/favorites/receivables?settlementOrderId=${record.settlementOrderId}`
+          : `/favorites/receivables?contractId=${record.contractId || 0}`
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "删除收款单失败");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-gray-50 pb-16">
       <div className="border-b border-gray-200 bg-white">
@@ -114,7 +138,7 @@ export default function PaymentRecordDetailPage() {
               <h1 className="text-[30px] font-extrabold tracking-tight text-gray-900">收款单</h1>
               <p className="mt-2 text-sm text-gray-500">查看本次收款、结算状态和剩余未收款金额。</p>
             </div>
-            <div className="mt-5 flex justify-center">
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
               <Button
                 variant="outline"
                 onClick={() =>
@@ -130,6 +154,15 @@ export default function PaymentRecordDetailPage() {
               >
                 <ChevronLeft className="mr-1.5 h-4 w-4" />
                 返回收款列表
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleForceDelete}
+                disabled={!record || deleting}
+                className="h-11 rounded-full border-red-200 px-5 text-base font-semibold text-red-600 shadow-sm hover:bg-red-50"
+              >
+                <Trash2 className="mr-1.5 h-4 w-4" />
+                {deleting ? "处理中..." : "删除收款单"}
               </Button>
             </div>
           </div>
@@ -166,6 +199,15 @@ export default function PaymentRecordDetailPage() {
               >
                 <Trash2 className="mr-1.5 h-4 w-4" />
                 {deleting ? "处理中..." : actionLabel}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleForceDelete}
+                disabled={!record || deleting}
+                className="h-9 rounded-full border-red-200 px-4 text-sm font-semibold text-red-600 hover:bg-red-50"
+              >
+                <Trash2 className="mr-1.5 h-4 w-4" />
+                {deleting ? "处理中..." : "删除收款单"}
               </Button>
             </div>
           </div>

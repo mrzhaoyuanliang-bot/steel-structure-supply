@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, Loader2 } from "lucide-react";
+import { ChevronLeft, Loader2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
@@ -39,6 +39,7 @@ export default function PurchasePaymentRecordDetailPage() {
   const [relatedRecords, setRelatedRecords] = useState<PurchasePaymentRecordListRow[]>([]);
   const [loadingRelatedRecords, setLoadingRelatedRecords] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -104,6 +105,32 @@ export default function PurchasePaymentRecordDetailPage() {
     };
   }, [record?.purchaseOrderId]);
 
+  const handleDelete = async () => {
+    if (!record || deleting) return;
+    if (!window.confirm(`确认删除付款单 ${record.paymentNo} 吗？删除后不可恢复。`)) return;
+
+    try {
+      setDeleting(true);
+      const res = await fetch(`/api/purchase-payment-records/${record.id}`, {
+        method: "DELETE",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false) {
+        throw new Error(json?.msg || "删除付款单失败");
+      }
+      toast.success("付款单已删除");
+      router.push(
+        record.purchaseOrderId
+          ? `/favorites/purchase-payment-records?purchaseOrderId=${record.purchaseOrderId}`
+          : "/favorites/purchase-payment-records"
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "删除付款单失败");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   if (loading) {
     return (
       <main className="min-h-screen bg-gray-50 pb-16">
@@ -140,20 +167,31 @@ export default function PurchasePaymentRecordDetailPage() {
                 查看本次供应商付款信息，以及自动核对后的应付状态。
               </p>
             </div>
-            <Button
-              variant="outline"
-              onClick={() =>
-                router.push(
-                  record.purchaseOrderId
-                    ? `/favorites/payables/${record.purchaseOrderId}`
-                    : "/favorites"
-                )
-              }
-              className="h-9 rounded-full px-4 text-sm font-semibold"
-            >
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              返回
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() =>
+                  router.push(
+                    record.purchaseOrderId
+                      ? `/favorites/payables/${record.purchaseOrderId}`
+                      : "/favorites"
+                  )
+                }
+                className="h-9 rounded-full px-4 text-sm font-semibold"
+              >
+                <ChevronLeft className="mr-1 h-4 w-4" />
+                返回
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleDelete}
+                disabled={deleting}
+                className="h-9 rounded-full border-red-200 px-4 text-sm font-semibold text-red-600 hover:bg-red-50"
+              >
+                <Trash2 className="mr-1.5 h-4 w-4" />
+                {deleting ? "删除中..." : "删除付款单"}
+              </Button>
+            </div>
           </div>
         </div>
       </div>

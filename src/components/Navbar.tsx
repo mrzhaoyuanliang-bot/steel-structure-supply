@@ -148,7 +148,17 @@ export default function Navbar() {
 
       window.requestAnimationFrame(() => {
         const currentY = window.scrollY;
-        const nextVisible = !(currentY > lastScrollY + 8 && currentY > 100);
+        const scrollDelta = currentY - lastScrollY;
+        const isScrollingDown = scrollDelta > 8;
+        const isScrollingUp = scrollDelta < -8;
+        const nextVisible =
+          currentY <= 20
+            ? true
+            : isScrollingDown && currentY > 100
+              ? false
+              : isScrollingUp
+                ? true
+                : visibleRef.current;
         const nextScrolled = currentY > 20;
 
         if (visibleRef.current !== nextVisible) {
@@ -452,8 +462,8 @@ export default function Navbar() {
 
   return (
     <nav
-      className={`fixed top-0 left-0 w-full z-50 transition-all duration-500 ${
-        visible ? "translate-y-0" : "-translate-y-full"
+      className={`fixed top-0 left-0 w-full z-50 transform-gpu transition-transform duration-300 ease-in-out ${
+        visible ? "translate-y-0" : "-translate-y-[calc(100%+1px)]"
       } ${scrolled ? "bg-white/95 shadow-md backdrop-blur" : "bg-white"}`}
     >
       <div className="max-w-7xl mx-auto flex items-center justify-between px-4 py-2 md:py-3">

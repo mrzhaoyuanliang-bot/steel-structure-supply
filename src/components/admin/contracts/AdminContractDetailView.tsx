@@ -54,12 +54,6 @@ export default function AdminContractDetailView({ order }: AdminContractDetailVi
               >
                 返回交易看板
               </Link>
-              <Link
-                href={`/favorites/contracts/${order.id}`}
-                className="inline-flex h-10 items-center rounded-full border border-amber-200 bg-amber-50 px-4 text-sm font-semibold text-amber-800 hover:bg-amber-100"
-              >
-                打开前台合同页
-              </Link>
             </div>
           </div>
         </div>

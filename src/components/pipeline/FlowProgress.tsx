@@ -29,6 +29,7 @@ type FlowProgressProps = {
   className?: string;
   variant?: "default" | "board";
   header?: ReactNode;
+  nodeHrefResolver?: (node: PipelineNode) => string | null;
 };
 
 type RowOptions = {
@@ -138,6 +139,7 @@ export default function FlowProgress({
   className,
   variant = "default",
   header,
+  nodeHrefResolver,
 }: FlowProgressProps) {
   const router = useRouter();
   const isBoardVariant = variant === "board";
@@ -155,14 +157,6 @@ export default function FlowProgress({
 
   useLayoutEffect(() => {
     setDesktopReady(false);
-    if (isBoardVariant) {
-      setDesktopScale(1);
-      setFitScale(1);
-      setAutoFit(true);
-      setDesktopReady(true);
-      return;
-    }
-
     const viewport = desktopViewportRef.current;
     const content = desktopContentRef.current;
     if (!viewport || !content) return;
@@ -182,7 +176,7 @@ export default function FlowProgress({
     ro.observe(viewport);
     ro.observe(content);
     return () => ro.disconnect();
-  }, [flow, isBoardVariant, autoFit]);
+  }, [flow, autoFit]);
 
   const zoomOut = () => {
     setAutoFit(false);
@@ -209,8 +203,9 @@ export default function FlowProgress({
       toast("利润节点待形成完整链路");
       return;
     }
-    if (node.href) {
-      router.push(node.href);
+    const resolvedHref = nodeHrefResolver ? nodeHrefResolver(node) : node.href;
+    if (resolvedHref) {
+      router.push(resolvedHref);
       return;
     }
     toast(node.hint || "该环节尚未生成");
@@ -648,14 +643,31 @@ export default function FlowProgress({
         </div>
 
         <div className="relative hidden lg:block">
-          <div className="mb-5 flex items-center justify-between gap-6">
+          <div
+            className={[
+              "flex items-center justify-between gap-6",
+              isBoardVariant ? "mb-3" : "mb-5",
+            ].join(" ")}
+          >
             <div className="flex items-center gap-4">
-              <div className="flex h-[52px] w-[52px] items-center justify-center rounded-xl bg-blue-100 text-blue-600">
-                <FileText className="h-8 w-8" strokeWidth={1.9} />
+              <div
+                className={[
+                  "flex items-center justify-center rounded-xl bg-blue-100 text-blue-600",
+                  isBoardVariant ? "h-11 w-11" : "h-[52px] w-[52px]",
+                ].join(" ")}
+              >
+                <FileText className={isBoardVariant ? "h-6 w-6" : "h-8 w-8"} strokeWidth={1.9} />
               </div>
               <div className="flex items-center gap-3">
-                <span className="text-xl font-black text-slate-900">合同：</span>
-                <span className="rounded-lg bg-blue-50 px-3 py-1 text-base font-black text-blue-600">
+                <span
+                  className={[
+                    "font-black text-slate-900",
+                    isBoardVariant ? "text-lg" : "text-xl",
+                  ].join(" ")}
+                >
+                  合同：
+                </span>
+                <span className="rounded-lg bg-blue-50 px-3 py-1 text-sm font-black text-blue-600">
                   {flow.contractCloseStatusLabel || "未完结"}
                 </span>
               </div>
@@ -703,13 +715,16 @@ export default function FlowProgress({
           </div>
           <div
             ref={desktopViewportRef}
-            className="overflow-hidden pb-6"
+            className={[
+              isBoardVariant ? "pb-1" : "pb-6",
+              isBoardVariant ? "overflow-visible" : "overflow-hidden",
+            ].join(" ")}
             style={{ opacity: desktopReady ? 1 : 0, transition: "opacity .12s ease" }}
           >
             <div
               ref={desktopContentRef}
-              className="min-w-max px-1 py-6"
-              style={!isBoardVariant ? { zoom: desktopScale } : undefined}
+              className={["min-w-max px-1", isBoardVariant ? "py-3" : "py-6"].join(" ")}
+              style={{ zoom: desktopScale }}
             >
               <div
                 className={`mx-auto flex items-center justify-center ${isBoardVariant ? "gap-5" : "gap-6"}`}

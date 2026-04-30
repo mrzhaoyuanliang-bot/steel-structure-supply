@@ -33,6 +33,10 @@
 
 | 功能                                 | 文件                                              | 日期       |
 | ------------------------------------ | ------------------------------------------------- | ---------- |
+| 后台交易看板卡片压缩                 | `plans/admin-pipeline-card-compact-flow.md`       | 2026-04-30 |
+| 后台交易看板合同查看路由             | `plans/admin-pipeline-admin-contract-routing.md`  | 2026-04-30 |
+| 后台交易看板完整链路适配             | `plans/admin-pipeline-full-flow-fit.md`           | 2026-04-30 |
+| 进货单详情手机端固定操作栏           | `plans/purchase-detail-mobile-fixed-actions.md`   | 2026-04-30 |
 | 结算详情操作按钮收敛                 | `plans/settlement-detail-actions-ui-polish.md`    | 2026-04-29 |
 | 合同手机端利润入口                   | `plans/contract-mobile-profit-entry.md`           | 2026-04-29 |
 | 合同数量输入规则                     | `plans/contract-quantity-input-rules.md`          | 2026-04-17 |

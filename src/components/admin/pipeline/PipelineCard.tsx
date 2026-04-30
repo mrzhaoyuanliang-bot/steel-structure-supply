@@ -52,18 +52,34 @@ export type { PipelineOrder, PipelinePaymentStatus };
 
 export default function PipelineCard({ order }: PipelineCardProps) {
   const router = useRouter();
-  const currentNode = order.flow.nodes.find((node) => node.key === order.flow.currentStageKey);
-  const currentActionHref = currentNode?.href || `/favorites/contracts/${order.flow.contractId}`;
+  const adminContractHref = `/admin/contracts/${order.flow.contractId || order.contractId}`;
   const currentActionLabel = order.unpaidAmount > 0 ? "进入催收" : "查看详情";
+  const amountStats = [
+    {
+      label: "应收",
+      value: formatCurrency(order.totalReceivableAmount),
+      className: "text-slate-950",
+    },
+    {
+      label: "已收",
+      value: formatCurrency(order.paidAmount),
+      className: "text-emerald-700",
+    },
+    {
+      label: "未收",
+      value: formatCurrency(order.unpaidAmount),
+      className: "text-rose-700",
+    },
+  ];
 
   return (
-    <article className="group overflow-hidden rounded-[32px] border border-slate-200/90 bg-[linear-gradient(180deg,#ffffff_0%,#f8fbff_100%)] p-6 shadow-[0_16px_40px_rgba(15,23,42,0.06)] transition-all duration-200 hover:-translate-y-1 hover:border-amber-200 hover:shadow-[0_24px_50px_rgba(15,23,42,0.10)] lg:p-7">
-      <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
+    <article className="overflow-visible rounded-[24px] border border-slate-200/80 bg-white px-5 py-4 shadow-[0_10px_26px_rgba(15,23,42,0.05)] transition-all duration-200 hover:border-amber-200 lg:px-6">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-2xl font-black tracking-tight text-slate-950">
+                <h3 className="text-xl font-black tracking-tight text-slate-950">
                   {order.customerName}
                 </h3>
                 {order.priorityRank ? (
@@ -72,7 +88,7 @@ export default function PipelineCard({ order }: PipelineCardProps) {
                   </span>
                 ) : null}
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm font-medium text-slate-500">
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm font-medium text-slate-500">
                 <span>{order.contractNo}</span>
                 <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-600">
                   账号：{order.ownerPhone || "未绑定手机号"}
@@ -95,34 +111,21 @@ export default function PipelineCard({ order }: PipelineCardProps) {
             </div>
           </div>
 
-          <div className="mt-5 grid gap-3 lg:grid-cols-[1fr_1fr_1.15fr]">
-            <div className="rounded-[24px] border border-slate-200 bg-white px-5 py-4 shadow-[0_8px_24px_rgba(15,23,42,0.04)]">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400">
-                应收金额
+          <div className="mt-3 grid gap-2 lg:grid-cols-3">
+            {amountStats.map((stat) => (
+              <div
+                key={stat.label}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/60 px-4 py-3"
+              >
+                <span className="text-xs font-semibold text-slate-500">{stat.label}</span>
+                <span className={`whitespace-nowrap text-lg font-black ${stat.className}`}>
+                  {stat.value}
+                </span>
               </div>
-              <div className="mt-3 text-[28px] font-black leading-none tracking-tight text-slate-950">
-                {formatCurrency(order.totalReceivableAmount)}
-              </div>
-            </div>
-            <div className="rounded-[24px] border border-emerald-200 bg-emerald-50/70 px-5 py-4 shadow-[0_8px_24px_rgba(16,185,129,0.08)]">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-600/80">
-                已收款金额
-              </div>
-              <div className="mt-3 text-[28px] font-black leading-none tracking-tight text-emerald-700">
-                {formatCurrency(order.paidAmount)}
-              </div>
-            </div>
-            <div className="rounded-[24px] border border-rose-200 bg-[linear-gradient(135deg,rgba(255,241,242,1),rgba(255,247,237,1))] px-5 py-4 shadow-[0_10px_28px_rgba(244,63,94,0.12)]">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-600/80">
-                未收款金额
-              </div>
-              <div className="mt-3 text-[32px] font-black leading-none tracking-tight text-rose-700">
-                {formatCurrency(order.unpaidAmount)}
-              </div>
-            </div>
+            ))}
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-4 text-sm text-slate-500">
+          <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-500">
             <span>建单时间：{order.createdAt}</span>
             <span>最近更新：{order.updatedAt}</span>
             <span>逾期金额：{formatCurrency(order.overdueAmount)}</span>
@@ -131,8 +134,8 @@ export default function PipelineCard({ order }: PipelineCardProps) {
 
         <button
           type="button"
-          onClick={() => router.push(currentActionHref)}
-          className="inline-flex h-11 items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 px-5 text-sm font-semibold text-amber-800 transition hover:border-amber-300 hover:bg-amber-100"
+          onClick={() => router.push(adminContractHref)}
+          className="inline-flex h-10 items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 px-5 text-sm font-semibold text-amber-800 transition hover:border-amber-300 hover:bg-amber-100"
         >
           {currentActionLabel}
         </button>
@@ -144,7 +147,7 @@ export default function PipelineCard({ order }: PipelineCardProps) {
             <button
               key={action.key}
               type="button"
-              onClick={() => router.push(action.href)}
+              onClick={() => router.push(adminContractHref)}
               className="inline-flex h-9 items-center rounded-full border border-sky-200 bg-sky-50 px-4 text-sm font-semibold text-sky-700"
             >
               {action.label}
@@ -156,7 +159,10 @@ export default function PipelineCard({ order }: PipelineCardProps) {
       <FlowProgress
         flow={order.flow}
         variant="board"
-        className="mt-7 border-0 bg-slate-50/70 shadow-none"
+        nodeHrefResolver={(node) =>
+          node.state === "upcoming" || node.state === "optional" ? null : adminContractHref
+        }
+        className="mt-4 border-0 bg-transparent p-0 shadow-none"
       />
     </article>
   );

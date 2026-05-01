@@ -1,7 +1,6 @@
 // /Users/zhaoyuanliang/www/gangxintong-frontend-server-2026-01-18 5/src/lib/pricing/flatPrice.ts
 import type { UnifiedQuoteRow } from "@/lib/pricing/unifiedSnapshot";
 import { rebuildFlatPricesForProduct } from "@/lib/pricing/basePricePublish";
-import { runFavoritePriceAlert } from "@/lib/sales/favoritePriceAlert";
 import { publishNewsFromBasket } from "@/lib/newsBasketAutoNews";
 
 function delayMsForAttempt(attempt: number) {
@@ -18,13 +17,6 @@ export async function upsertFlatPrices(
   void rows;
 
   const out = await rebuildFlatPricesForProduct(productType);
-
-  // 扁平表更新后，触发收藏价格短信（失败不影响主流程）
-  setTimeout(() => {
-    void runFavoritePriceAlert().catch((err) => {
-      console.error("❌ 收藏价格短信触发失败:", err?.message || err);
-    });
-  }, 0);
 
   // 扁平表更新后，自动触发“新闻报价篮子”发布（失败不影响主流程）
   setTimeout(() => {

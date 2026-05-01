@@ -7,9 +7,9 @@
     "node": "24.13.0"
   },
   "scripts": {
-    "dev": "tsx src/server/seo-scheduler.ts & tsx scripts/auto-behavior-clean.ts & tsx scripts/auto-sales-director-report.ts & tsx scripts/auto-favorite-price-alert.ts & next dev --turbopack",
+    "dev": "tsx src/server/seo-scheduler.ts & tsx scripts/auto-behavior-clean.ts & tsx scripts/auto-sales-director-report.ts & next dev --turbopack",
     "build": "next build --turbopack",
-    "start": "tsx scripts/auto-behavior-clean.ts & tsx scripts/auto-sales-director-report.ts & tsx scripts/auto-favorite-price-alert.ts & next start",
+    "start": "tsx scripts/auto-behavior-clean.ts & tsx scripts/auto-sales-director-report.ts & next start",
     "lint": "eslint . --fix",
     "seo:auto": "tsx scripts/auto-seo-update.ts",
     "seo:schedule": "tsx scripts/auto-seo-schedule.ts",

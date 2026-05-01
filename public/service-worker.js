@@ -1,6 +1,6 @@
 /* =======================================================
-   📡 钢信通 Service Worker v1.3
-   功能：离线缓存 + 推送提醒 + 通知点击跳转
+   📡 钢信通 Service Worker v1.4
+   功能：离线缓存 + PWA 基础能力
    ======================================================= */
 
 // ✅ 安装阶段：预缓存关键文件
@@ -68,29 +68,9 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-/* =======================================================
-   🔔 推送通知逻辑（来自 FastAPI / WebPush）
-   ======================================================= */
-
-// ✅ 接收后台推送事件
+// 后台价格推送已关闭：不再弹出系统通知。
 self.addEventListener("push", (event) => {
-  if (!event.data) return;
-
-  const data = event.data.json();
-  console.log("📩 [Service Worker] 收到推送:", data);
-
-  const title = "钢信通价格提醒";
-  const options = {
-    body: `${data.product_name} 最新报价：${data.new_price} 元/吨`,
-    icon: "/icons/icon-192.png",
-    badge: "/icons/icon-192.png",
-    vibrate: [200, 100, 200],
-    data: {
-      url: "/favorites", // 点击通知后跳转收藏页
-    },
-  };
-
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(Promise.resolve());
 });
 
 // ✅ 用户点击通知时执行

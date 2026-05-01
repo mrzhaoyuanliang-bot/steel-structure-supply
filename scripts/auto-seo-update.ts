@@ -2,7 +2,7 @@
  * ========================================
  * 🚀 自动 SEO 更新脚本（v3.0，AI版）
  * 功能：
- *  - 自动生成 src/utils/seo.ts 文件
+ *  - 自动生成运行时 SEO JSON
  *  - 从新闻目录中提取最新标题
  *  - 调用通义千问 AI 自动撰写SEO描述
  *  - 写入日志（保留历史记录）
@@ -22,8 +22,8 @@ const client = new OpenAI({
 });
 
 // ===== 路径设置 =====
-const LOG_PATH = path.resolve("logs/seo-log.json");
-const SEO_PATH = path.resolve("src/utils/seo.ts");
+const LOG_PATH = path.resolve("public/logs/seo-log.json");
+const SEO_META_PATH = path.resolve("public/logs/seo-meta.json");
 const prisma = new PrismaClient();
 
 // ===== 当前时间（北京时间） =====
@@ -86,20 +86,17 @@ async function main() {
     await fetchLatestNewsTitle();
     const aiSummary = await generateAISummary();
 
-    // ✅ SEO 模板写入
-    const seoTemplate = `
-/**
- * 本文件由 auto-seo-update.ts 自动生成，请勿手动修改
- * 更新时间：${now}
- */
-export const getDynamicMeta = () => ({
-  title: "天津市钢信通商贸有限公司 | ${keywords.slice(0, 4).join("、")} 等钢材信息报价平台",
-  description: "${priceSummary} 最新新闻：${latestNewsTitle}。${aiSummary} 专业提供方管、带钢、角钢、槽钢、H型钢报价与资讯。",
-  keywords: "${keywords.join(", ")}"
-});
-`;
+    const homeMeta = {
+      title: `天津市钢信通商贸有限公司 | ${keywords.slice(0, 4).join("、")} 等钢材信息报价平台`,
+      description: `${priceSummary} 最新新闻：${latestNewsTitle}。${aiSummary} 专业提供方管、带钢、角钢、槽钢、H型钢报价与资讯。`,
+      keywords,
+      latestNewsTitle,
+      priceSummary,
+      lastUpdate: now,
+    };
 
-    fs.writeFileSync(SEO_PATH, seoTemplate, "utf-8");
+    fs.mkdirSync(path.dirname(SEO_META_PATH), { recursive: true });
+    fs.writeFileSync(SEO_META_PATH, JSON.stringify({ home: homeMeta }, null, 2), "utf-8");
 
     // ✅ 写入日志
     let logHistory: any[] = [];
@@ -110,7 +107,8 @@ export const getDynamicMeta = () => ({
         logHistory = Array.isArray(parsed) ? parsed : [parsed];
       }
     } catch {}
-    logHistory.unshift({ time: now, latestNewsTitle, aiSummary });
+    fs.mkdirSync(path.dirname(LOG_PATH), { recursive: true });
+    logHistory.unshift({ time: now, keywords, latestNewsTitle, priceSummary, aiSummary });
     if (logHistory.length > 10) logHistory = logHistory.slice(0, 10);
     fs.writeFileSync(LOG_PATH, JSON.stringify(logHistory, null, 2), "utf-8");
 

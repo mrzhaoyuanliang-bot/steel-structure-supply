@@ -37,7 +37,7 @@ export default function SeoAdminPage() {
       try {
         const [logRes, metaRes] = await Promise.all([
           fetch("/logs/seo-log.json").catch(() => null),
-          fetch("/app/seo-meta.json").catch(() => null),
+          fetch("/logs/seo-meta.json").catch(() => null),
         ]);
 
         if (logRes && logRes.ok) {
@@ -69,7 +69,7 @@ export default function SeoAdminPage() {
   // ===== 手动触发自动SEO脚本 =====
   const triggerAutoSEO = async () => {
     try {
-      const res = await fetch("/api/run-auto-seo");
+      const res = await fetch("/api/seo-refresh", { method: "POST" });
       if (res.ok) {
         alert("✅ 已触发自动SEO更新，请稍后刷新查看最新数据。");
       } else {

@@ -1732,127 +1732,42 @@ export default function FavoritesPage() {
   const canExportPdf = permissionMap["favorites.export_pdf"] === true;
   const pageTitle = currentList ? "收藏清单" : "我的收藏";
   const pageSubtitle = currentList ? `此清单：${currentList.name}` : null;
-  const pageDesc = currentList
-    ? "当前清单使用收藏页相同界面，价格始终读取最新报价。"
-    : "用列表查看当前收藏的仓库、规格和最新报价。";
+  const hasMobileActionBar =
+    canManageQuoteLists || canCopyWechat || canExportPdf || Boolean(currentList);
 
   return (
-    <main className="min-h-screen bg-gray-50 pb-16">
+    <main
+      className={`min-h-screen bg-gray-50 ${hasMobileActionBar ? "pb-32 md:pb-16" : "pb-16"}`}
+    >
       <div className="border-b border-gray-200 bg-white">
         <div className="gxt-container px-4 py-6 md:px-8">
           <div className="md:hidden">
-            <div className="rounded-[28px] border border-gray-100 bg-gradient-to-b from-white to-gray-50/80 px-5 py-6 shadow-sm">
-              <div className="text-center">
-                <h1 className="text-[32px] font-extrabold tracking-tight text-gray-900">
+            <div className="px-1 py-1">
+              <div className="flex items-center justify-center gap-2.5">
+                <h1 className="text-2xl font-extrabold tracking-tight text-gray-950">
                   {pageTitle}
                 </h1>
-                {pageSubtitle ? <p className="mt-2 text-sm text-gray-500">{pageSubtitle}</p> : null}
-                {!currentList && (
-                  <p className="mt-3 text-base leading-7 text-gray-500">{pageDesc}</p>
-                )}
+                <span className="text-sm font-bold text-gray-500">
+                  共 {favorites.length} 条
+                </span>
               </div>
-
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-                {canManageQuoteLists && !currentList && (
-                  <Button
-                    onClick={() => setListDialog("save")}
-                    disabled={!rows.length}
-                    className="h-11 rounded-2xl bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-300"
-                    aria-label="保存清单"
-                    title="保存清单"
-                  >
-                    <Save className="mr-1.5 h-4 w-4" />
-                    保存
-                  </Button>
-                )}
-                {canManageQuoteLists && !currentList && (
-                  <Button
-                    onClick={() => setListDialog("create")}
-                    className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200"
-                    aria-label="新建清单"
-                    title="新建清单"
-                  >
-                    <Plus className="mr-1.5 h-4 w-4" />
-                    新建
-                  </Button>
-                )}
-                {canManageQuoteLists && (
-                  <Button
-                    onClick={() => setListDialog("open")}
-                    className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200"
-                    aria-label="打开清单"
-                    title="打开清单"
-                  >
-                    <FolderOpen className="mr-1.5 h-4 w-4" />
-                    打开
-                  </Button>
-                )}
-                {canManageQuoteLists && currentList && (
-                  <Button
-                    onClick={() =>
-                      router.push(`/favorites/contracts/create?listId=${currentList.id}`)
-                    }
-                    disabled={!rows.length}
-                    className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
-                    aria-label="签合同"
-                    title="签合同"
-                  >
-                    <FileText className="mr-1.5 h-4 w-4" />
-                    签合同
-                  </Button>
-                )}
-                {canCopyWechat && (
-                  <Button
-                    onClick={handleCopyPurchaseList}
-                    disabled={copying || !rows.length}
-                    className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
-                    aria-label={copying ? "复制中" : "复制微信版"}
-                    title={copying ? "复制中" : "复制微信版"}
-                  >
-                    <Copy className="mr-1.5 h-4 w-4" />
-                    {copying ? "复制中" : "复制"}
-                  </Button>
-                )}
-                {canExportPdf && (
-                  <Button
-                    onClick={exportFavoritesPdf}
-                    disabled={exporting || !rows.length}
-                    className="h-11 rounded-2xl bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
-                    aria-label={exporting ? "正在导出" : "报价单"}
-                    title={exporting ? "正在导出" : "报价单"}
-                  >
-                    <Download className="mr-1.5 h-4 w-4" />
-                    {exporting ? "导出中" : "报价单"}
-                  </Button>
-                )}
-                {currentList && (
-                  <Button
-                    variant="outline"
-                    onClick={openBaseFavorites}
-                    className="h-11 rounded-2xl px-4 text-sm font-semibold text-gray-700"
-                    aria-label="返回我的收藏"
-                    title="返回我的收藏"
-                  >
-                    <ChevronLeft className="mr-1.5 h-4 w-4" />
-                    返回
-                  </Button>
-                )}
-              </div>
-
-              <div className="mt-5 flex justify-center">
-                <div className="inline-flex h-11 items-center rounded-full bg-gray-100 px-5 text-base font-semibold text-gray-700">
-                  共 <span className="mx-1 font-extrabold text-gray-900">{favorites.length}</span>{" "}
-                  条
-                </div>
-              </div>
+              {pageSubtitle ? (
+                <p className="mt-2 truncate text-center text-sm font-medium text-gray-500">
+                  {pageSubtitle}
+                </p>
+              ) : null}
             </div>
           </div>
 
           <div className="hidden md:flex md:flex-row md:items-end md:justify-between">
             <div className="text-left">
-              <h1 className="text-3xl font-extrabold text-gray-900">{pageTitle}</h1>
+              <div className="flex items-center gap-3">
+                <h1 className="text-3xl font-extrabold text-gray-900">{pageTitle}</h1>
+                <div className="rounded-full bg-gray-100 px-4 py-2 text-sm text-gray-700">
+                  共 <span className="font-extrabold text-gray-900">{favorites.length}</span> 条
+                </div>
+              </div>
               {pageSubtitle ? <p className="mt-2 text-sm text-gray-500">{pageSubtitle}</p> : null}
-              {!currentList && <p className="mt-2 text-sm text-gray-500">{pageDesc}</p>}
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3">
@@ -1940,9 +1855,6 @@ export default function FavoritesPage() {
                   <span className="hidden sm:inline">返回我的收藏</span>
                 </Button>
               )}
-              <div className="rounded-full bg-gray-100 px-4 py-2 text-sm text-gray-700">
-                共 <span className="font-extrabold text-gray-900">{favorites.length}</span> 条
-              </div>
             </div>
           </div>
         </div>
@@ -2299,6 +2211,95 @@ export default function FavoritesPage() {
           </div>
         </div>
       </div>
+
+      {hasMobileActionBar ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[16px] border border-gray-200 bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden">
+          <div className="grid auto-cols-fr grid-flow-col items-start gap-1">
+            {canManageQuoteLists && !currentList ? (
+              <button
+                type="button"
+                onClick={() => setListDialog("save")}
+                disabled={!rows.length}
+                className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
+                aria-label="保存清单"
+              >
+                <Save className="h-[22px] w-[22px]" />
+                <span>保存</span>
+              </button>
+            ) : null}
+            {canManageQuoteLists && !currentList ? (
+              <button
+                type="button"
+                onClick={() => setListDialog("create")}
+                className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+                aria-label="新建清单"
+              >
+                <Plus className="h-[22px] w-[22px]" />
+                <span>新建</span>
+              </button>
+            ) : null}
+            {canManageQuoteLists ? (
+              <button
+                type="button"
+                onClick={() => setListDialog("open")}
+                className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+                aria-label="打开清单"
+              >
+                <FolderOpen className="h-[22px] w-[22px]" />
+                <span>打开</span>
+              </button>
+            ) : null}
+            {canManageQuoteLists && currentList ? (
+              <button
+                type="button"
+                onClick={() => router.push(`/favorites/contracts/create?listId=${currentList.id}`)}
+                disabled={!rows.length}
+                className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
+                aria-label="签合同"
+              >
+                <FileText className="h-[22px] w-[22px]" />
+                <span>合同</span>
+              </button>
+            ) : null}
+            {canCopyWechat ? (
+              <button
+                type="button"
+                onClick={handleCopyPurchaseList}
+                disabled={copying || !rows.length}
+                className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
+                aria-label={copying ? "复制中" : "复制微信版"}
+              >
+                <Copy className="h-[22px] w-[22px]" />
+                <span>{copying ? "复制中" : "复制"}</span>
+              </button>
+            ) : null}
+            {canExportPdf ? (
+              <button
+                type="button"
+                onClick={exportFavoritesPdf}
+                disabled={exporting || !rows.length}
+                className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
+                aria-label={exporting ? "正在导出" : "报价单"}
+              >
+                <Download className="h-[22px] w-[22px]" />
+                <span>{exporting ? "导出中" : "报价单"}</span>
+              </button>
+            ) : null}
+            {currentList ? (
+              <button
+                type="button"
+                onClick={openBaseFavorites}
+                className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+                aria-label="返回我的收藏"
+              >
+                <ChevronLeft className="h-[22px] w-[22px]" />
+                <span>返回</span>
+              </button>
+            ) : null}
+          </div>
+          <div className="mx-auto mt-3.5 h-1.5 w-32 rounded-full bg-black" />
+        </div>
+      ) : null}
 
       {listDialog && (
         <div className="fixed inset-0 z-[65] flex items-end justify-center bg-black/40 p-4 sm:items-center">

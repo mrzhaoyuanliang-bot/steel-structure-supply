@@ -6,6 +6,7 @@ const isDev = process.env.NODE_ENV === "development";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  turbopack: {},
 
   async headers() {
     return [
@@ -91,7 +92,7 @@ const nextConfig: NextConfig = {
 const withPWAConfig = withPWA({
   dest: "public",
   register: true,
-  skipWaiting: true,
+  skipWaiting: false,
   disable: isDev,
   buildExcludes: [/middleware-manifest\.json$/],
   runtimeCaching: [

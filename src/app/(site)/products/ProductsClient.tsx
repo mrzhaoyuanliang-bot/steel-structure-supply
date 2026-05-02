@@ -25,6 +25,11 @@ type ProductItem = {
   price?: number | null;
   warehouseName?: string | null;
   distance?: number | null;
+  commonSpecs?: string[];
+  quoteSpecCount?: number;
+  materialSummary?: string | null;
+  warehouseSummary?: string | null;
+  warehouseCount?: number;
 };
 
 const TYPE_KEYWORDS: Record<string, string[]> = {

@@ -2,7 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, Loader2, Plus } from "lucide-react";
+import { ChevronLeft, Eye, FileText, Loader2, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
@@ -34,6 +34,7 @@ export default function ContractsPage() {
   const [loading, setLoading] = useState(true);
   const [keyword, setKeyword] = useState("");
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const loadRows = useCallback(async () => {
     try {
@@ -73,6 +74,17 @@ export default function ContractsPage() {
   }, [keyword, router]);
 
   useEffect(() => {
+    if (rows.length === 0) {
+      setSelectedId(null);
+      return;
+    }
+    setSelectedId((current) => {
+      if (current && rows.some((row) => row.id === current)) return current;
+      return rows[0]?.id ?? null;
+    });
+  }, [rows]);
+
+  useEffect(() => {
     void loadRows();
   }, [loadRows]);
 
@@ -88,6 +100,7 @@ export default function ContractsPage() {
       }
       toast.success("合同已删除");
       setRows((prev) => prev.filter((row) => row.id !== id));
+      setSelectedId((current) => (current === id ? null : current));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "删除失败");
     } finally {
@@ -96,29 +109,13 @@ export default function ContractsPage() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-50 pb-16">
+    <main className="min-h-screen bg-gray-50 pb-32 md:pb-16">
       <div className="border-b border-gray-200 bg-white">
         <div className="gxt-container px-4 py-6 md:px-8">
           <div className="space-y-3 md:hidden">
             <div>
               <h1 className="text-2xl font-extrabold text-gray-900">合同单</h1>
               <div className="mt-1 text-sm text-gray-500">查看合同进度、金额和后续单据流转。</div>
-            </div>
-            <div className="flex flex-col gap-2">
-              <Button asChild className="h-10 rounded-full px-4 text-sm font-semibold">
-                <Link href="/favorites/contracts/create">
-                  <Plus className="mr-1.5 h-4 w-4" />
-                  新建合同
-                </Link>
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => router.push("/me/sales-documents")}
-                className="h-10 rounded-full px-4 text-sm font-semibold"
-              >
-                <ChevronLeft className="mr-1.5 h-4 w-4" />
-                返回销售单据
-              </Button>
             </div>
           </div>
           <div className="hidden items-center justify-between gap-3 md:flex">
@@ -237,10 +234,18 @@ export default function ContractsPage() {
                     const totalAmount = formatContractAmount(row.totalAmount) || "—";
                     const statusLabel = getContractStatusLabel(row.status);
 
+                    const isSelected = row.id === selectedId;
+
                     return (
-                      <div
+                      <button
                         key={row.id}
-                        className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm"
+                        type="button"
+                        onClick={() => setSelectedId(row.id)}
+                        className={`w-full rounded-2xl border bg-white p-4 text-left shadow-sm transition ${
+                          isSelected
+                            ? "border-gray-950 ring-2 ring-gray-950/10"
+                            : "border-gray-200 active:border-gray-400"
+                        }`}
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
@@ -271,20 +276,7 @@ export default function ContractsPage() {
                             <div className="mt-1 font-semibold text-gray-900">{totalAmount}</div>
                           </div>
                         </div>
-                        <div className="mt-4 flex gap-2">
-                          <Button asChild variant="outline" className="h-9 flex-1 rounded-full">
-                            <Link href={`/favorites/contracts/${row.id}`}>查看</Link>
-                          </Button>
-                          <Button
-                            variant="outline"
-                            onClick={() => void handleDelete(row.id)}
-                            disabled={deletingId === row.id}
-                            className="h-9 flex-1 rounded-full border-red-200 text-red-600 hover:bg-red-50"
-                          >
-                            {deletingId === row.id ? "删除中..." : "删除"}
-                          </Button>
-                        </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -405,6 +397,49 @@ export default function ContractsPage() {
             )}
           </div>
         </div>
+      </div>
+      <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[16px] border border-gray-200 bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden">
+        <div className="mx-auto grid max-w-md grid-cols-4 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => router.push("/favorites/contracts/create")}
+            className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+          >
+            <Plus className="h-[22px] w-[22px]" />
+            <span>新建</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => selectedId && router.push(`/favorites/contracts/${selectedId}`)}
+            disabled={!selectedId}
+            className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-300"
+          >
+            <Eye className="h-[22px] w-[22px]" />
+            <span>查看</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => router.push("/me/sales-documents")}
+            className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+          >
+            <FileText className="h-[22px] w-[22px]" />
+            <span>单据</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => selectedId && void handleDelete(selectedId)}
+            disabled={!selectedId || deletingId === selectedId}
+            className="flex flex-col items-center gap-1.5 text-xs font-medium text-red-600 disabled:text-red-300"
+          >
+            {deletingId === selectedId ? (
+              <Loader2 className="h-[22px] w-[22px] animate-spin" />
+            ) : (
+              <Trash2 className="h-[22px] w-[22px]" />
+            )}
+            <span>{deletingId === selectedId ? "删除中" : "删除"}</span>
+          </button>
+        </div>
+        <div className="mx-auto mt-3.5 h-1.5 w-32 rounded-full bg-black" />
       </div>
     </main>
   );

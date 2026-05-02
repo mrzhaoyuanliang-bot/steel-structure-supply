@@ -68,7 +68,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           ) : null}
         </div>
 
-        {/* 内容区域（稍微压缩高度，让列表更紧凑） */}
+        {/* 内容区域保持原产品中心口径：产品名 + 发布规格 + 报价入口 */}
         <div className="p-2.5">
           <h3 className="text-gray-900 font-bold text-sm truncate">{product.name}</h3>
           <p className="text-xs text-gray-500 mt-0.5 truncate">{product.spec || "多规格可选"}</p>
@@ -86,12 +86,6 @@ export default function ProductCard({ product }: ProductCardProps) {
                 </span>
               )}
             </div>
-
-            {product.warehouseName ? (
-              <div className="text-[10px] text-gray-400 bg-gray-50 px-1.5 py-0.5 rounded truncate max-w-[110px]">
-                {product.warehouseName}
-              </div>
-            ) : null}
           </div>
         </div>
       </Link>

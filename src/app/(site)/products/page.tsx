@@ -1,6 +1,7 @@
 // src/app/(site)/products/page.tsx
 import { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
+import { buildProductFamilyCards } from "@/lib/products/productFamilyCards";
 import ProductsClient from "./ProductsClient";
 
 // 强制页面为动态渲染，确保报价和关键词实时
@@ -78,6 +79,7 @@ export default async function ProductsPage() {
     createdAt: p.createdAt?.toISOString?.() || String(p.createdAt || ""),
     updatedAt: p.updatedAt?.toISOString?.() || String(p.updatedAt || ""),
   }));
+  const productFamilies = await buildProductFamilyCards(prisma, products);
 
   // ✅ 3. 结构化数据注入：提升搜索结果权重
   const baseUrl = getSiteBaseUrl().toString().replace(/\/$/, "");
@@ -85,7 +87,7 @@ export default async function ProductsPage() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    itemListElement: products
+    itemListElement: productFamilies
       .slice(0, 20)
       .filter((p) => p != null && p.id != null)
       .map((p, index: number) => {
@@ -107,7 +109,7 @@ export default async function ProductsPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <ProductsClient initialProducts={products} />
+      <ProductsClient initialProducts={productFamilies} />
     </>
   );
 }

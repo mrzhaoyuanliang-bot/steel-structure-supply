@@ -149,12 +149,12 @@ export default function SettlementOrderDetailPage() {
 
         <div className="gxt-container px-4 py-6 md:px-8">
           {loading ? (
-            <div className="flex items-center justify-center gap-3 rounded-3xl border border-gray-200 bg-white py-16 text-sm text-gray-500 shadow-sm">
+            <div className="flex items-center justify-center gap-3 rounded-3xl border border-gray-200 bg-white py-16 text-sm text-gray-500">
               <Loader2 className="h-4 w-4 animate-spin" />
               正在加载结算单...
             </div>
           ) : !order ? (
-            <div className="rounded-3xl border border-dashed border-gray-200 bg-white px-4 py-16 text-center text-sm text-gray-400 shadow-sm">
+            <div className="rounded-3xl border border-dashed border-gray-200 bg-white px-4 py-16 text-center text-sm text-gray-400">
               未找到该结算单。
             </div>
           ) : (

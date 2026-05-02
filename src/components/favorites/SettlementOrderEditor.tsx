@@ -816,7 +816,7 @@ export default function SettlementOrderEditor({
       `}</style>
 
       <div className="print-shell space-y-4 md:space-y-6">
-        <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-5">
+        <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-gray-200 bg-white p-4 md:rounded-3xl md:p-5">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-xl font-bold text-gray-950 md:text-2xl md:font-extrabold md:text-gray-900">
               结算单
@@ -864,7 +864,7 @@ export default function SettlementOrderEditor({
           </div>
         </div>
 
-        <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-5">
+        <section className="rounded-[16px] border border-gray-200 bg-white p-4 md:rounded-3xl md:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="text-base font-bold text-gray-900">发货校验结果</div>
@@ -951,7 +951,7 @@ export default function SettlementOrderEditor({
           ) : null}
         </section>
 
-        <div className="print-sheet rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-[32px] md:p-8">
+        <div className="print-sheet rounded-[16px] border border-gray-200 bg-white p-4 md:rounded-[32px] md:p-8">
           <div className="print-card border-b border-gray-200 pb-5 md:pb-6">
             <div className="text-center">
               <div className="text-xl font-bold tracking-tight text-gray-950 md:text-2xl md:font-extrabold md:text-gray-900">
@@ -983,7 +983,7 @@ export default function SettlementOrderEditor({
                 </div>
                 <div className="mt-4 rounded-[14px] border border-gray-200 bg-gray-50/80 p-4 md:mt-5 md:rounded-3xl md:p-5">
                   <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-x-6 md:gap-y-4">
-                    <div className="min-w-0 rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                    <div className="min-w-0 rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                       <div className="text-[11px] tracking-wide text-gray-400">结算单号</div>
                       <div className="mt-1 truncate text-xs font-semibold text-gray-950 md:text-gray-900">
                         {order.settlementNo}
@@ -992,7 +992,7 @@ export default function SettlementOrderEditor({
                     <button
                       type="button"
                       onClick={openDelivery}
-                      className="min-w-0 rounded-xl bg-white px-3 py-3 text-left shadow-sm transition hover:opacity-80 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none"
+                      className="min-w-0 rounded-xl bg-white px-3 py-3 text-left transition hover:opacity-80 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none"
                     >
                       <div className="text-[11px] tracking-wide text-gray-400">发货单号</div>
                       <div className="mt-1 truncate text-xs font-semibold text-gray-950 md:text-sm md:text-gray-900">
@@ -1002,7 +1002,7 @@ export default function SettlementOrderEditor({
                     <button
                       type="button"
                       onClick={openContract}
-                      className="col-span-2 min-w-0 rounded-xl bg-white px-3 py-3 text-left shadow-sm transition hover:opacity-80 md:col-span-1 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none"
+                      className="col-span-2 min-w-0 rounded-xl bg-white px-3 py-3 text-left transition hover:opacity-80 md:col-span-1 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none"
                     >
                       <div className="text-[11px] tracking-wide text-gray-400">合同编号</div>
                       <div className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-gray-900">
@@ -1011,13 +1011,13 @@ export default function SettlementOrderEditor({
                     </button>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-3 border-t border-gray-200 pt-4 md:grid-cols-2 md:gap-x-6 md:gap-y-4">
-                    <div className="col-span-2 min-w-0 rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                    <div className="col-span-2 min-w-0 rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                       <div className="text-[11px] tracking-wide text-gray-400">客户名称</div>
                       <div className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-gray-900">
                         {order.customerName || "—"}
                       </div>
                     </div>
-                    <div className="col-span-2 min-w-0 rounded-xl bg-white px-3 py-3 shadow-sm md:col-span-1 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                    <div className="col-span-2 min-w-0 rounded-xl bg-white px-3 py-3 md:col-span-1 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                       <div className="text-[11px] tracking-wide text-gray-400">税票口径</div>
                       <div className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-gray-900">
                         {settlementPriceModeText}
@@ -1025,25 +1025,25 @@ export default function SettlementOrderEditor({
                     </div>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-3 border-t border-gray-200 pt-4 md:grid-cols-2 md:gap-x-6 md:gap-y-4">
-                    <div className="min-w-0 rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                    <div className="min-w-0 rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                       <div className="text-[11px] tracking-wide text-gray-400">业务员</div>
                       <div className="mt-1 truncate text-sm font-semibold text-gray-950 md:mt-2 md:text-gray-900">
                         {order.salesperson || "—"}
                       </div>
                     </div>
-                    <div className="min-w-0 rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                    <div className="min-w-0 rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                       <div className="text-[11px] tracking-wide text-gray-400">创建时间</div>
                       <div className="mt-1 truncate text-sm font-semibold text-gray-950 md:mt-2 md:text-gray-900">
                         {formatSettlementDate(order.createdAt)}
                       </div>
                     </div>
-                    <div className="min-w-0 rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                    <div className="min-w-0 rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                       <div className="text-[11px] tracking-wide text-gray-400">收款状态</div>
                       <div className="mt-1 truncate text-sm font-semibold text-gray-950 md:mt-2 md:text-gray-900">
                         {getSettlementPaymentStatusLabel(paymentSummary.paymentStatus)}
                       </div>
                     </div>
-                    <label className="block min-w-0 rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                    <label className="block min-w-0 rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                       <div className="mb-1 text-[11px] tracking-wide text-gray-400">结算日期</div>
                       <input
                         value={settlementDate}
@@ -1070,7 +1070,7 @@ export default function SettlementOrderEditor({
                 </div>
               </section>
 
-              <section className="print-card rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-5 md:shadow-none">
+              <section className="print-card rounded-[16px] border border-gray-200 bg-white p-4 md:rounded-3xl md:p-5 md:shadow-none">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="text-base font-bold text-gray-900">结算明细表</div>
@@ -1092,7 +1092,7 @@ export default function SettlementOrderEditor({
                     return (
                       <article
                         key={item.id}
-                        className="rounded-[14px] border border-slate-200 bg-white p-3.5 shadow-[0_1px_6px_rgba(15,23,42,0.04)]"
+                        className="rounded-[14px] border border-slate-200 bg-white p-3.5"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
@@ -1265,7 +1265,7 @@ export default function SettlementOrderEditor({
               </section>
 
               {shouldShowFeesSection ? (
-                <section className="print-card rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-5 md:shadow-none">
+                <section className="print-card rounded-[16px] border border-gray-200 bg-white p-4 md:rounded-3xl md:p-5 md:shadow-none">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="text-base font-bold text-gray-900">费用区</div>
@@ -1426,7 +1426,7 @@ export default function SettlementOrderEditor({
             </div>
 
             <aside className="space-y-4">
-              <section className="print-card rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-5 md:shadow-none">
+              <section className="print-card rounded-[16px] border border-gray-200 bg-white p-4 md:rounded-3xl md:p-5 md:shadow-none">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-base font-bold text-gray-900">结算摘要</div>
@@ -1675,7 +1675,7 @@ export default function SettlementOrderEditor({
             </div>
           </div>
 
-          <div className="no-print mt-5 rounded-[16px] border border-gray-200 bg-white p-3 shadow-sm md:hidden">
+          <div className="no-print mt-5 rounded-[16px] border border-gray-200 bg-white p-3 md:hidden">
             <div className="mb-2 px-1 text-sm font-bold text-gray-950">结算操作</div>
             <div className="space-y-3">
               <Button

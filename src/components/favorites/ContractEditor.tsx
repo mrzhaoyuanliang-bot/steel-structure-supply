@@ -1924,7 +1924,7 @@ export default function ContractEditor({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center gap-3 rounded-3xl border border-gray-200 bg-white py-16 text-sm text-gray-500 shadow-sm">
+      <div className="flex items-center justify-center gap-3 rounded-3xl border border-gray-200 bg-white py-16 text-sm text-gray-500">
         <Loader2 className="h-4 w-4 animate-spin" />
         正在加载合同...
       </div>
@@ -1961,8 +1961,78 @@ export default function ContractEditor({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-[16px] border border-gray-200 bg-white p-3 shadow-sm md:rounded-3xl md:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+      <div className="space-y-4">
+        <div className="grid grid-cols-4 gap-2 rounded-[16px] border border-gray-200 bg-white px-3 py-3 md:hidden">
+          <button
+            type="button"
+            onClick={() => void handleSave("DRAFT")}
+            disabled={saving}
+            className="flex flex-col items-center gap-1.5 rounded-xl px-2 py-2 text-xs font-medium text-gray-950 disabled:text-gray-300"
+          >
+            {saving ? (
+              <Loader2 className="h-[22px] w-[22px] animate-spin" />
+            ) : (
+              <Save className="h-[22px] w-[22px]" />
+            )}
+            <span>保存</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleSave("CONFIRMED")}
+            disabled={saving || isConfirmed}
+            className="flex flex-col items-center gap-1.5 rounded-xl px-2 py-2 text-xs font-medium text-gray-950 disabled:text-gray-300"
+          >
+            <ShieldCheck className="h-[22px] w-[22px]" />
+            <span>{isConfirmed ? "已确认" : "确认"}</span>
+          </button>
+          {order?.id && (status === "CONFIRMED" || isPriceLocked) ? (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNextStepOpen((prev) => !prev)}
+                className="flex w-full flex-col items-center gap-1.5 rounded-xl px-2 py-2 text-xs font-medium text-gray-950"
+              >
+                <Plus className="h-[22px] w-[22px]" />
+                <span>下一步</span>
+              </button>
+              {nextStepOpen ? (
+                <div className="absolute left-1/2 z-20 mt-2 w-28 -translate-x-1/2 rounded-2xl border border-gray-200 bg-white p-2">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenNextStep("hold")}
+                    className="flex w-full justify-center rounded-xl px-3 py-2 text-sm text-gray-700 active:bg-gray-50"
+                  >
+                    去留货
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="flex flex-col items-center gap-1.5 rounded-xl px-2 py-2 text-xs font-medium text-gray-300"
+            >
+              <Plus className="h-[22px] w-[22px]" />
+              <span>下一步</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            disabled={exporting}
+            className="flex flex-col items-center gap-1.5 rounded-xl px-2 py-2 text-xs font-medium text-gray-950 disabled:text-gray-300"
+          >
+            {exporting ? (
+              <Loader2 className="h-[22px] w-[22px] animate-spin" />
+            ) : (
+              <Download className="h-[22px] w-[22px]" />
+            )}
+            <span>PDF</span>
+          </button>
+        </div>
+
+        <div className="hidden flex-col gap-3 md:flex md:flex-row md:flex-wrap">
           <Button
             onClick={() => void handleSave("DRAFT")}
             disabled={saving}
@@ -1995,7 +2065,7 @@ export default function ContractEditor({
                 <ChevronDown className="ml-1.5 h-4 w-4" />
               </Button>
               {nextStepOpen ? (
-                <div className="absolute left-0 z-20 mt-2 w-40 rounded-2xl border border-gray-200 bg-white p-2 shadow-lg">
+                <div className="absolute left-0 z-20 mt-2 w-40 rounded-2xl border border-gray-200 bg-white p-2">
                   <button
                     type="button"
                     onClick={() => handleOpenNextStep("hold")}
@@ -2030,7 +2100,7 @@ export default function ContractEditor({
         </div>
 
         {!order ? (
-          <div className="mt-4 rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
+          <div className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
             <div className="text-sm font-semibold text-gray-900">合同来源</div>
             <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-center">
               <label className="flex items-center gap-2 text-sm text-gray-700">
@@ -2074,7 +2144,7 @@ export default function ContractEditor({
           </div>
         ) : null}
 
-        <div className="mt-4 rounded-[16px] border border-gray-200 bg-white px-4 py-5 shadow-sm md:mt-5 md:max-w-[240mm] md:rounded-[28px] md:px-6 md:py-7">
+        <div className="rounded-[16px] border border-gray-200 bg-white px-4 py-5 md:max-w-[240mm] md:rounded-[28px] md:px-6 md:py-7">
           <div className="border-b border-gray-200 pb-4 md:pb-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
               <div>
@@ -2097,7 +2167,7 @@ export default function ContractEditor({
 
             <section className="mt-4 rounded-[14px] border border-gray-200 bg-gray-50/60 px-4 py-4 md:mt-5 md:rounded-2xl md:px-5">
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-x-8 md:gap-y-4">
-                <label className="block rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                <label className="block rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                   <div className="text-xs font-medium tracking-wide text-gray-500">签订日期</div>
                   <input
                     type="date"
@@ -2107,7 +2177,7 @@ export default function ContractEditor({
                     className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-sm font-semibold text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
                   />
                 </label>
-                <label className="block rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                <label className="block rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                   <div className="text-xs font-medium tracking-wide text-gray-500">签订地点</div>
                   <input
                     value={signPlace}
@@ -2116,7 +2186,7 @@ export default function ContractEditor({
                     className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-sm font-semibold text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
                   />
                 </label>
-                <label className="col-span-2 block rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                <label className="col-span-2 block rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                   <div className="text-xs font-medium tracking-wide text-gray-500">交货地点</div>
                   <input
                     value={deliveryPlace}
@@ -2126,7 +2196,7 @@ export default function ContractEditor({
                   />
                 </label>
 
-                <label className="col-span-2 block rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                <label className="col-span-2 block rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                   <div className="text-xs font-medium tracking-wide text-gray-500">供方</div>
                   <input
                     value={sellerName}
@@ -2135,7 +2205,7 @@ export default function ContractEditor({
                     className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-sm font-medium text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
                   />
                 </label>
-                <label className="col-span-2 block rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                <label className="col-span-2 block rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                   <div className="text-xs font-medium tracking-wide text-gray-500">需方</div>
                   <input
                     value={buyerName}
@@ -2147,7 +2217,7 @@ export default function ContractEditor({
                 </label>
 
                 <div className="col-span-2 grid grid-cols-2 gap-3 md:col-span-4 md:grid-cols-4 md:gap-x-8 md:gap-y-4">
-                  <label className="block rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <label className="block rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-xs font-medium tracking-wide text-gray-500">价格口径</div>
                     <select
                       value={priceMode}
@@ -2161,7 +2231,7 @@ export default function ContractEditor({
                       <option value="EXCLUDED">不含税</option>
                     </select>
                   </label>
-                  <label className="block rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <label className="block rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-xs font-medium tracking-wide text-gray-500">税率</div>
                     <input
                       value={taxRate}
@@ -2170,7 +2240,7 @@ export default function ContractEditor({
                       className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-sm font-medium text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
                     />
                   </label>
-                  <label className="block rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <label className="block rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-xs font-medium tracking-wide text-gray-500">付款方式</div>
                     <input
                       value={paymentMode}
@@ -2179,7 +2249,7 @@ export default function ContractEditor({
                       className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-sm font-medium text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
                     />
                   </label>
-                  <div className="block rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <div className="block rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-xs font-medium tracking-wide text-gray-500">锁价状态</div>
                     <div className="mt-1 text-sm font-medium text-gray-900">
                       {isConfirmed ? "已锁价" : "未锁价"}
@@ -2190,7 +2260,7 @@ export default function ContractEditor({
 
               <div className="mt-4 border-t border-gray-200 pt-3">
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-x-6 md:gap-y-2">
-                  <label className="block rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <label className="block rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-[11px] tracking-wide text-gray-400">客户联系人</div>
                     <input
                       value={customerName}
@@ -2199,7 +2269,7 @@ export default function ContractEditor({
                       className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-xs text-gray-600 outline-none focus:ring-0 disabled:text-gray-600"
                     />
                   </label>
-                  <label className="block rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <label className="block rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-[11px] tracking-wide text-gray-400">客户电话</div>
                     <input
                       value={customerPhone}
@@ -2208,7 +2278,7 @@ export default function ContractEditor({
                       className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-xs text-gray-600 outline-none focus:ring-0 disabled:text-gray-600"
                     />
                   </label>
-                  <label className="block rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <label className="block rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-[11px] tracking-wide text-gray-400">供方联系人</div>
                     <input
                       value={contactPerson}
@@ -2217,7 +2287,7 @@ export default function ContractEditor({
                       className="mt-1 h-auto w-full border-0 bg-transparent px-0 py-0 text-xs text-gray-600 outline-none focus:ring-0 disabled:text-gray-600"
                     />
                   </label>
-                  <label className="block rounded-xl bg-white px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <label className="block rounded-xl bg-white px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
                     <div className="text-[11px] tracking-wide text-gray-400">供方电话</div>
                     <input
                       value={contactPhone}
@@ -2270,13 +2340,13 @@ export default function ContractEditor({
                   const mappedPrice = toNullableNumber(item.mappedPrice);
 
                   return (
-                    <div
+                    <article
                       key={`mobile-${item.localId}`}
-                      className="rounded-[14px] border border-gray-200 bg-white px-4 py-4 shadow-sm"
+                      className="rounded-2xl border border-slate-200 bg-slate-50 p-4"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="text-[11px] font-semibold text-gray-400">
+                          <div className="text-[11px] font-semibold text-slate-400">
                             No. {index + 1}
                           </div>
                           <input
@@ -2285,8 +2355,22 @@ export default function ContractEditor({
                               updateItem(item.localId, { productName: e.target.value })
                             }
                             disabled={isConfirmed}
-                            className="mt-1 w-full border-0 bg-transparent px-0 py-0 text-base font-bold text-gray-950 outline-none focus:ring-0 disabled:text-gray-950"
+                            className="mt-1 w-full border-0 bg-transparent px-0 py-0 text-base font-bold text-slate-950 outline-none focus:ring-0 disabled:text-slate-950"
                           />
+                          <div className="mt-1 text-xs text-slate-500">
+                            规格：
+                            {buildContractSpecDisplay({
+                              spec: item.spec,
+                              thickness: item.thickness,
+                              specDisplay: item.specDisplay,
+                            }) || "—"}
+                          </div>
+                        </div>
+                        <div className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-right">
+                          <div className="text-[11px] text-slate-400">金额</div>
+                          <div className="mt-1 text-base font-black tabular-nums text-slate-950">
+                            {formatContractAmount(amount) || "—"}
+                          </div>
                         </div>
                         {!isConfirmed ? (
                           <button
@@ -2300,8 +2384,8 @@ export default function ContractEditor({
                         ) : null}
                       </div>
 
-                      <label className="mt-3 block rounded-xl bg-gray-50 px-3 py-3">
-                        <div className="text-xs text-gray-500">规格</div>
+                      <label className="mt-3 block">
+                        <div className="mb-1 text-[11px] text-slate-500">规格</div>
                         <input
                           value={buildContractSpecDisplay({
                             spec: item.spec,
@@ -2314,13 +2398,13 @@ export default function ContractEditor({
                             })
                           }
                           disabled={isConfirmed}
-                          className="mt-1 w-full border-0 bg-transparent px-0 py-0 text-sm font-semibold text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
+                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900 disabled:text-slate-900"
                         />
                       </label>
 
-                      <div className="mt-3 grid grid-cols-2 gap-3">
-                        <label className="rounded-xl bg-gray-50 px-3 py-3">
-                          <div className="text-xs text-gray-500">数量</div>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <label className="block">
+                          <div className="mb-1 text-[11px] text-slate-500">数量</div>
                           {quantityColumns.useRawTextEditor ? (
                             <textarea
                               value={quantityColumns.rawText}
@@ -2331,10 +2415,10 @@ export default function ContractEditor({
                               }
                               disabled={isConfirmed}
                               rows={2}
-                              className="mt-1 w-full resize-none border-0 bg-transparent px-0 py-0 text-sm font-semibold leading-5 text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
+                              className="min-h-10 w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-right text-sm font-medium leading-5 text-slate-900 outline-none focus:border-slate-900 disabled:text-slate-900"
                             />
                           ) : (
-                            <div className="relative mt-1">
+                            <div className="relative">
                               <input
                                 value={
                                   quantityColumns.quantity === "—" ? "" : quantityColumns.quantity
@@ -2347,10 +2431,10 @@ export default function ContractEditor({
                                   )
                                 }
                                 disabled={isConfirmed}
-                                className="w-full border-0 bg-transparent px-0 py-0 pr-7 text-sm font-semibold tabular-nums text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
+                                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 pr-8 text-right text-sm font-medium tabular-nums text-slate-900 outline-none focus:border-slate-900 disabled:text-slate-900"
                               />
                               {quantityColumns.unit !== "—" ? (
-                                <span className="pointer-events-none absolute right-0 top-0 text-sm text-gray-500">
+                                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">
                                   {quantityColumns.unit}
                                 </span>
                               ) : null}
@@ -2358,25 +2442,25 @@ export default function ContractEditor({
                           )}
                         </label>
 
-                        <label className="rounded-xl bg-gray-50 px-3 py-3">
-                          <div className="text-xs text-gray-500">重量</div>
-                          <div className="relative mt-1">
+                        <label className="block">
+                          <div className="mb-1 text-[11px] text-slate-500">重量（吨）</div>
+                          <div className="relative">
                             <input
                               value={item.weight}
                               onChange={(e) => updateItem(item.localId, { weight: e.target.value })}
                               disabled={isConfirmed}
-                              className="w-full border-0 bg-transparent px-0 py-0 pr-7 text-sm font-semibold tabular-nums text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
+                              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 pr-8 text-right text-sm font-semibold tabular-nums text-slate-900 outline-none focus:border-slate-900 disabled:text-slate-900"
                             />
-                            <span className="pointer-events-none absolute right-0 top-0 text-sm text-gray-500">
+                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">
                               吨
                             </span>
                           </div>
                         </label>
 
-                        <label className="rounded-xl bg-gray-50 px-3 py-3">
-                          <div className="text-xs text-gray-500">单价</div>
+                        <label className="block">
+                          <div className="mb-1 text-[11px] text-slate-500">单价</div>
                           {mappedPrice != null && mappedPrice > 0 ? (
-                            <div className="mt-1 whitespace-nowrap text-[11px] text-gray-400">
+                            <div className="mb-1 whitespace-nowrap text-[11px] text-slate-400">
                               参考 {item.mappedPrice}
                             </div>
                           ) : null}
@@ -2386,19 +2470,19 @@ export default function ContractEditor({
                               updateItem(item.localId, { contractPrice: e.target.value })
                             }
                             disabled={isConfirmed}
-                            className="mt-1 w-full border-0 bg-transparent px-0 py-0 text-sm font-semibold tabular-nums text-gray-900 outline-none focus:ring-0 disabled:text-gray-900"
+                            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm font-semibold tabular-nums text-slate-900 outline-none focus:border-slate-900 disabled:text-slate-900"
                           />
-                          <div className="mt-0.5 text-[11px] text-gray-400">元/吨</div>
+                          <div className="mt-0.5 text-right text-[11px] text-slate-400">元/吨</div>
                         </label>
 
-                        <div className="rounded-xl bg-gray-950 px-3 py-3 text-right text-white">
-                          <div className="text-xs text-gray-300">金额</div>
-                          <div className="mt-1 text-base font-bold tabular-nums">
-                            {formatContractAmount(amount) || "—"}
+                        <div className="block">
+                          <div className="mb-1 text-[11px] text-slate-500">计价方式</div>
+                          <div className="h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                            元/吨
                           </div>
                         </div>
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
@@ -2568,20 +2652,27 @@ export default function ContractEditor({
               </div>
             </section>
 
-            <section className="rounded-[14px] border border-gray-200 bg-gray-50/70 px-4 py-4 md:rounded-2xl md:px-5">
+            <section className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 md:rounded-2xl md:px-5">
               <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-end">
-                <div className="text-sm leading-6 text-gray-500">
-                  汇总口径以合同明细重量与金额为准
+                <div className="mr-auto">
+                  <div className="text-sm font-semibold text-slate-900">汇总</div>
+                  <div className="mt-1 text-xs leading-5 text-slate-500">
+                    汇总口径以合同明细重量与金额为准。
+                  </div>
                 </div>
-                <div className="rounded-[14px] bg-white px-4 py-3 text-right shadow-sm md:rounded-2xl">
-                  <div className="text-xs font-medium tracking-wide text-gray-400">合计重量</div>
-                  <div className="mt-1 text-xl font-bold text-gray-900 md:text-lg md:font-semibold">
+                <div className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-left md:min-w-32 md:rounded-2xl md:px-4 md:text-right">
+                  <div className="text-[11px] text-slate-500 md:text-xs md:font-medium md:tracking-wide">
+                    合计重量
+                  </div>
+                  <div className="mt-1 text-xl font-black tracking-tight text-slate-950 md:text-lg md:font-semibold">
                     {formatContractWeight(totals.totalWeight) || "—"}
                   </div>
                 </div>
-                <div className="rounded-[14px] bg-white px-4 py-3 text-right shadow-sm md:rounded-2xl">
-                  <div className="text-xs font-medium tracking-wide text-gray-400">合计金额</div>
-                  <div className="mt-1 text-2xl font-bold text-gray-900 md:text-xl">
+                <div className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-left md:min-w-32 md:rounded-2xl md:px-4 md:text-right">
+                  <div className="text-[11px] text-slate-500 md:text-xs md:font-medium md:tracking-wide">
+                    合计金额
+                  </div>
+                  <div className="mt-1 text-2xl font-black tracking-tight text-slate-950 md:text-xl">
                     {formatContractAmount(totals.totalAmount) || "—"}
                   </div>
                 </div>

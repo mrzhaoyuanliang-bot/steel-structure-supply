@@ -2,6 +2,8 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { listDailyPriceReports } from "@/lib/daily-price-reports";
+import { listProductSpecSeoEntries, type ProductSpecSeoProduct } from "@/lib/seo/productSpecSeo";
+import { resolveProductCode } from "@/lib/productCatalog";
 
 export const runtime = "nodejs";
 export const revalidate = 3600;
@@ -22,7 +24,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const [products, newsList, projects, dailyReports] = await Promise.all([
     prisma.product.findMany({
-      select: { id: true, slug: true, updatedAt: true },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        category: true,
+        productType: true,
+        spec: true,
+        main_image: true,
+        updatedAt: true,
+      },
       orderBy: { updatedAt: "desc" },
     }),
     prisma.news.findMany({
@@ -132,6 +143,32 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     };
   });
 
+  const productFamilyRepresentatives = new Map<string, ProductSpecSeoProduct>();
+  for (const product of products) {
+    const productType =
+      resolveProductCode(product.productType) || String(product.productType || "");
+    if (!productType) continue;
+    if (productFamilyRepresentatives.has(productType)) continue;
+    productFamilyRepresentatives.set(productType, product);
+  }
+
+  const productSpecPages: MetadataRoute.Sitemap = (
+    await Promise.all(
+      Array.from(productFamilyRepresentatives.values()).map(async (product) => {
+        const productPath = product.slug
+          ? `/products/${product.slug}`
+          : `/products/p-${product.id}`;
+        const specs = await listProductSpecSeoEntries(product, { limit: 40 });
+        return specs.map((spec) => ({
+          url: `${baseUrl}${productPath}/${spec.slug}`,
+          lastModified: spec.updatedAt || product.updatedAt,
+          changeFrequency: "daily" as const,
+          priority: 0.68,
+        }));
+      })
+    )
+  ).flat();
+
   const newsPages: MetadataRoute.Sitemap = newsList.map((news) => ({
     url: `${baseUrl}/news/${news.id}`,
     lastModified: news.updatedAt,
@@ -155,5 +192,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.78,
   }));
 
-  return [...staticPages, ...productPages, ...newsPages, ...projectPages, ...dailyReportPages];
+  return [
+    ...staticPages,
+    ...productPages,
+    ...productSpecPages,
+    ...newsPages,
+    ...projectPages,
+    ...dailyReportPages,
+  ];
 }

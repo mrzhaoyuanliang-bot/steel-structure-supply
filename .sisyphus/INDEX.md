@@ -8,6 +8,15 @@
 
 | 功能                                   | 文件                                                        | 状态   | 下一步                                                                 |
 | -------------------------------------- | ----------------------------------------------------------- | ------ | ---------------------------------------------------------------------- |
+| 合同详情明细表对齐进货明细样式         | `plans/contract-detail-item-table-purchase-style.md`        | 已完成 | 手机端复核合同详情商品明细卡片和汇总区域                               |
+| 结算单详情平面卡片样式收敛             | `plans/settlement-order-detail-flat-card-style.md`          | 已完成 | 手机端复核结算单详情整页卡片、明细表和摘要区层级是否一致               |
+| 装车单详情平面卡片样式收敛             | `plans/loading-order-detail-flat-card-style.md`             | 已完成 | 手机端复核装车单详情整页卡片与表格区域层级是否一致                     |
+| 留货单详情平面卡片样式收敛             | `plans/hold-order-detail-flat-card-style.md`                | 已完成 | 手机端复核留货单详情主信息卡片是否与合同详情页层级一致                 |
+| 合同详情平面卡片样式收敛               | `plans/contract-detail-flat-card-style.md`                  | 已完成 | 手机端复核合同正文和合同完结卡片的视觉一致性                           |
+| 装车列表手机端头部 UI 优化             | `plans/loading-orders-list-header-ui.md`                    | 已完成 | 手机端复核装车列表头部标题、说明和返回按钮视觉层级                     |
+| 合同列表手机端固定操作栏               | `plans/contracts-list-mobile-fixed-actions.md`              | 已完成 | 手机端打开合同列表，确认选中卡片后底部栏可查看/删除                    |
+| 产品规格 SEO 承接页                    | `plans/product-spec-seo-pages.md`                           | 已完成 | 发布后重提 sitemap，并抽查 3-5 个规格页的百度收录与标题展示            |
+| 产品中心产品族 SEO 改造                | `plans/product-center-family-seo.md`                        | 已完成 | 手工复核产品中心卡片展示，再单独规划规格 SEO 承接页                    |
 | SEO 运行时元信息源                     | `plans/seo-runtime-meta-source.md`                          | 已完成 | 发布后确认生产机 `public/logs` 持久化，并手动触发一次 SEO 更新         |
 | 收藏页手机端底部操作栏                 | `plans/favorites-mobile-action-bar.md`                      | 已完成 | 手工打开手机端收藏页，确认底部栏不遮挡最后一条收藏卡片                 |
 | PWA 收藏价格红点提醒                   | `plans/pwa-favorite-price-badge.md`                         | 已完成 | 发布后在已安装 PWA 上验证收藏价格更新红点出现，进入收藏页后清除        |

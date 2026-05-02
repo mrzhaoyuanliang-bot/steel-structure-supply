@@ -389,7 +389,7 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
   };
 
   return (
-    <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-6">
+    <section className="rounded-[16px] border border-gray-200 bg-white p-4 md:rounded-3xl md:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-base font-bold text-gray-950 md:text-gray-900">留货明细表</div>
@@ -402,7 +402,7 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
             variant="outline"
             onClick={addRow}
             disabled={isVoid}
-            className="h-9 rounded-full px-3 text-xs font-semibold"
+            className="h-9 rounded-full px-3 text-xs font-semibold shadow-none"
           >
             <Plus className="mr-1 h-3.5 w-3.5" />
             {loadingContractItems ? "加载明细..." : "新增明细"}
@@ -412,7 +412,7 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
               variant="outline"
               onClick={() => setEditing(true)}
               disabled={isVoid}
-              className="h-9 rounded-full px-3 text-xs font-semibold"
+              className="h-9 rounded-full px-3 text-xs font-semibold shadow-none"
             >
               <PencilLine className="mr-1 h-3.5 w-3.5" />
               编辑明细
@@ -421,7 +421,7 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
             <Button
               variant="outline"
               onClick={handleCancel}
-              className="h-9 rounded-full px-3 text-xs font-semibold"
+              className="h-9 rounded-full px-3 text-xs font-semibold shadow-none"
             >
               <X className="mr-1 h-3.5 w-3.5" />
               取消编辑
@@ -431,7 +431,7 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3">
-        <label className="block rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+        <label className="block rounded-xl bg-gray-50 px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0">
           <div className="mb-1 text-xs text-gray-500">供应商</div>
           {editing ? (
             <input
@@ -445,7 +445,7 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
             </div>
           )}
         </label>
-        <label className="block rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+        <label className="block rounded-xl bg-gray-50 px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0">
           <div className="mb-1 text-xs text-gray-500">留货地点</div>
           {editing ? (
             <input
@@ -459,7 +459,7 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
             </div>
           )}
         </label>
-        <label className="col-span-2 block rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:col-span-1 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+        <label className="col-span-2 block rounded-xl bg-gray-50 px-3 py-3 md:col-span-1 md:rounded-none md:bg-transparent md:px-0 md:py-0">
           <div className="mb-1 text-xs text-gray-500">备注</div>
           {editing ? (
             <input
@@ -480,7 +480,7 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
         {rows.map((row, index) => (
           <div
             key={`mobile-${row.localId}`}
-            className="rounded-[14px] border border-gray-200 bg-white px-4 py-4 shadow-sm"
+            className="rounded-[14px] border border-gray-200 bg-white px-4 py-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -717,19 +717,19 @@ export default function HoldOrderEditor({ order, onSaved }: HoldOrderEditorProps
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="text-sm text-gray-500">明细将作为后续库存入库来源。</div>
           <div className="grid grid-cols-3 gap-3 text-sm text-gray-600 md:flex md:flex-wrap md:items-center md:gap-5">
-            <div className="rounded-xl bg-white px-3 py-3 text-center shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:text-left md:shadow-none">
+            <div className="rounded-xl bg-white px-3 py-3 text-center md:rounded-none md:bg-transparent md:px-0 md:py-0 md:text-left">
               总吨数：
               <span className="block text-lg font-extrabold text-gray-900 md:ml-2 md:inline">
                 {formatSummaryNumber(summary.totalTon)}
               </span>
             </div>
-            <div className="rounded-xl bg-white px-3 py-3 text-center shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:text-left md:shadow-none">
+            <div className="rounded-xl bg-white px-3 py-3 text-center md:rounded-none md:bg-transparent md:px-0 md:py-0 md:text-left">
               总件数：
               <span className="block text-lg font-extrabold text-gray-900 md:ml-2 md:inline">
                 {formatSummaryNumber(summary.totalCase)}
               </span>
             </div>
-            <div className="rounded-xl bg-white px-3 py-3 text-center shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:text-left md:shadow-none">
+            <div className="rounded-xl bg-white px-3 py-3 text-center md:rounded-none md:bg-transparent md:px-0 md:py-0 md:text-left">
               总支数：
               <span className="block text-lg font-extrabold text-gray-900 md:ml-2 md:inline">
                 {formatSummaryNumber(summary.totalPiece)}

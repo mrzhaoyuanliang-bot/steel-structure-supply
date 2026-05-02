@@ -264,7 +264,7 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
   };
 
   return (
-    <div className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-5">
+    <div className="rounded-[16px] border border-gray-200 bg-white p-4 md:rounded-3xl md:p-5">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div>
           <div className="text-base font-bold text-gray-950 md:text-gray-900">编辑装车单</div>
@@ -320,7 +320,7 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
           <div className="rounded-[14px] border border-gray-200 bg-white/80 p-4 md:rounded-2xl">
             <div className="text-xs font-semibold tracking-wide text-gray-500">提货信息</div>
             <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-2">
-              <label className="block rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+              <label className="block rounded-xl bg-gray-50 px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0">
                 <div className="mb-1 text-xs text-gray-500">公司名称</div>
                 <input
                   value={companyName}
@@ -330,7 +330,7 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
                   className="h-10 w-full rounded-2xl border border-gray-200 px-3 text-sm font-semibold outline-none focus:border-gray-900 disabled:border-transparent disabled:bg-transparent disabled:px-0 disabled:text-gray-950 md:h-11 md:px-4 md:font-normal md:disabled:border-gray-200 md:disabled:bg-gray-50 md:disabled:px-4"
                 />
               </label>
-              <label className="block rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+              <label className="block rounded-xl bg-gray-50 px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0">
                 <div className="mb-1 text-xs text-gray-500">提货人</div>
                 <input
                   value={pickupPerson}
@@ -340,7 +340,7 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
                   className="h-10 w-full rounded-2xl border border-gray-200 px-3 text-sm font-semibold outline-none focus:border-gray-900 disabled:border-transparent disabled:bg-transparent disabled:px-0 disabled:text-gray-950 md:h-11 md:px-4 md:font-normal md:disabled:border-gray-200 md:disabled:bg-gray-50 md:disabled:px-4"
                 />
               </label>
-              <label className="col-span-2 block rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+              <label className="col-span-2 block rounded-xl bg-gray-50 px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0">
                 <div className="mb-1 text-xs text-gray-500">车号</div>
                 <input
                   value={truckPlate}
@@ -379,7 +379,7 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
       <div className="mt-5 overflow-hidden rounded-[14px] border border-gray-200 md:rounded-2xl">
         <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-4 py-3">
           <div className="text-sm font-semibold text-gray-900">装车明细</div>
-          <div className="rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-600 shadow-sm">
+          <div className="rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-600">
             {rows.length} 行
           </div>
         </div>
@@ -499,7 +499,7 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
           <div className="text-sm leading-6 text-gray-500">
             编辑区仅调整装车数量，不改变来源与商品结构
           </div>
-          <div className="rounded-[14px] bg-white px-4 py-3 text-right shadow-sm md:min-w-32 md:rounded-2xl">
+          <div className="rounded-[14px] bg-white px-4 py-3 text-right md:min-w-32 md:rounded-2xl">
             <div className="text-xs font-medium tracking-wide text-gray-400">总重量</div>
             <div className="mt-1 text-2xl font-bold text-gray-950 md:text-lg md:font-semibold md:text-gray-900">
               {formatWeight(previewTotals.totalWeightTon, "吨")}

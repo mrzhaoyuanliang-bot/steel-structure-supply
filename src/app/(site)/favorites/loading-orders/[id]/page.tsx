@@ -542,12 +542,12 @@ export default function LoadingOrderDetailPage() {
 
       <div className="gxt-container px-4 py-4 md:px-8 md:py-6">
         {loading ? (
-          <div className="flex items-center justify-center gap-3 rounded-3xl border border-gray-200 bg-white py-16 text-sm text-gray-500 shadow-sm">
+          <div className="flex items-center justify-center gap-3 rounded-3xl border border-gray-200 bg-white py-16 text-sm text-gray-500">
             <Loader2 className="h-4 w-4 animate-spin" />
             正在加载装车单...
           </div>
         ) : !order ? (
-          <div className="rounded-3xl border border-dashed border-gray-200 bg-white px-4 py-16 text-center text-sm text-gray-400 shadow-sm">
+          <div className="rounded-3xl border border-dashed border-gray-200 bg-white px-4 py-16 text-center text-sm text-gray-400">
             未找到该装车单。
           </div>
         ) : (
@@ -555,7 +555,7 @@ export default function LoadingOrderDetailPage() {
             <DocumentFlowSection docType="loading" docId={order.id} />
 
             {order.contractOrderId ? (
-              <section className="hidden rounded-3xl border border-gray-200 bg-white p-6 shadow-sm md:block">
+              <section className="hidden rounded-3xl border border-gray-200 bg-white p-6 md:block">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-base font-semibold text-gray-900">本合同装车单</div>
@@ -652,7 +652,7 @@ export default function LoadingOrderDetailPage() {
             ) : null}
 
             <div className="grid gap-4 md:hidden">
-              <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm">
+              <section className="rounded-[16px] border border-gray-200 bg-white p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div className="text-xl font-bold text-gray-950">装车信息</div>
@@ -664,25 +664,25 @@ export default function LoadingOrderDetailPage() {
                 </div>
 
                 <div className="mt-4 grid grid-cols-2 gap-3">
-                  <div className="rounded-xl bg-gray-50 px-3 py-3 shadow-sm">
+                  <div className="rounded-xl bg-gray-50 px-3 py-3">
                     <div className="text-xs text-slate-500">装货厂家</div>
                     <div className="mt-1 truncate text-sm font-semibold text-slate-950">
                       {order.factoryName}
                     </div>
                   </div>
-                  <div className="rounded-xl bg-gray-50 px-3 py-3 shadow-sm">
+                  <div className="rounded-xl bg-gray-50 px-3 py-3">
                     <div className="text-xs text-slate-500">创建时间</div>
                     <div className="mt-1 truncate text-sm font-semibold text-slate-950">
                       {formatLoadingOrderDateTime(order.createdAt)}
                     </div>
                   </div>
-                  <div className="rounded-xl bg-gray-50 px-3 py-3 shadow-sm">
+                  <div className="rounded-xl bg-gray-50 px-3 py-3">
                     <div className="text-xs text-slate-500">总重量</div>
                     <div className="mt-1 text-sm font-semibold text-slate-950">
                       {formatWeight(order.totalWeightTon, "吨")}
                     </div>
                   </div>
-                  <div className="rounded-xl bg-gray-50 px-3 py-3 shadow-sm">
+                  <div className="rounded-xl bg-gray-50 px-3 py-3">
                     <div className="text-xs text-slate-500">状态</div>
                     <div className="mt-1">
                       <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-bold text-amber-700">
@@ -693,7 +693,7 @@ export default function LoadingOrderDetailPage() {
                 </div>
               </section>
 
-              <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm">
+              <section className="rounded-[16px] border border-gray-200 bg-white p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-base font-bold text-gray-950">装车内容</div>
@@ -710,7 +710,7 @@ export default function LoadingOrderDetailPage() {
                   {order.items.map((item) => (
                     <div
                       key={item.id}
-                      className="rounded-[14px] border border-gray-200 bg-white px-4 py-4 shadow-sm"
+                      className="rounded-[14px] border border-gray-200 bg-white px-4 py-4"
                     >
                       <div className="text-base font-bold text-gray-950">
                         {item.productNameSnapshot}
@@ -747,7 +747,7 @@ export default function LoadingOrderDetailPage() {
               </section>
             </div>
 
-            <div className="hidden rounded-3xl border border-gray-200 bg-white p-5 shadow-sm md:block">
+            <div className="hidden rounded-3xl border border-gray-200 bg-white p-5 md:block">
               <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1">
                 <Button
                   onClick={handleCopy}
@@ -923,7 +923,7 @@ export default function LoadingOrderDetailPage() {
                   <div className="flex items-end justify-between">
                     <div className="text-sm text-gray-500">汇总口径以装车明细数量与重量为准</div>
                     <div className="flex gap-3">
-                      <div className="rounded-2xl bg-white px-4 py-3 text-right shadow-sm">
+                      <div className="rounded-2xl bg-white px-4 py-3 text-right">
                         <div className="text-xs font-medium tracking-wide text-gray-400">
                           总项数
                         </div>
@@ -931,7 +931,7 @@ export default function LoadingOrderDetailPage() {
                           {order.itemCount} 项
                         </div>
                       </div>
-                      <div className="rounded-2xl bg-white px-4 py-3 text-right shadow-sm">
+                      <div className="rounded-2xl bg-white px-4 py-3 text-right">
                         <div className="text-xs font-medium tracking-wide text-gray-400">
                           总重量
                         </div>

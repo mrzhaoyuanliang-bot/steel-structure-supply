@@ -425,12 +425,12 @@ export default function HoldOrderDetailPage() {
 
       <div className="gxt-container px-4 py-6 md:px-8">
         {loading ? (
-          <div className="flex items-center justify-center gap-3 rounded-3xl border border-gray-200 bg-white py-16 text-sm text-gray-500 shadow-sm">
+          <div className="flex items-center justify-center gap-3 rounded-3xl border border-gray-200 bg-white py-16 text-sm text-gray-500">
             <Loader2 className="h-4 w-4 animate-spin" />
             正在加载留货单...
           </div>
         ) : !order ? (
-          <div className="rounded-3xl border border-dashed border-gray-200 bg-white px-4 py-16 text-center text-sm text-gray-400 shadow-sm">
+          <div className="rounded-3xl border border-dashed border-gray-200 bg-white px-4 py-16 text-center text-sm text-gray-400">
             未找到该留货单。
           </div>
         ) : (
@@ -438,7 +438,7 @@ export default function HoldOrderDetailPage() {
             <DocumentFlowSection docType="hold" docId={order.id} />
 
             {order.contractOrderId ? (
-              <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-6">
+              <section className="rounded-[16px] border border-gray-200 bg-white p-4 md:rounded-3xl md:p-6">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-base font-semibold text-gray-900">本合同留货单</div>
@@ -465,7 +465,7 @@ export default function HoldOrderDetailPage() {
                           const card = (
                             <div
                               className={[
-                                "rounded-[14px] border px-4 py-4 shadow-sm",
+                                "rounded-[14px] border px-4 py-4",
                                 isCurrent
                                   ? "border-amber-200 bg-amber-50/70"
                                   : "border-gray-200 bg-white active:bg-gray-50",
@@ -602,12 +602,12 @@ export default function HoldOrderDetailPage() {
             ) : null}
 
             {order.status === "VOID" ? (
-              <section className="rounded-[16px] border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-700 shadow-sm md:rounded-3xl md:px-5">
+              <section className="rounded-[16px] border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-700 md:rounded-3xl md:px-5">
                 该留货单已作废。当前仅保留查看、复制、导出和删除能力，不允许再编辑或建立库存。
               </section>
             ) : null}
 
-            <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-6">
+            <section className="rounded-[16px] border border-gray-200 bg-white p-4 md:rounded-3xl md:p-6">
               <div className="mb-4 flex flex-col gap-4 border-b border-gray-200 pb-4 md:mb-5 md:pb-5">
                 <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                   <div className="min-w-0">
@@ -673,7 +673,7 @@ export default function HoldOrderDetailPage() {
 
               <div className="md:px-1">
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-x-8 md:gap-y-4">
-                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0">
                     <div className="text-xs text-gray-500">合同号</div>
                     <div
                       className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-lg md:text-gray-900"
@@ -682,7 +682,7 @@ export default function HoldOrderDetailPage() {
                       {order.contractNoSnapshot || "—"}
                     </div>
                   </div>
-                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0">
                     <div className="text-xs text-gray-500">客户</div>
                     <div
                       className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-lg md:text-gray-900"
@@ -691,7 +691,7 @@ export default function HoldOrderDetailPage() {
                       {order.buyerNameSnapshot || "—"}
                     </div>
                   </div>
-                  <div className="col-span-2 min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:col-span-1 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <div className="col-span-2 min-w-0 rounded-xl bg-gray-50 px-3 py-3 md:col-span-1 md:rounded-none md:bg-transparent md:px-0 md:py-0">
                     <div className="text-xs text-gray-500">创建时间</div>
                     <div
                       className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-lg md:text-gray-900"
@@ -700,7 +700,7 @@ export default function HoldOrderDetailPage() {
                       {formatHoldOrderDateTime(order.createdAt)}
                     </div>
                   </div>
-                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0">
                     <div className="text-xs text-gray-500">供应商</div>
                     <div
                       className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-base md:text-gray-900"
@@ -709,7 +709,7 @@ export default function HoldOrderDetailPage() {
                       {order.supplierNameSnapshot || "—"}
                     </div>
                   </div>
-                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0">
                     <div className="text-xs text-gray-500">留货地点</div>
                     <div
                       className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-base md:text-gray-900"
@@ -718,7 +718,7 @@ export default function HoldOrderDetailPage() {
                       {order.factoryName}
                     </div>
                   </div>
-                  <div className="col-span-2 min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:col-span-1 md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <div className="col-span-2 min-w-0 rounded-xl bg-gray-50 px-3 py-3 md:col-span-1 md:rounded-none md:bg-transparent md:px-0 md:py-0">
                     <div className="text-xs text-gray-500">来源清单</div>
                     <div
                       className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-base md:text-gray-900"
@@ -727,13 +727,13 @@ export default function HoldOrderDetailPage() {
                       {order.listNameSnapshot || "—"}
                     </div>
                   </div>
-                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0">
                     <div className="text-xs text-gray-500">明细条数</div>
                     <div className="mt-1 text-sm font-semibold text-gray-950 md:text-base md:text-gray-900">
                       {order.itemCount} 条
                     </div>
                   </div>
-                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 shadow-sm md:rounded-none md:bg-transparent md:px-0 md:py-0 md:shadow-none">
+                  <div className="min-w-0 rounded-xl bg-gray-50 px-3 py-3 md:rounded-none md:bg-transparent md:px-0 md:py-0">
                     <div className="text-xs text-gray-500">备注</div>
                     <div
                       className="mt-1 truncate text-sm font-semibold text-gray-950 md:text-base md:text-gray-900"

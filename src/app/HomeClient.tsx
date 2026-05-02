@@ -1112,12 +1112,7 @@ export default function HomeClient({
   }, [snapshotTab]);
 
   return (
-    <motion.main
-      initial={{ opacity: 0, y: 24 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.9, ease: "easeOut" }}
-      className="min-h-screen bg-white overflow-hidden"
-    >
+    <main className="min-h-screen bg-white overflow-hidden">
       {/* ========================= 1) Hero 首屏 ========================= */}
       <section className="relative w-full h-[72vh] md:h-[78vh] lg:h-[84vh] overflow-hidden bg-slate-950">
         <div className="absolute inset-0">
@@ -1864,7 +1859,7 @@ export default function HomeClient({
           scrollbar-width: none;
         }
       `}</style>
-    </motion.main>
+    </main>
   );
 }
 

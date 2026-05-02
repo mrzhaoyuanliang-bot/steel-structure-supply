@@ -91,23 +91,28 @@ export default function LoadingOrdersPage() {
       <div className="border-b border-gray-200 bg-white">
         <div className="gxt-container px-4 py-6 md:px-8">
           <div className="md:hidden">
-            <div className="rounded-[28px] border border-gray-100 bg-gradient-to-b from-white to-gray-50/80 px-5 py-6 shadow-sm">
-              <div className="flex items-center justify-between gap-3">
+            <div className="rounded-[20px] border border-gray-200 bg-white px-4 py-4 shadow-sm">
+              <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-4">
                 <Button
                   variant="outline"
                   onClick={() => router.push("/me/sales-documents")}
-                  className="h-10 rounded-full px-4 text-sm font-semibold shadow-sm"
+                  className="h-9 rounded-full px-3 text-sm font-semibold"
                 >
                   <ChevronLeft className="mr-1.5 h-4 w-4" />
                   返回销售单据
                 </Button>
-                <div className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-gray-500 shadow-sm">
+                <div className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600">
                   装车列表
                 </div>
               </div>
-              <div className="mt-5 text-center">
-                <h1 className="text-[30px] font-extrabold tracking-tight text-gray-900">装车单</h1>
-                <p className="mt-2 text-sm text-gray-500">查看合同链路里的装车记录和进度。</p>
+              <div className="pt-4">
+                <div className="text-xs font-semibold text-emerald-700">销售链路单据</div>
+                <h1 className="mt-2 text-[28px] font-extrabold tracking-tight text-gray-950">
+                  装车单
+                </h1>
+                <p className="mt-2 max-w-[260px] text-sm leading-6 text-gray-500">
+                  查看合同链路中的装车记录、发货状态和后续流转进度。
+                </p>
               </div>
             </div>
           </div>

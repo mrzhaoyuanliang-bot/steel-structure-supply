@@ -95,9 +95,8 @@ type HomeSnapshotTabResponse = {
 };
 
 type PublishedProductLite = {
-  id?: number | null;
-  name?: string | null;
-  productType?: string | null;
+  label?: string | null;
+  type?: string | null;
 };
 
 function buildProductsPageHref(productType?: string | null) {
@@ -629,35 +628,12 @@ export default function HomeClient({
 
     async function loadPublishedProductTags() {
       try {
-        const labelMap = new Map(
-          PRODUCT_CATALOG.map((p) => [String(p.code || "").trim(), String(p.label || "").trim()])
-        );
-        const dedup = new Map<string, { label: string; type: string }>();
-        let pageNo = 1;
-        let totalPages = 1;
-
-        while (pageNo <= totalPages) {
-          const res = await fetch(`/api/products?page=${pageNo}&pageSize=100`, {
-            cache: "no-store",
-          });
-          const data = (await res.json().catch(() => ({}))) as {
-            ok?: boolean;
-            items?: PublishedProductLite[];
-            totalPages?: number;
-          };
-          if (!res.ok || !data?.ok || !Array.isArray(data.items)) break;
-
-          totalPages = Math.max(1, Number(data.totalPages || 1));
-
-          for (const raw of data.items) {
-            const type = String(raw?.productType || "").trim();
-            if (!type || dedup.has(type)) continue;
-            const label = labelMap.get(type) || String(raw?.name || type).trim() || type;
-            dedup.set(type, { label, type });
-          }
-
-          pageNo += 1;
-        }
+        const res = await fetch("/api/home/priced-product-tags", { cache: "no-store" });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          items?: PublishedProductLite[];
+        };
+        if (!res.ok || !data?.ok || !Array.isArray(data.items)) return;
 
         if (!alive) return;
 
@@ -669,7 +645,12 @@ export default function HomeClient({
           return 9;
         };
 
-        const next = Array.from(dedup.values())
+        const next = data.items
+          .map((raw) => ({
+            type: String(raw?.type || "").trim(),
+            label: String(raw?.label || "").trim(),
+          }))
+          .filter((item) => item.type && item.label)
           .sort((a, b) => {
             const rankDiff = categoryRank(a.type) - categoryRank(b.type);
             if (rankDiff !== 0) return rankDiff;
@@ -679,8 +660,7 @@ export default function HomeClient({
             if (orderA !== orderB) return orderA - orderB;
 
             return a.label.localeCompare(b.label, "zh-CN");
-          })
-          .slice(0, 12);
+          });
 
         setPublishedProductTags(next);
       } catch {

@@ -223,6 +223,7 @@ body {
     will-change: transform;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+    transform: translateY(0) !important;
   }
 }
 

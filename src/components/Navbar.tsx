@@ -395,9 +395,9 @@ export default function Navbar() {
 
   return (
     <nav
-      className={`fixed top-0 left-0 w-full z-50 transform-gpu transition-transform duration-300 ease-in-out ${
+      className={`site-mobile-stable-nav fixed top-0 left-0 w-full z-50 transform-gpu transition-transform duration-300 ease-in-out ${
         visible ? "translate-y-0" : "-translate-y-[calc(100%+1px)]"
-      } ${scrolled ? "bg-white/95 shadow-md backdrop-blur" : "bg-white"}`}
+      } ${scrolled ? "bg-white/95 shadow-md md:backdrop-blur" : "bg-white"}`}
     >
       <div className="max-w-7xl mx-auto flex items-center justify-between px-4 py-2 md:py-3">
         {/* LOGO */}

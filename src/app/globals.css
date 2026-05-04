@@ -194,6 +194,36 @@ html,
 body {
   margin: 0;
   padding: 0;
+  background: #f9fafb;
+  overflow-x: hidden;
+}
+
+.site-app-shell,
+.site-main {
+  background: #f9fafb;
+}
+
+@media (max-width: 767px) and (pointer: coarse) {
+  html,
+  body {
+    min-height: 100%;
+    background: #f9fafb;
+  }
+
+  .site-app-shell,
+  .site-main {
+    min-height: 100dvh;
+    backface-visibility: hidden;
+    transform: translateZ(0);
+  }
+
+  .site-mobile-stable-nav {
+    backface-visibility: hidden;
+    contain: paint;
+    will-change: transform;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* 防止 iOS 在小字号输入框聚焦时自动放大且不回退 */

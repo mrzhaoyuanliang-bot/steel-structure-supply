@@ -8,6 +8,7 @@ import { getSpecVariants } from "@/utils/spec-helper";
 import { getBestUnifiedQuote } from "@/lib/pricing/snapshotReader";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import { resolveProductCode } from "@/lib/productCatalog";
+import { getLegacyProductRedirectPath } from "@/lib/seo/productLegacyRedirect";
 
 // 导入客户端组件所需的类型
 type ProductProps = {
@@ -412,6 +413,10 @@ export default async function ProductPage({ params }: Props) {
     const redirectedSlug = await getNewSlugFromRedirect(requestedSlug);
     if (redirectedSlug && redirectedSlug !== requestedSlug) {
       permanentRedirect(`/products/${redirectedSlug}`);
+    }
+    const legacyRedirectPath = await getLegacyProductRedirectPath(requestedSlug);
+    if (legacyRedirectPath) {
+      permanentRedirect(legacyRedirectPath);
     }
     notFound();
   }

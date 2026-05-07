@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { Loader2, Search, ArrowUpDown, ChevronLeft, ChevronRight, Menu, X } from "lucide-react";
 import {
   getParseStrategy,
@@ -13,6 +14,7 @@ import {
   renderPriceSpecWithThickness,
   shouldShowSeparateThicknessColumn,
 } from "@/lib/priceSpecDisplay";
+import { buildLocalProductSeoPath, getPrimaryLocalSeoAreas } from "@/lib/seo/localProductSeo";
 
 type SortKey = "price" | "updated";
 
@@ -689,6 +691,8 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
     );
   }, [selectedCode, tabOptions, publishedOptions, BASE_PRODUCTS]);
 
+  const localSeoAreas = useMemo(() => getPrimaryLocalSeoAreas(4), []);
+
   const pageCount = useMemo(() => {
     return total > 0 ? Math.ceil(total / pageSize) : 1;
   }, [total]);
@@ -778,6 +782,21 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
             基于实时快照与 LBS 推荐最优发货方案
           </p>
         </header>
+
+        <section className="mt-5">
+          <div className="mx-auto flex max-w-4xl flex-wrap justify-center gap-2">
+            {localSeoAreas.map((area) => (
+              <Link
+                key={area.slug}
+                href={buildLocalProductSeoPath(area.slug, selectedCode)}
+                className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-sm font-semibold text-gray-700 hover:border-green-200 hover:bg-green-50"
+              >
+                {area.label}
+                {selectedLabel}价格表
+              </Link>
+            ))}
+          </div>
+        </section>
 
         {/* ✅ 品类选择：桌面端紧凑分组，手机端下拉 */}
         <section className="mt-6">

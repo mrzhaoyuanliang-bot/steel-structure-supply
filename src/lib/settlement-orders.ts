@@ -2004,8 +2004,8 @@ export async function updateSettlementOrder(
 
   const nextStatus = payload.status ? normalizeStatus(payload.status) : existing.status;
   const locked = existing.status === "SETTLED" || existing.status === "ARCHIVED";
-  if (locked && payload.items) {
-    throw new Error("结算完成后明细重量不可修改");
+  if (existing.status !== "DRAFT" && payload.items) {
+    throw new Error("结算确认后明细重量不可修改");
   }
   if (locked && payload.fees) {
     throw new Error("结算完成后费用不可修改");

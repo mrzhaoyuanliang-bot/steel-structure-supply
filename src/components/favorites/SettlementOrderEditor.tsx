@@ -216,6 +216,7 @@ export default function SettlementOrderEditor({
   }, [order]);
 
   const isLocked = status === "SETTLED" || status === "ARCHIVED";
+  const canEditItemWeights = status === "DRAFT";
   const canStartEditFees = status === "DRAFT";
   const canEditFees = canStartEditFees && isEditingFees;
   const shouldShowFeesSection = canStartEditFees || fees.length > 0;
@@ -295,10 +296,12 @@ export default function SettlementOrderEditor({
           settlementDate: settlementDate || null,
           status: nextStatus || status,
           remark: remark.trim() || null,
-          items: currentItems.map((item) => ({
-            id: item.id,
-            weight: item.weight,
-          })),
+          items: canEditItemWeights
+            ? currentItems.map((item) => ({
+                id: item.id,
+                weight: item.weight,
+              }))
+            : undefined,
           fees: fees.map((fee, index) => ({
             id: fee.id,
             feeType: fee.feeType,
@@ -1075,12 +1078,14 @@ export default function SettlementOrderEditor({
                   <div>
                     <div className="text-base font-bold text-gray-900">结算明细表</div>
                     <div className="mt-1 text-xs leading-5 text-gray-500">
-                      单价来自合同，重量默认取发货单，可按结算口径调整；产品金额自动计算。
+                      {canEditItemWeights
+                        ? "单价来自合同，重量默认取发货单，可按结算口径调整。"
+                        : "结算确认后明细重量锁定，金额按确认重量计算。"}
                     </div>
                   </div>
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-600 md:gap-2 md:px-3 md:text-xs">
                     <Lock className="h-3.5 w-3.5" />
-                    产品/单价锁定
+                    {canEditItemWeights ? "产品/单价锁定" : "明细已锁定"}
                   </div>
                 </div>
 
@@ -1131,24 +1136,29 @@ export default function SettlementOrderEditor({
                             <div className="mb-1.5 text-xs font-medium text-slate-500">
                               结算重量（吨）
                             </div>
-                            <input
-                              type="number"
-                              inputMode="decimal"
-                              step="0.001"
-                              min="0.001"
-                              value={draftValue}
-                              disabled={isLocked}
-                              onChange={(e) => updateItemWeight(item.id, e.target.value)}
-                              className={`h-10 w-full rounded-[12px] border bg-white px-3 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-100 ${
-                                isWeightInvalid
-                                  ? "border-rose-300 text-rose-600"
-                                  : "border-slate-200 text-slate-800"
-                              }`}
-                            />
+                            {canEditItemWeights ? (
+                              <input
+                                type="number"
+                                inputMode="decimal"
+                                step="0.001"
+                                min="0.001"
+                                value={draftValue}
+                                onChange={(e) => updateItemWeight(item.id, e.target.value)}
+                                className={`h-10 w-full rounded-[12px] border bg-white px-3 text-right text-sm outline-none focus:border-gray-900 ${
+                                  isWeightInvalid
+                                    ? "border-rose-300 text-rose-600"
+                                    : "border-slate-200 text-slate-800"
+                                }`}
+                              />
+                            ) : (
+                              <div className="rounded-[12px] bg-slate-50 px-3 py-2 text-right text-sm font-semibold text-slate-900">
+                                {formatSettlementWeight(item.weight)}
+                              </div>
+                            )}
                           </label>
-                          <div className="mt-1 text-xs text-slate-400">
-                            {isWeightInvalid ? "请输入有效吨数" : "默认来源：发货单，可手动调整"}
-                          </div>
+                          {isWeightInvalid ? (
+                            <div className="mt-1 text-xs text-rose-500">请输入有效吨数</div>
+                          ) : null}
                         </div>
                       </article>
                     );
@@ -1218,25 +1228,28 @@ export default function SettlementOrderEditor({
                                 title="默认来源：发货单，可手动调整结算重量"
                               >
                                 <div className="space-y-2">
-                                  <input
-                                    type="number"
-                                    inputMode="decimal"
-                                    step="0.001"
-                                    min="0.001"
-                                    value={draftValue}
-                                    disabled={isLocked}
-                                    onChange={(e) => updateItemWeight(item.id, e.target.value)}
-                                    className={`h-11 w-full rounded-2xl border bg-white px-4 text-right text-sm outline-none focus:border-gray-900 disabled:bg-gray-100 ${
-                                      isWeightInvalid
-                                        ? "border-rose-300 text-rose-600"
-                                        : "border-slate-200"
-                                    }`}
-                                  />
-                                  <div className="text-xs text-slate-400">
-                                    {isWeightInvalid
-                                      ? "请输入有效吨数"
-                                      : `结算 ${formatSettlementWeight(item.weight)}`}
-                                  </div>
+                                  {canEditItemWeights ? (
+                                    <input
+                                      type="number"
+                                      inputMode="decimal"
+                                      step="0.001"
+                                      min="0.001"
+                                      value={draftValue}
+                                      onChange={(e) => updateItemWeight(item.id, e.target.value)}
+                                      className={`h-11 w-full rounded-2xl border bg-white px-4 text-right text-sm outline-none focus:border-gray-900 ${
+                                        isWeightInvalid
+                                          ? "border-rose-300 text-rose-600"
+                                          : "border-slate-200"
+                                      }`}
+                                    />
+                                  ) : (
+                                    <span className="font-semibold text-slate-900">
+                                      {formatSettlementWeight(item.weight)}
+                                    </span>
+                                  )}
+                                  {isWeightInvalid ? (
+                                    <div className="text-xs text-rose-500">请输入有效吨数</div>
+                                  ) : null}
                                 </div>
                               </td>
                               <td

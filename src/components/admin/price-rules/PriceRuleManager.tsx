@@ -267,10 +267,10 @@ export default function PriceRuleManager() {
       </div>
 
       {/* 规则列表区域 */}
-      <div className="flex flex-col mt-auto border-t pt-2">
+      <div className="flex flex-col border-t pt-2">
         <h3 className="text-xs font-bold text-gray-700 mb-2 px-1">当前规则概览</h3>
 
-        <div className="h-96 overflow-y-auto pr-1 space-y-4 pb-2">
+        <div className="max-h-[32rem] overflow-y-auto pr-1 space-y-4 pb-2">
           {Object.keys(groupedRules).length === 0 ? (
             <div className="text-center py-10 text-gray-400 text-xs">暂无规则，请在上方添加</div>
           ) : (

@@ -13,6 +13,7 @@ import type {
   DeliveryOrderListRow,
   DeliveryOrderLoadingOrderRef,
   DeliveryOrderStatus,
+  DeliveryTransportProfile,
   DeliveryOrderUpdatePayload,
 } from "@/types/delivery-order";
 
@@ -794,6 +795,67 @@ export async function getDeliveryOrderDetailById(userId: number, deliveryOrderId
     items: itemRows.map(mapOrderItemRow),
     loadingOrders: loadingRows.map(mapLoadingRefRow),
   } satisfies DeliveryOrderDetail;
+}
+
+export async function getDeliveryTransportProfile(
+  userId: number,
+  params: {
+    truckPlate?: string | null;
+    driverPhone?: string | null;
+    excludeDeliveryOrderId?: number | null;
+  }
+): Promise<DeliveryTransportProfile | null> {
+  const truckPlate = toNullableString(params.truckPlate);
+  const driverPhone = toNullableString(params.driverPhone);
+  const excludeDeliveryOrderId =
+    params.excludeDeliveryOrderId != null &&
+    Number.isInteger(Number(params.excludeDeliveryOrderId)) &&
+    Number(params.excludeDeliveryOrderId) > 0
+      ? Number(params.excludeDeliveryOrderId)
+      : null;
+
+  if (!truckPlate && !driverPhone) return null;
+
+  const rows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        truck_plate AS truckPlate,
+        driver_phone AS driverPhone,
+        driver_name AS driverName,
+        updated_at AS updatedAt
+      FROM delivery_orders
+      WHERE user_id = ?
+        AND (? IS NULL OR id <> ?)
+        AND (
+          (? IS NOT NULL AND truck_plate = ?)
+          OR (? IS NOT NULL AND driver_phone = ?)
+        )
+      ORDER BY updated_at DESC, id DESC
+      LIMIT 1
+    `,
+    userId,
+    excludeDeliveryOrderId,
+    excludeDeliveryOrderId,
+    truckPlate,
+    truckPlate,
+    driverPhone,
+    driverPhone
+  )) as Array<{
+    truckPlate: string | null;
+    driverPhone: string | null;
+    driverName: string | null;
+    updatedAt: SqlDateValue;
+  }>;
+
+  const row = rows[0];
+  if (!row) return null;
+
+  return {
+    truckPlate: toNullableString(row.truckPlate),
+    driverPhone: toNullableString(row.driverPhone),
+    driverName: toNullableString(row.driverName),
+    updatedAt: toBusinessIsoString(row.updatedAt) || new Date().toISOString(),
+  };
 }
 
 export async function createDeliveryOrder(userId: number, payload: DeliveryOrderCreatePayload) {

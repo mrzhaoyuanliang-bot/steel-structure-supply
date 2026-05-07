@@ -13,7 +13,11 @@ import {
 } from "@/lib/delivery-order-format";
 import { isCaseAndWeightMode, isPieceSplitMode, isWeightOnlyMode } from "@/lib/measurement-mode";
 import { getDeliveryOrderStatusLabel } from "@/lib/delivery-order-status";
-import type { DeliveryOrderDetail, DeliveryOrderStatus } from "@/types/delivery-order";
+import type {
+  DeliveryOrderDetail,
+  DeliveryOrderStatus,
+  DeliveryTransportProfile,
+} from "@/types/delivery-order";
 
 type DeliveryOrderEditorProps = {
   order: DeliveryOrderDetail;
@@ -51,6 +55,10 @@ function formatWeightTon(value: number | null) {
   return `${value.toLocaleString("zh-CN", { maximumFractionDigits: 3 })}吨`;
 }
 
+function normalizeLookupText(value: string | null | undefined) {
+  return String(value || "").trim();
+}
+
 export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEditorProps) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -65,6 +73,7 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
   const [truckPlate, setTruckPlate] = useState(order.truckPlate || "");
   const [status, setStatus] = useState<DeliveryOrderStatus>(order.status);
   const [remark, setRemark] = useState(order.remark || "");
+  const [transportLookupKey, setTransportLookupKey] = useState("");
   const [rows, setRows] = useState<RowState[]>([]);
 
   const findItemMeta = (id: number) => order.items.find((item) => item.id === id);
@@ -79,6 +88,7 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
     setTruckPlate(order.truckPlate || "");
     setStatus(order.status);
     setRemark(order.remark || "");
+    setTransportLookupKey("");
     setRows(
       order.items.map((item) => ({
         id: item.id,
@@ -95,6 +105,95 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
       }))
     );
   }, [order]);
+
+  useEffect(() => {
+    if (!editing) return;
+
+    const nextTruckPlate = normalizeLookupText(truckPlate);
+    const nextDriverPhone = normalizeLookupText(driverPhone);
+    const initialTruckPlate = normalizeLookupText(order.truckPlate);
+    const initialDriverPhone = normalizeLookupText(order.driverPhone);
+
+    let source: "truckPlate" | "driverPhone" | null = null;
+    let sourceValue = "";
+    if (nextTruckPlate && nextTruckPlate !== initialTruckPlate) {
+      source = "truckPlate";
+      sourceValue = nextTruckPlate;
+    } else if (nextDriverPhone && nextDriverPhone !== initialDriverPhone) {
+      source = "driverPhone";
+      sourceValue = nextDriverPhone;
+    } else if (nextTruckPlate && !nextDriverPhone) {
+      source = "truckPlate";
+      sourceValue = nextTruckPlate;
+    } else if (nextDriverPhone && !nextTruckPlate) {
+      source = "driverPhone";
+      sourceValue = nextDriverPhone;
+    }
+
+    if (!source || !sourceValue) return;
+
+    const nextLookupKey = `${source}:${sourceValue}`;
+    if (transportLookupKey === nextLookupKey) return;
+
+    let alive = true;
+    const run = async () => {
+      try {
+        const query = new URLSearchParams({ excludeId: String(order.id) });
+        query.set(source, sourceValue);
+        const res = await fetch(`/api/delivery-orders/transport-profile?${query.toString()}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const json = await res.json().catch(() => ({}));
+        const profile =
+          json?.ok && json?.profile ? (json.profile as DeliveryTransportProfile) : null;
+        if (!alive) return;
+        setTransportLookupKey(nextLookupKey);
+        if (!profile) return;
+
+        if (
+          source === "truckPlate" &&
+          profile.driverPhone &&
+          (!normalizeLookupText(driverPhone) ||
+            normalizeLookupText(driverPhone) === initialDriverPhone)
+        ) {
+          setDriverPhone(profile.driverPhone);
+        }
+        if (
+          source === "driverPhone" &&
+          profile.truckPlate &&
+          (!normalizeLookupText(truckPlate) ||
+            normalizeLookupText(truckPlate) === initialTruckPlate)
+        ) {
+          setTruckPlate(profile.truckPlate);
+        }
+        if (
+          profile.driverName &&
+          (!normalizeLookupText(driverName) ||
+            normalizeLookupText(driverName) === normalizeLookupText(order.driverName))
+        ) {
+          setDriverName(profile.driverName);
+        }
+      } catch {
+        if (alive) setTransportLookupKey(nextLookupKey);
+      }
+    };
+
+    void run();
+    return () => {
+      alive = false;
+    };
+  }, [
+    driverName,
+    driverPhone,
+    editing,
+    order.driverName,
+    order.driverPhone,
+    order.id,
+    order.truckPlate,
+    transportLookupKey,
+    truckPlate,
+  ]);
 
   const updateRow = (id: number, patch: Partial<RowState>) => {
     setRows((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)));

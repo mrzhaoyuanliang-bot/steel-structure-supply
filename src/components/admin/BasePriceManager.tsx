@@ -649,7 +649,7 @@ export default function BasePriceManager({
       </div>
 
       {/* ======================== 列表区域 ======================== */}
-      <div className="flex flex-col mt-auto border-t pt-2">
+      <div className="flex flex-col border-t pt-2">
         <h3 className="text-xs font-bold text-gray-700 mb-2 px-1">已配置价格列表</h3>
 
         <div className="max-h-96 overflow-y-auto pr-1 space-y-2 pb-2">

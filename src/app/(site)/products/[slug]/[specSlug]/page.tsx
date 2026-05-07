@@ -8,6 +8,11 @@ import {
   type ProductSpecSeoProduct,
 } from "@/lib/seo/productSpecSeo";
 import { getProductLabel, resolveProductCode } from "@/lib/productCatalog";
+import {
+  buildLocalProductSeoPath,
+  buildLocalProductSpecSeoPath,
+  getPrimaryLocalSeoAreas,
+} from "@/lib/seo/localProductSeo";
 
 export const dynamic = "force-dynamic";
 
@@ -120,6 +125,8 @@ export default async function ProductSpecSeoPage({ params }: Props) {
   const productSlug = product.slug || `p-${product.id}`;
   const productName =
     getProductLabel(resolveProductCode(product.productType) || product.productType) || product.name;
+  const productType = resolveProductCode(product.productType) || product.productType || "";
+  const localSeoAreas = productType ? getPrimaryLocalSeoAreas(4) : [];
   const baseUrl = getSiteBaseUrl();
   const pagePath = `/products/${productSlug}/${entry.slug}`;
   const jsonLd = {
@@ -245,9 +252,49 @@ export default async function ProductSpecSeoPage({ params }: Props) {
               查看产品详情与规格查询
             </Link>
           </div>
+
+          {productType && localSeoAreas.length ? (
+            <div className="bg-white border border-gray-200 rounded-lg p-5">
+              <h2 className="text-lg font-semibold text-gray-950 mb-4">地区现货报价</h2>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {localSeoAreas.map((area) => (
+                  <Link
+                    key={area.slug}
+                    href={buildLocalProductSpecSeoPath(area.slug, productType, entry.slug)}
+                    className="rounded border border-gray-100 bg-gray-50 px-3 py-2 text-sm text-gray-700 hover:border-green-200 hover:bg-green-50"
+                  >
+                    <span className="font-medium text-gray-950">
+                      {area.label}
+                      {entry.displaySpec}
+                      {productName}
+                    </span>
+                    <span className="ml-2 text-gray-500">现货报价</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <aside className="space-y-4">
+          {productType && localSeoAreas.length ? (
+            <div className="bg-white border border-gray-200 rounded-lg p-5">
+              <h2 className="text-base font-semibold text-gray-950 mb-3">地区产品页</h2>
+              <div className="space-y-2">
+                {localSeoAreas.map((area) => (
+                  <Link
+                    key={area.slug}
+                    href={buildLocalProductSeoPath(area.slug, productType)}
+                    className="block rounded border border-gray-100 px-3 py-2 text-sm text-gray-700 hover:border-green-200 hover:bg-green-50"
+                  >
+                    {area.label}
+                    {productName}价格表
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           <div className="bg-white border border-gray-200 rounded-lg p-5">
             <h2 className="text-base font-semibold text-gray-950 mb-3">相关规格</h2>
             <div className="space-y-2">

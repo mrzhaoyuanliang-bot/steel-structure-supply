@@ -2357,14 +2357,6 @@ export default function ContractEditor({
                             disabled={isConfirmed}
                             className="mt-1 w-full border-0 bg-transparent px-0 py-0 text-base font-bold text-slate-950 outline-none focus:ring-0 disabled:text-slate-950"
                           />
-                          <div className="mt-1 text-xs text-slate-500">
-                            规格：
-                            {buildContractSpecDisplay({
-                              spec: item.spec,
-                              thickness: item.thickness,
-                              specDisplay: item.specDisplay,
-                            }) || "—"}
-                          </div>
                         </div>
                         <div className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-right">
                           <div className="text-[11px] text-slate-400">金额</div>

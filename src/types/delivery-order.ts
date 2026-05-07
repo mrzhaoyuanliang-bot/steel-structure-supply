@@ -142,6 +142,13 @@ export type DeliveryOrderDetail = DeliveryOrderListRow & {
   items: DeliveryOrderItemDetail[];
 };
 
+export type DeliveryTransportProfile = {
+  truckPlate: string | null;
+  driverPhone: string | null;
+  driverName: string | null;
+  updatedAt: string;
+};
+
 export type DeliveryOrderListResult = {
   items: DeliveryOrderListRow[];
   total: number;

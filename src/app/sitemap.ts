@@ -3,6 +3,7 @@ import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { listDailyPriceReports } from "@/lib/daily-price-reports";
 import { listProductSpecSeoEntries, type ProductSpecSeoProduct } from "@/lib/seo/productSpecSeo";
+import { listLocalSeoSitemapRoutes } from "@/lib/seo/localProductSeo";
 import { resolveProductCode } from "@/lib/productCatalog";
 
 export const runtime = "nodejs";
@@ -169,6 +170,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     )
   ).flat();
 
+  const localProductPages: MetadataRoute.Sitemap = (
+    await listLocalSeoSitemapRoutes(productFamilyRepresentatives, { specLimit: 40 })
+  ).map((route) => ({
+    url: `${baseUrl}/steel/${route.slug}`,
+    lastModified: latestProductUpdatedAt,
+    changeFrequency: "daily",
+    priority: route.kind === "spec" ? 0.62 : route.kind === "product" ? 0.7 : 0.72,
+  }));
+
   const newsPages: MetadataRoute.Sitemap = newsList.map((news) => ({
     url: `${baseUrl}/news/${news.id}`,
     lastModified: news.updatedAt,
@@ -196,6 +206,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...staticPages,
     ...productPages,
     ...productSpecPages,
+    ...localProductPages,
     ...newsPages,
     ...projectPages,
     ...dailyReportPages,

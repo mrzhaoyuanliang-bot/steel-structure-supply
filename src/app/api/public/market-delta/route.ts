@@ -60,7 +60,15 @@ function normSpec(v: unknown) {
 }
 
 function normMaterial(v: unknown) {
-  return toStr(v).toUpperCase();
+  return toStr(v).replace(/\s+/g, "").toUpperCase();
+}
+
+function materialGrade(value: string) {
+  return value.match(/Q\d{3}|DX\d{2}D|SGCC/)?.[0] || "";
+}
+
+function profileMainSpec(value: string) {
+  return value.match(/^\d+(?:\.\d+)?#/)?.[0] || "";
 }
 
 function getChinaDayRange() {
@@ -87,7 +95,7 @@ function getSnapshotRows(snapshotJson: unknown): LooseRecord[] {
   return rows.map((item) => asRecord(item)).filter(Boolean);
 }
 
-function matchPipeRow(
+function scoreMatchedRow(
   row: LooseRecord,
   fallback: { warehouseName: string; factory: string },
   params: {
@@ -95,45 +103,65 @@ function matchPipeRow(
     material: string;
     warehouseName: string;
     factory: string;
-  }
+  },
+  options: { allowProfileMainSpecFallback?: boolean } = {}
 ) {
   const rowSpecCandidates = [normSpec(row.specRaw), normSpec(row.spec)].filter(Boolean);
-  if (!rowSpecCandidates.includes(params.spec)) return false;
+  const isExactSpecMatch = rowSpecCandidates.includes(params.spec);
+  const mainSpec = options.allowProfileMainSpecFallback ? profileMainSpec(params.spec) : "";
+  const isMainSpecMatch = Boolean(mainSpec && rowSpecCandidates.includes(mainSpec));
+  if (!isExactSpecMatch && !isMainSpecMatch) return null;
 
   const rowWarehouse = toStr(row.warehouseName) || fallback.warehouseName;
-  if (params.warehouseName && rowWarehouse && rowWarehouse !== params.warehouseName) return false;
-
   const rowFactory = toStr(row.factory) || fallback.factory;
-  if (params.factory && rowFactory && rowFactory !== params.factory) return false;
-
   const rowMaterial = normMaterial(row.material);
-  if (params.material && rowMaterial && rowMaterial !== params.material) return false;
 
-  return true;
+  let score = isExactSpecMatch ? 10 : 8;
+
+  if (params.material && rowMaterial) {
+    if (rowMaterial === params.material) {
+      score += 6;
+    } else if (
+      materialGrade(rowMaterial) &&
+      materialGrade(rowMaterial) === materialGrade(params.material)
+    ) {
+      score += 4;
+    } else {
+      return null;
+    }
+  } else {
+    score += 1;
+  }
+
+  if (params.warehouseName && rowWarehouse) {
+    score += rowWarehouse === params.warehouseName ? 3 : 0;
+  }
+
+  if (params.factory && rowFactory) {
+    score += rowFactory === params.factory ? 3 : 0;
+  }
+
+  return score;
 }
 
-function matchProfileRow(
-  row: LooseRecord,
+function findBestMatchedRow(
+  rows: LooseRecord[],
   fallback: { warehouseName: string; factory: string },
   params: {
     spec: string;
     material: string;
     warehouseName: string;
     factory: string;
-  }
+  },
+  options: { allowProfileMainSpecFallback?: boolean } = {}
 ) {
-  if (normSpec(row.spec) !== params.spec) return false;
-
-  const rowWarehouse = toStr(row.warehouseName) || fallback.warehouseName;
-  if (params.warehouseName && rowWarehouse && rowWarehouse !== params.warehouseName) return false;
-
-  const rowFactory = toStr(row.factory) || fallback.factory;
-  if (params.factory && rowFactory && rowFactory !== params.factory) return false;
-
-  const rowMaterial = normMaterial(row.material);
-  if (params.material && rowMaterial && rowMaterial !== params.material) return false;
-
-  return true;
+  let best: { row: LooseRecord; score: number } | null = null;
+  for (const row of rows) {
+    const score = scoreMatchedRow(row, fallback, params, options);
+    if (score == null) continue;
+    if (!best || score > best.score) best = { row, score };
+  }
+  return best?.row || null;
 }
 
 async function getStructuredTrend(params: {
@@ -183,9 +211,9 @@ async function getStructuredTrend(params: {
       factory: toStr(snapshot.factory),
     };
     const rows = getSnapshotRows(snapshot.snapshotJson);
-    const matched = rows.find((row) =>
-      isPipe ? matchPipeRow(row, fallback, params) : matchProfileRow(row, fallback, params)
-    );
+    const matched = findBestMatchedRow(rows, fallback, params, {
+      allowProfileMainSpecFallback: isProfile,
+    });
     if (!matched) continue;
 
     const price = toNum(matched.priceTax);

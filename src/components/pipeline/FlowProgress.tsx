@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   Box,
   ChartNoAxesColumnIncreasing,
+  ChevronDown,
   ClipboardList,
   CircleDollarSign,
   Expand,
@@ -22,7 +23,12 @@ import {
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import type { ReactNode } from "react";
-import type { PipelineFlow, PipelineNode, PipelineNodeState } from "@/types/pipeline-flow";
+import type {
+  PipelineFlow,
+  PipelineNextAction,
+  PipelineNode,
+  PipelineNodeState,
+} from "@/types/pipeline-flow";
 
 type FlowProgressProps = {
   flow: PipelineFlow;
@@ -117,6 +123,14 @@ const NODE_ICON: Record<PipelineNode["key"], ReactNode> = {
   profit: <CircleDollarSign className="h-7 w-7" strokeWidth={1.8} />,
 };
 
+const NEXT_ACTION_LABEL: Record<PipelineNextAction["key"], string> = {
+  hold: "去留货",
+  inventory: "去库存",
+  purchase: "去进货单",
+  loading: "去装车",
+  delivery: "去发货",
+};
+
 function clampNodes(nodes: PipelineNode[], size: number) {
   return nodes.slice(0, size);
 }
@@ -149,6 +163,7 @@ export default function FlowProgress({
   const [fitScale, setFitScale] = useState(1);
   const [autoFit, setAutoFit] = useState(true);
   const [desktopReady, setDesktopReady] = useState(false);
+  const [nextActionsOpen, setNextActionsOpen] = useState(false);
   const desktopDense = true;
   const mainNodes = clampNodes(flow.mainNodes, 4);
   const salesNodes = clampNodes(flow.salesBranchNodes, 4);
@@ -209,6 +224,45 @@ export default function FlowProgress({
       return;
     }
     toast(node.hint || "该环节尚未生成");
+  };
+
+  const handleNextActionClick = (action: PipelineNextAction) => {
+    setNextActionsOpen(false);
+    router.push(action.href);
+  };
+
+  const renderNextActions = () => {
+    if (isBoardVariant || flow.nextActions.length === 0) return null;
+
+    return (
+      <div className="mb-4 flex justify-end">
+        <div className="relative w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setNextActionsOpen((prev) => !prev)}
+            className="inline-flex h-10 w-full items-center justify-center rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 sm:w-auto"
+          >
+            <Plus className="mr-1.5 h-4 w-4" />
+            <span>下一步</span>
+            <ChevronDown className="ml-1.5 h-4 w-4" />
+          </button>
+          {nextActionsOpen ? (
+            <div className="mt-2 w-full rounded-2xl border border-slate-200 bg-white p-2 shadow-lg sm:absolute sm:right-0 sm:z-30 sm:w-40">
+              {flow.nextActions.map((action) => (
+                <button
+                  key={action.key}
+                  type="button"
+                  onClick={() => handleNextActionClick(action)}
+                  className="flex w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 active:bg-slate-100"
+                >
+                  {NEXT_ACTION_LABEL[action.key] || action.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
   };
 
   const renderNode = (
@@ -537,6 +591,7 @@ export default function FlowProgress({
         ].join(" ")}
       >
         {header ? <div className="mb-4">{header}</div> : null}
+        {renderNextActions()}
         <div className="space-y-3.5 md:hidden">
           <div className="rounded-[14px] border border-slate-200 bg-white px-4 py-4 shadow-sm">
             <div className="mb-5 text-[17px] font-bold text-slate-950">主链</div>

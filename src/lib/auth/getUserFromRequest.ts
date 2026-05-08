@@ -1,9 +1,6 @@
-// src/lib/auth/getUserFromRequest.ts
-import { PrismaClient } from "@prisma/client";
 import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/auth/jwt";
-
-const prisma = new PrismaClient();
+import { prisma } from "@/lib/prisma";
 
 /**
  * 从请求 Cookie 中识别当前用户：

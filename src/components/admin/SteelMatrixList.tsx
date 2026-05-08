@@ -63,6 +63,7 @@ const formatDate = (dateStr: string) => {
 const SteelMatrixList = forwardRef((props: Props, ref) => {
   const [savedList, setSavedList] = useState<SavedConfigItem[]>([]);
   const [listLoading, setListLoading] = useState(false);
+  const [listError, setListError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyList, setHistoryList] = useState<SnapshotHistoryItem[]>([]);
@@ -70,14 +71,20 @@ const SteelMatrixList = forwardRef((props: Props, ref) => {
 
   const fetchSavedList = useCallback(async () => {
     setListLoading(true);
+    setListError("");
     try {
       const res = await fetch(`/api/admin/steel-profile?t=${Date.now()}`);
+      if (!res.ok) {
+        throw new Error("型钢列表加载失败");
+      }
       const data = await res.json();
       if (data.ok) {
         setSavedList(data.list || []);
+      } else {
+        setListError(data.error || "型钢列表加载失败，请刷新重试");
       }
-    } catch (error) {
-      console.error(error);
+    } catch {
+      setListError("型钢列表加载失败，请刷新重试");
     } finally {
       setListLoading(false);
     }
@@ -178,6 +185,12 @@ const SteelMatrixList = forwardRef((props: Props, ref) => {
           {listLoading ? "加载中..." : "刷新列表"}
         </button>
       </div>
+
+      {listError ? (
+        <div className="mb-4 rounded-lg border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+          {listError}
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-4">
         {savedList.map((item) => (

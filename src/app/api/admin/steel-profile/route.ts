@@ -9,6 +9,7 @@ import {
   findDqzSourceDefaults,
   readDraftSourceLookup,
 } from "@/lib/dqz-source-defaults";
+import { scheduleFlatPriceUpsert } from "@/lib/pricing/flatPrice";
 
 export const runtime = "nodejs";
 
@@ -268,6 +269,7 @@ export async function POST(req: Request) {
       }
     });
 
+    scheduleFlatPriceUpsert(profileTypeStr, []);
     return NextResponse.json({ ok: true, message: "保存并计算成功" });
   } catch (err) {
     console.error(err);
@@ -610,5 +612,6 @@ export async function DELETE(req: NextRequest) {
       });
     }
   });
+  scheduleFlatPriceUpsert(profileType, []);
   return NextResponse.json({ ok: true });
 }

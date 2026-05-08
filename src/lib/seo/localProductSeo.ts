@@ -179,7 +179,7 @@ export const LOCAL_SEO_TOPICS: LocalSeoTopic[] = [
     categoryLabel: "带钢",
     productTypes: ["strip_hot", "strip_galvanized"],
     keywords: ["带钢", "钢带", "板带", "热轧带钢", "镀锌带钢"],
-    buyerIntent: "覆盖热轧带钢和镀锌带钢，适合按宽度、厚度和材质快速比价。",
+    buyerIntent: "可按宽度、厚度、材质和仓库查看带钢现货报价，便于工程备料和批量采购比价。",
   },
   {
     slug: "steel-pipe",
@@ -187,7 +187,7 @@ export const LOCAL_SEO_TOPICS: LocalSeoTopic[] = [
     categoryLabel: "管材",
     productTypes: PIPE_PRODUCT_TYPES,
     keywords: ["管材", "方矩管", "镀锌管", "焊管", "钢管厂家"],
-    buyerIntent: "适合搜索方矩管、镀锌管、焊管等管类现货和厂家报价。",
+    buyerIntent: "可查看方矩管、镀锌管、焊管等管类常用规格，按仓库和报价来源快速核价。",
   },
   {
     slug: "section-steel",
@@ -195,7 +195,7 @@ export const LOCAL_SEO_TOPICS: LocalSeoTopic[] = [
     categoryLabel: "型钢",
     productTypes: PROFILE_PRODUCT_TYPES,
     keywords: ["型钢", "角钢", "槽钢", "H型钢", "工字钢", "C型钢"],
-    buyerIntent: "适合搜索角钢、槽钢、H型钢、工字钢和 C/Z 型钢现货报价。",
+    buyerIntent: "可查看角钢、槽钢、H型钢、工字钢和 C/Z 型钢现货报价，方便项目清单配货。",
   },
 ];
 
@@ -288,7 +288,7 @@ export function buildProductTopic(productType: string): LocalSeoTopic | null {
     categoryLabel: catalog.category,
     productTypes: [productType],
     keywords: [catalog.label, ...aliases, `${catalog.label}厂家`, `${catalog.label}价格表`],
-    buyerIntent: `适合搜索${catalog.label}现货价格、厂家报价、常用规格和价格表。`,
+    buyerIntent: `可查看${catalog.label}现货价格、常用规格、仓库来源和价格表。`,
   };
 }
 
@@ -363,7 +363,7 @@ export async function getLocalSeoRouteBySlug(
           `${productTopic.label}规格`,
           `${productTopic.label}价格表`,
         ],
-        buyerIntent: `适合搜索${spec.displaySpec}${productTopic.label}现货报价、厂家来源和规格价格。`,
+        buyerIntent: `可查看${spec.displaySpec}${productTopic.label}现货报价、仓库来源和相近规格价格。`,
       },
       kind: "spec" as const,
       productType,
@@ -505,7 +505,7 @@ export async function listLocalSeoSitemapRoutes(
               `${productTopic.label}${spec.displaySpec}`,
               `${productTopic.label}价格`,
             ],
-            buyerIntent: `适合搜索${spec.displaySpec}${productTopic.label}现货报价和厂家来源。`,
+            buyerIntent: `可查看${spec.displaySpec}${productTopic.label}现货报价和仓库来源。`,
           },
           kind: "spec",
           productType,

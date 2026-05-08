@@ -394,6 +394,14 @@ const SNAPSHOT_TABS: SnapshotTab[] = (
   };
 });
 
+const DEFAULT_PUBLISHED_PRODUCT_TAGS: PublishedProductLite[] = PRODUCT_CATALOG.filter(
+  (item) =>
+    !item.isProject && item.category !== "项目" && !String(item.code || "").startsWith("project_")
+).map((item) => ({
+  label: item.label,
+  type: item.code,
+}));
+
 /* ============================================================
 右侧栏 API 映射
 ============================================================ */
@@ -1241,13 +1249,7 @@ export default function HomeClient({
                   <div className="mt-3 flex flex-wrap gap-2">
                     {(publishedProductTags.length
                       ? publishedProductTags
-                      : [
-                          { label: "热轧带钢", type: "strip_hot" },
-                          { label: "镀锌带钢", type: "strip_galvanized" },
-                          { label: "镀锌卷板", type: "coil_galvanized" },
-                          { label: "彩涂卷", type: "coil_color" },
-                          { label: "C/Z 型钢", type: "c_steel" },
-                        ]
+                      : DEFAULT_PUBLISHED_PRODUCT_TAGS
                     ).map((x) => (
                       <button
                         key={`${x.type}-${x.label}`}

@@ -70,6 +70,19 @@ export default async function ProductsPage() {
   // 1. 服务端获取初始产品数据（生产环境避免缓存导致发布后图片不更新）
   const productsRaw = await prisma.product.findMany({
     orderBy: { id: "desc" },
+    select: {
+      id: true,
+      name: true,
+      spec: true,
+      category: true,
+      productType: true,
+      slug: true,
+      main_image: true,
+      main_image_thumb: true,
+      price: true,
+      createdAt: true,
+      updatedAt: true,
+    },
   });
 
   // ✅ 2. 已切换到本地 /uploads 方案：不再做 OSS 签名
@@ -79,7 +92,9 @@ export default async function ProductsPage() {
     createdAt: p.createdAt?.toISOString?.() || String(p.createdAt || ""),
     updatedAt: p.updatedAt?.toISOString?.() || String(p.updatedAt || ""),
   }));
-  const productFamilies = await buildProductFamilyCards(prisma, products);
+  const productFamilies = await buildProductFamilyCards(prisma, products, {
+    includeQuoteSummaries: false,
+  });
 
   // ✅ 3. 结构化数据注入：提升搜索结果权重
   const baseUrl = getSiteBaseUrl().toString().replace(/\/$/, "");

@@ -68,9 +68,13 @@ function mapFlatRow(productType: string, row: UnifiedQuoteRow) {
     spec: String(row.spec || "").trim(),
     thickness: row.thickness ? String(row.thickness) : null,
     material: row.material ? String(row.material) : null,
+    pack: row.pack || null,
     priceTax: toNum(row.priceTax) ?? 0,
     priceNet: toNum(row.priceNet),
     unit: "吨",
+    weightPerMeter: toNum(row.weightPerMeter),
+    weightPerPiece: toNum(row.weightPerPiece),
+    pieceLengthM: toNum(row.pieceLengthM),
     warehouseName: row.warehouseName || null,
     latitude: toNum(row.latitude),
     longitude: toNum(row.longitude),
@@ -80,6 +84,51 @@ function mapFlatRow(productType: string, row: UnifiedQuoteRow) {
     sourceTable: row.sourceTable || null,
     key: row.key || null,
   };
+}
+
+async function replaceFlatRowsForProduct(
+  productType: string,
+  data: ReturnType<typeof mapFlatRow>[]
+) {
+  await prisma.$transaction(async (tx) => {
+    await tx.productpriceflat.deleteMany({ where: { productType } });
+
+    for (const part of chunk(data, 500)) {
+      if (!part.length) continue;
+      await tx.productpriceflat.createMany({ data: part });
+    }
+  });
+
+  return { count: data.length };
+}
+
+export async function rebuildFlatPricesFromRows(
+  productType: string,
+  rows: UnifiedQuoteRow[]
+): Promise<{ count: number }> {
+  const normalizedProductType = toStr(productType);
+  if (!normalizedProductType) return { count: 0 };
+
+  const deduped = new Map<string, ReturnType<typeof mapFlatRow>>();
+  for (const row of rows) {
+    const mapped = mapFlatRow(normalizedProductType, row);
+    if (!mapped.spec || mapped.priceTax <= 0) continue;
+    const stableSourceKey = toStr(mapped.sourceKey) || toStr(mapped.sourceName) || "UNKNOWN";
+    const dedupKey = [
+      normalizedProductType,
+      mapped.spec,
+      mapped.thickness || "",
+      mapped.material || "",
+      stableSourceKey,
+    ].join("|");
+
+    if (!deduped.has(dedupKey)) {
+      deduped.set(dedupKey, mapped);
+    }
+  }
+
+  const data = Array.from(deduped.values());
+  return replaceFlatRowsForProduct(normalizedProductType, data);
 }
 
 export async function rebuildFlatPricesForProduct(productType: string): Promise<{ count: number }> {
@@ -136,18 +185,7 @@ export async function rebuildFlatPricesForProduct(productType: string): Promise<
     }
   }
 
-  const data = Array.from(deduped.values());
-
-  await prisma.$transaction(async (tx) => {
-    await tx.productpriceflat.deleteMany({ where: { productType: normalizedProductType } });
-
-    for (const part of chunk(data, 500)) {
-      if (!part.length) continue;
-      await tx.productpriceflat.createMany({ data: part });
-    }
-  });
-
-  return { count: data.length };
+  return replaceFlatRowsForProduct(normalizedProductType, Array.from(deduped.values()));
 }
 
 async function collectProfileSnapshotRows(productTypes: string[]) {

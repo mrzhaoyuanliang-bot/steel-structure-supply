@@ -24,6 +24,10 @@ export type ProductFamilyCard = ProductFamilySource & {
   warehouseCount: number;
 };
 
+type BuildProductFamilyCardsOptions = {
+  includeQuoteSummaries?: boolean;
+};
+
 type FlatQuoteRow = {
   productType: string;
   spec: string;
@@ -166,8 +170,10 @@ function buildCatalogFallbackSpecs(catalog: ProductCatalogItem | null) {
 
 export async function buildProductFamilyCards(
   prisma: Pick<PrismaClient, "productpriceflat" | "pipeMatrix" | "specIndex" | "steelProfilePrice">,
-  products: ProductFamilySource[]
+  products: ProductFamilySource[],
+  options: BuildProductFamilyCardsOptions = {}
 ): Promise<ProductFamilyCard[]> {
+  const includeQuoteSummaries = options.includeQuoteSummaries !== false;
   const familyMap = new Map<string, ProductFamilySource>();
   const familyTypes = new Set<string>();
 
@@ -180,7 +186,7 @@ export async function buildProductFamilyCards(
 
   const familyTypeList = Array.from(familyTypes);
   const [quoteRows, pipeRows, specIndexRows, steelProfileRows] =
-    familyTypeList.length > 0
+    includeQuoteSummaries && familyTypeList.length > 0
       ? await Promise.all([
           prisma.productpriceflat.findMany({
             where: { productType: { in: familyTypeList } },

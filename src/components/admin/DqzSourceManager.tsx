@@ -272,7 +272,7 @@ export default function DqzSourceManager() {
           </div>
         </div>
 
-        <div className="space-y-2 overflow-auto max-h-[520px] xl:max-h-[580px]">
+        <div className="max-h-[40rem] space-y-2 overflow-auto">
           {loading && <div className="text-xs text-gray-400">加载中...</div>}
           {!loading && list.length === 0 && <div className="text-xs text-gray-400">暂无采集源</div>}
 

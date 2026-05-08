@@ -6,6 +6,7 @@ import {
   findDqzSourceDefaults,
   readDraftSourceLookup,
 } from "@/lib/dqz-source-defaults";
+import { scheduleFlatPriceUpsert } from "@/lib/pricing/flatPrice";
 
 type PipeMatrixPayloadRow = {
   specRaw?: string;
@@ -264,6 +265,7 @@ export async function POST(req: Request) {
       }
     });
 
+    scheduleFlatPriceUpsert(productTypeStr, []);
     return NextResponse.json({ ok: true, message: "保存并计算成功" });
   } catch (err) {
     console.error("❌ 保存失败:", err);
@@ -569,6 +571,7 @@ export async function DELETE(req: NextRequest) {
       }
     });
 
+    scheduleFlatPriceUpsert(productType, []);
     return NextResponse.json({ ok: true });
   } catch (err) {
     return NextResponse.json(

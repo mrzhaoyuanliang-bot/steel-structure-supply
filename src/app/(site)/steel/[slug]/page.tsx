@@ -50,6 +50,10 @@ function formatPriceRange(data: Pick<LocalSeoPageData, "priceTaxMin" | "priceTax
   return `${formatPrice(data.priceTaxMin)} - ${formatPrice(data.priceTaxMax)}`;
 }
 
+function uniqueTextList(values: string[]) {
+  return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)));
+}
+
 async function getProductRepresentatives() {
   const productTypes = new Set(getLocalSeoProductTypes());
   const products = await prisma.product.findMany({
@@ -127,6 +131,7 @@ export default async function LocalSteelSeoPage({ params }: Props) {
 
   const baseUrl = getSiteBaseUrl();
   const pagePath = `/steel/${data.slug}`;
+  const relatedSearches = uniqueTextList(data.topic.keywords);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
@@ -187,8 +192,8 @@ export default async function LocalSteelSeoPage({ params }: Props) {
               <p className="mt-3 max-w-3xl text-base leading-7 text-gray-600">
                 {data.area.description}
                 {data.topic.buyerIntent}
-                当前汇总{data.quoteCount}条真实报价快照
-                {data.warehouseCount ? `，覆盖${data.warehouseCount}个仓库/厂家来源` : ""}。
+                当前汇总{data.quoteCount}条现货报价记录
+                {data.warehouseCount ? `，可参考${data.warehouseCount}个仓库/货源` : ""}。
               </p>
             </div>
 
@@ -277,7 +282,7 @@ export default async function LocalSteelSeoPage({ params }: Props) {
           </div>
 
           <div className="rounded-lg border border-gray-200 bg-white p-5">
-            <h2 className="mb-3 text-lg font-semibold text-gray-950">查询工具入口</h2>
+            <h2 className="mb-3 text-lg font-semibold text-gray-950">常用查询工具</h2>
             <div className="grid gap-3 sm:grid-cols-3">
               <Link
                 href="/prices"
@@ -303,21 +308,17 @@ export default async function LocalSteelSeoPage({ params }: Props) {
           <div className="rounded-lg border border-gray-200 bg-white p-5">
             <h2 className="mb-3 text-lg font-semibold text-gray-950">采购说明</h2>
             <p className="text-sm leading-7 text-gray-600">
-              本页用于承接{data.area.label}
-              {data.topic.label}、{data.area.label}
-              {data.topic.label}厂家、{data.area.label}
-              {data.topic.label}价格表等搜索需求。页面价格来自钢信通已发布报价快照，
-              实际成交价会随材质、仓库、厂家、采购数量、运距和当日行情变化。下单前建议确认规格、
-              材质、开票方式、重量方式和交货地点。
+              页面价格来自钢信通已发布的现货报价记录，仅作询价参考。实际成交价会随材质、仓库、
+              采购数量、运距和当日行情变化。下单前建议确认规格、材质、开票方式、重量方式和交货地点。
             </p>
           </div>
         </div>
 
         <aside className="space-y-4">
           <div className="rounded-lg border border-gray-200 bg-white p-5">
-            <h2 className="mb-3 text-base font-semibold text-gray-950">覆盖关键词</h2>
+            <h2 className="mb-3 text-base font-semibold text-gray-950">相关搜索</h2>
             <div className="flex flex-wrap gap-2">
-              {data.topic.keywords.map((keyword) => (
+              {relatedSearches.map((keyword) => (
                 <span
                   key={keyword}
                   className="rounded border border-gray-200 bg-gray-50 px-3 py-1 text-sm text-gray-700"
@@ -331,7 +332,7 @@ export default async function LocalSteelSeoPage({ params }: Props) {
 
           {data.warehouses.length ? (
             <div className="rounded-lg border border-gray-200 bg-white p-5">
-              <h2 className="mb-3 text-base font-semibold text-gray-950">仓库/厂家来源</h2>
+              <h2 className="mb-3 text-base font-semibold text-gray-950">可参考仓库/货源</h2>
               <div className="flex flex-wrap gap-2">
                 {data.warehouses.map((warehouse) => (
                   <span
@@ -349,7 +350,7 @@ export default async function LocalSteelSeoPage({ params }: Props) {
             product.specLinks.some((item) => item.productHref)
           ) ? (
             <div className="rounded-lg border border-gray-200 bg-white p-5">
-              <h2 className="mb-3 text-base font-semibold text-gray-950">原规格报价页</h2>
+              <h2 className="mb-3 text-base font-semibold text-gray-950">更多规格报价</h2>
               <div className="space-y-2">
                 {data.productSummaries
                   .flatMap((product) =>

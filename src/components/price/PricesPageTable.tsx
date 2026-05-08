@@ -18,6 +18,12 @@ import { buildLocalProductSeoPath, getPrimaryLocalSeoAreas } from "@/lib/seo/loc
 
 type SortKey = "price" | "updated";
 
+function isProjectProductOption(item: { productType?: string | null; category?: string | null }) {
+  const code = String(item?.productType || "").trim();
+  const category = String(item?.category || getProductCategory(code) || "").trim();
+  return !code || code.startsWith("project_") || category === "项目";
+}
+
 interface MatrixRow {
   key: string;
   productId: number | null;
@@ -390,9 +396,6 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
   const [publishedOptions, setPublishedOptions] = useState<Array<{ code: string; label: string }>>(
     []
   );
-  const [availableOptions, setAvailableOptions] = useState<Array<{ code: string; label: string }>>(
-    []
-  );
 
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<RowRecord[]>([]);
@@ -480,7 +483,11 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
           });
           const data = (await res.json().catch(() => ({}))) as {
             ok?: boolean;
-            items?: Array<{ productType?: string | null; name?: string | null }>;
+            items?: Array<{
+              productType?: string | null;
+              name?: string | null;
+              category?: string | null;
+            }>;
             totalPages?: number;
           };
           if (!res.ok || !data?.ok || !Array.isArray(data.items) || !alive) break;
@@ -488,7 +495,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
           totalPages = Math.max(1, Number(data.totalPages || 1));
           for (const item of data.items) {
             const code = String(item?.productType || "").trim();
-            if (!code || dedup.has(code)) continue;
+            if (!code || dedup.has(code) || isProjectProductOption(item)) continue;
             const label = labelMap.get(code) || String(item?.name || code).trim() || code;
             dedup.set(code, { code, label });
           }
@@ -507,65 +514,10 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
     };
   }, [BASE_PRODUCTS]);
 
-  useEffect(() => {
-    let alive = true;
-
-    async function loadAvailableOptions() {
-      const candidates =
-        publishedOptions.length > 0
-          ? publishedOptions
-          : BASE_PRODUCTS.map((item) => ({ code: item.code, label: item.label }));
-
-      if (!candidates.length) {
-        if (alive) setAvailableOptions([]);
-        return;
-      }
-
-      try {
-        const checks = await Promise.all(
-          candidates.map(async (item) => {
-            try {
-              const usp = new URLSearchParams();
-              usp.set("code", item.code);
-              usp.set("page", "1");
-              usp.set("pageSize", "1");
-
-              const res = await fetch(`/api/public/matrix?${usp.toString()}`, {
-                cache: "no-store",
-                credentials: "include",
-              });
-              const data = (await res.json().catch(() => null)) as {
-                ok?: boolean;
-                total?: number;
-              } | null;
-              if (!res.ok || !data?.ok) return null;
-              return Number(data.total || 0) > 0 ? item : null;
-            } catch {
-              return null;
-            }
-          })
-        );
-
-        if (!alive) return;
-
-        const next = checks.filter((item): item is { code: string; label: string } => !!item);
-        setAvailableOptions(next);
-      } catch {
-        if (!alive) return;
-        setAvailableOptions([]);
-      }
-    }
-
-    loadAvailableOptions();
-    return () => {
-      alive = false;
-    };
-  }, [publishedOptions, BASE_PRODUCTS]);
-
   const tabOptions = useMemo(() => {
     const raw =
-      availableOptions.length > 0
-        ? availableOptions
+      publishedOptions.length > 0
+        ? publishedOptions
         : BASE_PRODUCTS.map((item) => ({ code: item.code, label: item.label }));
 
     const categoryRank = (code: string) => {
@@ -586,7 +538,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
       return a.label.localeCompare(b.label, "zh-CN");
     });
-  }, [availableOptions, BASE_PRODUCTS, catalogOrderMap]);
+  }, [publishedOptions, BASE_PRODUCTS, catalogOrderMap]);
 
   const groupedTabOptions = useMemo(() => {
     const baseCodes = new Set(BASE_PRODUCTS.map((item) => item.code));
@@ -783,14 +735,10 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
           </p>
         </header>
 
-        <section className="mt-5">
-          <div className="mx-auto flex max-w-4xl flex-wrap justify-center gap-2">
+        <section className="sr-only" aria-label="地区价格表">
+          <div>
             {localSeoAreas.map((area) => (
-              <Link
-                key={area.slug}
-                href={buildLocalProductSeoPath(area.slug, selectedCode)}
-                className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-sm font-semibold text-gray-700 hover:border-green-200 hover:bg-green-50"
-              >
+              <Link key={area.slug} href={buildLocalProductSeoPath(area.slug, selectedCode)}>
                 {area.label}
                 {selectedLabel}价格表
               </Link>

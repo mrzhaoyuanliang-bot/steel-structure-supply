@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
-import { readUnifiedSnapshotRows } from "@/lib/pricing/snapshotReader";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,28 +13,36 @@ type PricedProductTag = {
 export async function GET() {
   try {
     const candidates = PRODUCT_CATALOG.filter((item) => !item.isProject);
+    const candidateCodes = new Set(candidates.map((item) => item.code));
 
-    const checks = await Promise.all(
-      candidates.map(async (item) => {
-        try {
-          const rows = await readUnifiedSnapshotRows(item.code, {
-            takeRaw: 20,
-            takeFinal: 1,
-            dropInvalidPrice: true,
-          });
-          return rows.length > 0
-            ? ({ label: item.label, type: item.code } as PricedProductTag)
-            : null;
-        } catch {
-          return null;
-        }
-      })
-    );
+    const [flatTypes, pipeTypes, steelTypes] = await Promise.all([
+      prisma.productpriceflat.groupBy({
+        by: ["productType"],
+        where: { priceTax: { gt: 0 } },
+        _count: { _all: true },
+      }),
+      prisma.pipeMatrix.groupBy({
+        by: ["productType"],
+        where: { priceTax: { gt: 0 } },
+        _count: { _all: true },
+      }),
+      prisma.steelProfilePrice.groupBy({
+        by: ["profileType"],
+        where: { priceTax: { gt: 0 } },
+        _count: { _all: true },
+      }),
+    ]);
 
-    return NextResponse.json({
-      ok: true,
-      items: checks.filter((item): item is PricedProductTag => item != null),
-    });
+    const pricedTypes = new Set<string>();
+    for (const row of flatTypes) pricedTypes.add(String(row.productType || "").trim());
+    for (const row of pipeTypes) pricedTypes.add(String(row.productType || "").trim());
+    for (const row of steelTypes) pricedTypes.add(String(row.profileType || "").trim());
+
+    const items = candidates
+      .filter((item) => candidateCodes.has(item.code) && pricedTypes.has(item.code))
+      .map((item) => ({ label: item.label, type: item.code }) satisfies PricedProductTag);
+
+    return NextResponse.json({ ok: true, items });
   } catch (error) {
     console.error("GET /api/home/priced-product-tags error:", error);
     return NextResponse.json(

@@ -12,7 +12,7 @@ import { readUnifiedSnapshotRows } from "@/lib/pricing/snapshotReader";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { PRODUCT_CATALOG, getParseStrategy, getProductCategory } from "@/lib/productCatalog";
+import { PRODUCT_CATALOG, getParseStrategy } from "@/lib/productCatalog";
 import { calculateDistance, estimateFreightPerTon, getFreightIndex } from "@/lib/logistics";
 import { formatWeightDisplayForProductRow } from "@/lib/steelWeight";
 import {
@@ -619,8 +619,6 @@ export async function GET(req: NextRequest) {
     });
 
     const strategy = getParseStrategy(code);
-    const isSteelProfileOnly =
-      getProductCategory(code) === "型钢" && code !== "c_steel" && code !== "z_steel";
     const pq = q ? parseQ(q, strategy, code) : { spec: "", thickness: "", material: "" };
     let qSpec = normSpecSep(pq.spec);
     let qThk = normStr(pq.thickness);
@@ -649,10 +647,7 @@ export async function GET(req: NextRequest) {
       flatWhere.AND = andFilters;
     }
 
-    // 型钢（非 C/Z）只走型钢快照/表，避免扁平表丢失支重字段与价格口径被抹平
-    const totalFlat = isSteelProfileOnly
-      ? 0
-      : await prisma.productpriceflat.count({ where: flatWhere });
+    const totalFlat = await prisma.productpriceflat.count({ where: flatWhere });
     let filtered: MatrixRow[] = [];
 
     if (totalFlat > 0) {
@@ -666,8 +661,12 @@ export async function GET(req: NextRequest) {
           spec: true,
           thickness: true,
           material: true,
+          pack: true,
           priceTax: true,
           priceNet: true,
+          weightPerMeter: true,
+          weightPerPiece: true,
+          pieceLengthM: true,
           updatedAt: true,
           latitude: true,
           longitude: true,
@@ -716,8 +715,8 @@ export async function GET(req: NextRequest) {
       filtered = dedupeMatrixRowsByStableSource(filtered);
     } else {
       const raw = await readUnifiedSnapshotRows(code, {
-        takeRaw: 200,
-        takeFinal: 50000,
+        takeRaw: 80,
+        takeFinal: 10000,
         dropInvalidPrice: true,
         includeWarehouseVariants: true,
       });
@@ -759,8 +758,11 @@ export async function GET(req: NextRequest) {
 
     const total = filtered.length;
 
-    // ✅ 推荐（基于过滤后的候选集）
-    const { recommendedRow, recommendedKey } = pickRecommendedRow(filtered, userPos);
+    // ✅ 推荐（基于过滤后的候选集）；价格查询页不消费该字段，默认不做额外排序计算
+    const wantsRecommend = sp.get("recommend") === "1" || userPos !== null;
+    const { recommendedRow, recommendedKey } = wantsRecommend
+      ? pickRecommendedRow(filtered, userPos)
+      : { recommendedRow: null, recommendedKey: null };
 
     // ✅ 默认与搜索场景统一按规格从小到大；厚度、材质、仓库、价格作为次级排序
     filtered.sort((a, b) => {

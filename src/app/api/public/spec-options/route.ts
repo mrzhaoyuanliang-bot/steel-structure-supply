@@ -1,11 +1,9 @@
 // src/app/api/public/spec-options/route.ts
 import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const prisma = new PrismaClient();
 
 type LooseRecord = Record<string, unknown>;
 

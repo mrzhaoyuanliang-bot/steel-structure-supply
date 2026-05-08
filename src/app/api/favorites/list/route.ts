@@ -56,6 +56,9 @@ type FlatRow = {
   priceTax?: number | string | null;
   priceNet?: number | string | null;
   updatedAt?: Date | string | null;
+  pack?: string | null;
+  weightPerMeter?: number | string | null;
+  weightPerPiece?: number | string | null;
 };
 
 function compareFlatRow(a: FlatRow, b: FlatRow): number {
@@ -160,9 +163,12 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
           spec: true,
           thickness: true,
           material: true,
+          pack: true,
           warehouseName: true,
           priceTax: true,
           priceNet: true,
+          weightPerMeter: true,
+          weightPerPiece: true,
           updatedAt: true,
         },
       })
@@ -214,9 +220,12 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
             spec: true,
             thickness: true,
             material: true,
+            pack: true,
             warehouseName: true,
             priceTax: true,
             priceNet: true,
+            weightPerMeter: true,
+            weightPerPiece: true,
             updatedAt: true,
           },
         })

@@ -1202,10 +1202,15 @@ model productpriceflat {
   spec      String  @db.VarChar(100)
   thickness String? @db.VarChar(50)
   material  String? @db.VarChar(50)
+  pack      String? @db.VarChar(120)
 
   priceTax Float
   priceNet Float?
   unit     String? @default("吨") @db.VarChar(10)
+
+  weightPerMeter Float?
+  weightPerPiece Float?
+  pieceLengthM   Float?
 
   warehouseName String? @db.VarChar(100)
   latitude      Float?

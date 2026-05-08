@@ -39,6 +39,7 @@
   - `/steel/tangshan-angle-steel-2-5-4-5-5`
   - `/steel/daqiu-zhuang-galvanized-square-rectangular-pipe-20x20x1-5`
 - `npx tsc --noEmit` 通过。
+- 已优化前台展示文案：移除“本页用于承接”“覆盖关键词”“原规格报价页”等内部 SEO 话术，改为客户可理解的采购与报价表达。
 
 ## 下一步
 

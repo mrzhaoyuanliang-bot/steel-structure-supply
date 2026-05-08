@@ -242,7 +242,7 @@ export default async function ProductSpecSeoPage({ params }: Props) {
           <div className="bg-white border border-gray-200 rounded-lg p-5">
             <h2 className="text-lg font-semibold text-gray-950 mb-3">报价说明</h2>
             <p className="text-sm leading-7 text-gray-600">
-              页面价格来自钢信通已发布的最新报价快照，实际成交价会受材质、仓库、采购数量、
+              页面价格来自钢信通已发布的现货报价记录，实际成交价会受材质、仓库、采购数量、
               运距和当日行情影响。采购前可进入产品详情页使用规格查询获取更完整的仓库比价。
             </p>
             <Link
@@ -279,7 +279,7 @@ export default async function ProductSpecSeoPage({ params }: Props) {
         <aside className="space-y-4">
           {productType && localSeoAreas.length ? (
             <div className="bg-white border border-gray-200 rounded-lg p-5">
-              <h2 className="text-base font-semibold text-gray-950 mb-3">地区产品页</h2>
+              <h2 className="text-base font-semibold text-gray-950 mb-3">地区价格表</h2>
               <div className="space-y-2">
                 {localSeoAreas.map((area) => (
                   <Link

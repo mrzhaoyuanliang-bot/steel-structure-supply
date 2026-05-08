@@ -21,11 +21,12 @@
 | 已删除产品旧链接 301                   | `plans/deleted-product-legacy-301.md`                       | 已完成          | 发布或重启 Next 服务后，抽查热轧带钢 196\*2.5 旧链接是否永久跳转               |
 | 合同详情明细表对齐进货明细样式         | `plans/contract-detail-item-table-purchase-style.md`        | 已完成          | 手机端复核合同详情商品明细卡片和汇总区域                                       |
 | 结算单详情平面卡片样式收敛             | `plans/settlement-order-detail-flat-card-style.md`          | 已完成          | 手机端复核结算单详情整页卡片、明细表和摘要区层级是否一致                       |
+| 结算链路收款节点状态修复               | `plans/settlement-flow-payment-node-state-fix.md`           | 已完成          | 手工复核结算单详情页：未收款时收款节点不显示已完成                             |
 | 装车单详情平面卡片样式收敛             | `plans/loading-order-detail-flat-card-style.md`             | 已完成          | 手机端复核装车单详情整页卡片与表格区域层级是否一致                             |
 | 留货单详情平面卡片样式收敛             | `plans/hold-order-detail-flat-card-style.md`                | 已完成          | 手机端复核留货单详情主信息卡片是否与合同详情页层级一致                         |
 | 合同详情平面卡片样式收敛               | `plans/contract-detail-flat-card-style.md`                  | 已完成          | 手机端复核合同正文和合同完结卡片的视觉一致性                                   |
 | 装车列表手机端头部 UI 优化             | `plans/loading-orders-list-header-ui.md`                    | 已完成          | 手机端复核装车列表头部标题、说明和返回按钮视觉层级                             |
-| 合同列表手机端固定操作栏               | `plans/contracts-list-mobile-fixed-actions.md`              | 已完成          | 手机端打开合同列表，确认选中卡片后底部栏可查看/删除                            |
+| 合同列表手机端固定操作栏               | `plans/contracts-list-mobile-fixed-actions.md`              | 已完成          | 手机端空合同列表确认底部删除按钮显示“删除”且为禁用态                            |
 | 产品规格 SEO 承接页                    | `plans/product-spec-seo-pages.md`                           | 已完成          | 发布后重提 sitemap，并抽查 3-5 个规格页的百度收录与标题展示                    |
 | 产品中心产品族 SEO 改造                | `plans/product-center-family-seo.md`                        | 已完成          | 手工复核产品中心卡片展示，再单独规划规格 SEO 承接页                            |
 | SEO 运行时元信息源                     | `plans/seo-runtime-meta-source.md`                          | 已完成          | 发布后确认生产机 `public/logs` 持久化，并手动触发一次 SEO 更新                 |

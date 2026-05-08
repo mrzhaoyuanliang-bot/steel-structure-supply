@@ -35,6 +35,7 @@ export default function ContractsPage() {
   const [keyword, setKeyword] = useState("");
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const isDeletingSelected = selectedId !== null && deletingId === selectedId;
 
   const loadRows = useCallback(async () => {
     try {
@@ -428,15 +429,15 @@ export default function ContractsPage() {
           <button
             type="button"
             onClick={() => selectedId && void handleDelete(selectedId)}
-            disabled={!selectedId || deletingId === selectedId}
+            disabled={!selectedId || isDeletingSelected}
             className="flex flex-col items-center gap-1.5 text-xs font-medium text-red-600 disabled:text-red-300"
           >
-            {deletingId === selectedId ? (
+            {isDeletingSelected ? (
               <Loader2 className="h-[22px] w-[22px] animate-spin" />
             ) : (
               <Trash2 className="h-[22px] w-[22px]" />
             )}
-            <span>{deletingId === selectedId ? "删除中" : "删除"}</span>
+            <span>{isDeletingSelected ? "删除中" : "删除"}</span>
           </button>
         </div>
         <div className="mx-auto mt-3.5 h-1.5 w-32 rounded-full bg-black" />

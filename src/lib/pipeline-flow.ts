@@ -314,15 +314,6 @@ function hasPurchasePaymentProgress(ctx: FlowContext) {
   );
 }
 
-function isSettlementReadyForPayment(status?: string | null) {
-  const normalized = String(status || "")
-    .trim()
-    .toUpperCase();
-  return (
-    normalized === "PENDING_CONFIRMATION" || normalized === "SETTLED" || normalized === "ARCHIVED"
-  );
-}
-
 function getPurchasePaymentStatus(paidAmount: number | null, totalAmount: number | null) {
   const paid = Number(paidAmount || 0);
   const total = Number(totalAmount || 0);
@@ -1655,9 +1646,7 @@ function buildActualPathKeys(ctx: FlowContext) {
   if (ctx.loading) keys.push("loading");
   if (ctx.delivery) keys.push("delivery");
   if (ctx.settlement) keys.push("settlement");
-  if (hasPaymentProgress(ctx) || isSettlementReadyForPayment(ctx.settlement?.status)) {
-    keys.push("payment");
-  }
+  if (hasPaymentProgress(ctx)) keys.push("payment");
   if (ctx.purchase) keys.push("purchase");
   if (isSalesInvoiceRequired(ctx) && hasPaymentProgress(ctx)) keys.push("salesInvoice");
   if (

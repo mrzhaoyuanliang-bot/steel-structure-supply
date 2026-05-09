@@ -77,6 +77,9 @@ public/images/
 # Local logs / runtime artifacts
 dev.log
 
+# Video render outputs
+videos/**/renders/
+
 # Backup / temp files created during migrations
 *.bak
 *.backup

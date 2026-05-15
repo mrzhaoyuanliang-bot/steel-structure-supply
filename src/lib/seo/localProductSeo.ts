@@ -479,9 +479,11 @@ export function getLocalSeoProductTypes() {
 
 export async function listLocalSeoSitemapRoutes(
   productsByType: Map<string, ProductSpecSeoProduct>,
-  options?: { specLimit?: number }
+  options?: { includeSpecs?: boolean; specLimit?: number }
 ) {
   const baseRoutes = listLocalSeoRoutes();
+  if (options?.includeSpecs === false) return baseRoutes;
+
   const specLimit = Math.max(1, options?.specLimit ?? 40);
   const specRoutes: LocalSeoRoute[] = [];
 

@@ -171,12 +171,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ).flat();
 
   const localProductPages: MetadataRoute.Sitemap = (
-    await listLocalSeoSitemapRoutes(productFamilyRepresentatives, { specLimit: 40 })
+    await listLocalSeoSitemapRoutes(productFamilyRepresentatives, { includeSpecs: false })
   ).map((route) => ({
     url: `${baseUrl}/steel/${route.slug}`,
     lastModified: latestProductUpdatedAt,
     changeFrequency: "daily",
-    priority: route.kind === "spec" ? 0.62 : route.kind === "product" ? 0.7 : 0.72,
+    priority: route.kind === "product" ? 0.7 : 0.72,
   }));
 
   const newsPages: MetadataRoute.Sitemap = newsList.map((news) => ({

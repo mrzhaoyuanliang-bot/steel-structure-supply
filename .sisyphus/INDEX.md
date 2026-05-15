@@ -1,6 +1,6 @@
 # 开发文档总索引
 
-- 最后更新：2026-05-08
+- 最后更新：2026-05-15
 - 默认读取顺序：`AGENTS.md` -> `INDEX.md` -> 当前功能文档
 - 原则：只在需要时打开单个 `plans/*.md`；研究文档和排障 notes 默认不读
 
@@ -8,6 +8,7 @@
 
 | 功能                                   | 文件                                                        | 状态            | 下一步                                                                         |
 | -------------------------------------- | ----------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------ |
+| SEO 索引质量收口                       | `plans/seo-index-quality-tightening.md`                     | 已完成          | 发布后重新提交 sitemap，并观察 GSC 索引量与曝光变化                            |
 | 首页有价产品标签性能优化               | `plans/home-priced-product-tags-performance.md`             | 已完成          | 发布后用浏览器 Network 再抽查首页首屏和有价产品标签接口耗时                    |
 | 产品中心数据加载性能优化               | `plans/product-center-data-loading-performance.md`          | 已完成          | 发布后用浏览器 Network 抽查 `/products` 首屏响应时间                           |
 | 钢材智能查询页性能优化                 | `plans/price-query-page-performance.md`                     | 待手动 DDL/同步 | 执行 `product_price_flat` 补列 SQL 后生成 Prisma Client，并同步管类/型钢扁平表 |
@@ -26,7 +27,7 @@
 | 留货单详情平面卡片样式收敛             | `plans/hold-order-detail-flat-card-style.md`                | 已完成          | 手机端复核留货单详情主信息卡片是否与合同详情页层级一致                         |
 | 合同详情平面卡片样式收敛               | `plans/contract-detail-flat-card-style.md`                  | 已完成          | 手机端复核合同正文和合同完结卡片的视觉一致性                                   |
 | 装车列表手机端头部 UI 优化             | `plans/loading-orders-list-header-ui.md`                    | 已完成          | 手机端复核装车列表头部标题、说明和返回按钮视觉层级                             |
-| 合同列表手机端固定操作栏               | `plans/contracts-list-mobile-fixed-actions.md`              | 已完成          | 手机端空合同列表确认底部删除按钮显示“删除”且为禁用态                            |
+| 合同列表手机端固定操作栏               | `plans/contracts-list-mobile-fixed-actions.md`              | 已完成          | 手机端空合同列表确认底部删除按钮显示“删除”且为禁用态                           |
 | 产品规格 SEO 承接页                    | `plans/product-spec-seo-pages.md`                           | 已完成          | 发布后重提 sitemap，并抽查 3-5 个规格页的百度收录与标题展示                    |
 | 产品中心产品族 SEO 改造                | `plans/product-center-family-seo.md`                        | 已完成          | 手工复核产品中心卡片展示，再单独规划规格 SEO 承接页                            |
 | SEO 运行时元信息源                     | `plans/seo-runtime-meta-source.md`                          | 已完成          | 发布后确认生产机 `public/logs` 持久化，并手动触发一次 SEO 更新                 |

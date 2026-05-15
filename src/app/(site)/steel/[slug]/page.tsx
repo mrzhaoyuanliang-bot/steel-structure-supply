@@ -102,6 +102,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     `参考价格${formatPriceRange(data)}，覆盖${data.warehouseCount || data.quoteCount}个仓库/厂家来源，` +
     `提供${data.topic.keywords.join("、")}常用规格和价格表入口。`;
 
+  const shouldIndex = data.kind !== "spec";
+
   return {
     metadataBase: baseUrl,
     title,
@@ -114,7 +116,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       ...data.topic.keywords.map((keyword) => `${data.area.label}${keyword}`),
     ],
     alternates: { canonical: canonicalPath },
-    robots: { index: true, follow: true },
+    robots: { index: shouldIndex, follow: true },
     openGraph: {
       type: "website",
       url: new URL(canonicalPath, baseUrl).toString(),

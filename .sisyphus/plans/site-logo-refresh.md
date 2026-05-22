@@ -11,7 +11,8 @@
 
 ## 当前结论
 
-- 默认站点 Logo 入口改为可追踪的 `public/logo.webp`；兼容保留本地 `public/images/logo.webp`。
+- 默认站点展示和 SEO Logo 入口改为透明背景 PNG：`public/logo.png`。
+- PWA 安装图标继续使用带白底的 PNG，避免手机桌面和 maskable 裁切出现不可控底色。
 - PWA 图标入口为 `public/icons/icon-192.png`、`public/icons/icon-512.png`、`public/icons/maskable-icon.png`。
 - 导航、联系页、后台 SEO PDF 已通过默认 Logo 路径读取，无需改交互逻辑。
 
@@ -19,9 +20,12 @@
 
 - `public/images/logo.webp`
 - `public/logo.webp`
+- `public/images/logo.png`
+- `public/logo.png`
 - `public/icons/icon-192.png`
 - `public/icons/icon-512.png`
 - `public/icons/maskable-icon.png`
+- `src/app/favicon.ico`
 - `public/service-worker.js`
 - `src/components/Navbar.tsx`
 - `src/app/(site)/contact/page.tsx`
@@ -34,10 +38,12 @@
 
 - 已确认当前分支为 `feature/inventory-v2`，可修改。
 - 已定位导航、联系页、PWA manifest、service worker 缓存、基础 metadata、首页 JSON-LD 和后台 SEO PDF 的 Logo 引用。
-- 已生成 `public/logo.webp` 作为可追踪默认大图，并同步更新本地兼容路径 `public/images/logo.webp`。
+- 已生成 `public/logo.png` 作为可追踪透明背景默认大图，并同步更新本地兼容路径 `public/images/logo.png`。
+- 已保留 `public/logo.webp` 和 `public/images/logo.webp` 作为带白底兼容资源。
 - 已覆盖 PWA `192x192`、`512x512` 和 maskable 图标，maskable 图标保留安全边距。
-- 已将导航、联系页、后台 SEO PDF、首页 JSON-LD 默认 Logo 指向 `/logo.webp`。
-- 已将 `/logo.webp` 加入 service worker 预缓存。
+- 已用带白底的新 Logo 生成浏览器标签页 `favicon.ico`，包含 16/32/48/64/128/256 多尺寸。
+- 已将导航、联系页、后台 SEO PDF、首页 JSON-LD 默认 Logo 指向 `/logo.png`。
+- 已将 `/logo.png` 加入 service worker 预缓存。
 - 已运行 `npm run type-check`，TypeScript 检查通过。
 
 ## 下一步

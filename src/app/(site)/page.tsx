@@ -186,7 +186,7 @@ export default async function Page() {
     String(settings?.company_name || settings?.site_name || "").trim() ||
     "天津市钢信通商贸有限公司";
   const baseUrl = getSiteBaseUrl().toString();
-  const logoUrl = settings?.logo_url || `${baseUrl.replace(/\/$/, "")}/logo.webp`;
+  const logoUrl = settings?.logo_url || `${baseUrl.replace(/\/$/, "")}/logo.png`;
 
   const jsonLd: JsonLd = {
     "@context": "https://schema.org",

@@ -25,7 +25,7 @@ export default function ContactPage() {
     settings?.company_name_en ||
     settings?.site_name_en ||
     "Tianjin Steel Xintong Trading Co., Ltd.";
-  const logoSrc = settings?.logo_url || "/logo.webp";
+  const logoSrc = settings?.logo_url || "/logo.png";
   const wechatQrUrls = settings?.wechat_qrcode_urls?.length
     ? settings.wechat_qrcode_urls
     : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];

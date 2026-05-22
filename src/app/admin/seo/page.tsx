@@ -87,7 +87,7 @@ export default function SeoAdminPage() {
     applyChineseFont(doc); // ✅ 中文支持
 
     // ===== 加载 Logo 图片 =====
-    const logoUrl = `${window.location.origin}/logo.webp`;
+    const logoUrl = `${window.location.origin}/logo.png`;
     const img = await fetch(logoUrl)
       .then((res) => res.blob())
       .then(
@@ -102,7 +102,7 @@ export default function SeoAdminPage() {
     // ===== 封面 =====
     doc.setFillColor(255, 215, 0);
     doc.rect(0, 0, 210, 35, "F");
-    if (img) doc.addImage(img, "WEBP", 14, 6, 30, 22);
+    if (img) doc.addImage(img, "PNG", 14, 6, 30, 22);
     doc.setFontSize(20);
     doc.setTextColor(0, 0, 0);
     doc.text("钢信通 SEO 日报", 50, 16);

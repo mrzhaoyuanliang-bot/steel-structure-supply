@@ -1,6 +1,6 @@
 # 开发文档总索引
 
-- 最后更新：2026-05-15
+- 最后更新：2026-05-22
 - 默认读取顺序：`AGENTS.md` -> `INDEX.md` -> 当前功能文档
 - 原则：只在需要时打开单个 `plans/*.md`；研究文档和排障 notes 默认不读
 
@@ -8,6 +8,8 @@
 
 | 功能                                   | 文件                                                        | 状态            | 下一步                                                                         |
 | -------------------------------------- | ----------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------ |
+| 站点 Logo 更新                         | `plans/site-logo-refresh.md`                                | 已完成          | 发布后在桌面端、移动端和已安装 PWA 上确认图标缓存已刷新                        |
+| AI Context 更新节流                    | `plans/ai-context-update-throttle.md`                       | 已完成          | 发布后手机端确认 Console 不再持续刷 `AI Context Updated`                       |
 | SEO 索引质量收口                       | `plans/seo-index-quality-tightening.md`                     | 已完成          | 发布后重新提交 sitemap，并观察 GSC 索引量与曝光变化                            |
 | 首页有价产品标签性能优化               | `plans/home-priced-product-tags-performance.md`             | 已完成          | 发布后用浏览器 Network 再抽查首页首屏和有价产品标签接口耗时                    |
 | 产品中心数据加载性能优化               | `plans/product-center-data-loading-performance.md`          | 已完成          | 发布后用浏览器 Network 抽查 `/products` 首屏响应时间                           |

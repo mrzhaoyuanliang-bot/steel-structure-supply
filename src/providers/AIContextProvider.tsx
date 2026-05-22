@@ -14,13 +14,13 @@ const AiContext = createContext<AiContextType>({
 
 export function AiContextProvider({ children }: { children: React.ReactNode }) {
   const [context, setContext] = useState({});
+  const debugContext = process.env.NEXT_PUBLIC_AI_CONTEXT_DEBUG === "true";
 
-  // Debug
   useEffect(() => {
-    if (Object.keys(context).length > 0) {
+    if (debugContext && Object.keys(context).length > 0) {
       console.log("🧠 [AI Context Updated]", context);
     }
-  }, [context]);
+  }, [context, debugContext]);
 
   return <AiContext.Provider value={{ context, setContext }}>{children}</AiContext.Provider>;
 }

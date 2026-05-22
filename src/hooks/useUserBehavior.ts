@@ -31,7 +31,9 @@ export default function useUserBehavior() {
 
   // ✅ 避免 scroll 事件疯狂上报：改为阈值上报（25/50/75/100）
   const lastScrollBucketRef = useRef<number>(0);
+  const lastContextScrollRef = useRef<number>(-1);
   const lastStayReportRef = useRef(0);
+  const lastContextViewTimeRef = useRef(-1);
 
   // ✅ 永不抛错的 fetch（关键修复：解决 Failed to fetch 直接炸页面）
   const safePost = useMemo(() => {
@@ -65,11 +67,17 @@ export default function useUserBehavior() {
       const percent = max > 0 ? (window.scrollY / max) * 100 : 0;
       const scrollValue = Math.max(0, Math.min(100, Math.floor(percent)));
 
-      // 更新上下文
-      setContext((prev) => ({
-        ...prev,
-        scrollPercent: scrollValue,
-      }));
+      if (
+        Math.abs(scrollValue - lastContextScrollRef.current) >= 5 ||
+        scrollValue === 0 ||
+        scrollValue === 100
+      ) {
+        lastContextScrollRef.current = scrollValue;
+        setContext((prev) => ({
+          ...prev,
+          scrollPercent: scrollValue,
+        }));
+      }
 
       const bucket =
         scrollValue >= 100
@@ -127,10 +135,13 @@ export default function useUserBehavior() {
    *   ✅ 改成每 5 秒上报一次，避免 1s 打爆接口
    * -------------------------------- */
   useEffect(() => {
-    setContext((prev) => ({
-      ...prev,
-      viewTime,
-    }));
+    if (viewTime <= 1 || (viewTime % 5 === 0 && viewTime !== lastContextViewTimeRef.current)) {
+      lastContextViewTimeRef.current = viewTime;
+      setContext((prev) => ({
+        ...prev,
+        viewTime,
+      }));
+    }
 
     const now = Date.now();
     if (now - lastStayReportRef.current < 5000) return;

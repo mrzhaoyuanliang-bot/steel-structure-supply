@@ -12,6 +12,7 @@ self.addEventListener("install", (event) => {
         "/",
         "/index.html",
         "/manifest.json",
+        "/logo.webp",
         "/icons/icon-192.png",
         "/icons/icon-512.png",
       ]);

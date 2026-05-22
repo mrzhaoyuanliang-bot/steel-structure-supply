@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { useAiContext } from "@/providers/AIContextProvider";
 
 export default function useUserIntent() {
   const { context, setContext } = useAiContext() as {
-    context: { page?: string; productId?: string | number } | null;
-    setContext: (value: Record<string, unknown>) => void;
+    context: { page?: string; productId?: string | number; userIntent?: unknown } | null;
+    setContext: Dispatch<SetStateAction<Record<string, unknown>>>;
   };
   const stayTimer = useRef<NodeJS.Timeout | null>(null);
   const startTime = useRef<number>(0);
@@ -20,12 +21,14 @@ export default function useUserIntent() {
     stayTimer.current = setInterval(() => {
       const seconds = Math.floor((Date.now() - startTime.current) / 1000);
 
-      setContext({
+      setContext((prev) => ({
+        ...prev,
         userIntent: {
+          ...(typeof prev.userIntent === "object" && prev.userIntent ? prev.userIntent : {}),
           viewTime: seconds,
           likelyToBuy: seconds > 15,
         },
-      });
+      }));
     }, 2000);
 
     return () => {
@@ -38,11 +41,13 @@ export default function useUserIntent() {
   // ----------------------------
   useEffect(() => {
     if (context?.page === "product-detail") {
-      setContext({
+      setContext((prev) => ({
+        ...prev,
         userIntent: {
+          ...(typeof prev.userIntent === "object" && prev.userIntent ? prev.userIntent : {}),
           comparing: true,
         },
-      });
+      }));
     }
   }, [context?.productId, context?.page, setContext]);
 
@@ -56,11 +61,13 @@ export default function useUserIntent() {
       const delta = Math.abs(window.scrollY - lastPos);
 
       if (delta > 300) {
-        setContext({
+        setContext((prev) => ({
+          ...prev,
           userIntent: {
+            ...(typeof prev.userIntent === "object" && prev.userIntent ? prev.userIntent : {}),
             checkingPrice: true,
           },
-        });
+        }));
       }
 
       lastPos = window.scrollY;

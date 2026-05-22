@@ -87,7 +87,7 @@ export default function SeoAdminPage() {
     applyChineseFont(doc); // ✅ 中文支持
 
     // ===== 加载 Logo 图片 =====
-    const logoUrl = `${window.location.origin}/images/logo.webp`;
+    const logoUrl = `${window.location.origin}/logo.webp`;
     const img = await fetch(logoUrl)
       .then((res) => res.blob())
       .then(

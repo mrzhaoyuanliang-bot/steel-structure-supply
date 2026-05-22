@@ -141,7 +141,7 @@ export default function Navbar() {
     settings?.company_name_en ||
     settings?.site_name_en ||
     "Tianjin Steel Xintong Trading Co., Ltd.";
-  const logoSrc = settings?.logo_url || "/images/logo.webp";
+  const logoSrc = settings?.logo_url || "/logo.webp";
   const [resolvedLogoSrc, setResolvedLogoSrc] = useState(logoSrc);
 
   useEffect(() => {
@@ -414,8 +414,8 @@ export default function Navbar() {
               className="h-10 w-10 object-contain"
               draggable={false}
               onError={() => {
-                if (resolvedLogoSrc !== "/images/logo.webp") {
-                  setResolvedLogoSrc("/images/logo.webp");
+                if (resolvedLogoSrc !== "/logo.webp") {
+                  setResolvedLogoSrc("/logo.webp");
                 }
               }}
             />

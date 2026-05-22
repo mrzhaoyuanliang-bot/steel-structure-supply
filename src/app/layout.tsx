@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   keywords: ["钢材报价", "带钢价格", "方管价格", "天津钢信通", "镀锌带钢"],
   manifest: "/manifest.json",
   icons: {
-    icon: "/icons/icon-192.png",
+    icon: "/logo.png",
     apple: "/icons/icon-192.png",
   },
   other: {

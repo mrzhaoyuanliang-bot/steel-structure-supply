@@ -15,7 +15,7 @@ export const rootMetadata: Metadata = {
   // PWA/Manifest 链接
   manifest: "/manifest.json",
   icons: {
-    icon: "/icons/icon-192.png",
+    icon: "/logo.png",
     apple: "/icons/icon-192.png",
   },
 };

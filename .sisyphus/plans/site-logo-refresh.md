@@ -41,7 +41,8 @@
 - 已生成 `public/logo.png` 作为可追踪透明背景默认大图，并同步更新本地兼容路径 `public/images/logo.png`。
 - 已保留 `public/logo.webp` 和 `public/images/logo.webp` 作为带白底兼容资源。
 - 已覆盖 PWA `192x192`、`512x512` 和 maskable 图标，maskable 图标保留安全边距。
-- 已用带白底的新 Logo 生成浏览器标签页 `favicon.ico`，包含 16/32/48/64/128/256 多尺寸。
+- 已用透明背景的新 Logo 生成浏览器标签页 `favicon.ico`，包含 16/32/48/64/128/256 多尺寸。
+- 已将 metadata 的浏览器 `icons.icon` 指向透明背景 `/logo.png`；Apple/PWA 图标继续使用白底版本。
 - 已将导航、联系页、后台 SEO PDF、首页 JSON-LD 默认 Logo 指向 `/logo.png`。
 - 已将 `/logo.png` 加入 service worker 预缓存。
 - 已运行 `npm run type-check`，TypeScript 检查通过。

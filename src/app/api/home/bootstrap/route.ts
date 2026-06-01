@@ -28,7 +28,7 @@ type ProductTypeMapItem = {
   name: string;
   slug: string | null;
   productType: string | null;
-  main_image: string | null;
+  mainImageUrl: string | null;
   href: string;
 };
 type SnapshotRow = {
@@ -42,6 +42,7 @@ type SnapshotRow = {
   factory: string | null;
   updatedAt: string | null;
   href: string;
+  mainImageUrl: string | null;
   width: number | null;
   thickness: number | null;
   material: string | null;
@@ -404,7 +405,7 @@ export async function GET() {
           name,
           slug,
           productType,
-          main_image: passthroughUrl(rawMainImage),
+          mainImageUrl: passthroughUrl(rawMainImage),
           href: slug ? `/products/${slug}` : `/products/p-${id}`,
         });
       }
@@ -491,6 +492,7 @@ export async function GET() {
             }
           })(),
           href,
+          mainImageUrl: prod?.mainImageUrl || null,
           width,
           thickness,
           material: rowAny?.material ? String(rowAny.material) : null,

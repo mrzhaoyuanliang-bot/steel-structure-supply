@@ -166,6 +166,18 @@ function buildSpecDrivenValues(
   } satisfies Partial<BudgetRowDraft>;
 }
 
+function getSpecDrivenInputKeys(model: string, publishedOptions: BudgetPublishedOptionPayload) {
+  const normalizedModel = normalizeOptionValue(model);
+  const meta = normalizedModel ? publishedOptions.specMetaBySpec[normalizedModel] : null;
+  if (!meta) return new Set<BudgetInputKey>();
+
+  const keys = new Set<BudgetInputKey>();
+  for (const key of MODEL_MUTEX_KEYS) {
+    if (meta[key]) keys.add(key);
+  }
+  return keys;
+}
+
 export default function BudgetRow(props: BudgetRowProps) {
   const {
     row,
@@ -211,6 +223,10 @@ export default function BudgetRow(props: BudgetRowProps) {
     ]
   );
   const productInputs = product?.inputs ?? [];
+  const specDrivenInputKeys = useMemo(
+    () => getSpecDrivenInputKeys(row.model, publishedOptions),
+    [publishedOptions, row.model]
+  );
   const unitOptions = product?.supportedUnits ?? ["吨", "米", "支"];
   const materialOptions = useMemo(
     () =>
@@ -353,6 +369,10 @@ export default function BudgetRow(props: BudgetRowProps) {
   ]);
 
   const specPreview = buildBudgetSpecText(row, product);
+  const specPreviewText =
+    !normalizedModel && specPreview && normalizeOptionValue(specPreview) !== normalizedModel
+      ? specPreview
+      : "";
   const thicknessInput = productInputs.find((item) => item.key === "thickness");
   const selectedThickness = (row.values.thickness || "").trim();
   const modelOptionsFiltered = useMemo(() => {
@@ -448,12 +468,16 @@ export default function BudgetRow(props: BudgetRowProps) {
             className="w-44 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-300"
           />
         )}
-        <div className="mt-1 text-[11px] text-gray-400">{specPreview || "尺寸会自动拼成规格"}</div>
+        {!normalizedModel ? (
+          <div className="mt-1 text-[11px] text-gray-400">
+            {specPreviewText || "尺寸会自动拼成规格"}
+          </div>
+        ) : null}
       </td>
 
       {visibleInputKeys.map((key) => {
         const input = productInputs.find((item) => item.key === key);
-        const visible = isInputVisible(product, key);
+        const visible = isInputVisible(product, key) && !specDrivenInputKeys.has(key);
         const options = key === "thickness" ? thicknessOptions : input?.options || [];
 
         return (
@@ -530,46 +554,44 @@ export default function BudgetRow(props: BudgetRowProps) {
       </td>
 
       <td className="px-3 py-3">
-        <input
-          value={row.unitPrice}
-          onChange={(e) =>
-            onPatch(row.id, {
-              unitPrice: e.target.value,
-              unitPriceMode: "manual",
-              unitPriceHint: "已手动覆盖单价",
-            })
-          }
-          placeholder="单价"
-          className="w-28 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-300"
-        />
-        <div className="mt-1 flex items-center gap-2 text-[11px] text-gray-400">
-          <span>{row.unitPriceHint || "—"}</span>
+        <div className="flex w-36 items-center gap-2">
+          <input
+            value={row.unitPrice}
+            onChange={(e) =>
+              onPatch(row.id, {
+                unitPrice: e.target.value,
+                unitPriceMode: "manual",
+                unitPriceHint: "已手动覆盖单价",
+              })
+            }
+            placeholder="单价"
+            className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-300"
+          />
           <button
             type="button"
+            title={row.unitPriceHint || "自动匹配价格"}
             onClick={() => onPatch(row.id, { unitPriceMode: "auto" })}
-            className="inline-flex items-center gap-1 rounded-full border border-gray-200 px-2 py-0.5 text-[11px] font-medium text-gray-500 hover:border-emerald-200 hover:text-emerald-700"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-500 hover:border-emerald-200 hover:text-emerald-700"
           >
-            <RefreshCw className="h-3 w-3" />
-            自动
+            <RefreshCw className="h-3.5 w-3.5" />
           </button>
         </div>
       </td>
 
       <td className="px-3 py-3">
-        <div className="min-w-28 rounded-2xl bg-emerald-50 px-3 py-2 text-sm">
-          <div className="font-extrabold text-emerald-700">¥ {fmt(result.amount)}</div>
-          <div className="mt-1 text-[11px] text-emerald-700/80">
-            吨价均值 {result.averageTonPrice ? `¥ ${fmt(result.averageTonPrice)}/吨` : "待计算"}
+        <div className="min-w-32 rounded-2xl bg-emerald-50 px-3 py-2 text-sm">
+          <div className="whitespace-nowrap font-extrabold text-emerald-700">
+            ¥ {fmt(result.amount)}
           </div>
         </div>
       </td>
 
       <td className="px-3 py-3">
-        <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => onCopy(row.id)}
-            className="inline-flex items-center justify-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:border-emerald-200 hover:text-emerald-700"
+            className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-gray-200 bg-white px-2 text-xs font-semibold text-gray-700 hover:border-emerald-200 hover:text-emerald-700"
           >
             <Copy className="h-3.5 w-3.5" />
             复制
@@ -577,7 +599,7 @@ export default function BudgetRow(props: BudgetRowProps) {
           <button
             type="button"
             onClick={onAdd}
-            className="inline-flex items-center justify-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:border-emerald-200 hover:text-emerald-700"
+            className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-gray-200 bg-white px-2 text-xs font-semibold text-gray-700 hover:border-emerald-200 hover:text-emerald-700"
           >
             <Plus className="h-3.5 w-3.5" />
             新增
@@ -586,7 +608,7 @@ export default function BudgetRow(props: BudgetRowProps) {
             type="button"
             disabled={!canDelete}
             onClick={() => onDelete(row.id)}
-            className="inline-flex items-center justify-center gap-1 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-red-100 bg-red-50 px-2 text-xs font-semibold text-red-600 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Trash2 className="h-3.5 w-3.5" />
             删除

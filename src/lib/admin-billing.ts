@@ -51,22 +51,46 @@ type ProfitFeeRow = {
 };
 
 type SalesInvoiceRow = {
+  id: number;
+  userId: number;
   contractId: number | null;
   settlementOrderId: number | null;
   customerName: string | null;
+  invoiceNo: string | null;
+  invoiceDate: Date | null;
   amount: MoneyLike;
+  remark: string | null;
+  createdAt: Date;
 };
 
 type PurchaseInvoiceRow = {
+  id: number;
+  userId: number;
+  contractId: number | null;
   purchaseOrderId: number | null;
+  supplierId: number | null;
   supplierName: string | null;
+  invoiceNo: string | null;
+  invoiceDate: Date | null;
   amount: MoneyLike;
+  remark: string | null;
+  createdAt: Date;
 };
 
 export type BillingOverviewStat = {
   label: string;
   value: string;
   tone: "neutral" | "emerald" | "warning" | "danger";
+};
+
+export type BillingInvoiceRecord = {
+  id: number;
+  ownerUserId: number;
+  invoiceNo: string;
+  amount: number;
+  invoiceDate: string;
+  remark: string;
+  createdAt: string;
 };
 
 export type CustomerBillContract = {
@@ -95,6 +119,7 @@ export type CustomerBillSummary = {
   salesInvoiceUnissuedAmount: number;
   netProfit: number;
   contracts: CustomerBillContract[];
+  invoiceRecords: BillingInvoiceRecord[];
 };
 
 export type SupplierBillPurchase = {
@@ -122,6 +147,7 @@ export type SupplierBillSummary = {
   purchaseInvoiceReceivedAmount: number;
   purchaseInvoiceUnreceivedAmount: number;
   purchases: SupplierBillPurchase[];
+  invoiceRecords: BillingInvoiceRecord[];
 };
 
 export type CustomerBillingReport = {
@@ -169,6 +195,11 @@ function getName(value: string | null | undefined, fallback: string) {
 
 function formatDateTime(value: Date) {
   return value.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
+}
+
+function formatDateInput(value: Date | null) {
+  if (!value) return "";
+  return value.toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" });
 }
 
 function formatCurrency(value: number) {
@@ -316,13 +347,20 @@ async function getSalesInvoiceRows(userIds: number[]) {
     return (await prisma.$queryRawUnsafe(
       `
         SELECT
+          id,
+          user_id AS userId,
           contract_id AS contractId,
           settlement_order_id AS settlementOrderId,
           customer_name AS customerName,
-          amount
+          invoice_no AS invoiceNo,
+          invoice_date AS invoiceDate,
+          amount,
+          remark,
+          created_at AS createdAt
         FROM sales_invoice_records
         WHERE user_id IN (${inClause})
           AND status = 'ISSUED'
+        ORDER BY created_at DESC, id DESC
       `
     )) as SalesInvoiceRow[];
   } catch (error) {
@@ -337,10 +375,22 @@ async function getPurchaseInvoiceRows(userIds: number[]) {
   try {
     return (await prisma.$queryRawUnsafe(
       `
-        SELECT purchase_order_id AS purchaseOrderId, supplier_name AS supplierName, amount
+        SELECT
+          id,
+          user_id AS userId,
+          contract_id AS contractId,
+          purchase_order_id AS purchaseOrderId,
+          supplier_id AS supplierId,
+          supplier_name AS supplierName,
+          invoice_no AS invoiceNo,
+          invoice_date AS invoiceDate,
+          amount,
+          remark,
+          created_at AS createdAt
         FROM purchase_invoice_records
         WHERE user_id IN (${inClause})
           AND status = 'RECEIVED'
+        ORDER BY created_at DESC, id DESC
       `
     )) as PurchaseInvoiceRow[];
   } catch (error) {
@@ -423,6 +473,18 @@ function buildProfitMap(
 function addToMap(map: Map<number, number>, key: number | null | undefined, value: number) {
   if (!key) return;
   map.set(Number(key), round2((map.get(Number(key)) || 0) + value));
+}
+
+function toBillingInvoiceRecord(row: SalesInvoiceRow | PurchaseInvoiceRow): BillingInvoiceRecord {
+  return {
+    id: Number(row.id),
+    ownerUserId: Number(row.userId),
+    invoiceNo: row.invoiceNo || "",
+    amount: round2(toNumber(row.amount)),
+    invoiceDate: formatDateInput(row.invoiceDate),
+    remark: row.remark || "",
+    createdAt: formatDateTime(row.createdAt),
+  };
 }
 
 function buildStats(values: {
@@ -574,6 +636,8 @@ async function loadBillingBase(userIds: number[]) {
     salesInvoiceByCustomer,
     purchaseInvoiceByOrder,
     purchaseInvoiceBySupplier,
+    salesInvoiceRows,
+    purchaseInvoiceRows,
     totalProfit,
     stats: buildStats({
       totalProfit,
@@ -623,7 +687,7 @@ export async function getCustomerBillingReport(): Promise<CustomerBillingReport>
         return sum + toNumber(row.totalAmount);
       }, 0)
     );
-    const salesInvoiceIssuedAmount = 0;
+    const salesInvoiceIssuedAmount = round2(base.salesInvoiceByContract.get(contract.id) || 0);
     const profit = base.profitMap.get(contract.id);
     const detail: CustomerBillContract = {
       contractId: contract.id,
@@ -654,6 +718,7 @@ export async function getCustomerBillingReport(): Promise<CustomerBillingReport>
       salesInvoiceUnissuedAmount: 0,
       netProfit: 0,
       contracts: [],
+      invoiceRecords: [],
     };
 
     summary.contractCount += 1;
@@ -685,6 +750,22 @@ export async function getCustomerBillingReport(): Promise<CustomerBillingReport>
       0,
       round2(summary.salesInvoiceRequiredAmount - summary.salesInvoiceIssuedAmount)
     );
+    summary.invoiceRecords = base.salesInvoiceRows
+      .filter((row) => {
+        const contractId =
+          row.contractId ||
+          base.salesRows.find((item) => Number(item.id) === Number(row.settlementOrderId || 0))
+            ?.contractId;
+        const contract = contractId
+          ? base.contracts.find((item) => Number(item.id) === Number(contractId))
+          : null;
+        const customerName = getName(
+          row.customerName || contract?.customerName || contract?.buyerName,
+          ""
+        );
+        return customerName === summary.customerName;
+      })
+      .map(toBillingInvoiceRecord);
   });
 
   const customers = Array.from(customerMap.values()).sort(
@@ -710,7 +791,7 @@ export async function getSupplierBillingReport(): Promise<SupplierBillingReport>
     );
     const purchaseInvoiceRequiredAmount = getPurchaseInvoiceRequiredAmount(row);
     const purchaseInvoiceReceivedAmount = isPurchaseInvoiceRequired(row)
-      ? round2(toNumber(row.invoiceReceivedAmount))
+      ? round2(base.purchaseInvoiceByOrder.get(row.id) || toNumber(row.invoiceReceivedAmount))
       : 0;
     const detail: SupplierBillPurchase = {
       purchaseOrderId: row.id,
@@ -740,6 +821,7 @@ export async function getSupplierBillingReport(): Promise<SupplierBillingReport>
       purchaseInvoiceReceivedAmount: 0,
       purchaseInvoiceUnreceivedAmount: 0,
       purchases: [],
+      invoiceRecords: [],
     };
 
     summary.purchaseCount += 1;
@@ -771,6 +853,15 @@ export async function getSupplierBillingReport(): Promise<SupplierBillingReport>
       0,
       round2(summary.purchaseInvoiceRequiredAmount - summary.purchaseInvoiceReceivedAmount)
     );
+    summary.invoiceRecords = base.purchaseInvoiceRows
+      .filter((row) => {
+        const purchase = row.purchaseOrderId
+          ? base.purchaseRows.find((item) => Number(item.id) === Number(row.purchaseOrderId))
+          : null;
+        const supplierName = getName(row.supplierName || purchase?.supplierName, "");
+        return supplierName === summary.supplierName;
+      })
+      .map(toBillingInvoiceRecord);
   });
 
   const suppliers = Array.from(supplierMap.values()).sort(

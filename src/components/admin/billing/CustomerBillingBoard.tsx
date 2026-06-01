@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 
 import CustomerInvoiceRecorder from "@/components/admin/billing/CustomerInvoiceRecorder";
+import InvoiceRecordList from "@/components/admin/billing/InvoiceRecordList";
 import type { BillingOverviewStat, CustomerBillSummary } from "@/lib/admin-billing";
 
 type CustomerBillingBoardProps = {
@@ -24,6 +25,14 @@ export default function CustomerBillingBoard({ stats, customers }: CustomerBilli
   const [keyword, setKeyword] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("unpaid");
   const [expandedCustomer, setExpandedCustomer] = useState<string | null>(null);
+  const [visibleInvoiceRecordsCustomer, setVisibleInvoiceRecordsCustomer] = useState<string | null>(
+    null
+  );
+
+  function toggleCustomer(customerName: string) {
+    setVisibleInvoiceRecordsCustomer(null);
+    setExpandedCustomer((current) => (current === customerName ? null : customerName));
+  }
 
   const filteredCustomers = useMemo(() => {
     const normalizedKeyword = keyword.trim().toLowerCase();
@@ -163,11 +172,7 @@ export default function CustomerBillingBoard({ stats, customers }: CustomerBilli
                       <td className="px-5 py-4">
                         <button
                           type="button"
-                          onClick={() =>
-                            setExpandedCustomer((current) =>
-                              current === customer.customerName ? null : customer.customerName
-                            )
-                          }
+                          onClick={() => toggleCustomer(customer.customerName)}
                           className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
                         >
                           {expanded ? "收起明细" : "展开明细"}
@@ -180,8 +185,25 @@ export default function CustomerBillingBoard({ stats, customers }: CustomerBilli
                           <div className="flex flex-col gap-4">
                             <CustomerInvoiceRecorder
                               customerName={customer.customerName}
+                              existingInvoiceNos={customer.invoiceRecords.map(
+                                (record) => record.invoiceNo
+                              )}
+                              onOpenChange={(nextOpen) =>
+                                setVisibleInvoiceRecordsCustomer(
+                                  nextOpen ? customer.customerName : null
+                                )
+                              }
                               ownerUserId={customer.ownerUserId}
                             />
+                            {visibleInvoiceRecordsCustomer === customer.customerName ? (
+                              <InvoiceRecordList
+                                records={customer.invoiceRecords}
+                                endpoint="/api/admin/billing/sales-invoices"
+                                emptyText="该客户暂无开票登记记录。"
+                                title="开票登记记录"
+                                tone="emerald"
+                              />
+                            ) : null}
 
                             <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
                               <table className="min-w-[860px] w-full text-left text-sm">

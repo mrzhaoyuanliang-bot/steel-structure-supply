@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 
 import type { BillingOverviewStat, SupplierBillSummary } from "@/lib/admin-billing";
+import InvoiceRecordList from "@/components/admin/billing/InvoiceRecordList";
 import SupplierInvoiceRecorder from "@/components/admin/billing/SupplierInvoiceRecorder";
 
 type SupplierBillingBoardProps = {
@@ -24,6 +25,14 @@ export default function SupplierBillingBoard({ stats, suppliers }: SupplierBilli
   const [keyword, setKeyword] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("unpaid");
   const [expandedSupplier, setExpandedSupplier] = useState<string | null>(null);
+  const [visibleInvoiceRecordsSupplier, setVisibleInvoiceRecordsSupplier] = useState<string | null>(
+    null
+  );
+
+  function toggleSupplier(supplierName: string) {
+    setVisibleInvoiceRecordsSupplier(null);
+    setExpandedSupplier((current) => (current === supplierName ? null : supplierName));
+  }
 
   const filteredSuppliers = useMemo(() => {
     const normalizedKeyword = keyword.trim().toLowerCase();
@@ -161,11 +170,7 @@ export default function SupplierBillingBoard({ stats, suppliers }: SupplierBilli
                       <td className="px-5 py-4">
                         <button
                           type="button"
-                          onClick={() =>
-                            setExpandedSupplier((current) =>
-                              current === supplier.supplierName ? null : supplier.supplierName
-                            )
-                          }
+                          onClick={() => toggleSupplier(supplier.supplierName)}
                           className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
                         >
                           {expanded ? "收起明细" : "展开明细"}
@@ -177,9 +182,26 @@ export default function SupplierBillingBoard({ stats, suppliers }: SupplierBilli
                         <td colSpan={9} className="bg-gray-50 px-5 py-4">
                           <div className="flex flex-col gap-4">
                             <SupplierInvoiceRecorder
+                              existingInvoiceNos={supplier.invoiceRecords.map(
+                                (record) => record.invoiceNo
+                              )}
+                              onOpenChange={(nextOpen) =>
+                                setVisibleInvoiceRecordsSupplier(
+                                  nextOpen ? supplier.supplierName : null
+                                )
+                              }
                               supplierName={supplier.supplierName}
                               ownerUserId={supplier.ownerUserId}
                             />
+                            {visibleInvoiceRecordsSupplier === supplier.supplierName ? (
+                              <InvoiceRecordList
+                                records={supplier.invoiceRecords}
+                                endpoint="/api/admin/billing/purchase-invoices"
+                                emptyText="该供应商暂无收票登记记录。"
+                                title="收票登记记录"
+                                tone="cyan"
+                              />
+                            ) : null}
 
                             <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
                               <table className="min-w-[760px] w-full text-left text-sm">

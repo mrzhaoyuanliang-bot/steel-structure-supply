@@ -204,7 +204,14 @@ async function loadHomeProjects(limit = 6): Promise<HomeProject[]> {
 async function loadProductTypeMap(db: DbLike | null, productTypes: string[]) {
   const map = new Map<
     string,
-    { id: number; name: string; slug: string | null; href: string; productType: string }
+    {
+      id: number;
+      name: string;
+      slug: string | null;
+      href: string;
+      productType: string;
+      mainImageUrl: string | null;
+    }
   >();
   if (!db || productTypes.length === 0) return map;
 
@@ -226,6 +233,13 @@ async function loadProductTypeMap(db: DbLike | null, productTypes: string[]) {
     const id = toNumber(row.id);
     const slug = pick<string | null>(row, ["slug"], null);
     const name = pick<string>(row, ["name", "title"], `产品-${id}`);
+    const mainImageUrl = passthroughUrl(
+      pick<string | null>(
+        row,
+        ["main_image_thumb", "mainImageThumb", "main_image", "mainImage"],
+        null
+      )
+    );
 
     map.set(productType.trim(), {
       id,
@@ -233,6 +247,7 @@ async function loadProductTypeMap(db: DbLike | null, productTypes: string[]) {
       slug,
       productType,
       href: slug ? `/products/${slug}` : `/products/p-${id}`,
+      mainImageUrl,
     });
   }
 
@@ -338,6 +353,7 @@ export async function loadHomePriceRows(
       factory: row?.factory ? String(row.factory) : null,
       updatedAt,
       href: product?.href || `/prices?code=${encodeURIComponent(productType)}`,
+      mainImageUrl: product?.mainImageUrl || null,
       width: wt.width,
       thickness: wt.thickness,
       material: material || null,

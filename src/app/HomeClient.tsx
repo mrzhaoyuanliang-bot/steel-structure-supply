@@ -1271,7 +1271,13 @@ export default function HomeClient({
                   </div>
 
                   <div className="mt-3 min-h-[300px] overflow-hidden rounded-2xl border border-gray-200 bg-gray-50 p-3 shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
-                    <div className="grid min-h-[274px] grid-cols-2 gap-3">
+                    <motion.div
+                      key={`product-gallery-page-${productGalleryPage % productGalleryPages}`}
+                      initial={{ opacity: 0, y: 10, scale: 0.985 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+                      className="grid min-h-[274px] grid-cols-2 gap-3"
+                    >
                       {productGalleryView.length ? (
                         productGalleryView.map((item, index) => (
                           <button
@@ -1302,7 +1308,7 @@ export default function HomeClient({
                           暂无可展示的已发布产品主图
                         </div>
                       )}
-                    </div>
+                    </motion.div>
                   </div>
 
                   <div className="mt-3 flex items-center justify-between gap-3 text-xs text-gray-500">
@@ -1703,22 +1709,22 @@ export default function HomeClient({
             {/* ===================== 右侧：市场判断 ===================== */}
             <aside className="flex flex-col rounded-2xl border border-gray-200 bg-white shadow-sm lg:h-[680px] lg:overflow-hidden">
               <div className="flex flex-1 flex-col p-4 sm:p-5 lg:min-h-0">
-                <div className="rounded-2xl border border-gray-100 bg-gray-950 p-5 text-white shadow-sm">
-                  <div className="inline-flex rounded-full bg-yellow-400/10 px-3 py-1 text-xs font-extrabold text-yellow-300">
+                <div className="rounded-2xl border border-amber-100 bg-gradient-to-br from-amber-50 via-white to-sky-50 p-5 text-gray-950 shadow-sm">
+                  <div className="inline-flex rounded-full border border-amber-100 bg-white px-3 py-1 text-xs font-extrabold text-amber-700 shadow-sm">
                     今日采购建议
                   </div>
                   <div className="mt-4 text-[22px] font-black leading-snug sm:text-2xl">
                     {purchaseDecisionTitle}
                   </div>
                   <div
-                    className="mt-3 truncate text-sm font-medium leading-6 text-gray-300"
+                    className="mt-3 truncate text-sm font-medium leading-6 text-gray-500"
                     title={purchaseDecisionDesc}
                   >
                     {purchaseDecisionDesc}
                   </div>
-                  <div className="mt-4 border-t border-white/10 pt-3 text-xs font-semibold text-gray-500">
+                  <div className="mt-4 border-t border-amber-100 pt-3 text-xs font-semibold text-gray-400">
                     数据时间
-                    <span className="ml-2 tabular-nums text-gray-300">{finalPriceUpdatedAt}</span>
+                    <span className="ml-2 tabular-nums text-gray-700">{finalPriceUpdatedAt}</span>
                   </div>
                 </div>
 

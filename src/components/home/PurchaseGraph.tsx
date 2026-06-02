@@ -382,13 +382,10 @@ const DESKTOP_EDGES: GraphEdge[] = [
   { from: "home", to: "products" },
   { from: "home", to: "weights" },
   { from: "home", to: "standards" },
-  { from: "prices", to: "market" },
-  { from: "prices", to: "reports" },
-  { from: "products", to: "projects" },
-  { from: "products", to: "standards" },
-  { from: "weights", to: "budget" },
-  { from: "standards", to: "weights" },
-  { from: "market", to: "reports" },
+  { from: "home", to: "market" },
+  { from: "home", to: "reports" },
+  { from: "home", to: "projects" },
+  { from: "home", to: "budget" },
 ];
 
 const MOBILE_EDGES: GraphEdge[] = [
@@ -435,27 +432,27 @@ const TONE_CLASSES = {
 const FAVORITE_FILE_TONE_CLASSES = {
   gold: {
     node: "border-yellow-300/65 bg-yellow-400/20 text-yellow-50 shadow-yellow-400/30",
-    file: "border-yellow-100/55 bg-yellow-200/22 text-yellow-100 shadow-yellow-300/25",
+    file: "border-yellow-100/78 bg-yellow-100/34 text-yellow-50 shadow-yellow-300/35",
     accent: "bg-yellow-200/25 text-yellow-100",
-    line: "bg-yellow-100/55",
+    line: "bg-yellow-50/78",
   },
   blue: {
     node: "border-sky-300/60 bg-sky-500/22 text-sky-50 shadow-sky-400/25",
-    file: "border-sky-100/50 bg-sky-200/18 text-sky-50 shadow-sky-300/20",
+    file: "border-sky-100/74 bg-sky-100/30 text-sky-50 shadow-sky-300/32",
     accent: "bg-sky-200/22 text-sky-50",
-    line: "bg-sky-100/52",
+    line: "bg-sky-50/76",
   },
   green: {
     node: "border-emerald-300/60 bg-emerald-500/22 text-emerald-50 shadow-emerald-400/25",
-    file: "border-emerald-100/50 bg-emerald-200/18 text-emerald-50 shadow-emerald-300/20",
+    file: "border-emerald-100/74 bg-emerald-100/30 text-emerald-50 shadow-emerald-300/32",
     accent: "bg-emerald-200/22 text-emerald-50",
-    line: "bg-emerald-100/52",
+    line: "bg-emerald-50/76",
   },
   slate: {
     node: "border-slate-100/48 bg-slate-200/18 text-white shadow-white/18",
-    file: "border-white/45 bg-white/16 text-white shadow-white/15",
+    file: "border-white/70 bg-white/28 text-white shadow-white/24",
     accent: "bg-white/18 text-white",
-    line: "bg-white/52",
+    line: "bg-white/76",
   },
 };
 
@@ -568,11 +565,6 @@ function FavoriteFileGlyph({ node, center = false }: { node: BusinessNode; cente
           className={`absolute left-2 top-0.5 h-3 w-5 rounded-t-[5px] border border-b-0 ${tone.file}`}
         />
         <FolderOpen className="relative z-10 text-yellow-100 drop-shadow" size={26} strokeWidth={2} />
-        <span
-          className={`absolute bottom-0.5 right-0 z-20 flex h-5 w-5 items-center justify-center rounded-full border border-yellow-100/45 ${tone.accent} shadow-lg`}
-        >
-          <Heart size={12} strokeWidth={2.5} />
-        </span>
       </span>
     );
   }
@@ -595,13 +587,21 @@ function FavoriteFileGlyph({ node, center = false }: { node: BusinessNode; cente
         <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-bl-[4px] border-b border-l border-white/25 bg-white/24" />
         {isPwa ? (
           <>
-            <Smartphone className="relative z-10 drop-shadow" size={16} strokeWidth={2.3} />
-            <span className="absolute -right-0.5 -top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border border-white/40 bg-white/20">
-              <FileText size={9} strokeWidth={2.4} />
+            <Smartphone
+              className="relative z-10 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]"
+              size={16}
+              strokeWidth={2.6}
+            />
+            <span className="absolute -right-0.5 -top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border border-white/65 bg-white/34 text-white">
+              <FileText size={9} strokeWidth={2.6} />
             </span>
           </>
         ) : (
-          <Icon className="relative z-10 drop-shadow" size={15} strokeWidth={2.35} />
+          <Icon
+            className="relative z-10 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]"
+            size={15}
+            strokeWidth={2.65}
+          />
         )}
         <span className="absolute bottom-1.5 left-1 right-1 flex flex-col gap-[2px]">
           <span className={`h-[1.5px] rounded-full ${tone.line}`} />
@@ -609,8 +609,8 @@ function FavoriteFileGlyph({ node, center = false }: { node: BusinessNode; cente
         </span>
         {isList && (
           <span className="absolute left-1 top-[7px] flex flex-col gap-[3px]">
-            <span className="h-[3px] w-[3px] rounded-full bg-white/65" />
-            <span className="h-[3px] w-[3px] rounded-full bg-white/55" />
+            <span className="h-[3px] w-[3px] rounded-full bg-white/85" />
+            <span className="h-[3px] w-[3px] rounded-full bg-white/78" />
           </span>
         )}
       </span>
@@ -624,6 +624,7 @@ function GraphNode({
   graphSize,
   favoriteFileMode,
   onHoverChange,
+  onHoverNodeChange,
   onDragMove,
   onDragDone,
 }: {
@@ -632,6 +633,7 @@ function GraphNode({
   graphSize: GraphSize;
   favoriteFileMode?: boolean;
   onHoverChange?: (hovered: boolean) => void;
+  onHoverNodeChange?: (id: string | null) => void;
   onDragMove: (id: string, offset: NodeOffset) => void;
   onDragDone: (id: string) => void;
 }) {
@@ -670,10 +672,17 @@ function GraphNode({
       dragElastic={0.18}
       dragMomentum={false}
       dragSnapToOrigin
-      onPointerEnter={() => onHoverChange?.(true)}
-      onPointerLeave={() => onHoverChange?.(false)}
+      onPointerEnter={() => {
+        onHoverChange?.(true);
+        onHoverNodeChange?.(node.id);
+      }}
+      onPointerLeave={() => {
+        onHoverChange?.(false);
+        onHoverNodeChange?.(null);
+      }}
       onDragStart={() => {
         onHoverChange?.(true);
+        onHoverNodeChange?.(node.id);
         movedRef.current = true;
       }}
       onDrag={(_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
@@ -682,6 +691,7 @@ function GraphNode({
       onDragEnd={() => {
         onDragDone(node.id);
         onHoverChange?.(false);
+        onHoverNodeChange?.(null);
         window.setTimeout(() => {
           movedRef.current = false;
         }, 220);
@@ -1020,6 +1030,7 @@ export default function PurchaseGraph({
   const [mounted, setMounted] = useState(false);
   const [graphSize, setGraphSize] = useState<GraphSize>({ width: 1, height: 1 });
   const [nodeOffsets, setNodeOffsets] = useState<Record<string, NodeOffset>>({});
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [orbitTime, setOrbitTime] = useState(0);
   const [orbitPaused, setOrbitPaused] = useState(false);
   const compact = variant !== "desktop";
@@ -1211,23 +1222,46 @@ export default function PurchaseGraph({
           const b = nodeMap.get(edge.to);
           if (!a || !b) return null;
           const isDirect = edge.kind === "direct";
+          const isDesktopEdge = !compact && !isFavorites;
+          const isActiveDesktopEdge =
+            isDesktopEdge &&
+            (!!hoveredNodeId &&
+              (hoveredNodeId === edge.from ||
+                hoveredNodeId === edge.to ||
+                hoveredNodeId === "home"));
           const start = getNodePoint(a);
           const end = getNodePoint(b);
           const path = `M ${stableNumber(start.x)} ${stableNumber(start.y)} L ${stableNumber(
             end.x
           )} ${stableNumber(end.y)}`;
+          if (isDesktopEdge) {
+            return (
+              <g key={`${edge.from}-${edge.to}-${edge.kind || "edge"}`}>
+                <motion.path
+                  d={path}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.72)"
+                  strokeWidth={isActiveDesktopEdge ? 0.42 : 0.24}
+                  strokeLinecap="round"
+                  opacity={isActiveDesktopEdge ? 0.72 : 0.28}
+                  transition={{ duration: 0.18, ease: "easeOut" }}
+                />
+              </g>
+            );
+          }
+
           return (
             <g key={`${edge.from}-${edge.to}-${edge.kind || "edge"}`}>
               <path
                 d={path}
                 fill="none"
-              stroke={
-                isDirect
-                  ? "rgba(255,255,255,0.14)"
-                  : compact
-                    ? "rgba(255,255,255,0.28)"
-                    : "rgba(255,255,255,0.28)"
-              }
+                stroke={
+                  isDirect
+                    ? "rgba(255,255,255,0.14)"
+                    : compact
+                      ? "rgba(255,255,255,0.28)"
+                      : "rgba(255,255,255,0.28)"
+                }
                 strokeWidth={isDirect ? (compact ? 0.2 : 0.18) : compact ? 0.36 : 0.24}
               />
               <motion.path
@@ -1274,6 +1308,7 @@ export default function PurchaseGraph({
           graphSize={graphSize}
           favoriteFileMode={isFavorites}
           onHoverChange={isFavorites ? setOrbitPaused : undefined}
+          onHoverNodeChange={!compact && !isFavorites ? setHoveredNodeId : undefined}
           onDragMove={handleNodeDragMove}
           onDragDone={handleNodeDragDone}
         />

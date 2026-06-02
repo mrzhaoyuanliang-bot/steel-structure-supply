@@ -4,6 +4,8 @@ import { BASE_PRICE_PRODUCTS, PRODUCT_CATALOG } from "@/lib/productCatalog";
 import { normalizeBaseMatrixRows } from "@/lib/pricing/unifiedSnapshot";
 import { parseSpecWT } from "@/lib/pricing/unifiedSnapshot";
 import type { HomePriceRow } from "@/app/HomeClient";
+import { existsSync } from "fs";
+import path from "path";
 
 type AnyRow = Record<string, unknown>;
 type DbQueryResult = [unknown[], unknown];
@@ -17,6 +19,10 @@ type HomeProject = {
   mainImageUrl: string | null;
   href: string;
   code: string;
+};
+type HomeProductGalleryItem = HomeProject & {
+  productType: string | null;
+  material: string | null;
 };
 
 async function safeQuery(db: DbLike, sql: string, params: unknown[] = []) {
@@ -122,6 +128,17 @@ function passthroughUrl(url: string | null | undefined) {
   return url || null;
 }
 
+function publicImageExists(url: string | null | undefined) {
+  const raw = String(url || "").trim();
+  if (!raw) return false;
+  if (/^https?:\/\//i.test(raw)) return true;
+
+  const normalized = raw.replace(/^public\//, "").replace(/^\/public\//, "/");
+  const relative = normalized.startsWith("/") ? normalized.slice(1) : normalized;
+  if (!relative || relative.includes("..")) return false;
+  return existsSync(path.join(process.cwd(), "public", relative));
+}
+
 function asNum(value: unknown): number | null {
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
@@ -199,6 +216,85 @@ async function loadHomeProjects(limit = 6): Promise<HomeProject[]> {
   } catch {
     return [];
   }
+}
+
+async function loadHomeProductGallery(
+  db: DbLike | null,
+  limit = 8
+): Promise<HomeProductGalleryItem[]> {
+  if (!db) return [];
+  const queryLimit = Math.max(limit * 12, 120);
+
+  const queries = [
+    `
+    SELECT *
+    FROM Product
+    WHERE (show_on_home = 1 OR is_home = 1)
+      AND (main_image_thumb IS NOT NULL OR main_image IS NOT NULL)
+    ORDER BY updatedAt DESC, id DESC
+    LIMIT ${queryLimit}
+    `,
+    `
+    SELECT *
+    FROM Product
+    WHERE (featured = 1 OR is_featured = 1)
+      AND (main_image_thumb IS NOT NULL OR main_image IS NOT NULL)
+    ORDER BY updatedAt DESC, id DESC
+    LIMIT ${queryLimit}
+    `,
+    `
+    SELECT *
+    FROM Product
+    WHERE (main_image_thumb IS NOT NULL AND main_image_thumb <> '')
+       OR (main_image IS NOT NULL AND main_image <> '')
+    ORDER BY updatedAt DESC, id DESC
+    LIMIT ${queryLimit}
+    `,
+  ];
+
+  const rows: AnyRow[] = [];
+  const seenIds = new Set<string>();
+  for (const query of queries) {
+    const batch = await safeQueryProduct(db, query);
+    for (const row of batch) {
+      const id = String(row?.id || "").trim();
+      if (id && seenIds.has(id)) continue;
+      if (id) seenIds.add(id);
+      rows.push(row);
+    }
+  }
+
+  return rows
+    .map((row) => {
+      const id = toNumber(row.id);
+      const slug = pick<string | null>(row, ["slug"], null);
+      const name = pick<string>(row, ["name", "title"], `产品-${id}`);
+      const productType = pick<string | null>(row, ["productType", "product_type"], null);
+      const mainImageUrl = passthroughUrl(
+        pick<string | null>(
+          row,
+          ["main_image_thumb", "mainImageThumb", "main_image", "mainImage"],
+          null
+        )
+      );
+      const material = pick<string | null>(row, ["material"], null);
+      const summary =
+        material ||
+        pick<string | null>(row, ["spec", "summary", "short_desc", "brief", "category"], null);
+
+      return {
+        id,
+        name,
+        summary,
+        mainImageUrl,
+        href: slug ? `/products/${slug}` : `/products/p-${id}`,
+        code: String(productType || slug || id),
+        productType,
+        material,
+      };
+    })
+    .filter((item) => publicImageExists(item.mainImageUrl))
+    .slice(0, limit);
 }
 
 async function loadProductTypeMap(db: DbLike | null, productTypes: string[]) {
@@ -383,6 +479,10 @@ export async function loadHomeInitialData() {
     db = null;
   }
 
-  const [priceRows, projects] = await Promise.all([loadHomePriceRows(db), loadHomeProjects(6)]);
-  return { priceRows, projects };
+  const [priceRows, projects, productGallery] = await Promise.all([
+    loadHomePriceRows(db),
+    loadHomeProjects(6),
+    loadHomeProductGallery(db, 8),
+  ]);
+  return { priceRows, projects, productGallery };
 }

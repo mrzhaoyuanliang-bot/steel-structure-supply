@@ -224,6 +224,7 @@ export default async function Page() {
         banners={banners}
         priceRows={initialData.priceRows}
         projects={initialData.projects}
+        productGallery={initialData.productGallery}
       />
     </>
   );

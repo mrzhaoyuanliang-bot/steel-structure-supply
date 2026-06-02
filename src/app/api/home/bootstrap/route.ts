@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { existsSync } from "fs";
+import path from "path";
 import { prisma } from "@/lib/prisma";
 import { getDB } from "@/lib/db";
 import { BASE_PRICE_PRODUCTS, PRODUCT_CATALOG } from "@/lib/productCatalog";
@@ -22,6 +24,10 @@ type HomeProject = {
   href: string;
   code: string;
   slug?: string | null;
+};
+type HomeProductGalleryItem = HomeProject & {
+  productType: string | null;
+  material: string | null;
 };
 type ProductTypeMapItem = {
   id: number;
@@ -89,6 +95,17 @@ function toNumber(v: unknown, fallback = 0) {
 
 function passthroughUrl(u: string | null | undefined) {
   return u || null;
+}
+
+function publicImageExists(url: string | null | undefined) {
+  const raw = String(url || "").trim();
+  if (!raw) return false;
+  if (/^https?:\/\//i.test(raw)) return true;
+
+  const normalized = raw.replace(/^public\//, "").replace(/^\/public\//, "/");
+  const relative = normalized.startsWith("/") ? normalized.slice(1) : normalized;
+  if (!relative || relative.includes("..")) return false;
+  return existsSync(path.join(process.cwd(), "public", relative));
 }
 
 function asNum(v: unknown): number | null {
@@ -333,6 +350,98 @@ async function loadHomeProjectsByPrisma(limit = 6): Promise<HomeProject[]> {
   }
 }
 
+async function loadHomeProductGallery(
+  db: DbLike | null,
+  limit = 8
+): Promise<HomeProductGalleryItem[]> {
+  if (!db) return [];
+  const queryLimit = Math.max(limit * 12, 120);
+
+  const queries = [
+    `
+    SELECT *
+    FROM Product
+    WHERE (show_on_home = 1 OR is_home = 1)
+      AND (main_image_thumb IS NOT NULL OR main_image IS NOT NULL)
+    ORDER BY updatedAt DESC, id DESC
+    LIMIT ${queryLimit}
+    `,
+    `
+    SELECT *
+    FROM Product
+    WHERE (featured = 1 OR is_featured = 1)
+      AND (main_image_thumb IS NOT NULL OR main_image IS NOT NULL)
+    ORDER BY updatedAt DESC, id DESC
+    LIMIT ${queryLimit}
+    `,
+    `
+    SELECT *
+    FROM Product
+    WHERE (main_image_thumb IS NOT NULL AND main_image_thumb <> '')
+       OR (main_image IS NOT NULL AND main_image <> '')
+    ORDER BY updatedAt DESC, id DESC
+    LIMIT ${queryLimit}
+    `,
+  ];
+
+  const rows: AnyRow[] = [];
+  const seenIds = new Set<string>();
+  for (const query of queries) {
+    const batch = await safeQueryProduct(db, query);
+    for (const row of batch) {
+      const id = String(row?.id || "").trim();
+      if (id && seenIds.has(id)) continue;
+      if (id) seenIds.add(id);
+      rows.push(row);
+    }
+  }
+
+  return rows
+    .map((row) => {
+      const id = toNumber(row.id);
+      const slug = pick<string | null>(row, ["slug"], null);
+      const name = pick<string>(row, ["name", "title"], `产品-${id}`);
+      const productType = pick<string | null>(row, ["productType", "product_type"], null);
+      const rawMainImage = pick<string | null>(
+        row,
+        [
+          "main_image_thumb",
+          "mainImageThumb",
+          "main_image_thumb_url",
+          "main_image",
+          "mainImage",
+          "main_image_url",
+          "image_url",
+          "cover",
+          "cover_url",
+        ],
+        null
+      );
+      const material = pick<string | null>(row, ["material"], null);
+      const summary =
+        material ||
+        pick<string | null>(
+          row,
+          ["spec", "summary", "sub_title", "subtitle", "short_desc", "brief", "category"],
+          null
+        );
+
+      return {
+        id,
+        name,
+        slug,
+        summary,
+        mainImageUrl: passthroughUrl(rawMainImage),
+        href: slug ? `/products/${slug}` : `/products/p-${id}`,
+        code: String(productType || slug || id),
+        productType,
+        material,
+      };
+    })
+    .filter((item) => publicImageExists(item.mainImageUrl))
+    .slice(0, limit);
+}
+
 export async function GET() {
   let db: DbLike | null = null;
   try {
@@ -342,9 +451,11 @@ export async function GET() {
   }
 
   let projects: HomeProject[] = [];
+  let productGallery: HomeProductGalleryItem[] = [];
   try {
     if (db) {
       projects = await loadHomeProjects(db, 6);
+      productGallery = await loadHomeProductGallery(db, 8);
     }
     if (!projects.length) {
       projects = await loadHomeProjectsByPrisma(6);
@@ -557,7 +668,7 @@ export async function GET() {
         ? finalRows.map((x) => ({ ...x, __sorted: true }))
         : priceRowsRaw.map((x) => ({ ...x, __sorted: true }));
 
-    return NextResponse.json({ ok: true, priceRows, projects });
+    return NextResponse.json({ ok: true, priceRows, projects, productGallery });
   } catch (error) {
     console.error("[home/bootstrap] build response failed", getErrorMessage(error));
     return NextResponse.json(
@@ -565,6 +676,7 @@ export async function GET() {
         ok: false,
         priceRows: [],
         projects,
+        productGallery,
         error: getErrorMessage(error),
       },
       { status: 500 }

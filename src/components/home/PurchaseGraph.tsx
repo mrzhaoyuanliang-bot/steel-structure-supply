@@ -456,6 +456,33 @@ const FAVORITE_FILE_TONE_CLASSES = {
   },
 };
 
+const INDUSTRIAL_TONE_CLASSES = {
+  gold: {
+    plate:
+      "border-yellow-200/58 bg-[linear-gradient(135deg,rgba(255,255,255,0.16),rgba(68,64,60,0.58)_38%,rgba(24,24,27,0.74))] text-yellow-50 shadow-yellow-500/18",
+    icon: "border-yellow-100/35 bg-yellow-200/16 text-yellow-100",
+    bolt: "bg-yellow-200/70",
+  },
+  blue: {
+    plate:
+      "border-sky-100/42 bg-[linear-gradient(135deg,rgba(255,255,255,0.14),rgba(51,65,85,0.54)_38%,rgba(15,23,42,0.74))] text-sky-50 shadow-sky-400/14",
+    icon: "border-sky-100/28 bg-sky-200/14 text-sky-100",
+    bolt: "bg-sky-200/62",
+  },
+  green: {
+    plate:
+      "border-emerald-100/42 bg-[linear-gradient(135deg,rgba(255,255,255,0.14),rgba(20,83,45,0.46)_38%,rgba(15,23,42,0.76))] text-emerald-50 shadow-emerald-400/14",
+    icon: "border-emerald-100/28 bg-emerald-200/14 text-emerald-100",
+    bolt: "bg-emerald-200/62",
+  },
+  slate: {
+    plate:
+      "border-white/34 bg-[linear-gradient(135deg,rgba(255,255,255,0.16),rgba(71,85,105,0.48)_38%,rgba(15,23,42,0.78))] text-white shadow-white/12",
+    icon: "border-white/24 bg-white/12 text-white",
+    bolt: "bg-white/55",
+  },
+};
+
 function stableNumber(value: number, digits = 3) {
   return Number(value.toFixed(digits)).toString();
 }
@@ -642,18 +669,32 @@ function GraphNode({
   const Icon = node.icon;
   const isCenter = node.size === "center";
   const isSmall = node.size === "small";
+  const industrialMode = !compact && !favoriteFileMode;
   const sizeClass = isCenter
-    ? "w-[84px] h-[84px]"
+    ? industrialMode
+      ? "w-[96px] h-[74px]"
+      : "w-[84px] h-[84px]"
     : isSmall
-      ? "w-[48px] h-[48px]"
-      : "w-[62px] h-[62px]";
+      ? industrialMode
+        ? "w-[82px] h-[48px]"
+        : "w-[48px] h-[48px]"
+      : industrialMode
+        ? "w-[88px] h-[54px]"
+        : "w-[62px] h-[62px]";
   const labelClass = isCenter
-    ? "text-[12px]"
+    ? industrialMode
+      ? "text-[12px]"
+      : "text-[12px]"
     : isSmall
-      ? "text-[10px]"
-      : "text-[10px]";
+      ? industrialMode
+        ? "text-[10px]"
+        : "text-[10px]"
+      : industrialMode
+        ? "text-[10px]"
+        : "text-[10px]";
   const iconSize = isCenter ? 18 : 14;
   const baseTone = TONE_CLASSES[node.tone];
+  const industrialTone = INDUSTRIAL_TONE_CLASSES[node.tone];
   const favoriteTone = FAVORITE_FILE_TONE_CLASSES[node.tone];
   const nodeTone = favoriteFileMode ? favoriteTone.node : baseTone.node;
   const orbit = node.orbit;
@@ -775,9 +816,34 @@ function GraphNode({
 
           window.location.href = `/login?next=${encodeURIComponent(node.href)}`;
         }}
-        className={`${sizeClass} group/node flex -translate-x-1/2 -translate-y-1/2 cursor-grab select-none flex-col items-center justify-center gap-1 rounded-full border ${nodeTone} text-center shadow-2xl backdrop-blur-xl active:cursor-grabbing`}
+        className={
+          industrialMode
+            ? `${sizeClass} group/node relative flex -translate-x-1/2 -translate-y-1/2 cursor-grab select-none flex-col items-center justify-center gap-1 overflow-hidden rounded-[18px] border ${industrialTone.plate} text-center shadow-2xl backdrop-blur-xl active:cursor-grabbing`
+            : `${sizeClass} group/node flex -translate-x-1/2 -translate-y-1/2 cursor-grab select-none flex-col items-center justify-center gap-1 rounded-full border ${nodeTone} text-center shadow-2xl backdrop-blur-xl active:cursor-grabbing`
+        }
       >
-        {favoriteFileMode ? (
+        {industrialMode ? (
+          <>
+            <span className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/42" />
+            <span className="pointer-events-none absolute inset-x-2 bottom-1 h-px bg-black/25" />
+            <span
+              className={`pointer-events-none absolute left-2 top-2 h-1.5 w-1.5 rounded-full ${industrialTone.bolt} shadow-[0_0_5px_rgba(255,255,255,0.22)]`}
+            />
+            <span
+              className={`pointer-events-none absolute right-2 top-2 h-1.5 w-1.5 rounded-full ${industrialTone.bolt} shadow-[0_0_5px_rgba(255,255,255,0.22)]`}
+            />
+            <span
+              className={`inline-flex items-center justify-center rounded-full border ${industrialTone.icon} ${
+                isCenter ? "h-8 w-8" : "h-6 w-6"
+              }`}
+            >
+              <Icon size={iconSize} strokeWidth={2.25} />
+            </span>
+            <span className={`${labelClass} max-w-[5.8em] font-extrabold leading-tight`}>
+              {node.label}
+            </span>
+          </>
+        ) : favoriteFileMode ? (
           <FavoriteFileGlyph node={node} center={isCenter} />
         ) : (
           <span
@@ -788,9 +854,11 @@ function GraphNode({
             <Icon size={iconSize} strokeWidth={2.2} />
           </span>
         )}
-        <span className={`${labelClass} max-w-[4.8em] font-extrabold leading-tight`}>
-          {node.label}
-        </span>
+        {!industrialMode ? (
+          <span className={`${labelClass} max-w-[4.8em] font-extrabold leading-tight`}>
+            {node.label}
+          </span>
+        ) : null}
       </Link>
     </motion.div>
   );

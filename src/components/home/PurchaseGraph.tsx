@@ -63,8 +63,8 @@ type OrbitPoint = {
 type MicroNode = {
   x: string;
   y: string;
-  r: string;
-  pulseR: string;
+  r: number;
+  pulseR: number;
   tone: "white" | "blue" | "gold" | "red";
   delay: number;
 };
@@ -508,8 +508,8 @@ function createMicroNodes(count: number): MicroNode[] {
     return {
       x: stableNumber(x),
       y: stableNumber(y),
-      r: stableNumber(r),
-      pulseR: stableNumber(r * 1.32),
+      r,
+      pulseR: Number(stableNumber(r * 1.32)),
       tone,
       delay: (i % 9) * 0.25,
     };
@@ -1260,7 +1260,7 @@ export default function PurchaseGraph({
             r={node.r}
             fill={microFill(node.tone)}
             initial={{ opacity: 0.25 }}
-            animate={{ opacity: [0.28, 0.82, 0.36], r: [node.r, node.pulseR, node.r] }}
+            animate={{ opacity: [0.28, 0.82, 0.36] }}
             transition={{
               duration: 4 + (index % 5),
               delay: node.delay,

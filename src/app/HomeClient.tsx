@@ -26,6 +26,7 @@ import useProductClick from "@/hooks/useProductClick";
 
 import TypingTagline from "@/components/TypingTagline";
 import SectionTitle from "@/components/SectionTitle";
+import HeroDataCabin from "@/components/home/HeroDataCabin";
 import PurchaseGraph from "@/components/home/PurchaseGraph";
 import {
   BASE_PRICE_PRODUCTS,
@@ -1186,12 +1187,9 @@ export default function HomeClient({
               </div>
             </div>
 
-            {/* ✅ 右侧业务星图：只放真实可点击页面，兼顾首页内链 */}
+            {/* ✅ 右侧数据舱：只改首屏右侧视觉，保留真实页面入口 */}
             <div className="relative hidden h-[320px] w-full max-w-[620px] justify-self-end lg:block lg:mt-[38px] xl:mt-[44px]">
-              <PurchaseGraph
-                variant="desktop"
-                className="absolute right-0 top-0 w-[min(560px,46vw)]"
-              />
+              <HeroDataCabin className="absolute right-0 top-0 w-[min(620px,48vw)]" />
             </div>
           </div>
         </div>
@@ -1244,7 +1242,7 @@ export default function HomeClient({
                 </div>
 
                 {/* 2) 收藏夹星链 */}
-                <div className="rounded-2xl border border-gray-200 bg-white p-4">
+                <div className="rounded-2xl border border-gray-200 bg-white p-3 sm:p-4">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
                       <Ruler className="w-4 h-4 text-gray-600" />

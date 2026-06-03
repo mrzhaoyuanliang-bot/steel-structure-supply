@@ -1091,7 +1091,7 @@ export default function HomeClient({
   return (
     <main className="min-h-screen bg-white overflow-hidden">
       {/* ========================= 1) Hero 首屏 ========================= */}
-      <section className="relative w-full h-[72vh] md:h-[78vh] lg:h-[84vh] overflow-hidden bg-slate-950">
+      <section className="relative w-full min-h-[500px] md:h-[78vh] lg:h-[84vh] overflow-hidden bg-slate-950">
         <div className="absolute inset-0">
           <Image
             src={heroSrc}
@@ -1113,7 +1113,7 @@ export default function HomeClient({
         <div className="absolute inset-0 bg-gradient-to-b from-black/0 via-black/10 to-black/25" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.04)_0%,rgba(0,0,0,0.16)_55%,rgba(0,0,0,0.30)_100%)]" />
 
-        <div className="relative z-10 gxt-container h-full flex flex-col justify-center py-4 md:py-6">
+        <div className="relative z-10 gxt-container min-h-[500px] md:h-full flex flex-col justify-center py-4 md:py-6">
           <div className="flex justify-center md:justify-start">
             <div className="inline-flex items-center gap-2 rounded-full bg-black/30 border border-white/20 px-3 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-[12px] text-white/95 backdrop-blur-md w-fit">
               <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />

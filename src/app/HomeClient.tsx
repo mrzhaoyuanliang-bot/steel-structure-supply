@@ -499,7 +499,7 @@ const UI = {
   PrimaryBtn:
     "rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-bold shadow-lg active:scale-[0.98] transition-all",
   SecondaryBtn:
-    "rounded-xl bg-white/10 border border-white/30 text-white hover:bg-white/20 backdrop-blur-md active:scale-[0.98] transition-all",
+    "rounded-xl bg-[#445566] border border-white/24 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08),0_10px_24px_rgba(0,0,0,0.18)] hover:bg-[#526477] active:scale-[0.98] transition-all",
 
   // Cards
   Card: "rounded-2xl border border-gray-200 bg-white shadow-sm hover:shadow-md transition",
@@ -1224,7 +1224,7 @@ export default function HomeClient({
             <div className="px-4 sm:px-5 py-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* 1) 手机端产品星链 */}
-                <div className="rounded-2xl border border-gray-200 bg-white p-4 sm:col-span-2 lg:col-span-1">
+                <div className="order-1 rounded-2xl border border-gray-200 bg-white p-4 sm:col-span-2 lg:order-1 lg:col-span-1">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
                       <Ruler className="w-4 h-4 text-gray-600" />
@@ -1242,7 +1242,7 @@ export default function HomeClient({
                 </div>
 
                 {/* 2) 收藏夹星链 */}
-                <div className="rounded-2xl border border-gray-200 bg-white p-3 sm:p-4">
+                <div className="order-3 rounded-2xl border border-gray-200 bg-white p-3 sm:p-4 lg:order-2">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
                       <Ruler className="w-4 h-4 text-gray-600" />
@@ -1260,7 +1260,7 @@ export default function HomeClient({
                 </div>
 
                 {/* 3) 产品图册 */}
-                <div className="rounded-2xl border border-gray-200 bg-white p-4">
+                <div className="order-2 rounded-2xl border border-gray-200 bg-white p-4 lg:order-3">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
                       <FileText className="w-4 h-4 text-gray-600" />
@@ -1332,7 +1332,7 @@ export default function HomeClient({
                 </div>
 
                 {/* 4) 报价单与合同文件预览 */}
-                <div className="rounded-2xl border border-gray-200 bg-white p-4">
+                <div className="order-4 rounded-2xl border border-gray-200 bg-white p-4 lg:order-4">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
                       <ClipboardList className="w-4 h-4 text-gray-600" />
@@ -1341,18 +1341,10 @@ export default function HomeClient({
                   </div>
 
                   <div className="mt-3 min-h-[300px] overflow-hidden rounded-2xl border border-gray-200 bg-white p-3 shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center">
                       <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-black text-gray-700">
                         报价单 + 合同
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => router.push("/favorites")}
-                        className="inline-flex items-center gap-1 rounded-full bg-gray-950 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-gray-800"
-                      >
-                        查看收藏
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </button>
                     </div>
 
                     <div className="mt-3 grid min-h-[252px] grid-cols-2 gap-3">

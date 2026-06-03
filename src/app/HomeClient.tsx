@@ -11,11 +11,12 @@ import {
   ArrowRight,
   ClipboardList,
   Factory,
-  FileText,
+  Heart,
   Lock,
   ArrowUpDown,
   ChevronRight,
-  Ruler,
+  Search,
+  Truck,
   Wrench,
   CheckCircle2,
 } from "lucide-react";
@@ -27,7 +28,6 @@ import useProductClick from "@/hooks/useProductClick";
 import TypingTagline from "@/components/TypingTagline";
 import SectionTitle from "@/components/SectionTitle";
 import HeroDataCabin from "@/components/home/HeroDataCabin";
-import PurchaseGraph from "@/components/home/PurchaseGraph";
 import {
   BASE_PRICE_PRODUCTS,
   getProductBrowseCategories,
@@ -527,6 +527,37 @@ const DOCUMENT_PREVIEW_SLIDES = [
   },
 ];
 
+const PURCHASE_STEPS = [
+  {
+    title: "查价选规格",
+    desc: "进入主营报价，按宽度、厚度、材质快速筛选。",
+    icon: Search,
+    href: "/prices",
+    action: "查看报价",
+  },
+  {
+    title: "收藏报价",
+    desc: "把常用规格加入收藏，登录后查看不含税价。",
+    icon: Heart,
+    href: "/favorites",
+    action: "查看收藏",
+  },
+  {
+    title: "确认库存",
+    desc: "联系客服确认仓库、数量、交期和当天可发量。",
+    icon: Factory,
+    href: "/contact",
+    action: "联系客服",
+  },
+  {
+    title: "出单发货",
+    desc: "确认后生成报价单与合同，安排后续发货。",
+    icon: Truck,
+    href: "/favorites",
+    action: "查看流程",
+  },
+];
+
 /* ============================================================
 首页主组件
 ============================================================ */
@@ -535,7 +566,6 @@ export default function HomeClient({
   banners = [],
   priceRows = [],
   projects = [],
-  productGallery = [],
 }: {
   settings: SiteSettings;
   banners?: BannerRow[];
@@ -546,20 +576,12 @@ export default function HomeClient({
   const router = useRouter();
   const [resolvedPriceRows, setResolvedPriceRows] = useState<HomePriceRow[]>(priceRows);
   const [resolvedProjects, setResolvedProjects] = useState<ProjectItem[]>(projects);
-  const [resolvedProductGallery, setResolvedProductGallery] =
-    useState<ProductGalleryItem[]>(productGallery);
   const [homeDataLoading, setHomeDataLoading] = useState(
-    (priceRows?.length || 0) === 0 &&
-      (projects?.length || 0) === 0 &&
-      (productGallery?.length || 0) === 0
+    (priceRows?.length || 0) === 0 && (projects?.length || 0) === 0
   );
   const [snapshotTabLoading, setSnapshotTabLoading] = useState<string | null>(null);
-  const [productGalleryPage, setProductGalleryPage] = useState(0);
   const fetchedSnapshotTypesRef = useRef(new Set<string>());
-  const hasInitialHomeData =
-    (priceRows?.length || 0) > 0 ||
-    (projects?.length || 0) > 0 ||
-    (productGallery?.length || 0) > 0;
+  const hasInitialHomeData = (priceRows?.length || 0) > 0 || (projects?.length || 0) > 0;
 
   // ✅ 默认选中第一个主营品类（已去掉“全部”）
   const [snapshotTab, setSnapshotTab] = useState<SnapshotTab>(
@@ -585,10 +607,6 @@ export default function HomeClient({
   }, [projects]);
 
   useEffect(() => {
-    setResolvedProductGallery(Array.isArray(productGallery) ? productGallery : []);
-  }, [productGallery]);
-
-  useEffect(() => {
     if (hasInitialHomeData) {
       setHomeDataLoading(false);
       return;
@@ -608,7 +626,6 @@ export default function HomeClient({
 
         setResolvedPriceRows(Array.isArray(data.priceRows) ? data.priceRows : []);
         setResolvedProjects(Array.isArray(data.projects) ? data.projects : []);
-        setResolvedProductGallery(Array.isArray(data.productGallery) ? data.productGallery : []);
       })
       .catch(() => {})
       .finally(() => {
@@ -1044,57 +1061,6 @@ export default function HomeClient({
   const snapshotRowsLoading =
     homeDataLoading || (!!snapshotTab?.key && snapshotTabLoading === snapshotTab.key);
 
-  const productGalleryItems = useMemo(() => {
-    const items: Array<{
-      id: number;
-      name: string;
-      href: string;
-      image: string;
-      tag: string;
-      productType: string;
-    }> = [];
-    const seen = new Set<string>();
-
-    const pushItem = (item: ProductGalleryItem) => {
-      const href = String(item.href || "").trim();
-      const image = resolveUrl(item.mainImageUrl);
-      const name = String(item.name || "").trim();
-      if (!href || !image || !name) return;
-
-      const key = href || `${name}-${image}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-
-      const productType = String(item.productType || item.code || "").trim();
-      items.push({
-        id: Number(item.id) || pickProductIdFromHref(href) || items.length + 1,
-        name,
-        href,
-        image,
-        tag: String(item.material || item.summary || productType || "钢材现货").trim(),
-        productType,
-      });
-    };
-
-    for (const item of resolvedProductGallery || []) pushItem(item);
-
-    return items;
-  }, [resolvedProductGallery]);
-
-  const productGalleryPages = Math.max(1, Math.ceil(productGalleryItems.length / 4));
-  const productGalleryView = useMemo(() => {
-    const start = (productGalleryPage % productGalleryPages) * 4;
-    return productGalleryItems.slice(start, start + 4);
-  }, [productGalleryItems, productGalleryPage, productGalleryPages]);
-
-  useEffect(() => {
-    if (productGalleryPages <= 1) return;
-    const timer = window.setInterval(() => {
-      setProductGalleryPage((current) => (current + 1) % productGalleryPages);
-    }, 4800);
-    return () => window.clearInterval(timer);
-  }, [productGalleryPages]);
-
   // ✅ “查看更多”跳转：跟随当前 tab
   const moreHref = useMemo(() => {
     if (!snapshotTab?.key) return "/prices";
@@ -1208,214 +1174,117 @@ export default function HomeClient({
         </div>
       </section>
 
-      {/* ========================= ✅ 我们长期在做什么 ========================= */}
+      {/* ========================= ✅ 4步询价采购路径 ========================= */}
       <section className={`bg-white ${UI.SectionY}`}>
         <div className="gxt-container">
-          <div className={`${UI.Card} overflow-hidden`}>
-            <div className="px-4 sm:px-5 py-4 bg-gray-50 border-b border-gray-200">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-white border border-gray-200">
-                      <Factory className="w-4 h-4 text-gray-600" />
-                    </span>
-                    <h3 className="text-base sm:text-lg font-extrabold text-gray-900">
-                      4步完成询价采购
-                    </h3>
-                  </div>
-                  <p className="mt-1 text-[13px] sm:text-sm text-gray-500 whitespace-nowrap">
-                    收藏规格→查看更新→沟通库存→签约发货
-                  </p>
-                </div>
-
-                <span className="shrink-0 inline-flex items-center rounded-full border border-gray-200 bg-white px-3 py-1 text-[12px] font-semibold text-gray-700">
-                  4步流程
-                </span>
+          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-yellow-200 bg-yellow-50 px-3 py-1 text-xs font-extrabold text-yellow-700">
+                采购路径
               </div>
+              <h2 className="mt-3 text-2xl font-extrabold tracking-normal text-gray-950 md:text-3xl">
+                4步完成询价采购
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500 md:text-base">
+                从查价到出单只保留关键动作，先确认规格和可发量，再推进报价单、合同与发货。
+              </p>
             </div>
+            <div className="hidden rounded-full border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-500 shadow-sm md:block">
+              查价选规格 → 收藏报价 → 确认库存 → 出单发货
+            </div>
+          </div>
 
-            <div className="px-4 sm:px-5 py-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* 1) 手机端产品星链 */}
-                <div className="order-1 rounded-2xl border border-gray-200 bg-white p-4 sm:col-span-2 lg:order-1 lg:col-span-1">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
-                      <Ruler className="w-4 h-4 text-gray-600" />
-                    </span>
-                    <div className="text-sm font-extrabold text-gray-900">① 产品菜单</div>
-                  </div>
-
-                  <div className="mt-3">
-                    <PurchaseGraph variant="mobile" />
-                  </div>
-
-                  <div className="mt-3 text-xs text-gray-500">
-                    一级目录连接产品大类，二级节点进入具体产品筛选。
-                  </div>
-                </div>
-
-                {/* 2) 收藏夹星链 */}
-                <div className="order-3 rounded-2xl border border-gray-200 bg-white p-3 sm:p-4 lg:order-2">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
-                      <Ruler className="w-4 h-4 text-gray-600" />
-                    </span>
-                    <div className="text-sm font-extrabold text-gray-900">② 收藏报价</div>
-                  </div>
-
-                  <div className="mt-3">
-                    <PurchaseGraph variant="favorites" />
-                  </div>
-
-                  <div className="mt-3 text-xs text-gray-500">
-                    收藏夹、复制报价、下载报价单、报价清单需登录后使用。
-                  </div>
-                </div>
-
-                {/* 3) 产品图册 */}
-                <div className="order-2 rounded-2xl border border-gray-200 bg-white p-4 lg:order-3">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
-                      <FileText className="w-4 h-4 text-gray-600" />
-                    </span>
-                    <div className="text-sm font-extrabold text-gray-900">③ 产品图册</div>
-                  </div>
-
-                  <div className="mt-3 min-h-[300px] overflow-hidden rounded-2xl border border-gray-200 bg-gray-50 p-3 shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
-                    <motion.div
-                      key={`product-gallery-page-${productGalleryPage % productGalleryPages}`}
-                      initial={{ opacity: 0, y: 10, scale: 0.985 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-                      className="grid min-h-[274px] grid-cols-2 gap-3"
-                    >
-                      {productGalleryView.length ? (
-                        productGalleryView.map((item, index) => (
-                          <button
-                            key={`${item.href}-${index}`}
-                            type="button"
-                            onClick={() =>
-                              handleTrackAndGo(
-                                item.id,
-                                item.name,
-                                item.href,
-                                item.tag || "产品图册",
-                                "home-product-gallery"
-                              )
-                            }
-                            className="group relative min-h-[132px] overflow-hidden rounded-xl bg-white text-left shadow-[0_12px_28px_rgba(15,23,42,0.12)]"
-                          >
-                            <Image
-                              src={item.image}
-                              alt={item.name}
-                              fill
-                              className="object-cover transition duration-500 group-hover:scale-105"
-                              sizes="(max-width: 768px) 45vw, 25vw"
-                            />
-                          </button>
-                        ))
-                      ) : (
-                        <div className="col-span-2 flex min-h-[274px] items-center justify-center rounded-xl border border-gray-200 bg-white px-4 text-center text-sm font-bold text-gray-500">
-                          暂无可展示的已发布产品主图
-                        </div>
-                      )}
-                    </motion.div>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between gap-3 text-xs text-gray-500">
-                    <span>点击图片进入产品详情页。</span>
-                    {productGalleryItems.length > 4 ? (
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        {Array.from({ length: productGalleryPages }).map((_, index) => (
-                          <button
-                            key={`product-gallery-dot-${index}`}
-                            type="button"
-                            onClick={() => setProductGalleryPage(index)}
-                            aria-label={`切换到第 ${index + 1} 组产品`}
-                            className={`h-1.5 rounded-full transition-all ${
-                              index === productGalleryPage % productGalleryPages
-                                ? "w-5 bg-gray-950"
-                                : "w-1.5 bg-gray-300"
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-
-                {/* 4) 报价单与合同文件预览 */}
-                <div className="order-4 rounded-2xl border border-gray-200 bg-white p-4 lg:order-4">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-50 border border-gray-200">
-                      <ClipboardList className="w-4 h-4 text-gray-600" />
-                    </span>
-                    <div className="text-sm font-extrabold text-gray-900">④ 签订合同</div>
-                  </div>
-
-                  <div className="mt-3 min-h-[300px] overflow-hidden rounded-2xl border border-gray-200 bg-white p-3 shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
-                    <div className="flex items-center">
-                      <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-black text-gray-700">
-                        报价单 + 合同
+          <div className="mt-8 grid gap-5 lg:grid-cols-[1.35fr_0.65fr]">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {PURCHASE_STEPS.map((step, index) => {
+                const Icon = step.icon;
+                return (
+                  <Link
+                    key={step.title}
+                    href={step.href}
+                    className="group rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-yellow-200 hover:shadow-md"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gray-950 text-yellow-300 shadow-[0_16px_32px_rgba(15,23,42,0.16)]">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <span className="rounded-full bg-gray-50 px-2.5 py-1 text-xs font-black text-gray-400">
+                        0{index + 1}
                       </span>
                     </div>
+                    <h3 className="mt-5 text-base font-extrabold text-gray-950">{step.title}</h3>
+                    <p className="mt-2 min-h-[42px] text-sm leading-6 text-gray-500">
+                      {step.desc}
+                    </p>
+                    <span className="mt-4 inline-flex items-center gap-1 text-sm font-extrabold text-gray-950 group-hover:text-yellow-600">
+                      {step.action}
+                      <ChevronRight className="h-4 w-4" />
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
 
-                    <div className="mt-3 grid min-h-[252px] grid-cols-2 gap-3">
-                      {DOCUMENT_PREVIEW_SLIDES.map((slide) => (
-                        <div
-                          key={slide.title}
-                          className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_12px_28px_rgba(15,23,42,0.12)]"
-                        >
-                          <Image
-                            src={slide.image}
-                            alt={slide.title}
-                            fill
-                            className="object-cover object-top"
-                            sizes="(max-width: 768px) 45vw, 25vw"
-                          />
-                          <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-white via-white/88 to-transparent px-3 py-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="truncate text-xs font-black text-gray-700">
-                                {slide.title}
-                              </span>
-                              <span className="shrink-0 rounded-full border border-orange-100 bg-orange-50 px-2 py-0.5 text-[10px] font-black text-orange-600">
-                                {slide.tag}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
+            <aside className="rounded-2xl border border-gray-200 bg-[linear-gradient(135deg,#0f172a,#111827_54%,#1f2937)] p-5 text-white shadow-[0_22px_60px_rgba(15,23,42,0.22)]">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-bold text-yellow-200">报价单 + 合同</div>
+                  <h3 className="mt-1 text-xl font-black">确认后快速出单</h3>
+                </div>
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/10 text-yellow-200">
+                  <ClipboardList className="h-5 w-5" />
+                </span>
+              </div>
+
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                {DOCUMENT_PREVIEW_SLIDES.map((slide) => (
+                  <div
+                    key={slide.title}
+                    className="relative aspect-[3/4] overflow-hidden rounded-xl border border-white/12 bg-white shadow-[0_18px_38px_rgba(0,0,0,0.22)]"
+                  >
+                    <Image
+                      src={slide.image}
+                      alt={slide.title}
+                      fill
+                      className="object-cover object-top"
+                      sizes="(max-width: 768px) 42vw, 14vw"
+                    />
+                    <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-white via-white/90 to-transparent px-3 py-2">
+                      <div className="truncate text-xs font-black text-gray-800">{slide.title}</div>
+                      <div className="mt-1 w-fit rounded-full bg-yellow-50 px-2 py-0.5 text-[10px] font-black text-yellow-700">
+                        {slide.tag}
+                      </div>
                     </div>
                   </div>
+                ))}
+              </div>
 
-                  <div className="mt-3 text-xs text-gray-500">
-                    收藏清单可生成报价单，确认后再进入合同与发货。
-                  </div>
+              <div className="mt-5 space-y-3 text-sm text-white/78">
+                <div className="flex gap-2">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+                  <span>收藏清单可生成报价单，便于对账和内部确认。</span>
+                </div>
+                <div className="flex gap-2">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+                  <span>库存、交期和发货安排以客服实时确认为准。</span>
                 </div>
               </div>
 
-              <div className="mt-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div className="text-xs text-gray-500">
-                  流程建议：先收藏规格、再看更新、下单前确认库存、签订合同后发货。
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Link
-                    href="/favorites"
-                    className="inline-flex items-center gap-2 rounded-full bg-gray-900 text-white px-4 py-2 text-[12px] sm:text-sm font-semibold hover:bg-gray-800 transition"
-                  >
-                    查看收藏
-                    <ChevronRight className="w-4 h-4" />
-                  </Link>
-                  <Link
-                    href="/contact"
-                    className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white text-gray-800 px-4 py-2 text-[12px] sm:text-sm font-semibold hover:bg-gray-50 transition"
-                  >
-                    联系客服
-                  </Link>
-                </div>
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <Link
+                  href="/prices"
+                  className="inline-flex items-center justify-center rounded-full bg-yellow-400 px-4 py-3 text-sm font-extrabold text-gray-950 transition hover:bg-yellow-300"
+                >
+                  先查价
+                </Link>
+                <Link
+                  href="/contact"
+                  className="inline-flex items-center justify-center rounded-full border border-white/18 bg-white/8 px-4 py-3 text-sm font-extrabold text-white transition hover:bg-white/14"
+                >
+                  确认库存
+                </Link>
               </div>
-            </div>
+            </aside>
           </div>
         </div>
       </section>

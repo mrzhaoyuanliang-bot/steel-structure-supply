@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import HoldOrderDialog, { type HoldOrderDialogItem } from "@/components/favorites/HoldOrderDialog";
 import { Button } from "@/components/ui/button";
+import { nowBusinessIsoString } from "@/lib/date";
 import { resolveProductCode } from "@/lib/productCatalog";
 import { formatShipmentQuantity } from "@/lib/delivery-order-format";
 import { isMeterOnlySteelType, isPipeType, isProfileType } from "@/lib/weightCalc";
@@ -1442,8 +1443,9 @@ export default function ContractEditor({
     router.push(`${pathname}?contractId=${contractId}`);
   };
 
-  const previewOrder = useMemo<ContractDetail>(
-    () => ({
+  const previewOrder = useMemo<ContractDetail>(() => {
+    const fallbackNow = nowBusinessIsoString();
+    return {
       id: order?.id || 0,
       contractNo: order?.contractNo || "未保存",
       sourceType:
@@ -1485,8 +1487,8 @@ export default function ContractEditor({
       totalAmount: totals.totalAmount,
       remark: toNullableString(remark),
       termsExtra: toNullableString(termsExtra),
-      createdAt: order?.createdAt || new Date().toISOString(),
-      updatedAt: order?.updatedAt || new Date().toISOString(),
+      createdAt: order?.createdAt || fallbackNow,
+      updatedAt: order?.updatedAt || fallbackNow,
       items: buildPayloadItems().map((item, index) => ({
         id: Number(item.id || index + 1),
         contractOrderId: order?.id || 0,
@@ -1514,36 +1516,35 @@ export default function ContractEditor({
         amount: toAmount(toText(item.weight), toText(item.contractPrice)),
         remark: item.remark || null,
         sortOrder: index,
-        createdAt: order?.createdAt || new Date().toISOString(),
-        updatedAt: order?.updatedAt || new Date().toISOString(),
+        createdAt: order?.createdAt || fallbackNow,
+        updatedAt: order?.updatedAt || fallbackNow,
       })),
-    }),
-    [
-      buyerName,
-      contactPerson,
-      contactPhone,
-      customerName,
-      customerPhone,
-      deliveryPlace,
-      isPriceLocked,
-      order,
-      paymentMode,
-      priceMode,
-      remark,
-      selectedFavoriteListId,
-      sellerName,
-      signDate,
-      signPlace,
-      sourceMode,
-      sourceFavoriteListName,
-      status,
-      taxRate,
-      termsExtra,
-      buildPayloadItems,
-      totals.totalAmount,
-      totals.totalWeight,
-    ]
-  );
+    };
+  }, [
+    buyerName,
+    contactPerson,
+    contactPhone,
+    customerName,
+    customerPhone,
+    deliveryPlace,
+    isPriceLocked,
+    order,
+    paymentMode,
+    priceMode,
+    remark,
+    selectedFavoriteListId,
+    sellerName,
+    signDate,
+    signPlace,
+    sourceMode,
+    sourceFavoriteListName,
+    status,
+    taxRate,
+    termsExtra,
+    buildPayloadItems,
+    totals.totalAmount,
+    totals.totalWeight,
+  ]);
 
   const holdOrderItems = useMemo<HoldOrderDialogItem[]>(
     () =>

@@ -9,6 +9,7 @@ import useWechatBehavior from "@/hooks/useWechatBehavior";
 import useCallBehavior from "@/hooks/useCallBehavior";
 import useViewTimeTracker from "@/hooks/useViewTimeTracker";
 import { useSiteSettings } from "@/hooks/useSiteSettings";
+import { sendBehavior } from "@/utils/behavior";
 
 import {
   getParseStrategy,
@@ -158,6 +159,7 @@ interface ApiMatrixListResponse {
 
 interface ApiToggleFavoriteResponse {
   ok: boolean;
+  favorited?: boolean;
   error?: string;
 }
 
@@ -566,7 +568,7 @@ async function apiToggleFavorite(payload: {
   key: string;
   on: boolean;
   warehouseName?: string | null;
-}): Promise<{ ok: boolean; error?: string }> {
+}): Promise<{ ok: boolean; error?: string; favorited?: boolean }> {
   try {
     const res = await fetch("/api/favorites/toggle", {
       method: "POST",
@@ -577,7 +579,7 @@ async function apiToggleFavorite(payload: {
     });
     const json = (await res.json().catch(() => null)) as ApiToggleFavoriteResponse | null;
     if (!json?.ok) return { ok: false, error: json?.error || "收藏失败" };
-    return { ok: true };
+    return { ok: true, favorited: json.favorited };
   } catch (e: unknown) {
     return { ok: false, error: getErrorMessage(e) || "请求失败" };
   }
@@ -1911,9 +1913,21 @@ export default function ProductClientView({
         setRows((prev) =>
           prev.map((r) => (String(r.key || "") === rowKey ? { ...r, is_favorite: cur } : r))
         );
+        return;
+      }
+
+      if (!cur) {
+        sendBehavior({
+          page: typeof window !== "undefined" ? window.location.pathname : "",
+          behavior: "favorite",
+          productId: product.id,
+          productName: product.name,
+          specification: row.spec || product.spec || "",
+          detail: "收藏成功",
+        }).catch(() => {});
       }
     },
-    [goLoginWithNext, isAuthed, product.id]
+    [goLoginWithNext, isAuthed, product.id, product.name, product.spec]
   );
 
   /* ============================================================

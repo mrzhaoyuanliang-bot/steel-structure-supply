@@ -83,6 +83,16 @@ function buildStats(rows: Array<{ behavior: string | null; cnt: number; dur: num
   return { viewCount, favCount, callCount, wechatCount, avgViewTime };
 }
 
+function readCount(rows: Array<{ count?: number; cnt?: number; uv?: number }> | undefined) {
+  const row = rows?.[0];
+  return Number(row?.count ?? row?.cnt ?? row?.uv ?? 0);
+}
+
+function formatMetricDate(value: Date | string) {
+  if (value instanceof Date) return value.toISOString().split("T")[0];
+  return String(value || "").slice(0, 10);
+}
+
 export async function getAdminMetricsSummary(days: number): Promise<AdminMetricsSummary> {
   const periodDays = Number.isFinite(days) && days > 0 ? Math.trunc(days) : 7;
   const key = `metrics:${periodDays}`;
@@ -94,6 +104,8 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
 
   const today = new Date();
   const todayStart = toDateStart(today);
+  const tomorrowStart = new Date(todayStart);
+  tomorrowStart.setDate(todayStart.getDate() + 1);
   const yesterdayStart = new Date(todayStart);
   yesterdayStart.setDate(todayStart.getDate() - 1);
 
@@ -141,6 +153,82 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
   const yesterdayStats = buildStats(yesterdayRows);
   const totalAgg = buildStats(periodAggRows);
 
+  const [
+    pageViewsTodayRows,
+    pageViewsYesterdayRows,
+    periodPageViewRows,
+    uvPeriodRows,
+    uvTodayRows,
+    periodFavoriteUsers,
+    periodFavoriteRows,
+    favoritesTodayCount,
+    favoritesYesterdayCount,
+    contactTodayCount,
+    contactPendingCount,
+    contactPeriodCount,
+  ] = await Promise.all([
+    prisma.$queryRaw<Array<{ count: number }>>`
+      SELECT COUNT(*) AS count
+      FROM user_behavior
+      WHERE createdAt >= ${todayStart}
+        AND createdAt < ${tomorrowStart}
+        AND behavior IN ('view', 'page_view')
+    `,
+    prisma.$queryRaw<Array<{ count: number }>>`
+      SELECT COUNT(*) AS count
+      FROM user_behavior
+      WHERE createdAt >= ${yesterdayStart}
+        AND createdAt < ${todayStart}
+        AND behavior IN ('view', 'page_view')
+    `,
+    prisma.$queryRaw<Array<{ date: Date | string; count: number }>>`
+      SELECT DATE(createdAt) AS date, COUNT(*) AS count
+      FROM user_behavior
+      WHERE createdAt >= ${periodStart}
+        AND behavior IN ('view', 'page_view')
+      GROUP BY DATE(createdAt)
+    `,
+    prisma.$queryRaw<Array<{ uv: number }>>`
+      SELECT COUNT(DISTINCT COALESCE(NULLIF(userId,''), NULLIF(ip,''), 'unknown')) AS uv
+      FROM user_behavior
+      WHERE createdAt >= ${periodStart}
+        AND behavior IN ('view', 'page_view')
+    `,
+    prisma.$queryRaw<Array<{ uv: number }>>`
+      SELECT COUNT(DISTINCT COALESCE(NULLIF(userId,''), NULLIF(ip,''), 'unknown')) AS uv
+      FROM user_behavior
+      WHERE createdAt >= ${todayStart}
+        AND createdAt < ${tomorrowStart}
+        AND behavior IN ('view', 'page_view')
+    `,
+    prisma.favorite.groupBy({
+      by: ["userId"],
+      where: { createdAt: { gte: periodStart } },
+      _count: { _all: true },
+    }),
+    prisma.$queryRaw<Array<{ date: Date | string; count: number }>>`
+      SELECT DATE(createdAt) AS date, COUNT(*) AS count
+      FROM favorites
+      WHERE createdAt >= ${periodStart}
+      GROUP BY DATE(createdAt)
+    `,
+    prisma.favorite.count({ where: { createdAt: { gte: todayStart, lt: tomorrowStart } } }),
+    prisma.favorite.count({ where: { createdAt: { gte: yesterdayStart, lt: todayStart } } }),
+    prisma.contactRequest.count({ where: { createdAt: { gte: todayStart, lt: tomorrowStart } } }),
+    prisma.contactRequest.count({ where: { status: "pending" } }),
+    prisma.contactRequest.count({ where: { createdAt: { gte: periodStart } } }),
+  ]);
+
+  const pageViewsToday = readCount(pageViewsTodayRows);
+  const pageViewsYesterday = readCount(pageViewsYesterdayRows);
+  const uvPeriod = readCount(uvPeriodRows);
+  const uvToday = readCount(uvTodayRows);
+
+  todayStats.viewCount = pageViewsToday;
+  todayStats.favCount = favoritesTodayCount;
+  yesterdayStats.viewCount = pageViewsYesterday;
+  yesterdayStats.favCount = favoritesYesterdayCount;
+
   const trendDays: string[] = [];
   for (let i = trendWindowDays - 1; i >= 0; i--) {
     const d = new Date(todayStart);
@@ -157,21 +245,31 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
   }));
 
   const trendMap = new Map(trend.map((t, idx) => [t.date, idx]));
+  for (const row of periodPageViewRows) {
+    const d = formatMetricDate(row.date);
+    const idx = trendMap.get(d);
+    if (idx == null) continue;
+    trend[idx].views = Number(row.count || 0);
+  }
+  for (const row of periodFavoriteRows) {
+    const d = formatMetricDate(row.date);
+    const idx = trendMap.get(d);
+    if (idx == null) continue;
+    trend[idx].favorites = Number(row.count || 0);
+  }
   for (const row of periodRows) {
-    const d = row.date.toISOString().split("T")[0];
+    const d = formatMetricDate(row.date);
     const idx = trendMap.get(d);
     if (idx == null) continue;
     const item = trend[idx];
     const b = String(row.behavior || "");
-    if (b === "view_time") item.views += Number(row.cnt || 0);
-    if (b === "favorite") item.favorites += Number(row.cnt || 0);
     if (b === "call") item.calls += Number(row.cnt || 0);
     if (b === "wechat") item.wechats += Number(row.cnt || 0);
   }
 
-  const funnelViews = totalAgg.viewCount;
-  const funnelFavorites = totalAgg.favCount;
-  const funnelConsults = totalAgg.callCount + totalAgg.wechatCount;
+  const funnelViews = uvPeriod;
+  const funnelFavorites = periodFavoriteUsers.length;
+  const funnelConsults = contactPeriodCount;
 
   const funnel = {
     views: funnelViews,
@@ -217,11 +315,13 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
     .sort((a, b) => b.score - a.score)
     .slice(0, 10);
 
-  const [deviceRows, browserRows, uvRows, repeatRows, avgRows, uvTodayRows] = await Promise.all([
+  const [deviceRows, browserRows, repeatRows, avgRows] = await Promise.all([
     prisma.$queryRaw<Array<{ name: string; count: number }>>`
-      SELECT device AS name, COUNT(*) AS count
+      SELECT device AS name, COUNT(DISTINCT COALESCE(NULLIF(userId,''), NULLIF(ip,''), 'unknown')) AS count
       FROM user_behavior
-      WHERE createdAt >= ${periodStart} AND device IS NOT NULL AND device <> ''
+      WHERE createdAt >= ${periodStart}
+        AND behavior IN ('view', 'page_view')
+        AND device IS NOT NULL AND device <> ''
       GROUP BY device
       ORDER BY count DESC
       LIMIT 5
@@ -235,25 +335,23 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
           WHEN browser LIKE '%Edge%' THEN 'Edge'
           ELSE 'Other'
         END AS name,
-        COUNT(*) AS count
+        COUNT(DISTINCT COALESCE(NULLIF(userId,''), NULLIF(ip,''), 'unknown')) AS count
       FROM user_behavior
-      WHERE createdAt >= ${periodStart} AND browser IS NOT NULL AND browser <> ''
+      WHERE createdAt >= ${periodStart}
+        AND behavior IN ('view', 'page_view')
+        AND browser IS NOT NULL AND browser <> ''
       GROUP BY name
       ORDER BY count DESC
       LIMIT 5
     `,
-    prisma.$queryRaw<Array<{ uv: number }>>`
-      SELECT COUNT(DISTINCT COALESCE(NULLIF(ip,''),'unknown')) AS uv
-      FROM user_behavior
-      WHERE createdAt >= ${periodStart}
-    `,
     prisma.$queryRaw<Array<{ repeatUsers: number }>>`
       SELECT COUNT(*) AS repeatUsers
       FROM (
-        SELECT COALESCE(NULLIF(ip,''),'unknown') AS ip
+        SELECT COALESCE(NULLIF(userId,''), NULLIF(ip,''), 'unknown') AS visitor
         FROM user_behavior
         WHERE createdAt >= ${periodStart}
-        GROUP BY ip
+          AND behavior IN ('view', 'page_view')
+        GROUP BY visitor
         HAVING COUNT(*) > 3
       ) AS t
     `,
@@ -261,11 +359,6 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
       SELECT AVG(duration) AS avgViewTime
       FROM user_behavior
       WHERE createdAt >= ${periodStart} AND duration > 0
-    `,
-    prisma.$queryRaw<Array<{ uv: number }>>`
-      SELECT COUNT(DISTINCT COALESCE(NULLIF(ip,''),'unknown')) AS uv
-      FROM user_behavior
-      WHERE createdAt >= ${todayStart}
     `,
   ]);
 
@@ -355,18 +448,15 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
     // ignore
   }
 
-  const [contactTodayCount, contactPendingCount] = await Promise.all([
-    prisma.contactRequest.count({ where: { createdAt: { gte: todayStart } } }),
-    prisma.contactRequest.count({ where: { status: "pending" } }),
-  ]);
-
   const data = {
     periodDays,
     today: { ...todayStats },
     yesterday: { ...yesterdayStats },
     total: {
       ...totalAgg,
-      newUsers: Number(uvRows?.[0]?.uv || 0),
+      viewCount: trend.reduce((sum, item) => sum + item.views, 0),
+      favCount: funnelFavorites,
+      newUsers: uvPeriod,
       repeatUsers: Number(repeatRows?.[0]?.repeatUsers || 0),
     },
     trend,
@@ -378,18 +468,16 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
     engagementMetrics: {
       avgSessionTime: Math.round(Number(avgRows?.[0]?.avgViewTime || 0)),
       bounceRate:
-        Number(uvRows?.[0]?.uv || 0) > 0
+        uvPeriod > 0
           ? (
-              ((Number(uvRows?.[0]?.uv || 0) - Number(repeatRows?.[0]?.repeatUsers || 0)) /
-                Number(uvRows?.[0]?.uv || 0)) *
+              ((uvPeriod - Number(repeatRows?.[0]?.repeatUsers || 0)) / uvPeriod) *
               100
             ).toFixed(2)
           : "0.00",
       returningUserRate:
-        Number(uvRows?.[0]?.uv || 0) > 0
+        uvPeriod > 0
           ? (
-              (Number(repeatRows?.[0]?.repeatUsers || 0) / Number(uvRows?.[0]?.uv || 0)) *
-              100
+              (Number(repeatRows?.[0]?.repeatUsers || 0) / uvPeriod) * 100
             ).toFixed(2)
           : "0.00",
     },
@@ -407,16 +495,12 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
     },
     kpis: {
       pvToday: todayStats.viewCount,
-      uvToday: Number(uvTodayRows?.[0]?.uv || 0),
+      uvToday,
       favoritesToday: todayStats.favCount,
-      inquiriesToday: todayStats.callCount + todayStats.wechatCount,
+      inquiriesToday: contactTodayCount,
       conversionRate:
-        todayStats.viewCount > 0
-          ? (
-              ((todayStats.favCount + todayStats.callCount + todayStats.wechatCount) /
-                todayStats.viewCount) *
-              100
-            ).toFixed(2)
+        uvToday > 0
+          ? ((contactTodayCount / uvToday) * 100).toFixed(2)
           : "0.00",
       totalProducts,
       totalFavorites,

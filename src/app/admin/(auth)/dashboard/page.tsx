@@ -44,7 +44,7 @@ export default function DashboardPage() {
     uvToday: number;
     favoritesToday: number;
     inquiriesToday: number;
-    conversionRate: number;
+    conversionRate: string;
     totalProducts: number;
     totalFavorites: number;
     todayQuotes: number;
@@ -114,9 +114,9 @@ export default function DashboardPage() {
       {/* 核心KPI指标 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <KPICard title="今日访问 / UV" value={pvUvValue} />
-        <KPICard title="今日收藏" value={kpis?.favoritesToday ?? 0} />
-        <KPICard title="今日询价" value={kpis?.inquiriesToday ?? 0} />
-        <KPICard title="转化率" value={`${kpis?.conversionRate ?? 0}%`} />
+        <KPICard title="今日新增收藏" value={kpis?.favoritesToday ?? 0} />
+        <KPICard title="今日新增线索" value={kpis?.inquiriesToday ?? 0} />
+        <KPICard title="线索转化率" value={`${kpis?.conversionRate ?? 0}%`} />
       </div>
 
       {/* 业务指标 */}
@@ -131,7 +131,7 @@ export default function DashboardPage() {
         {/* 访问趋势图 */}
         <div className="bg-white rounded-lg shadow p-4">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-lg font-semibold">访问趋势（最近 7 天）</span>
+            <span className="text-lg font-semibold">页面访问趋势（最近 7 天）</span>
           </div>
           <TrendChart
             data={pvData}
@@ -147,7 +147,7 @@ export default function DashboardPage() {
       {/* 设备和浏览器统计 */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-white rounded-lg shadow p-4">
-          <h3 className="text-lg font-semibold mb-4">设备类型分布</h3>
+          <h3 className="text-lg font-semibold mb-4">访问设备分布</h3>
           <div className="space-y-2">
             {overview?.devices
               ?.slice(0, 5)
@@ -196,7 +196,7 @@ export default function DashboardPage() {
         <div className="bg-white rounded-lg shadow p-4">
           <h3 className="text-sm font-medium text-gray-500">回访率</h3>
           <p className="text-2xl font-bold text-green-600">
-            {overview?.engagementMetrics?.returninUserRate || 0}%
+            {overview?.engagementMetrics?.returningUserRate || 0}%
           </p>
         </div>
       </div>

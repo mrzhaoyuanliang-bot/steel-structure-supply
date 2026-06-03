@@ -1,6 +1,7 @@
 // src/lib/date.ts
 
-const SHANGHAI_TIME_ZONE = "Asia/Shanghai";
+export const SHANGHAI_TIME_ZONE = "Asia/Shanghai";
+const SHANGHAI_OFFSET = "+08:00";
 
 function normalizeDateInput(value: string) {
   const text = value.trim();
@@ -34,7 +35,63 @@ export function parseBusinessDate(value: unknown) {
 
 export function toBusinessIsoString(value: unknown) {
   const date = parseBusinessDate(value);
-  return date ? date.toISOString() : null;
+  return date ? toShanghaiIsoString(date) : null;
+}
+
+function getShanghaiDateParts(value: Date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: SHANGHAI_TIME_ZONE,
+    hour12: false,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    fractionalSecondDigits: 3,
+  }).formatToParts(value);
+
+  const read = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value || "";
+
+  return {
+    year: read("year"),
+    month: read("month"),
+    day: read("day"),
+    hour: read("hour"),
+    minute: read("minute"),
+    second: read("second"),
+    fractionalSecond: read("fractionalSecond") || "000",
+  };
+}
+
+export function formatDateKeyInShanghai(value: Date | string | number = new Date()) {
+  const date = parseBusinessDate(value);
+  if (!date) return "";
+  const parts = getShanghaiDateParts(date);
+  return `${parts.year}${parts.month}${parts.day}`;
+}
+
+export function toShanghaiIsoString(value: Date | string | number = new Date()) {
+  const date = parseBusinessDate(value);
+  if (!date) return "";
+  const parts = getShanghaiDateParts(date);
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}.${parts.fractionalSecond}${SHANGHAI_OFFSET}`;
+}
+
+export function nowBusinessIsoString() {
+  return toShanghaiIsoString(new Date());
+}
+
+export function toShanghaiSqlDateTime(value: Date | string | number = new Date()) {
+  const date = parseBusinessDate(value);
+  if (!date) return "";
+  const parts = getShanghaiDateParts(date);
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
+export function nowShanghaiSqlDateTime() {
+  return toShanghaiSqlDateTime(new Date());
 }
 
 export function formatDateTimeInShanghai(value: Date | string | number | null | undefined) {

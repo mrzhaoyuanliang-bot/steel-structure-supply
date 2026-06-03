@@ -32,25 +32,25 @@ const FunnelPanel: React.FC<FunnelPanelProps> = ({ funnel }) => {
     <div className="bg-white rounded-lg shadow p-4">
       <div className="flex items-center justify-between mb-2">
         <div className="text-lg font-semibold">线索漏斗</div>
-        <div className="text-xs text-gray-500">最近 7 天</div>
+        <div className="text-xs text-gray-500">访问UV → 收藏用户 → 新增线索</div>
       </div>
       <div className="space-y-3">
         <div className="flex items-center gap-3">
-          <div className="w-20 text-sm">浏览</div>
+          <div className="w-20 text-sm">访问UV</div>
           <div className="flex-1 bg-slate-200 rounded" aria-label="views-bar">
             {bar(pct(views))}
           </div>
           <div className="w-16 text-right text-sm">{views}</div>
         </div>
         <div className="flex items-center gap-3">
-          <div className="w-20 text-sm">收藏</div>
+          <div className="w-20 text-sm">收藏用户</div>
           <div className="flex-1 bg-slate-200 rounded" aria-label="favorites-bar">
             {bar(pct(fav))}
           </div>
           <div className="w-16 text-right text-sm">{fav}</div>
         </div>
         <div className="flex items-center gap-3">
-          <div className="w-20 text-sm">咨询</div>
+          <div className="w-20 text-sm">新增线索</div>
           <div className="flex-1 bg-slate-200 rounded" aria-label="consults-bar">
             {bar(pct(cons))}
           </div>
@@ -59,8 +59,8 @@ const FunnelPanel: React.FC<FunnelPanelProps> = ({ funnel }) => {
       </div>
       <div className="grid grid-cols-3 gap-4 mt-3 text-sm text-gray-700">
         <div>收藏率: {favRate.toFixed(2)}%</div>
-        <div>咨询率: {consRate.toFixed(2)}%</div>
-        <div>收藏-咨询比: {favToCons.toFixed(2)}%</div>
+        <div>线索率: {consRate.toFixed(2)}%</div>
+        <div>收藏-线索比: {favToCons.toFixed(2)}%</div>
       </div>
     </div>
   );

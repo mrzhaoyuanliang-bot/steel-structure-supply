@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Heart } from "lucide-react";
 import { toggleFavorite } from "@/lib/api";
+import { sendBehavior } from "@/utils/behavior";
 
 export type FavoriteButtonProps = {
   productId: number | string;
@@ -226,6 +227,15 @@ export default function FavoriteButton(props: FavoriteButtonProps) {
 
       if (resData?.ok) {
         setIsFavorite(!!resData?.favorited);
+        if (nextOn && resData?.favorited) {
+          sendBehavior({
+            page: typeof window !== "undefined" ? window.location.pathname : "",
+            behavior: "favorite",
+            productId: pid,
+            specification,
+            detail: "收藏成功",
+          }).catch(() => {});
+        }
         fireFavoriteChanged();
       } else {
         setIsFavorite((v) => !v);

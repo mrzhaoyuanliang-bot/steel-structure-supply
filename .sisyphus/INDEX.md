@@ -1,6 +1,6 @@
 # 开发文档总索引
 
-- 最后更新：2026-06-02
+- 最后更新：2026-06-03
 - 默认读取顺序：`AGENTS.md` -> `INDEX.md` -> 当前功能文档
 - 原则：只在需要时打开单个 `plans/*.md`；研究文档和排障 notes 默认不读
 
@@ -8,6 +8,7 @@
 
 | 功能                                   | 文件                                                        | 状态            | 下一步                                                                         |
 | -------------------------------------- | ----------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------ |
+| 后台数据仪表盘口径统一                 | `plans/admin-dashboard-metrics-logic-align.md`              | 已完成          | 发布或本地启动后，手工打开 `/admin/dashboard` 核对数值和文案                  |
 | 后台账单发票保存修复                   | `plans/admin-billing-invoice-save-fix.md`                   | 已完成          | 手工在客户账单、供应商账单各修改/删除一条测试发票，确认汇总刷新                |
 | 首页业务星链                           | `plans/home-business-graph.md`                              | 已完成          | 本地服务启动后复核首屏右侧数据舱效果，并发布前真机复核第二屏星链与下排展示       |
 | 站点 Logo 更新                         | `plans/site-logo-refresh.md`                                | 已完成          | 发布后在桌面端、移动端和已安装 PWA 上确认图标缓存已刷新                        |
@@ -15,7 +16,7 @@
 | SEO 索引质量收口                       | `plans/seo-index-quality-tightening.md`                     | 已完成          | 发布后重新提交 sitemap，并观察 GSC 索引量与曝光变化                            |
 | 首页有价产品标签性能优化               | `plans/home-priced-product-tags-performance.md`             | 已完成          | 发布后用浏览器 Network 再抽查首页首屏和有价产品标签接口耗时                    |
 | 产品中心数据加载性能优化               | `plans/product-center-data-loading-performance.md`          | 已完成          | 发布后用浏览器 Network 抽查 `/products` 首屏响应时间                           |
-| 钢材智能查询页性能优化                 | `plans/price-query-page-performance.md`                     | 待手动 DDL/同步 | 执行 `product_price_flat` 补列 SQL 后生成 Prisma Client，并同步管类/型钢扁平表 |
+| 钢材智能查询页性能优化                 | `plans/price-query-page-performance.md`                     | 开发完成，待手动 DDL 与同步 | 执行 `product_price_flat` 补列 SQL 后生成 Prisma Client，并同步管类/型钢扁平表 |
 | 地区品类 SEO 承接页                    | `plans/local-product-category-seo-pages.md`                 | 已完成          | 发布后重提 sitemap，并抽查地区词、厂家词、规格词展现                           |
 | SEO 内链增强                           | `plans/seo-internal-link-enhancement.md`                    | 已完成          | 发布后抽查规格页、地区页、价格查询页内链点击                                   |
 | SEO 后续计划清单                       | `plans/seo-roadmap.md`                                      | 已建立          | 下周观察抓取和展现词；下个月规划厂家/来源页和价格表聚合页                      |
@@ -69,6 +70,7 @@
 
 | 功能                                 | 文件                                              | 日期       |
 | ------------------------------------ | ------------------------------------------------- | ---------- |
+| 业务时间固定上海时区                 | `plans/business-timezone-shanghai-fix.md`         | 2026-06-03 |
 | 后台交易看板卡片压缩                 | `plans/admin-pipeline-card-compact-flow.md`       | 2026-04-30 |
 | 后台交易看板合同查看路由             | `plans/admin-pipeline-admin-contract-routing.md`  | 2026-04-30 |
 | 后台交易看板完整链路适配             | `plans/admin-pipeline-full-flow-fit.md`           | 2026-04-30 |

@@ -7,6 +7,7 @@ type IndexEntry = {
   section: IndexSection;
   feature: string;
   file: string;
+  status: string | null;
   line: number;
 };
 
@@ -25,7 +26,9 @@ function extractPlanStatus(markdown: string) {
 }
 
 function normalizePlanStatus(status: string | null) {
-  const text = String(status || "").trim();
+  const text = String(status || "")
+    .trim()
+    .replace(/^`|`$/g, "");
   if (text === "✅ 完成") return "已完成";
   return text;
 }
@@ -55,6 +58,7 @@ function parseTableRows(section: IndexSection, lines: string[], startLine: numbe
       section,
       feature,
       file,
+      status: section === "current" ? normalizePlanStatus(cells[2] || null) : null,
       line: startLine + index,
     });
   }
@@ -156,8 +160,10 @@ async function main() {
         continue;
       }
 
-      if (entry.section === "current" && status !== "开发中") {
-        problems.push(`${entry.file} 在 INDEX.md 中标记为“当前进行中”，但文档状态是“${status}”。`);
+      if (entry.section === "current" && status !== entry.status) {
+        problems.push(
+          `${entry.file} 在 INDEX.md 当前表状态是“${entry.status || "空"}”，但文档状态是“${status}”。`
+        );
       }
 
       if (entry.section === "completed" && status !== "已完成") {

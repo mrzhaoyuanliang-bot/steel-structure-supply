@@ -1,6 +1,12 @@
 // src/lib/contracts.ts
 
-import { parseBusinessDate, toBusinessIsoString } from "@/lib/date";
+import {
+  formatDateKeyInShanghai,
+  nowBusinessIsoString,
+  parseBusinessDate,
+  toBusinessIsoString,
+  toShanghaiSqlDateTime,
+} from "@/lib/date";
 import { findFavoriteListById } from "@/lib/favorite-lists";
 import { prisma } from "@/lib/prisma";
 import type {
@@ -131,6 +137,10 @@ function toIsoString(value: SqlDateValue | null) {
   return toBusinessIsoString(value);
 }
 
+function fallbackBusinessIsoString() {
+  return nowBusinessIsoString();
+}
+
 function toNullableString(value: unknown) {
   const text = String(value ?? "").trim();
   return text || null;
@@ -188,10 +198,7 @@ function toDateOrNull(value?: string | null) {
 }
 
 function formatDatePrefix(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}${month}${day}`;
+  return formatDateKeyInShanghai(date);
 }
 
 async function generateContractNo(tx: Pick<typeof prisma, "$queryRawUnsafe">, now: Date) {
@@ -296,6 +303,7 @@ async function upsertContractCustomerProfile(
     deliveryPlace?: string | null;
   }
 ) {
+  const nowSql = toShanghaiSqlDateTime();
   const customerName = toNullableString(payload.customerName);
   const customerPhone = toNullableString(payload.customerPhone);
   const buyerName = toNullableString(payload.buyerName);
@@ -336,13 +344,14 @@ async function upsertContractCustomerProfile(
           customer_phone = ?,
           buyer_name = ?,
           delivery_place = ?,
-          updated_at = NOW()
+          updated_at = ?
         WHERE id = ? AND user_id = ?
       `,
       customerName,
       customerPhone,
       buyerName,
       deliveryPlace,
+      nowSql,
       existingId,
       userId
     );
@@ -359,13 +368,15 @@ async function upsertContractCustomerProfile(
         delivery_place,
         created_at,
         updated_at
-      ) VALUES (?, ?, ?, ?, ?, NOW(), NOW())
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
     `,
     userId,
     customerName,
     customerPhone,
     buyerName,
-    deliveryPlace
+    deliveryPlace,
+    nowSql,
+    nowSql
   );
 }
 
@@ -420,8 +431,8 @@ export async function getContractCustomerProfile(
     customerPhone: toNullableString(row.customerPhone),
     buyerName: toNullableString(row.buyerName),
     deliveryPlace: toNullableString(row.deliveryPlace),
-    createdAt: toIsoString(row.createdAt) || new Date().toISOString(),
-    updatedAt: toIsoString(row.updatedAt) || new Date().toISOString(),
+    createdAt: toIsoString(row.createdAt) || fallbackBusinessIsoString(),
+    updatedAt: toIsoString(row.updatedAt) || fallbackBusinessIsoString(),
   };
 }
 
@@ -479,8 +490,8 @@ function mapOrderRow(row: ContractOrderSqlRow): ContractListRow {
     totalAmount: toNullableNumber(row.totalAmount),
     remark: toNullableString(row.remark),
     termsExtra: toNullableString(row.termsExtra),
-    createdAt: toIsoString(row.createdAt) || new Date().toISOString(),
-    updatedAt: toIsoString(row.updatedAt) || new Date().toISOString(),
+    createdAt: toIsoString(row.createdAt) || fallbackBusinessIsoString(),
+    updatedAt: toIsoString(row.updatedAt) || fallbackBusinessIsoString(),
   };
 }
 
@@ -505,8 +516,8 @@ function mapItemRow(row: ContractItemSqlRow): ContractItemDetail {
     amount: toNullableNumber(row.amount),
     remark: toNullableString(row.remark),
     sortOrder: Number(row.sortOrder || 0),
-    createdAt: toIsoString(row.createdAt) || new Date().toISOString(),
-    updatedAt: toIsoString(row.updatedAt) || new Date().toISOString(),
+    createdAt: toIsoString(row.createdAt) || fallbackBusinessIsoString(),
+    updatedAt: toIsoString(row.updatedAt) || fallbackBusinessIsoString(),
   };
 }
 
@@ -526,9 +537,9 @@ function mapClosureRow(row: ContractClosureSqlRow): ContractClosureDetail {
     salesUnpaidAmount: Math.max(0, toNullableNumber(row.salesUnpaidAmount) || 0),
     purchaseUnpaidAmount: Math.max(0, toNullableNumber(row.purchaseUnpaidAmount) || 0),
     remark: toNullableString(row.remark),
-    closedAt: toIsoString(row.closedAt) || new Date().toISOString(),
-    createdAt: toIsoString(row.createdAt) || new Date().toISOString(),
-    updatedAt: toIsoString(row.updatedAt) || new Date().toISOString(),
+    closedAt: toIsoString(row.closedAt) || fallbackBusinessIsoString(),
+    createdAt: toIsoString(row.createdAt) || fallbackBusinessIsoString(),
+    updatedAt: toIsoString(row.updatedAt) || fallbackBusinessIsoString(),
   };
 }
 
@@ -1143,6 +1154,7 @@ export async function createContract(userId: number, payload: CreateContractPayl
   const isPriceLocked = payload.isPriceLocked === true || nextStatus === "CONFIRMED";
   const summary = summarizeItems(items);
   const now = new Date();
+  const nowSql = toShanghaiSqlDateTime(now);
 
   let createdId: number | null = null;
   await prisma.$transaction(async (tx) => {
@@ -1174,7 +1186,7 @@ export async function createContract(userId: number, payload: CreateContractPayl
           terms_extra,
           created_at,
           updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       contractNo,
       userId,
@@ -1197,7 +1209,9 @@ export async function createContract(userId: number, payload: CreateContractPayl
       summary.totalWeight,
       summary.totalAmount,
       toNullableString(payload.remark),
-      toNullableString(payload.termsExtra)
+      toNullableString(payload.termsExtra),
+      nowSql,
+      nowSql
     );
 
     const rows = (await tx.$queryRawUnsafe(
@@ -1237,7 +1251,7 @@ export async function createContract(userId: number, payload: CreateContractPayl
             sort_order,
             created_at,
             updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
         createdId,
         item.sourceType,
@@ -1255,7 +1269,9 @@ export async function createContract(userId: number, payload: CreateContractPayl
         item.contractPrice,
         item.amount,
         item.remark,
-        item.sortOrder
+        item.sortOrder,
+        nowSql,
+        nowSql
       );
     }
   });
@@ -1313,6 +1329,7 @@ export async function updateContract(
   }
 
   const summary = summarizeItems(items);
+  const nowSql = toShanghaiSqlDateTime();
 
   await prisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe(
@@ -1339,7 +1356,7 @@ export async function updateContract(
           total_amount = ?,
           remark = ?,
           terms_extra = ?,
-          updated_at = NOW()
+          updated_at = ?
         WHERE id = ? AND user_id = ?
       `,
       payload.sourceType || existing.sourceType,
@@ -1376,6 +1393,7 @@ export async function updateContract(
       summary.totalAmount,
       payload.remark === undefined ? existing.remark : toNullableString(payload.remark),
       payload.termsExtra === undefined ? existing.termsExtra : toNullableString(payload.termsExtra),
+      nowSql,
       contractId,
       userId
     );
@@ -1418,7 +1436,7 @@ export async function updateContract(
               sort_order,
               created_at,
               updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `,
           contractId,
           item.sourceType,
@@ -1436,7 +1454,9 @@ export async function updateContract(
           item.contractPrice,
           item.amount,
           item.remark,
-          item.sortOrder
+          item.sortOrder,
+          nowSql,
+          nowSql
         );
       }
     }
@@ -1470,6 +1490,7 @@ export async function closeContract(
   }
 
   try {
+    const nowSql = toShanghaiSqlDateTime();
     await prisma.$executeRawUnsafe(
       `
         INSERT INTO contract_closures (
@@ -1485,7 +1506,7 @@ export async function closeContract(
           closed_at,
           created_at,
           updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW(), NOW())
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       contractId,
       closeType,
@@ -1495,7 +1516,10 @@ export async function closeContract(
       check.toleranceWeightTon,
       check.salesUnpaidAmount,
       check.purchaseUnpaidAmount,
-      toNullableString(params.remark)
+      toNullableString(params.remark),
+      nowSql,
+      nowSql,
+      nowSql
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error || "");

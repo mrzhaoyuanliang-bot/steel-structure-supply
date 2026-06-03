@@ -34,12 +34,13 @@ function createPool(): Pool {
   const password = process.env.DB_PASSWORD || fromUrl?.password || "";
   const database = process.env.DB_NAME || fromUrl?.database || undefined;
 
-  return mysql.createPool({
+  const pool = mysql.createPool({
     host,
     port,
     user,
     password,
     database,
+    timezone: "+08:00",
     // ✅ 关键：连接池参数（防止连接爆炸）
     waitForConnections: true,
     connectionLimit: Number(process.env.DB_POOL_LIMIT || 10), // 10够用
@@ -49,6 +50,22 @@ function createPool(): Pool {
     enableKeepAlive: true,
     keepAliveInitialDelay: 0,
   });
+
+  const eventedPool = pool as unknown as {
+    on?: (
+      event: "connection",
+      listener: (connection: {
+        query: (sql: string, callback?: (error: unknown) => void) => void;
+      }) => void
+    ) => void;
+  };
+  eventedPool.on?.("connection", (connection) => {
+    connection.query("SET time_zone = '+08:00'", (error) => {
+      if (error) console.warn("MySQL session time_zone set failed:", error);
+    });
+  });
+
+  return pool;
 }
 
 const pool: Pool = globalThis.__mysqlPool ?? createPool();

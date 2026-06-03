@@ -944,20 +944,33 @@ export default function HomeClient({
     return base.slice(0, 10);
   }, [filteredSnapshotRows, resolvedPriceRows, snapshotDir, snapshotTab]);
 
-  const snapshotUpdatedText = useMemo(() => {
+  const latestSnapshotUpdatedAt = useMemo(() => {
     const rows = snapshotTab?.key ? filteredSnapshotRows : resolvedPriceRows || [];
     const times = rows
       .map((r) => (r.updatedAt ? new Date(r.updatedAt).getTime() : 0))
       .filter((t) => t > 0);
 
-    if (!times.length) return "— 更新";
+    if (!times.length) return null;
 
-    const t = Math.max(...times);
-    const d = new Date(t);
-    return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(
-      d.getDate()
-    ).padStart(2, "0")} 更新`;
+    return new Date(Math.max(...times));
   }, [filteredSnapshotRows, resolvedPriceRows, snapshotTab]);
+
+  const snapshotUpdatedText = useMemo(() => {
+    if (!latestSnapshotUpdatedAt) return "— 更新";
+    const parts = getShanghaiDateParts(latestSnapshotUpdatedAt);
+    return `${parts.year}/${parts.month}/${parts.day} 更新`;
+  }, [latestSnapshotUpdatedAt]);
+
+  const heroFreshnessText = useMemo(() => {
+    if (!latestSnapshotUpdatedAt) return "报价更新中";
+
+    const current = getShanghaiDateParts(new Date());
+    const latest = getShanghaiDateParts(latestSnapshotUpdatedAt);
+    const isToday =
+      current.year === latest.year && current.month === latest.month && current.day === latest.day;
+
+    return isToday ? "今日已更新" : `${latest.year}/${latest.month}/${latest.day} 更新`;
+  }, [latestSnapshotUpdatedAt]);
 
   // ✅ 桌面端：让“左快照”和“右侧栏”同高（左右底部对齐）
   const DESKTOP_MARKET_PANEL_H = 680;
@@ -1117,7 +1130,7 @@ export default function HomeClient({
           <div className="flex justify-center md:justify-start">
             <div className="inline-flex items-center gap-2 rounded-full bg-black/30 border border-white/20 px-3 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-[12px] text-white/95 backdrop-blur-md w-fit">
               <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              今日已更新 · 对公结算 · 支持专票
+              {heroFreshnessText} · 对公结算 · 支持专票
             </div>
           </div>
 

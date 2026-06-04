@@ -16,32 +16,10 @@ export default function About() {
     : [];
 
   return (
-    <section className="relative w-full bg-gradient-to-b from-white via-gray-50 to-gray-100 border-t border-gray-200 shadow-[inset_0_8px_8px_-8px_rgba(0,0,0,0.08)]">
-      {/* ✅ 用容器控制高度，不吃父级的 min-h / flex 居中 */}
-      <div className="max-w-[1260px] mx-auto px-6 py-14 md:py-20">
-        {/* ===== 标题部分 ===== */}
+    <section className="relative w-full bg-white py-14">
+      <div className="gxt-container">
         <motion.div
-          className="text-center mb-10"
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: "easeOut" }}
-          viewport={{ once: true }}
-        >
-          <div className="flex items-center justify-center gap-3">
-            <motion.span
-              className="block h-6 bg-yellow-400 rounded-full"
-              initial={{ width: 0 }}
-              whileInView={{ width: 6 }}
-              transition={{ duration: 0.6, ease: "easeOut" }}
-              viewport={{ once: true }}
-            />
-            <h2 className="text-2xl md:text-3xl font-bold text-gray-900">关于{companyName}</h2>
-          </div>
-        </motion.div>
-
-        {/* ===== 主体内容区 ===== */}
-        <motion.div
-          className="grid grid-cols-1 md:grid-cols-2 gap-10 items-start"
+          className="grid grid-cols-1 gap-8 rounded-2xl border border-gray-900 bg-[linear-gradient(135deg,#0f172a,#111827_58%,#1f2937)] p-5 text-white shadow-[0_22px_60px_rgba(15,23,42,0.18)] md:grid-cols-[0.9fr_1.1fr] md:p-8"
           initial={{ opacity: 0, y: 40 }}
           whileInView={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, ease: "easeOut" }}
@@ -49,29 +27,31 @@ export default function About() {
         >
           {/* 左侧文字介绍 */}
           <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-yellow-300/25 bg-yellow-300/10 px-3 py-1 text-xs font-extrabold text-yellow-200">
+              关于我们
+            </div>
+            <h2 className="mt-4 text-2xl font-extrabold tracking-normal text-white md:text-3xl">
+              关于{companyName}
+            </h2>
             {aboutLines.length > 0 ? (
-              aboutLines.map((line, idx) => (
-                <p
-                  key={idx}
-                  className={[
-                    "text-gray-700 leading-relaxed text-[15px] md:text-base",
-                    idx === 0 ? "mb-5" : "",
-                  ].join(" ")}
-                >
-                  {line}
-                </p>
-              ))
+              <div className="mt-5 space-y-4">
+                {aboutLines.map((line, idx) => (
+                  <p key={idx} className="text-[15px] leading-7 text-white/70 md:text-base">
+                    {line}
+                  </p>
+                ))}
+              </div>
             ) : (
-              <>
-                <p className="text-gray-700 leading-relaxed mb-5 text-[15px] md:text-base">
+              <div className="mt-5 space-y-4">
+                <p className="text-[15px] leading-7 text-white/70 md:text-base">
                   {companyName}是一家专注于钢铁销售与加工配送的企业，主营方管、镀锌管、
                   角钢、槽钢、带钢等系列产品。公司依托天津大邱庄钢铁产业集群， 库存充足，发货高效。
                 </p>
-                <p className="text-gray-700 leading-relaxed text-[15px] md:text-base">
+                <p className="text-[15px] leading-7 text-white/70 md:text-base">
                   我们致力于为客户提供“一站式钢材采购解决方案”，从选材、加工到运输全流程可追溯，
                   赢得众多客户信任。
                 </p>
-              </>
+              </div>
             )}
           </div>
 
@@ -85,16 +65,16 @@ export default function About() {
             ].map((item, i) => (
               <motion.div
                 key={i}
-                className="border border-gray-200 bg-white rounded-xl shadow-sm hover:shadow-md p-5 transition-all duration-300"
+                className="rounded-2xl border border-white/10 bg-white/[0.06] p-5 transition-all duration-300 hover:bg-white/[0.09]"
                 initial={{ opacity: 0, y: 30 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, delay: i * 0.1 + 0.3, ease: "easeOut" }}
                 viewport={{ once: true }}
               >
-                <h3 className="text-gray-900 font-semibold mb-2 text-[15px] md:text-lg">
+                <h3 className="mb-2 text-[15px] font-extrabold text-yellow-100 md:text-lg">
                   {item.title}
                 </h3>
-                <p className="text-gray-600 text-sm md:text-base leading-relaxed">{item.desc}</p>
+                <p className="text-sm leading-relaxed text-white/58 md:text-base">{item.desc}</p>
               </motion.div>
             ))}
           </div>

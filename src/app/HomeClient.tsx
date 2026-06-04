@@ -319,39 +319,70 @@ function NewsSectionLazy() {
       transition={{ duration: 1.0 }}
       viewport={{ once: true }}
     >
-      <SectionTitle title="钢铁资讯 · 最新动态" />
-      <section className="gxt-container py-14 grid md:grid-cols-3 gap-6">
-        {!loaded ? (
-          Array.from({ length: 3 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-[190px] rounded-2xl bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100 animate-pulse"
-            />
-          ))
-        ) : news.length > 0 ? (
-          news.slice(0, 3).map((item, idx) => (
-            <Link
-              key={idx}
-              href={item?.id ? `/news/${item.id}` : "/news"}
-              className="group rounded-2xl border border-gray-200 bg-white p-5 shadow-sm hover:shadow-md transition"
-            >
-              <div className="text-xs text-gray-500">
-                {item.date ? formatDateInShanghai(item.date) : "—"}
+      <section className="bg-gray-50 py-14">
+        <div className="gxt-container">
+          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-yellow-200 bg-yellow-50 px-3 py-1 text-xs font-extrabold text-yellow-700">
+                钢铁资讯
               </div>
-              <h3 className="mt-2 text-base font-extrabold text-gray-900 group-hover:text-blue-700 transition line-clamp-2">
-                {item.title}
-              </h3>
-              <p className="mt-2 text-sm text-gray-600 leading-relaxed line-clamp-3">
-                {item.desc || "暂无摘要"}
+              <h2 className="mt-3 text-2xl font-extrabold tracking-normal text-gray-950 md:text-3xl">
+                最新动态
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500 md:text-base">
+                关注行情、政策和项目信息，辅助采购节奏与库存判断。
               </p>
-              <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-blue-700 group-hover:underline">
-                阅读更多 <ArrowRight size={14} />
-              </span>
+            </div>
+            <Link
+              href="/news"
+              className="inline-flex w-fit items-center gap-1 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-extrabold text-gray-950 shadow-sm transition hover:border-yellow-200 hover:bg-yellow-50"
+            >
+              查看全部资讯
+              <ChevronRight className="h-4 w-4" />
             </Link>
-          ))
-        ) : (
-          <p className="text-center text-gray-500 col-span-3">暂无最新资讯</p>
-        )}
+          </div>
+
+          <div className="mt-8 grid gap-5 md:grid-cols-3">
+            {!loaded ? (
+              Array.from({ length: 3 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-[210px] animate-pulse rounded-2xl border border-gray-200 bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100"
+                />
+              ))
+            ) : news.length > 0 ? (
+              news.slice(0, 3).map((item, idx) => (
+                <Link
+                  key={idx}
+                  href={item?.id ? `/news/${item.id}` : "/news"}
+                  className="group flex min-h-[210px] flex-col rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-yellow-200 hover:shadow-md"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="rounded-full bg-gray-950 px-2.5 py-1 text-xs font-extrabold text-yellow-300">
+                      资讯
+                    </span>
+                    <span className="text-xs font-bold text-gray-400">
+                      {item.date ? formatDateInShanghai(item.date) : "—"}
+                    </span>
+                  </div>
+                  <h3 className="mt-4 line-clamp-2 text-base font-extrabold text-gray-950 transition group-hover:text-gray-800">
+                    {item.title}
+                  </h3>
+                  <p className="mt-3 line-clamp-3 flex-1 text-sm leading-6 text-gray-500">
+                    {item.desc || "暂无摘要"}
+                  </p>
+                  <span className="mt-5 inline-flex items-center gap-1 text-sm font-extrabold text-gray-950">
+                    阅读更多 <ArrowRight size={14} />
+                  </span>
+                </Link>
+              ))
+            ) : (
+              <div className="col-span-full rounded-2xl border border-gray-200 bg-white px-5 py-10 text-center text-sm font-bold text-gray-500">
+                暂无最新资讯
+              </div>
+            )}
+          </div>
+        </div>
       </section>
     </motion.div>
   );

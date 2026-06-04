@@ -1290,14 +1290,29 @@ export default function HomeClient({
       </section>
 
       {/* ========================= 2) 行情快照（核心） ========================= */}
-      <section id="price-snapshot" className={`bg-white ${UI.SectionY}`}>
+      <section id="price-snapshot" className="bg-gray-50 py-14">
         <div className="gxt-container">
-          <SectionTitle title="行情快照 · 主营报价" />
+          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-yellow-200 bg-yellow-50 px-3 py-1 text-xs font-extrabold text-yellow-700">
+                行情快照
+              </div>
+              <h2 className="mt-3 text-2xl font-extrabold tracking-normal text-gray-950 md:text-3xl">
+                主营报价看板
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500 md:text-base">
+                主营产品实时快照，先看价格与规格，再确认库存、仓库和交期。
+              </p>
+            </div>
+            <div className="rounded-full border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-500 shadow-sm">
+              {snapshotUpdatedText}
+            </div>
+          </div>
 
-          <div className="grid lg:grid-cols-[1.35fr_0.65fr] gap-6 mt-6 items-start lg:items-stretch">
+          <div className="mt-8 grid gap-5 lg:grid-cols-[1.35fr_0.65fr] lg:items-stretch">
             {/* ===================== 左侧：快照 ===================== */}
-            <div className={`${UI.Card} overflow-hidden flex flex-col lg:h-[680px]`}>
-              <div className="px-4 sm:px-5 py-4 bg-gray-50 border-b border-gray-200 shrink-0">
+            <div className="flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm lg:h-[680px]">
+              <div className="shrink-0 border-b border-gray-100 bg-white px-4 py-4 sm:px-5">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
                     {(SNAPSHOT_TABS.length ? SNAPSHOT_TABS : [{ key: "", label: "主营" }]).map(
@@ -1307,8 +1322,8 @@ export default function HomeClient({
                           onClick={() => setSnapshotTab(t)}
                           className={`shrink-0 px-3 py-1.5 rounded-full border text-[12px] sm:text-sm font-semibold transition ${
                             snapshotTab.key === t.key
-                              ? "bg-gray-900 text-white border-gray-900"
-                              : "bg-white text-gray-800 border-gray-200 hover:bg-yellow-50"
+                              ? "bg-gray-950 text-yellow-300 border-gray-950 shadow-sm"
+                              : "bg-gray-50 text-gray-800 border-gray-200 hover:border-yellow-200 hover:bg-yellow-50"
                           }`}
                         >
                           {t.label}
@@ -1320,14 +1335,16 @@ export default function HomeClient({
                   <div className="flex items-center justify-between sm:justify-end gap-2">
                     <button
                       onClick={() => setSnapshotDir((d) => (d === "asc" ? "desc" : "asc"))}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border text-[12px] sm:text-sm font-semibold bg-white text-gray-800 border-gray-200 hover:bg-gray-50 transition"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border text-[12px] sm:text-sm font-semibold bg-gray-950 text-white border-gray-950 hover:bg-gray-800 transition"
                       title="按规格排序：宽度→厚度→价格（升/降切换）"
                     >
                       <ArrowUpDown size={16} />
                       {snapshotDir === "asc" ? "升序" : "降序"}
                     </button>
 
-                    <div className={`whitespace-nowrap ${UI.Meta}`}>{snapshotUpdatedText}</div>
+                    <div className="whitespace-nowrap text-xs font-bold text-gray-400">
+                      {snapshotUpdatedText}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1336,7 +1353,7 @@ export default function HomeClient({
                 {/* Mobile list */}
                 <div className="block md:hidden">
                   {snapshotRowsLoading && snapshotRowsView.length === 0 ? (
-                    <div className="p-3 space-y-3">
+                    <div className="space-y-3 bg-gray-50/70 p-3">
                       {Array.from({ length: 4 }).map((_, i) => (
                         <div
                           key={`snapshot-skeleton-${i}`}
@@ -1387,7 +1404,7 @@ export default function HomeClient({
                         return (
                           <div
                             key={`${item.productType || "row"}-${derivedId || idx}-${idx}-${favoriteKey || "nokey"}-m`}
-                            className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm active:scale-[0.99] transition"
+                            className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition active:scale-[0.99]"
                             onClick={() =>
                               handleTrackAndGo(
                                 derivedId,
@@ -1404,10 +1421,10 @@ export default function HomeClient({
                                   {item.productName || "—"}
                                 </div>
                                 <div className="mt-2 flex flex-wrap gap-2">
-                                  <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2.5 py-1 rounded-full text-xs font-bold">
+                                  <span className="inline-flex items-center bg-gray-950 text-yellow-300 px-2.5 py-1 rounded-full text-xs font-bold">
                                     {specPretty || "—"}
                                   </span>
-                                  <span className="inline-flex items-center bg-slate-50 text-gray-700 px-2.5 py-1 rounded-full text-xs font-bold border border-gray-100">
+                                  <span className="inline-flex items-center bg-gray-50 text-gray-700 px-2.5 py-1 rounded-full text-xs font-bold border border-gray-200">
                                     {material ? String(material).toUpperCase() : "—"}
                                   </span>
                                 </div>
@@ -1435,7 +1452,7 @@ export default function HomeClient({
                               </div>
                             </div>
 
-                            <div className="mt-3 flex items-center gap-1 text-sm font-semibold text-blue-700">
+                            <div className="mt-3 flex items-center gap-1 text-sm font-extrabold text-gray-950">
                               查看详情 <ChevronRight size={16} />
                             </div>
                           </div>
@@ -1447,17 +1464,14 @@ export default function HomeClient({
 
                 {/* Desktop table */}
                 <div className="hidden md:flex flex-col h-full min-h-0">
-                  <div
-                    className="overflow-y-auto flex-1 min-h-0"
-                    style={{ height: DESKTOP_MARKET_PANEL_H }}
-                  >
+                  <div className="overflow-y-auto flex-1 min-h-0 bg-white">
                     <table className="min-w-full text-sm text-center">
-                      <thead className="bg-white text-gray-700 sticky top-0 z-10 border-b">
+                      <thead className="sticky top-0 z-10 border-b border-gray-200 bg-gray-950 text-yellow-200">
                         <tr>
-                          <th className="py-3 px-4">规格</th>
-                          <th className="py-3 px-4">材质</th>
-                          <th className="py-3 px-4">含税</th>
-                          <th className="py-3 px-4">不含税</th>
+                          <th className="py-3 px-4 font-extrabold">规格</th>
+                          <th className="py-3 px-4 font-extrabold">材质</th>
+                          <th className="py-3 px-4 font-extrabold">含税</th>
+                          <th className="py-3 px-4 font-extrabold">不含税</th>
                         </tr>
                       </thead>
 
@@ -1517,7 +1531,7 @@ export default function HomeClient({
                                     "home_snapshot_table"
                                   )
                                 }
-                                className="cursor-pointer hover:bg-yellow-50 transition"
+                                className="cursor-pointer transition hover:bg-yellow-50/80"
                               >
                                 <td className="py-3 px-4 text-gray-900 font-semibold">
                                   {specPretty || "—"}
@@ -1546,7 +1560,7 @@ export default function HomeClient({
                                         e.stopPropagation();
                                         goLoginWithNext(getCurrentPathWithQuery());
                                       }}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] bg-gray-50 border border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] bg-gray-950 border border-gray-950 text-yellow-200 hover:bg-gray-800"
                                     >
                                       <Lock size={12} />
                                       登录查看
@@ -1564,12 +1578,12 @@ export default function HomeClient({
               </div>
 
               {/* ✅ 底部：固定 10 条 + “查看更多” */}
-              <div className="px-4 sm:px-5 py-3 border-t bg-white shrink-0 flex items-center justify-between gap-3">
-                <div className={`${UI.Meta}`}>仅展示前 {SNAPSHOT_LIMIT} 条</div>
+              <div className="shrink-0 flex items-center justify-between gap-3 border-t border-gray-100 bg-white px-4 py-3 sm:px-5">
+                <div className="text-xs font-bold text-gray-400">仅展示前 {SNAPSHOT_LIMIT} 条</div>
                 <div className="flex items-center gap-4">
                   <button
                     onClick={() => router.push(moreHref)}
-                    className="inline-flex items-center gap-1 text-sm font-extrabold text-gray-900 hover:underline"
+                    className="inline-flex items-center gap-1 rounded-full bg-gray-950 px-3 py-1.5 text-sm font-extrabold text-white transition hover:bg-gray-800"
                     title="查看更多报价"
                   >
                     查看更多 <ChevronRight size={16} />
@@ -1579,24 +1593,24 @@ export default function HomeClient({
             </div>
 
             {/* ===================== 右侧：市场判断 ===================== */}
-            <aside className="flex flex-col rounded-2xl border border-gray-200 bg-white shadow-sm lg:h-[680px] lg:overflow-hidden">
+            <aside className="flex flex-col rounded-2xl border border-gray-900 bg-[linear-gradient(135deg,#0f172a,#111827_58%,#1f2937)] text-white shadow-[0_22px_60px_rgba(15,23,42,0.18)] lg:h-[680px] lg:overflow-hidden">
               <div className="flex flex-1 flex-col p-4 sm:p-5 lg:min-h-0">
-                <div className="rounded-2xl border border-amber-100 bg-gradient-to-br from-amber-50 via-white to-sky-50 p-5 text-gray-950 shadow-sm">
-                  <div className="inline-flex rounded-full border border-amber-100 bg-white px-3 py-1 text-xs font-extrabold text-amber-700 shadow-sm">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-5 shadow-sm">
+                  <div className="inline-flex rounded-full border border-yellow-300/25 bg-yellow-300/10 px-3 py-1 text-xs font-extrabold text-yellow-200">
                     今日采购建议
                   </div>
-                  <div className="mt-4 text-[22px] font-black leading-snug sm:text-2xl">
+                  <div className="mt-4 text-[22px] font-black leading-snug text-white sm:text-2xl">
                     {purchaseDecisionTitle}
                   </div>
                   <div
-                    className="mt-3 truncate text-sm font-medium leading-6 text-gray-500"
+                    className="mt-3 truncate text-sm font-medium leading-6 text-white/62"
                     title={purchaseDecisionDesc}
                   >
                     {purchaseDecisionDesc}
                   </div>
-                  <div className="mt-4 border-t border-amber-100 pt-3 text-xs font-semibold text-gray-400">
+                  <div className="mt-4 border-t border-white/10 pt-3 text-xs font-semibold text-white/42">
                     数据时间
-                    <span className="ml-2 tabular-nums text-gray-700">{finalPriceUpdatedAt}</span>
+                    <span className="ml-2 tabular-nums text-yellow-100">{finalPriceUpdatedAt}</span>
                   </div>
                 </div>
 
@@ -1604,10 +1618,10 @@ export default function HomeClient({
                   {decisionMetrics.map((item) => (
                     <div
                       key={item.label}
-                      className="rounded-2xl border border-gray-100 bg-gray-50 px-3 py-3"
+                      className="rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-3"
                     >
-                      <div className="text-[11px] font-bold text-gray-400">{item.label}</div>
-                      <div className="mt-2 truncate text-base font-extrabold text-gray-950">
+                      <div className="text-[11px] font-bold text-white/40">{item.label}</div>
+                      <div className="mt-2 truncate text-base font-extrabold text-white">
                         {item.value}
                       </div>
                     </div>
@@ -1615,19 +1629,19 @@ export default function HomeClient({
                 </div>
 
                 <div className="mt-5 min-h-0 flex-1 overflow-y-auto pr-1">
-                  <div className="mb-3 text-sm font-extrabold text-gray-950">采购信号</div>
+                  <div className="mb-3 text-sm font-extrabold text-white">采购信号</div>
                   <div className="space-y-3">
                     {decisionSignals.map((item) => (
                       <div
                         key={item.title}
-                        className="flex gap-3 rounded-2xl border border-gray-100 bg-white px-4 py-3"
+                        className="flex gap-3 rounded-2xl border border-white/10 bg-white/[0.055] px-4 py-3"
                       >
-                        <span className="mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                        <span className="mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-300/10 text-emerald-300">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                         </span>
                         <div className="min-w-0">
-                          <div className="text-sm font-extrabold text-gray-900">{item.title}</div>
-                          <div className="mt-1 text-xs leading-5 text-gray-500">{item.desc}</div>
+                          <div className="text-sm font-extrabold text-white">{item.title}</div>
+                          <div className="mt-1 text-xs leading-5 text-white/55">{item.desc}</div>
                         </div>
                       </div>
                     ))}
@@ -1638,14 +1652,14 @@ export default function HomeClient({
                   <button
                     type="button"
                     onClick={() => router.push(moreHref)}
-                    className="inline-flex items-center justify-center rounded-full bg-gray-950 px-4 py-3 text-sm font-extrabold text-white transition hover:bg-gray-800"
+                    className="inline-flex items-center justify-center rounded-full bg-yellow-400 px-4 py-3 text-sm font-extrabold text-gray-950 transition hover:bg-yellow-300"
                   >
                     查看报价
                   </button>
                   <button
                     type="button"
                     onClick={() => router.push("/contact")}
-                    className="inline-flex items-center justify-center rounded-full border border-gray-200 bg-white px-4 py-3 text-sm font-extrabold text-gray-900 transition hover:bg-gray-50"
+                    className="inline-flex items-center justify-center rounded-full border border-white/18 bg-white/8 px-4 py-3 text-sm font-extrabold text-white transition hover:bg-white/14"
                   >
                     确认库存
                   </button>
@@ -1657,59 +1671,78 @@ export default function HomeClient({
       </section>
 
       {/* ========================= 3) 热门项目 · 加工与定制 ========================= */}
-      <section className="mb-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6">
-          <SectionTitle title="热门项目 · 加工与定制" />
+      <section className="bg-white py-14">
+        <div className="gxt-container">
+          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-yellow-200 bg-yellow-50 px-3 py-1 text-xs font-extrabold text-yellow-700">
+                加工与定制
+              </div>
+              <h2 className="mt-3 text-2xl font-extrabold tracking-normal text-gray-950 md:text-3xl">
+                热门项目案例
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500 md:text-base">
+                真实项目和加工能力展示，按图定制、规格确认和发货安排可继续沟通。
+              </p>
+            </div>
+            <Link
+              href="/projects"
+              className="inline-flex w-fit items-center gap-1 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-extrabold text-gray-950 shadow-sm transition hover:border-yellow-200 hover:bg-yellow-50"
+            >
+              查看全部项目
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-8">
+          <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-2">
             {homeDataLoading && (resolvedProjects || []).length === 0
               ? Array.from({ length: 4 }).map((_, i) => (
                   <div
                     key={`project-skeleton-${i}`}
-                    className="h-[320px] rounded-3xl border border-slate-200 bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100 animate-pulse"
+                    className="h-[320px] animate-pulse rounded-2xl border border-gray-200 bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100"
                   />
                 ))
               : (resolvedProjects || []).slice(0, 4).map((project) => {
                   if (!project) return null;
                   return (
-                    <div
+                    <article
                       key={project.id || project.code}
-                      className="group rounded-3xl border border-slate-200 bg-white shadow-sm hover:shadow-md transition overflow-hidden"
+                      className="group overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                     >
-                      <div className="relative aspect-[16/9] bg-slate-50 overflow-hidden">
+                      <div className="relative aspect-[16/9] overflow-hidden bg-gray-950">
                         {project.mainImageUrl ? (
                           <>
                             <Image
                               src={project.mainImageUrl}
                               alt={project.name || "项目图片"}
                               fill
-                              className="object-cover group-hover:scale-105 transition-transform duration-300"
+                              className="object-cover transition-transform duration-500 group-hover:scale-105"
                               loading="lazy"
                               sizes="(max-width: 1024px) 100vw, 50vw"
                             />
-                            <div className="absolute inset-0 bg-gradient-to-tr from-black/25 via-transparent to-transparent" />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
                           </>
                         ) : (
                           <div className="absolute inset-0 flex items-center justify-center">
-                            <div className="w-20 h-20 bg-white/90 rounded-2xl flex items-center justify-center shadow-lg backdrop-blur-sm">
-                              <Wrench className="w-10 h-10 text-blue-600" />
+                            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-white/10 text-yellow-300 shadow-lg backdrop-blur-sm">
+                              <Wrench className="h-10 w-10" />
                             </div>
                           </div>
                         )}
 
                         <div className="absolute top-4 left-4">
-                          <span className="bg-blue-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-md">
+                          <span className="rounded-full border border-yellow-300/25 bg-yellow-300/15 px-3 py-1 text-xs font-extrabold text-yellow-100 shadow-md backdrop-blur">
                             加工定制
                           </span>
                         </div>
                       </div>
 
                       <div className="p-5 sm:p-6">
-                        <h3 className="text-lg font-semibold text-slate-900 group-hover:text-slate-700 transition mb-3">
+                        <h3 className="mb-3 text-lg font-extrabold text-gray-950 transition group-hover:text-gray-800">
                           {project.name || "加工项目"}
                         </h3>
 
-                        <p className="text-sm text-slate-600 line-clamp-2 mb-4">
+                        <p className="mb-5 line-clamp-2 text-sm leading-6 text-gray-500">
                           {project.summary || "专业定制加工服务"}
                         </p>
 
@@ -1719,19 +1752,19 @@ export default function HomeClient({
                               project.href ||
                               `/projects/${encodeURIComponent(String(project.code || ""))}`
                             }
-                            className="text-sm text-slate-700 hover:text-blue-600 transition-colors font-medium inline-flex items-center gap-1"
+                            className="inline-flex items-center gap-1 rounded-full bg-gray-950 px-3 py-1.5 text-sm font-extrabold text-white transition hover:bg-gray-800"
                           >
                             了解详情
-                            <ChevronRight className="w-4 h-4" />
+                            <ChevronRight className="h-4 w-4" />
                           </Link>
 
-                          <div className="flex items-center gap-1 text-xs text-slate-400">
-                            <CheckCircle2 className="w-3 h-3" />
+                          <div className="flex items-center gap-1 rounded-full bg-yellow-50 px-2.5 py-1 text-xs font-bold text-yellow-700">
+                            <CheckCircle2 className="h-3 w-3" />
                             <span>可定制</span>
                           </div>
                         </div>
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
           </div>

@@ -1751,7 +1751,6 @@ export default function HomeClient({
                               loading="lazy"
                               sizes="(max-width: 1024px) 100vw, 50vw"
                             />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
                           </>
                         ) : (
                           <div className="absolute inset-0 flex items-center justify-center">

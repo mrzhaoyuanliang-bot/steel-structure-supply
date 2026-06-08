@@ -59,6 +59,7 @@ export class StandardPricingStrategy implements PricingStrategy {
     // 2. 计算基础价格
     const basePrice = safeToNumber(config.basePrice, 0);
     const profitAdd = safeToNumber(config.profitWithTax, 0);
+    const profitNoTaxAdd = safeToNumber(config.profitWithoutTax, 0);
     const taxRate = safeToNumber(config.taxRate, 0.08);
     const isInputTaxIncluded = safeToBoolean(config.includeTax);
     const surchargeRate = safeToNumber(config.surchargeRate, this.DEFAULT_SURCHARGE_RATE);
@@ -69,10 +70,10 @@ export class StandardPricingStrategy implements PricingStrategy {
 
     if (isInputTaxIncluded) {
       rawTaxIncluded = (basePrice + ruleAdd + profitAdd) * surchargeRate;
-      rawNet = (basePrice + ruleAdd) * (1 - taxRate) + profitAdd;
+      rawNet = (basePrice + ruleAdd) * (1 - taxRate) + profitNoTaxAdd;
     } else {
       rawTaxIncluded = (basePrice + ruleAdd + profitAdd) / (1 - taxRate);
-      rawNet = basePrice + ruleAdd + profitAdd;
+      rawNet = basePrice + ruleAdd + profitNoTaxAdd;
     }
 
     // 4. 钢铁行业取整

@@ -5,6 +5,7 @@ export type ProfitFeeType =
   | "PROCESSING_REBATE"
   | "DELIVERY"
   | "TAX"
+  | "INPUT_TAX_CREDIT"
   | "OTHER";
 
 export type ProfitFeeDetail = {

@@ -15,11 +15,12 @@
 import { NextResponse } from "next/server";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
 import { loadMatrixModule } from "@/lib/matrix";
-import { applyPriceRules } from "@/lib/pricing/priceRules";
+import { computePriceByEngine } from "@/lib/pricing/priceEngine";
+import { PriceRuleRow } from "@/lib/pricing/priceRuleTypes";
 import { prisma } from "@/lib/prisma";
 import { syncSpecIndexFromBasePrice } from "@/lib/pricing/syncSpecIndex";
 import { rebuildFlatPricesForProduct } from "@/lib/pricing/basePricePublish";
-import { PriceRuleData, SafeInput, safeToString } from "@/types/common";
+import { SafeInput, safeToString } from "@/types/common";
 import { Prisma } from "@prisma/client";
 
 export const runtime = "nodejs";
@@ -40,20 +41,6 @@ interface ProductPriceRuleRow {
   sourceType?: string | null;
   sourceName?: string | null;
   updatedAt: Date;
-}
-
-/**
- * 🛠️ 辅助函数：钢铁行业取整规则
- * 个位 < 3 舍去 (变成0)
- * 个位 >= 3 进位 (变成10)
- */
-function steelRound(num: number): number {
-  const integerPart = Math.floor(num);
-  const unitDigit = integerPart % 10;
-  const tenPart = Math.floor(integerPart / 10) * 10;
-
-  if (unitDigit < 3) return tenPart;
-  return tenPart + 10;
 }
 
 /**
@@ -279,10 +266,10 @@ export async function POST(req: Request) {
       },
       orderBy: [{ ruleType: "asc" }, { condition: "asc" }],
     });
-    const rules: PriceRuleData[] = rawRules.map((r) => ({
+    const rules: PriceRuleRow[] = rawRules.map((r) => ({
       ...r,
       condition: r.condition || "",
-      remark: r.remark || "",
+      remark: r.remark || null,
     }));
     const defaultMaterial = getDefaultMaterial(productTypeStr);
 
@@ -387,43 +374,38 @@ export async function POST(req: Request) {
         ...(stripWidthNum != null ? { stripWidth: stripWidthNum } : {}),
       };
 
-      // -------------------------------------------------------------
-      // B) 规则加价
-      // -------------------------------------------------------------
-      const { total: ruleAdd, hits } = applyPriceRules(productTypeStr, specForRules, rules);
+      const priceResult = computePriceByEngine({
+        productType: productTypeStr,
+        spec: specForRules,
+        base: {
+          basePrice: basePriceNum,
+          profitWithTax: toNum((base as { profitWithTax?: number }).profitWithTax) || 0,
+          profitWithoutTax:
+            toNum((base as { profitWithoutTax?: number }).profitWithoutTax) || 0,
+          discountRate: toNum((base as { discountRate?: number }).discountRate) || 0.08,
+          includeTax: (base as { includeTax?: boolean }).includeTax ?? true,
+        },
+        rules,
+      });
 
-      // -------------------------------------------------------------
-      // C) 基础参数
-      // -------------------------------------------------------------
-      const profitAdd = toNum((base as { profitWithTax?: number }).profitWithTax) || 0; // 你原逻辑保留 as any
-      const taxRate = toNum((base as { discountRate?: number }).discountRate) || 0.08; // 你原逻辑保留 as any
-      const isInputTaxIncluded = (base as { includeTax?: boolean }).includeTax ?? true;
-
-      const SURCHARGE_RATE = 1.0033;
-
-      // -------------------------------------------------------------
-      // D) 应用复杂公式
-      // -------------------------------------------------------------
-      let rawTaxIncluded = 0;
-      let rawNet = 0;
-
-      if (isInputTaxIncluded) {
-        rawTaxIncluded = (basePriceNum + ruleAdd + profitAdd) * SURCHARGE_RATE;
-        rawNet = (basePriceNum + ruleAdd) * (1 - taxRate) + profitAdd;
-      } else {
-        rawTaxIncluded = (basePriceNum + ruleAdd + profitAdd) / (1 - taxRate);
-        rawNet = basePriceNum + ruleAdd + profitAdd;
-      }
-
-      // -------------------------------------------------------------
-      // E) 取整
-      const finalTaxIncluded = steelRound(rawTaxIncluded);
-      const finalNet = steelRound(rawNet);
+      const {
+        ruleAdd,
+        hits,
+        profitAdd,
+        profitNoTaxAdd,
+        taxRate,
+        isInputTaxIncluded,
+        rawTaxIncluded,
+        rawNet,
+        finalTaxIncluded,
+        finalNet,
+      } = priceResult;
 
       // DEBUG: Log pricing calculation
       console.log("DEBUG: basePriceNum =", basePriceNum);
       console.log("DEBUG: ruleAdd =", ruleAdd);
       console.log("DEBUG: profitAdd =", profitAdd);
+      console.log("DEBUG: profitNoTaxAdd =", profitNoTaxAdd);
       console.log("DEBUG: taxRate =", taxRate);
       console.log("DEBUG: isInputTaxIncluded =", isInputTaxIncluded);
       console.log("DEBUG: rawTaxIncluded =", rawTaxIncluded);
@@ -498,6 +480,7 @@ export async function POST(req: Request) {
         basePrice: basePriceNum,
         ruleAdd,
         profitAdd,
+        profitNoTaxAdd,
         taxRate,
         isInputTaxIncluded,
       };

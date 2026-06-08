@@ -10,6 +10,7 @@ import {
   readDraftSourceLookup,
 } from "@/lib/dqz-source-defaults";
 import { scheduleFlatPriceUpsert } from "@/lib/pricing/flatPrice";
+import { computePriceByEngine } from "@/lib/pricing/priceEngine";
 
 export const runtime = "nodejs";
 
@@ -74,18 +75,6 @@ function toNullableNumber(value: unknown): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
-/**
- * 🛠️ 辅助函数：钢铁行业取整规则
- * 个位 < 3 舍去 (变成0)
- * 个位 >= 3 进位 (变成10)
- */
-function steelRound(num: number): number {
-  const integerPart = Math.floor(num);
-  const unitDigit = integerPart % 10;
-  const tenPart = Math.floor(integerPart / 10) * 10;
-  return unitDigit < 3 ? tenPart : tenPart + 10;
-}
-
 // ==========================================
 // POST: 保存矩阵 + 核心计算 + 快照
 // ==========================================
@@ -124,7 +113,6 @@ export async function POST(req: Request) {
     const profitTax = profitWithTax ? toNumber(profitWithTax) : 0;
     const profitNoTax = profitWithoutTax ? toNumber(profitWithoutTax) : 0;
     const isInputTaxIncluded = includeTax !== false; // 默认为 true (含税进价)
-    const SURCHARGE_RATE = 1.0033; // 系数
 
     await prisma.$transaction(async (tx) => {
       // 1. 维护供应商
@@ -178,27 +166,18 @@ export async function POST(req: Request) {
       const calculatedRows = (Array.isArray(rows) ? rows : []).map((row) => {
         const rowRecord = asRecord(row) || {};
         const inputPrice = toNumber(rowRecord.priceTax); // 前端填写的“进价”
-
-        let rawTaxIncluded = 0;
-        let rawNet = 0;
-
-        if (isInputTaxIncluded) {
-          // === 场景 A: 含税进价 ===
-          // 1. 含税报价 = (含税进价 + 含税利润) * 1.0033
-          rawTaxIncluded = (inputPrice + profitTax) * SURCHARGE_RATE;
-          // 2. 不含税报价 = 含税进价 * (1 - 税点) + 不含税利润
-          rawNet = inputPrice * (1 - taxRate) + profitNoTax;
-        } else {
-          // === 场景 B: 不含税进价 ===
-          // 3. 含税报价 = (不含税进价 + 含税利润) / (1 - 税点)
-          rawTaxIncluded = (inputPrice + profitTax) / (1 - taxRate);
-          // 4. 不含税报价 = 不含税进价 + 不含税利润
-          rawNet = inputPrice + profitNoTax;
-        }
-
-        // 取整
-        const finalPriceTax = steelRound(rawTaxIncluded);
-        const finalPriceNet = steelRound(rawNet);
+        const priceResult = computePriceByEngine({
+          productType: profileTypeStr,
+          spec: {},
+          base: {
+            basePrice: inputPrice,
+            profitWithTax: profitTax,
+            profitWithoutTax: profitNoTax,
+            discountRate: taxRate,
+            includeTax: isInputTaxIncluded,
+          },
+          rules: [],
+        });
 
         return {
           profileType: profileTypeStr,
@@ -216,8 +195,8 @@ export async function POST(req: Request) {
             extractWeightFromSpecRange(toStringSafe(rowRecord.spec, "")),
 
           // ⭐ 存入计算后的最终价格
-          priceTax: finalPriceTax,
-          priceNet: finalPriceNet,
+          priceTax: priceResult.finalTaxIncluded,
+          priceNet: priceResult.finalNet,
 
           warehouseName: warehouseNameValue,
           latitude: latitudeNum,

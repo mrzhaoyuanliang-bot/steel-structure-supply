@@ -33,6 +33,7 @@ const FEE_TYPE_OPTIONS: ProfitFeeType[] = [
   "PROCESSING_REBATE",
   "DELIVERY",
   "TAX",
+  "INPUT_TAX_CREDIT",
   "OTHER",
 ];
 
@@ -56,12 +57,15 @@ function getProfitFeeTypeLabel(type: ProfitFeeType) {
   if (type === "PROCESSING_REBATE") return "加工费返还";
   if (type === "DELIVERY") return "送货运费";
   if (type === "TAX") return "税务费用";
+  if (type === "INPUT_TAX_CREDIT") return "进项票抵扣";
   return "其他费用";
 }
 
 function getProfitFeeSignedAmount(fee: ProfitFeeInput | ProfitFeeDetail) {
   const amount = Number(fee.amount || 0);
-  return fee.feeType === "PROCESSING_REBATE" ? -amount : amount;
+  return fee.feeType === "PROCESSING_REBATE" || fee.feeType === "INPUT_TAX_CREDIT"
+    ? -amount
+    : amount;
 }
 
 function getToneClassName(tone: ContractProfitSummary["result"]["tone"]) {
@@ -673,7 +677,7 @@ export default function ProfitDetailPage() {
                       </span>
                     </div>
                     <div className="mt-1 text-xs leading-5 text-gray-500 md:text-sm">
-                      合同做完后，把倒短运费、加工费、送货运费、税务费用等录入这里；加工费返还填正数，系统会自动冲减利润费用。
+                      合同做完后，把倒短运费、加工费、送货运费、税务费用等录入这里；加工费返还和进项票抵扣填正数，系统会自动冲减利润费用。
                     </div>
                   </div>
                   <Button
@@ -734,7 +738,7 @@ export default function ProfitDetailPage() {
                         onChange={(e) =>
                           setDraftFee((prev) => ({ ...prev, remark: e.target.value }))
                         }
-                        placeholder="填写费用备注"
+                        placeholder="如：采购含税 36953.10 × 0.085，进项票管理口径抵扣"
                         className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
                       />
                     </label>
@@ -804,7 +808,7 @@ export default function ProfitDetailPage() {
                             <input
                               value={fee.remark || ""}
                               onChange={(e) => updateFee(index, { remark: e.target.value })}
-                              placeholder="填写费用备注"
+                              placeholder="如：采购含税 36953.10 × 0.085，进项票管理口径抵扣"
                               className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
                             />
                           </label>

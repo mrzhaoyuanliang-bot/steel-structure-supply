@@ -7,6 +7,7 @@ import {
   readDraftSourceLookup,
 } from "@/lib/dqz-source-defaults";
 import { scheduleFlatPriceUpsert } from "@/lib/pricing/flatPrice";
+import { computePriceByEngine } from "@/lib/pricing/priceEngine";
 
 type PipeMatrixPayloadRow = {
   specRaw?: string;
@@ -80,18 +81,6 @@ const extractTailThickness = (specRaw: unknown): number => {
   return Number.isFinite(tail) ? tail : 0;
 };
 
-/**
- * 🛠️ 辅助函数：钢铁行业取整规则
- * 个位 < 3 舍去 (变成0)
- * 个位 >= 3 进位 (变成10)
- */
-function steelRound(num: number): number {
-  const integerPart = Math.floor(num);
-  const unitDigit = integerPart % 10;
-  const tenPart = Math.floor(integerPart / 10) * 10;
-  return unitDigit < 3 ? tenPart : tenPart + 10;
-}
-
 /* ======================================================
    POST：保存管类矩阵 (含复杂计算逻辑)
 ====================================================== */
@@ -132,7 +121,6 @@ export async function POST(req: Request) {
     const profitTax = profitWithTax ? toNumber(profitWithTax) : 0;
     const profitNoTax = profitWithoutTax ? toNumber(profitWithoutTax) : 0;
     const isInputTaxIncluded = includeTax !== false;
-    const SURCHARGE_RATE = 1.0033;
 
     console.log(`[PipeMatrix] 正在保存: ${factoryStr}, 进价含税=${isInputTaxIncluded}`);
 
@@ -188,20 +176,18 @@ export async function POST(req: Request) {
         const specStr = specRaw.replace("×", "x");
         const sideVal = parseFloat(specStr.split(/x|\*/)[0]);
         const inputPrice = toNumber(rowRecord.priceTax);
-
-        let rawTaxIncluded = 0;
-        let rawNet = 0;
-
-        if (isInputTaxIncluded) {
-          rawTaxIncluded = (inputPrice + profitTax) * SURCHARGE_RATE;
-          rawNet = inputPrice * (1 - taxRate) + profitNoTax;
-        } else {
-          rawTaxIncluded = (inputPrice + profitTax) / (1 - taxRate);
-          rawNet = inputPrice + profitNoTax;
-        }
-
-        const finalPriceTax = steelRound(rawTaxIncluded);
-        const finalPriceNet = steelRound(rawNet);
+        const priceResult = computePriceByEngine({
+          productType: productTypeStr,
+          spec: {},
+          base: {
+            basePrice: inputPrice,
+            profitWithTax: profitTax,
+            profitWithoutTax: profitNoTax,
+            discountRate: taxRate,
+            includeTax: isInputTaxIncluded,
+          },
+          rules: [],
+        });
 
         return {
           productType: productTypeStr,
@@ -216,8 +202,8 @@ export async function POST(req: Request) {
           pack: normalizePack(rowRecord.pack) || normalizePack(asRecord(rowRecord.rawJson)?.pack),
           side: isNaN(sideVal) ? 0 : sideVal,
           thickness: toNumber(rowRecord.thickness),
-          priceTax: finalPriceTax,
-          priceNet: finalPriceNet,
+          priceTax: priceResult.finalTaxIncluded,
+          priceNet: priceResult.finalNet,
           supplierId: supplier!.id,
           warehouseName: warehouseNameStr,
           latitude: lat,

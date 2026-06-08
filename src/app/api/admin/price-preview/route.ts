@@ -142,6 +142,7 @@ export async function POST(req: Request) {
       base: {
         basePrice: base.basePrice || 0,
         profitWithTax: base.profitWithTax || 0,
+        profitWithoutTax: base.profitWithoutTax || 0,
         discountRate: base.discountRate || 0.08,
         includeTax: base.includeTax ?? true,
       },

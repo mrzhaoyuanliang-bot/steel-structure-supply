@@ -87,7 +87,8 @@ interface ProductPriceRuleRow {
 /**
  * ✅ 和 generate-matrix 对齐地取 base 参数
  * - basePrice: base.basePrice
- * - profitAdd: base.profitWithTax
+ * - profitAdd: base.profitWithTax（含税利）
+ * - profitNoTaxAdd: base.profitWithoutTax（不含税利）
  * - taxRate  : base.discountRate (你系统里就是拿它当 0.08 那个税点/下浮因子用)
  * - includeTax: base.includeTax
  */
@@ -95,10 +96,11 @@ function pickBaseParams(base: unknown) {
   const baseRecord = asRecord(base);
   const basePrice = toNumberSafe(baseRecord?.basePrice ?? 0, 0);
   const profitAdd = toNumberSafe(baseRecord?.profitWithTax ?? 0, 0);
+  const profitNoTaxAdd = toNumberSafe(baseRecord?.profitWithoutTax ?? 0, 0);
   const taxRate = toNumberSafe(baseRecord?.discountRate ?? 0.08, 0.08);
   const includeTax = baseRecord?.includeTax ?? true;
 
-  return { basePrice, profitAdd, taxRate, includeTax };
+  return { basePrice, profitAdd, profitNoTaxAdd, taxRate, includeTax };
 }
 
 export async function POST(req: Request) {
@@ -123,7 +125,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, message: "找不到基础价记录" }, { status: 404 });
     }
 
-    const { basePrice, profitAdd, taxRate, includeTax } = pickBaseParams(base);
+    const { basePrice, profitAdd, profitNoTaxAdd, taxRate, includeTax } = pickBaseParams(base);
 
     // ② 取规则（按产品和来源过滤）
     const factoryName = normalizeSourceName(base.factory);
@@ -220,10 +222,10 @@ export async function POST(req: Request) {
 
       if (includeTax) {
         rawTaxIncluded = (basePrice + ruleAdd + profitAdd) * SURCHARGE_RATE;
-        rawNet = (basePrice + ruleAdd) * (1 - taxRate) + profitAdd;
+        rawNet = (basePrice + ruleAdd) * (1 - taxRate) + profitNoTaxAdd;
       } else {
         rawTaxIncluded = (basePrice + ruleAdd + profitAdd) / (1 - taxRate);
-        rawNet = basePrice + ruleAdd + profitAdd;
+        rawNet = basePrice + ruleAdd + profitNoTaxAdd;
       }
 
       const expectedTax = steelRound(rawTaxIncluded);
@@ -256,6 +258,7 @@ export async function POST(req: Request) {
           basePrice,
           ruleAdd,
           profitAdd,
+          profitNoTaxAdd,
           taxRate,
           includeTax,
           tax: expectedTax,
@@ -298,12 +301,13 @@ export async function POST(req: Request) {
         basePriceId: base.id,
         basePrice,
         profitAdd,
+        profitNoTaxAdd,
         taxRate,
         includeTax,
         rulesCount: rules.length,
         formula: includeTax
-          ? "(base+rule+profit)*1.0033 => steelRound; net=(base+rule)*(1-taxRate)+profit => steelRound"
-          : "(base+rule+profit)/(1-taxRate) => steelRound; net=base+rule+profit => steelRound",
+          ? "(base+rule+profitWithTax)*1.0033 => steelRound; net=(base+rule)*(1-taxRate)+profitWithoutTax => steelRound"
+          : "(base+rule+profitWithTax)/(1-taxRate) => steelRound; net=base+rule+profitWithoutTax => steelRound",
       },
       results,
     });

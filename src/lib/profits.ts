@@ -73,7 +73,8 @@ function normalizeProfitFeeType(value: unknown): ProfitFeeType {
     value === "PROCESSING" ||
     value === "PROCESSING_REBATE" ||
     value === "DELIVERY" ||
-    value === "TAX"
+    value === "TAX" ||
+    value === "INPUT_TAX_CREDIT"
   ) {
     return value;
   }
@@ -84,7 +85,9 @@ function getProfitFeeSignedAmount(
   fee: Pick<ProfitFeeInput | ProfitFeeDetail, "feeType" | "amount">
 ) {
   const amount = Number(fee.amount || 0);
-  return fee.feeType === "PROCESSING_REBATE" ? -amount : amount;
+  return fee.feeType === "PROCESSING_REBATE" || fee.feeType === "INPUT_TAX_CREDIT"
+    ? -amount
+    : amount;
 }
 
 function mapProfitFeeRow(row: ProfitFeeSqlRow): ProfitFeeDetail {

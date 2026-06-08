@@ -409,7 +409,9 @@ function getPurchasePayable(row: PurchaseOrderRow) {
 
 function getProfitFeeSignedAmount(row: ProfitFeeRow) {
   const amount = toNumber(row.amount);
-  return row.feeType === "PROCESSING_REBATE" ? -amount : amount;
+  return row.feeType === "PROCESSING_REBATE" || row.feeType === "INPUT_TAX_CREDIT"
+    ? -amount
+    : amount;
 }
 
 function isPurchaseInvoiceRequired(row: PurchaseOrderRow) {

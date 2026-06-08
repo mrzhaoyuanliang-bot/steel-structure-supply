@@ -34,6 +34,7 @@ export function cleanStrOrNull(v: unknown): string | null {
 export type BasePriceRowLike = {
   basePrice: number | null;
   profitWithTax: number | null;
+  profitWithoutTax: number | null;
   discountRate: number | null; // 这里你实际当“税点”用
   includeTax: boolean | null; // 进价是否含税
 };
@@ -59,6 +60,7 @@ export function computePriceByEngine(params: {
   // ② 基础参数
   const basePrice = Number(base.basePrice ?? 0);
   const profitAdd = Number(base.profitWithTax ?? 0);
+  const profitNoTaxAdd = Number(base.profitWithoutTax ?? 0);
   const taxRate = Number(base.discountRate ?? 0.08); // 你这里叫 discountRate，但逻辑当“税点”
   const isInputTaxIncluded = base.includeTax ?? true;
 
@@ -68,10 +70,10 @@ export function computePriceByEngine(params: {
 
   if (isInputTaxIncluded) {
     rawTaxIncluded = (basePrice + ruleAdd + profitAdd) * SURCHARGE_RATE;
-    rawNet = (basePrice + ruleAdd) * (1 - taxRate) + profitAdd;
+    rawNet = (basePrice + ruleAdd) * (1 - taxRate) + profitNoTaxAdd;
   } else {
     rawTaxIncluded = (basePrice + ruleAdd + profitAdd) / (1 - taxRate);
-    rawNet = basePrice + ruleAdd + profitAdd;
+    rawNet = basePrice + ruleAdd + profitNoTaxAdd;
   }
 
   // ④ 钢铁取整
@@ -81,6 +83,7 @@ export function computePriceByEngine(params: {
   return {
     basePrice,
     profitAdd,
+    profitNoTaxAdd,
     taxRate,
     isInputTaxIncluded,
     ruleAdd,

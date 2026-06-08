@@ -391,6 +391,7 @@ export async function GET(req: NextRequest) {
             base: {
               basePrice: toNumberOrNull(latestBaseRecord.basePrice) ?? 0,
               profitWithTax: toNumberOrNull(latestBaseRecord.profitWithTax) ?? 0,
+              profitWithoutTax: toNumberOrNull(latestBaseRecord.profitWithoutTax) ?? 0,
               discountRate: toNumberOrNull(latestBaseRecord.discountRate) ?? 0.08,
               includeTax:
                 latestBaseRecord.includeTax === null || latestBaseRecord.includeTax === undefined
@@ -618,6 +619,7 @@ export async function GET(req: NextRequest) {
               base: {
                 basePrice: toNumberOrNull(rawRecord.basePrice) ?? 0,
                 profitWithTax: toNumberOrNull(rawRecord.profitWithTax) ?? 0,
+                profitWithoutTax: toNumberOrNull(rawRecord.profitWithoutTax) ?? 0,
                 discountRate: toNumberOrNull(rawRecord.discountRate) ?? 0.08,
                 includeTax:
                   rawRecord.includeTax === null || rawRecord.includeTax === undefined

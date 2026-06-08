@@ -100,6 +100,16 @@ export type SettlementOrderPaymentSummary = {
   latestPaymentDate: string | null;
 };
 
+export type SettlementAvailableAdvancePayment = {
+  id: number;
+  paymentNo: string;
+  paymentDate: string;
+  paymentMethod: string;
+  paymentType: "DEPOSIT" | "ADVANCE";
+  amount: number;
+  remark: string | null;
+};
+
 export type SettlementValidationStatus = "ok" | "warning" | "error";
 
 export type SettlementValidationDiff = {
@@ -128,6 +138,8 @@ export type SettlementOrderDetail = SettlementOrderListRow & {
   fees: SettlementOrderFeeDetail[];
   flowRefs: SettlementOrderFlowRefs;
   paymentSummary: SettlementOrderPaymentSummary;
+  availableAdvancePayments: SettlementAvailableAdvancePayment[];
+  availableAdvanceAmount: number;
   recentPaymentRecords: Array<{
     id: number;
     paymentNo: string;

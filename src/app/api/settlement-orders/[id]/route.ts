@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import {
   acceptSettlementShortfall,
+  applyContractAdvanceToSettlement,
   deleteSettlementOrder,
   getSettlementOrderDetailById,
   reverseSettlementOrder,
@@ -144,6 +145,11 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     if (action === "revoke-shortfall") {
       const order = await revokeSettlementShortfall(user.id, settlementOrderId);
       return NextResponse.json({ ok: true, msg: "已撤销抹零", order });
+    }
+
+    if (action === "apply-contract-advance") {
+      const order = await applyContractAdvanceToSettlement(user.id, settlementOrderId);
+      return NextResponse.json({ ok: true, msg: "已抵扣合同预收款", order });
     }
 
     if (action === "reverse-settlement") {

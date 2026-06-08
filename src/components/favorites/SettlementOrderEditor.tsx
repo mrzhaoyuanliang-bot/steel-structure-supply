@@ -186,6 +186,7 @@ export default function SettlementOrderEditor({
   const [exporting, setExporting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [closingShortfall, setClosingShortfall] = useState(false);
+  const [applyingAdvance, setApplyingAdvance] = useState(false);
   const [showValidationDiffs, setShowValidationDiffs] = useState(false);
   const [settlementDate, setSettlementDate] = useState(order.settlementDate?.slice(0, 10) || "");
   const [remark, setRemark] = useState(order.remark || "");
@@ -267,6 +268,11 @@ export default function SettlementOrderEditor({
     };
   }, [order.paymentSummary, summary.totalAmount]);
   const validation = order.validation;
+  const availableAdvanceAmount = Number(order.availableAdvanceAmount || 0);
+  const canApplyAdvance =
+    availableAdvanceAmount > 0 &&
+    Number(paymentSummary.pendingAmount || 0) > 0 &&
+    availableAdvanceAmount <= Number(paymentSummary.pendingAmount || 0) + 0.001;
   const settlementPriceModeText = useMemo(
     () => getSettlementPriceModeDisplayText(order.priceMode, order.taxRate),
     [order.priceMode, order.taxRate]
@@ -775,6 +781,38 @@ export default function SettlementOrderEditor({
       toast.error(error instanceof Error ? error.message : "撤销抹零失败");
     } finally {
       setClosingShortfall(false);
+    }
+  };
+
+  const applyContractAdvance = async () => {
+    if (applyingAdvance) return;
+    if (!canApplyAdvance) {
+      toast.error("当前预收款不能整笔抵扣，请先拆分收款记录");
+      return;
+    }
+    if (
+      !window.confirm(
+        `确认将合同预收款 ${formatSettlementAmount(availableAdvanceAmount)} 抵扣到本结算单吗？`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setApplyingAdvance(true);
+      const res = await fetch(`/api/settlement-orders/${order.id}?action=apply-contract-advance`, {
+        method: "POST",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false || !json?.order) {
+        throw new Error(json?.msg || "抵扣失败");
+      }
+      onSaved(json.order as SettlementOrderDetail);
+      toast.success("已抵扣合同预收款");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "抵扣失败");
+    } finally {
+      setApplyingAdvance(false);
     }
   };
 
@@ -1529,6 +1567,33 @@ export default function SettlementOrderEditor({
                     </span>
                   </div>
                 </div>
+                {availableAdvanceAmount > 0 ? (
+                  <div className="no-print mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-semibold">可用合同预收款</span>
+                      <span className="whitespace-nowrap font-bold tabular-nums">
+                        {formatSettlementAmount(availableAdvanceAmount)}
+                      </span>
+                    </div>
+                    <div className="mt-2 text-xs leading-5 text-emerald-700">
+                      来自合同阶段已入账且未关联结算单的定金/预收款。
+                    </div>
+                    {canApplyAdvance ? (
+                      <Button
+                        variant="outline"
+                        onClick={() => void applyContractAdvance()}
+                        disabled={applyingAdvance}
+                        className="mt-3 h-9 w-full rounded-full border-emerald-300 bg-white text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                      >
+                        {applyingAdvance ? "抵扣中..." : "一键抵扣到本结算单"}
+                      </Button>
+                    ) : (
+                      <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-700">
+                        可用预收款大于本单未收金额。第一版只支持整笔抵扣，请先拆分收款记录后再操作。
+                      </div>
+                    )}
+                  </div>
+                ) : null}
                 {paymentSummary.isOverpaid ? (
                   <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                     {getSettlementPaymentWarningText(paymentSummary)}

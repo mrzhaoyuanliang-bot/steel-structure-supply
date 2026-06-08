@@ -88,6 +88,16 @@ type SettlementFeeSqlRow = {
   updatedAt: SqlDateValue;
 };
 
+type AvailableAdvancePaymentRow = {
+  id: number;
+  paymentNo: string;
+  paymentDate: SqlDateValue;
+  paymentMethod: string;
+  paymentType: string | null;
+  amount: string | number;
+  remark: string | null;
+};
+
 type ContractSnapshot = {
   contractId: number | null;
   contractNo: string | null;
@@ -1117,6 +1127,50 @@ export async function getSettlementPaymentAggregate(
   }
 }
 
+async function listAvailableAdvancePayments(
+  userId: number,
+  contractId: number | null,
+  tx: Pick<typeof prisma, "$queryRawUnsafe"> = prisma
+) {
+  if (!contractId) return [];
+  try {
+    const rows = (await tx.$queryRawUnsafe(
+      `
+        SELECT
+          id,
+          payment_no AS paymentNo,
+          payment_date AS paymentDate,
+          payment_method AS paymentMethod,
+          payment_type AS paymentType,
+          amount,
+          remark
+        FROM payment_records
+        WHERE user_id = ?
+          AND contract_id = ?
+          AND settlement_order_id IS NULL
+          AND status = 'POSTED'
+          AND payment_type IN ('DEPOSIT', 'ADVANCE')
+        ORDER BY payment_date ASC, id ASC
+      `,
+      userId,
+      contractId
+    )) as AvailableAdvancePaymentRow[];
+
+    return rows.map((row) => ({
+      id: Number(row.id),
+      paymentNo: String(row.paymentNo || "").trim(),
+      paymentDate: toIsoString(row.paymentDate),
+      paymentMethod: String(row.paymentMethod || "").trim(),
+      paymentType: row.paymentType === "ADVANCE" ? ("ADVANCE" as const) : ("DEPOSIT" as const),
+      amount: round2(Number(row.amount || 0)),
+      remark: toNullableString(row.remark),
+    }));
+  } catch (error) {
+    if (isMissingColumnOrTable(error)) return [];
+    throw error;
+  }
+}
+
 export async function reconcileSettlementPayments(
   userId: number,
   settlementOrderId: number,
@@ -1297,6 +1351,65 @@ export async function revokeSettlementShortfall(userId: number, settlementOrderI
       throw new Error("数据库尚未增加抹零完结字段，请先执行本次提供的 SQL");
     }
 
+    await reconcileSettlementPayments(userId, settlementOrderId, tx);
+  });
+
+  const updated = await getSettlementOrderDetailById(userId, settlementOrderId);
+  if (!updated) {
+    throw new Error("结算单更新失败");
+  }
+  return updated;
+}
+
+export async function applyContractAdvanceToSettlement(userId: number, settlementOrderId: number) {
+  const existing = await getSettlementOrderDetailById(userId, settlementOrderId);
+  if (!existing) {
+    throw new Error("结算单不存在");
+  }
+  if (!existing.contractId) {
+    throw new Error("该结算单未关联合同，不能抵扣合同预收款");
+  }
+
+  const pendingAmount = Number(existing.paymentSummary.pendingAmount || 0);
+  if (pendingAmount <= 0) {
+    throw new Error("当前结算单没有未收款，无需抵扣预收款");
+  }
+
+  const availableAmount = Number(existing.availableAdvanceAmount || 0);
+  if (availableAmount <= 0) {
+    throw new Error("当前合同没有可用的未分配预收款");
+  }
+  if (availableAmount > pendingAmount + 0.001) {
+    throw new Error("可用预收款大于本单未收金额，请先拆分收款记录后再抵扣");
+  }
+
+  const paymentIds = existing.availableAdvancePayments.map((row) => Number(row.id));
+  if (paymentIds.length === 0) {
+    throw new Error("当前合同没有可用的未分配预收款");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const placeholders = paymentIds.map(() => "?").join(",");
+    const updatedCount = await tx.$executeRawUnsafe(
+      `
+        UPDATE payment_records
+        SET settlement_order_id = ?,
+            updated_at = NOW()
+        WHERE user_id = ?
+          AND contract_id = ?
+          AND settlement_order_id IS NULL
+          AND status = 'POSTED'
+          AND payment_type IN ('DEPOSIT', 'ADVANCE')
+          AND id IN (${placeholders})
+      `,
+      settlementOrderId,
+      userId,
+      existing.contractId,
+      ...paymentIds
+    );
+    if (Number(updatedCount || 0) !== paymentIds.length) {
+      throw new Error("预收款状态已变化，请刷新后重试");
+    }
     await reconcileSettlementPayments(userId, settlementOrderId, tx);
   });
 
@@ -1601,6 +1714,14 @@ export async function getSettlementOrderDetailById(
     }
   }
 
+  const availableAdvancePayments = await listAvailableAdvancePayments(
+    userId,
+    mappedOrder.contractId
+  );
+  const availableAdvanceAmount = round2(
+    availableAdvancePayments.reduce((sum, row) => sum + Number(row.amount || 0), 0)
+  );
+
   let flowRefs: SettlementOrderFlowRefs = {
     contractId: mappedOrder.contractId,
     holdOrderId: null,
@@ -1653,6 +1774,8 @@ export async function getSettlementOrderDetailById(
       paymentRecordCount: paymentAggregate.paymentRecordCount,
       latestPaymentDate: paymentAggregate.latestPaymentDate,
     },
+    availableAdvancePayments,
+    availableAdvanceAmount,
     recentPaymentRecords: recentPaymentRows.map((row) => ({
       id: Number(row.id),
       paymentNo: String(row.paymentNo || "").trim(),

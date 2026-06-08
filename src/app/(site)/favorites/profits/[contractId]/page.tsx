@@ -34,6 +34,7 @@ const FEE_TYPE_OPTIONS: ProfitFeeType[] = [
   "DELIVERY",
   "TAX",
   "INPUT_TAX_CREDIT",
+  "OUTPUT_INVOICE_COST",
   "OTHER",
 ];
 
@@ -58,7 +59,18 @@ function getProfitFeeTypeLabel(type: ProfitFeeType) {
   if (type === "DELIVERY") return "送货运费";
   if (type === "TAX") return "税务费用";
   if (type === "INPUT_TAX_CREDIT") return "进项票抵扣";
+  if (type === "OUTPUT_INVOICE_COST") return "销项开票成本";
   return "其他费用";
+}
+
+function getProfitFeeRemarkPlaceholder(type: ProfitFeeType) {
+  if (type === "INPUT_TAX_CREDIT") {
+    return "如：采购含税 36953.10 × 0.085，进项票管理口径抵扣";
+  }
+  if (type === "OUTPUT_INVOICE_COST") {
+    return "如：不含税采购 33633.00 × 0.09，销售开票补票成本";
+  }
+  return "填写费用备注";
 }
 
 function getProfitFeeSignedAmount(fee: ProfitFeeInput | ProfitFeeDetail) {
@@ -677,7 +689,7 @@ export default function ProfitDetailPage() {
                       </span>
                     </div>
                     <div className="mt-1 text-xs leading-5 text-gray-500 md:text-sm">
-                      合同做完后，把倒短运费、加工费、送货运费、税务费用等录入这里；加工费返还和进项票抵扣填正数，系统会自动冲减利润费用。
+                      合同做完后，把倒短运费、加工费、送货运费、税务费用、销项开票成本等录入这里；加工费返还和进项票抵扣填正数，系统会自动冲减利润费用。
                     </div>
                   </div>
                   <Button
@@ -738,7 +750,7 @@ export default function ProfitDetailPage() {
                         onChange={(e) =>
                           setDraftFee((prev) => ({ ...prev, remark: e.target.value }))
                         }
-                        placeholder="如：采购含税 36953.10 × 0.085，进项票管理口径抵扣"
+                        placeholder={getProfitFeeRemarkPlaceholder(draftFee.feeType)}
                         className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
                       />
                     </label>
@@ -808,7 +820,7 @@ export default function ProfitDetailPage() {
                             <input
                               value={fee.remark || ""}
                               onChange={(e) => updateFee(index, { remark: e.target.value })}
-                              placeholder="如：采购含税 36953.10 × 0.085，进项票管理口径抵扣"
+                              placeholder={getProfitFeeRemarkPlaceholder(fee.feeType)}
                               className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-900"
                             />
                           </label>

@@ -74,7 +74,8 @@ function normalizeProfitFeeType(value: unknown): ProfitFeeType {
     value === "PROCESSING_REBATE" ||
     value === "DELIVERY" ||
     value === "TAX" ||
-    value === "INPUT_TAX_CREDIT"
+    value === "INPUT_TAX_CREDIT" ||
+    value === "OUTPUT_INVOICE_COST"
   ) {
     return value;
   }

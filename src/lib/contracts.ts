@@ -117,6 +117,7 @@ type ContractPurchaseAggregateRow = {
 type ContractPaymentAggregateRow = {
   receivableAmount: string | number | null;
   paidAmount: string | number | null;
+  acceptedShortfallAmount: string | number | null;
   postedPaymentCount: string | number | null;
   postedDepositAmount: string | number | null;
 };
@@ -781,6 +782,13 @@ async function buildContractPaymentSummary(
           WHERE pr.user_id = ? AND pr.contract_id = ?
         ), 0) AS paidAmount,
         COALESCE((
+          SELECT SUM(so.accepted_shortfall_amount)
+          FROM settlement_orders so
+          LEFT JOIN delivery_orders d ON d.id = so.delivery_order_id
+          WHERE so.user_id = ?
+            AND (so.contract_id = ? OR d.contract_order_id = ?)
+        ), 0) AS acceptedShortfallAmount,
+        COALESCE((
           SELECT COUNT(*)
           FROM payment_records pr
           WHERE pr.user_id = ? AND pr.contract_id = ? AND pr.status = 'POSTED'
@@ -795,6 +803,9 @@ async function buildContractPaymentSummary(
       contractId,
       contractId,
       userId,
+      contractId,
+      userId,
+      contractId,
       contractId,
       userId,
       contractId,
@@ -813,6 +824,7 @@ async function buildContractPaymentSummary(
           {
             receivableAmount: 0,
             paidAmount: 0,
+            acceptedShortfallAmount: 0,
             postedPaymentCount: 0,
             postedDepositAmount: 0,
           },
@@ -824,18 +836,23 @@ async function buildContractPaymentSummary(
   const row = rows[0];
   const receivableAmount = Math.max(0, toNullableNumber(row?.receivableAmount) || 0);
   const paidAmount = Math.max(0, toNullableNumber(row?.paidAmount) || 0);
+  const acceptedShortfallAmount = Math.max(
+    0,
+    toNullableNumber(row?.acceptedShortfallAmount) || 0
+  );
+  const effectivePaidAmount = round2(paidAmount + acceptedShortfallAmount);
   const postedPaymentCount = Math.max(0, Number(row?.postedPaymentCount || 0));
   const postedDepositAmount = Math.max(0, toNullableNumber(row?.postedDepositAmount) || 0);
 
   return {
     receivableAmount: round2(receivableAmount),
     paidAmount: round2(paidAmount),
-    unpaidAmount: round2(Math.max(0, receivableAmount - paidAmount)),
+    unpaidAmount: round2(Math.max(0, receivableAmount - effectivePaidAmount)),
     postedPaymentCount,
     postedDepositAmount: round2(postedDepositAmount),
     paymentStatus: normalizeContractPaymentStatus(
       receivableAmount,
-      paidAmount,
+      effectivePaidAmount,
       postedDepositAmount
     ),
   };

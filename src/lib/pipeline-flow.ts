@@ -2203,7 +2203,8 @@ export async function getPipelineBoardData(viewerUserId: number) {
     return {
       topStats: [
         { label: "应收总额", value: "¥ 0.00", tone: "neutral" },
-        { label: "已收款金额", value: "¥ 0.00", tone: "emerald" },
+        { label: "实收款金额", value: "¥ 0.00", tone: "emerald" },
+        { label: "抹零核销", value: "¥ 0.00", tone: "warning" },
         { label: "未收款金额", value: "¥ 0.00", tone: "danger" },
         { label: "逾期金额", value: "¥ 0.00", tone: "warning" },
       ],
@@ -2275,6 +2276,7 @@ export async function getPipelineBoardData(viewerUserId: number) {
       totalAmount: true,
       paidAmount: true,
       unpaidAmount: true,
+      acceptedShortfallAmount: true,
       priceMode: true,
       paymentStatus: true,
       createdAt: true,
@@ -2294,6 +2296,7 @@ export async function getPipelineBoardData(viewerUserId: number) {
   type SettlementAggregate = {
     receivableAmount: number;
     paidAmount: number;
+    shortfallAmount: number;
     unpaidAmount: number;
     overdueAmount: number;
     settlementCount: number;
@@ -2311,6 +2314,7 @@ export async function getPipelineBoardData(viewerUserId: number) {
     const current = settlementAggregateMap.get(contractId) || {
       receivableAmount: 0,
       paidAmount: 0,
+      shortfallAmount: 0,
       unpaidAmount: 0,
       overdueAmount: 0,
       settlementCount: 0,
@@ -2319,9 +2323,17 @@ export async function getPipelineBoardData(viewerUserId: number) {
       paymentStatus: "PENDING_SETTLEMENT" as BoardPaymentStatus,
     };
 
-    current.receivableAmount += Number(toNumber(row.totalAmount) || 0);
-    current.paidAmount += Number(toNumber(row.paidAmount) || 0);
-    current.unpaidAmount += Number(toNumber(row.unpaidAmount) || 0);
+    const rowTotalAmount = Number(toNumber(row.totalAmount) || 0);
+    const rowPaidAmount = Number(toNumber(row.paidAmount) || 0);
+    const rowAcceptedShortfallAmount = Number(toNumber(row.acceptedShortfallAmount) || 0);
+
+    current.receivableAmount += rowTotalAmount;
+    current.paidAmount += rowPaidAmount;
+    current.shortfallAmount += rowAcceptedShortfallAmount;
+    current.unpaidAmount += Math.max(
+      0,
+      rowTotalAmount - rowPaidAmount - rowAcceptedShortfallAmount
+    );
     current.settlementCount += 1;
     if (!current.latestSettlementCreatedAt || row.createdAt > current.latestSettlementCreatedAt) {
       current.latestSettlementCreatedAt = row.createdAt;
@@ -2336,10 +2348,12 @@ export async function getPipelineBoardData(viewerUserId: number) {
   settlementAggregateMap.forEach((aggregate) => {
     const receivableAmount = Math.max(0, Math.round(aggregate.receivableAmount * 100) / 100);
     const paidAmount = Math.max(0, Math.round(aggregate.paidAmount * 100) / 100);
+    const shortfallAmount = Math.max(0, Math.round(aggregate.shortfallAmount * 100) / 100);
     const unpaidAmount = Math.max(0, Math.round(aggregate.unpaidAmount * 100) / 100);
 
     aggregate.receivableAmount = receivableAmount;
     aggregate.paidAmount = paidAmount;
+    aggregate.shortfallAmount = shortfallAmount;
     aggregate.unpaidAmount = unpaidAmount;
     aggregate.paymentStatus =
       receivableAmount <= 0
@@ -2359,8 +2373,19 @@ export async function getPipelineBoardData(viewerUserId: number) {
     (sum, row) => sum + Number(toNumber(row.paidAmount) || 0),
     0
   );
+  const totalShortfallAmount = settlementRows.reduce(
+    (sum, row) => sum + Number(toNumber(row.acceptedShortfallAmount) || 0),
+    0
+  );
   const totalUnpaidAmount = settlementRows.reduce(
-    (sum, row) => sum + Number(toNumber(row.unpaidAmount) || 0),
+    (sum, row) =>
+      sum +
+      Math.max(
+        0,
+        Number(toNumber(row.totalAmount) || 0) -
+          Number(toNumber(row.paidAmount) || 0) -
+          Number(toNumber(row.acceptedShortfallAmount) || 0)
+      ),
     0
   );
   const formatCurrency = (value: number) =>
@@ -2389,6 +2414,7 @@ export async function getPipelineBoardData(viewerUserId: number) {
         const settlementAggregate = settlementAggregateMap.get(contract.id) || {
           receivableAmount: 0,
           paidAmount: 0,
+          shortfallAmount: 0,
           unpaidAmount: 0,
           overdueAmount: 0,
           settlementCount: 0,
@@ -2413,6 +2439,7 @@ export async function getPipelineBoardData(viewerUserId: number) {
           ownerPhone: contract.user.phone || null,
           totalReceivableAmount: settlementAggregate.receivableAmount,
           paidAmount: settlementAggregate.paidAmount,
+          shortfallAmount: settlementAggregate.shortfallAmount,
           unpaidAmount: settlementAggregate.unpaidAmount,
           overdueAmount: settlementAggregate.overdueAmount,
           paymentStatus: settlementAggregate.paymentStatus,
@@ -2438,6 +2465,7 @@ export async function getPipelineBoardData(viewerUserId: number) {
     ownerPhone: string | null;
     totalReceivableAmount: number;
     paidAmount: number;
+    shortfallAmount: number;
     unpaidAmount: number;
     overdueAmount: number;
     paymentStatus: BoardPaymentStatus;
@@ -2477,7 +2505,8 @@ export async function getPipelineBoardData(viewerUserId: number) {
   return {
     topStats: [
       { label: "应收总额", value: formatCurrency(totalReceivableAmount), tone: "neutral" },
-      { label: "已收款金额", value: formatCurrency(totalPaidAmount), tone: "emerald" },
+      { label: "实收款金额", value: formatCurrency(totalPaidAmount), tone: "emerald" },
+      { label: "抹零核销", value: formatCurrency(totalShortfallAmount), tone: "warning" },
       { label: "未收款金额", value: formatCurrency(totalUnpaidAmount), tone: "danger" },
       { label: "逾期金额", value: formatCurrency(0), tone: "warning" },
     ],
@@ -2496,6 +2525,7 @@ export async function getPipelineBoardData(viewerUserId: number) {
         const settlementAggregate = settlementAggregateMap.get(contract.id) || {
           receivableAmount: 0,
           paidAmount: 0,
+          shortfallAmount: 0,
           unpaidAmount: 0,
           overdueAmount: 0,
           settlementCount: 0,
@@ -2513,6 +2543,7 @@ export async function getPipelineBoardData(viewerUserId: number) {
           status: settlementAggregate.paymentStatus,
           totalReceivableAmount: settlementAggregate.receivableAmount,
           paidAmount: settlementAggregate.paidAmount,
+          shortfallAmount: settlementAggregate.shortfallAmount,
           unpaidAmount: settlementAggregate.unpaidAmount,
           updatedAt: formatDateTimeInShanghai(
             settlementAggregate.latestSettlementUpdatedAt || contract.updatedAt

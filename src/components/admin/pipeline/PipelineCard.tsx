@@ -12,6 +12,7 @@ type PipelineOrder = {
   ownerPhone: string | null;
   totalReceivableAmount: number;
   paidAmount: number;
+  shortfallAmount: number;
   unpaidAmount: number;
   overdueAmount: number;
   paymentStatus: PipelinePaymentStatus;
@@ -61,16 +62,27 @@ export default function PipelineCard({ order }: PipelineCardProps) {
       className: "text-slate-950",
     },
     {
-      label: "已收",
+      label: "实收",
       value: formatCurrency(order.paidAmount),
       className: "text-emerald-700",
     },
+    ...(order.shortfallAmount > 0
+      ? [
+          {
+            label: "抹零",
+            value: formatCurrency(order.shortfallAmount),
+            className: "text-amber-700",
+          },
+        ]
+      : []),
     {
       label: "未收",
       value: formatCurrency(order.unpaidAmount),
       className: "text-rose-700",
     },
   ];
+  const amountGridClass =
+    amountStats.length >= 4 ? "mt-3 grid gap-2 lg:grid-cols-4" : "mt-3 grid gap-2 lg:grid-cols-3";
 
   return (
     <article className="overflow-visible rounded-[24px] border border-slate-200/80 bg-white px-5 py-4 shadow-[0_10px_26px_rgba(15,23,42,0.05)] transition-all duration-200 hover:border-amber-200 lg:px-6">
@@ -111,7 +123,7 @@ export default function PipelineCard({ order }: PipelineCardProps) {
             </div>
           </div>
 
-          <div className="mt-3 grid gap-2 lg:grid-cols-3">
+          <div className={amountGridClass}>
             {amountStats.map((stat) => (
               <div
                 key={stat.label}

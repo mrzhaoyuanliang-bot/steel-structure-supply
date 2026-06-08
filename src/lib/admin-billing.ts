@@ -681,7 +681,17 @@ export async function getCustomerBillingReport(): Promise<CustomerBillingReport>
     );
     const paidAmount = round2(settlements.reduce((sum, row) => sum + toNumber(row.paidAmount), 0));
     const unpaidAmount = round2(
-      settlements.reduce((sum, row) => sum + toNumber(row.unpaidAmount), 0)
+      settlements.reduce(
+        (sum, row) =>
+          sum +
+          Math.max(
+            0,
+            toNumber(row.totalAmount) -
+              toNumber(row.paidAmount) -
+              toNumber(row.acceptedShortfallAmount)
+          ),
+        0
+      )
     );
     const salesInvoiceRequiredAmount = round2(
       settlements.reduce((sum, row) => {

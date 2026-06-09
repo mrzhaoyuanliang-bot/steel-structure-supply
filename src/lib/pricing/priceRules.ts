@@ -17,6 +17,49 @@ function toRecord(value: unknown): AnyRecord | null {
   return value && typeof value === "object" ? (value as AnyRecord) : null;
 }
 
+function ruleScopePriority(rule: PriceRuleRow) {
+  return String(rule.sourceName || "").trim() ? 2 : 1;
+}
+
+function ruleKey(rule: PriceRuleRow) {
+  return `${String(rule.ruleType || "").trim().toLowerCase()}|${String(rule.condition || "").trim()}`;
+}
+
+function compareRuleFreshness(a: PriceRuleRow, b: PriceRuleRow) {
+  const aTime = a.updatedAt instanceof Date ? a.updatedAt.getTime() : 0;
+  const bTime = b.updatedAt instanceof Date ? b.updatedAt.getTime() : 0;
+  if (aTime !== bTime) return aTime - bTime;
+  return Number(a.id || 0) - Number(b.id || 0);
+}
+
+/**
+ * 同一 ruleType + condition 同时存在通用和厂家专属时，厂家专属覆盖通用。
+ * 这避免「通用 220 + 天钢专属 210」被累加成 430。
+ */
+function preferScopedRules(rules: PriceRuleRow[]) {
+  const bestByKey = new Map<string, PriceRuleRow>();
+
+  for (const rule of rules) {
+    const key = ruleKey(rule);
+    const current = bestByKey.get(key);
+    if (!current) {
+      bestByKey.set(key, rule);
+      continue;
+    }
+
+    const nextPriority = ruleScopePriority(rule);
+    const currentPriority = ruleScopePriority(current);
+    if (
+      nextPriority > currentPriority ||
+      (nextPriority === currentPriority && compareRuleFreshness(rule, current) > 0)
+    ) {
+      bestByKey.set(key, rule);
+    }
+  }
+
+  return Array.from(bestByKey.values());
+}
+
 /**
  * ✅ 合并两个结果：按 rule id 去重（防止重复加价）
  * - hits 里如果有 id：用 id 去重
@@ -54,12 +97,13 @@ function mergeRuleResults(a: RuleResult, b: RuleResult): RuleResult {
 
 export function applyPriceRules(productType: string, spec: unknown, rules: PriceRuleRow[]) {
   const mod = loadRuleModule(productType) as RuleModuleFn | null;
+  const effectiveRules = preferScopedRules(rules);
 
   // ✅ 先跑模块（如果有）
-  const modRes: RuleResult = mod ? mod(spec, rules) : { total: 0, hits: [] };
+  const modRes: RuleResult = mod ? mod(spec, effectiveRules) : { total: 0, hits: [] };
 
   // ✅ 再跑 fallback（保证 width 区间 / <= >= / ✅ spec 型号 能命中）
-  const fbRes: RuleResult = defaultRuleLogic(spec, rules);
+  const fbRes: RuleResult = defaultRuleLogic(spec, effectiveRules);
 
   // ✅ 合并去重（最终结果）
   return mergeRuleResults(modRes, fbRes);

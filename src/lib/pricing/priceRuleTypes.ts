@@ -18,4 +18,7 @@ export interface PriceRuleRow {
   adjustValue: number;
   remark?: string | null;
   isActive?: boolean;
+  sourceType?: string | null;
+  sourceName?: string | null;
+  updatedAt?: Date;
 }

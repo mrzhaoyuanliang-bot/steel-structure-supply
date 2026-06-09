@@ -23,6 +23,8 @@ interface ProductPriceRuleRow {
   adjustValue: number;
   remark: string | null;
   isActive: boolean;
+  sourceType: string | null;
+  sourceName: string | null;
   updatedAt: Date;
 }
 
@@ -59,6 +61,24 @@ function resolveProductTypeFromProduct(product: unknown) {
     (category ? PRODUCT_CATALOG.find((p) => p.alias.includes(category)) : undefined);
 
   return catalog?.code || null;
+}
+
+function toStr(v: unknown): string {
+  return v ? String(v).trim() : "";
+}
+
+function normalizeSourceName(v: unknown): string | null {
+  const s = toStr(v);
+  return s ? s : null;
+}
+
+function sourceWhereForQuery(sourceNameParam: string | null) {
+  if (!sourceNameParam) {
+    return { OR: [{ sourceName: null }, { sourceName: "" }] };
+  }
+  return {
+    OR: [{ sourceName: sourceNameParam }, { sourceName: null }, { sourceName: "" }],
+  };
 }
 
 export async function POST(req: Request) {
@@ -125,14 +145,21 @@ export async function POST(req: Request) {
           .trim() || null,
     };
 
-    // ⑤ 规则
+    // ⑤ 规则：按基础价来源取「厂家专属 + 通用」，再由规则引擎做专属覆盖。
+    const factoryName = normalizeSourceName(asRecord(base)?.sourceName || asRecord(base)?.factory);
     const rawRules: ProductPriceRuleRow[] = await prisma.productpricerule.findMany({
-      where: { productType, isActive: true },
+      where: {
+        productType,
+        isActive: true,
+        ...sourceWhereForQuery(factoryName),
+      },
+      orderBy: [{ ruleType: "asc" }, { condition: "asc" }],
     });
 
     const rules: PriceRuleRow[] = rawRules.map((r) => ({
       ...r,
       condition: r.condition || "",
+      remark: r.remark || null,
     }));
 
     // ✅ 统一引擎计算（与 generate-matrix 完全一致）

@@ -333,11 +333,18 @@ export default function BasePriceManager({
 
       const dataGenerate = await resGenerate.json();
 
-      if (resGenerate.ok && dataGenerate?.ok) {
-        setSuccessMsg(`🎉 规格矩阵已生成（共 ${dataGenerate.count} 条）`);
-        setTimeout(() => setSuccessMsg(null), 3000);
-        if (onMatrixGenerated) onMatrixGenerated(dataGenerate.count);
+      if (!resGenerate.ok || !dataGenerate?.ok) {
+        setMsg(
+          "❌ 基础价已保存，但规格矩阵生成失败：" +
+            (dataGenerate?.error || dataGenerate?.message || dataGenerate?.msg || "未知错误")
+        );
+        setSaving(false);
+        return;
       }
+
+      setSuccessMsg(`🎉 规格矩阵已生成（共 ${dataGenerate.count} 条）`);
+      setTimeout(() => setSuccessMsg(null), 3000);
+      if (onMatrixGenerated) onMatrixGenerated(dataGenerate.count);
 
       setEditingId(null);
 

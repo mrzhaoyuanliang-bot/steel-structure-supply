@@ -19,7 +19,11 @@ import { computePriceByEngine } from "@/lib/pricing/priceEngine";
 import { PriceRuleRow } from "@/lib/pricing/priceRuleTypes";
 import { prisma } from "@/lib/prisma";
 import { syncSpecIndexFromBasePrice } from "@/lib/pricing/syncSpecIndex";
-import { rebuildFlatPricesForProduct } from "@/lib/pricing/basePricePublish";
+import {
+  rebuildFlatPricesForProduct,
+  rebuildMarketBaseSnapshotsForDate,
+} from "@/lib/pricing/basePricePublish";
+import { publishNewsFromBasket } from "@/lib/newsBasketAutoNews";
 import { SafeInput, safeToString } from "@/types/common";
 import { Prisma } from "@prisma/client";
 
@@ -29,6 +33,14 @@ type LooseRecord = Record<string, unknown>;
 
 const asRecord = (value: unknown): LooseRecord | null =>
   value && typeof value === "object" ? (value as LooseRecord) : null;
+
+function makeCurrentDaySnapshotAt() {
+  const current = new Date();
+  const y = current.getFullYear();
+  const m = String(current.getMonth() + 1).padStart(2, "0");
+  const d = String(current.getDate()).padStart(2, "0");
+  return new Date(`${y}-${m}-${d}T18:00:00`);
+}
 
 interface ProductPriceRuleRow {
   id: number;
@@ -525,22 +537,28 @@ export async function POST(req: Request) {
         },
       });
 
-      const base2Record = asRecord(base2);
-      const hasSpec = base2Record && "spec" in base2Record ? (base2Record.spec as unknown) : null;
-      if (hasSpec) {
+      if (base2?.specJson) {
         const r = await syncSpecIndexFromBasePrice(
           base2 as { productType: string; updatedAt?: unknown; specJson?: unknown }
         );
         const rRecord = asRecord(r);
         specIndexUpserts = typeof rRecord?.upserts === "number" ? rRecord.upserts : 0;
       }
-      // ✅ 扁平表改为按品种全量重建，避免旧仓库名/旧来源残留
-      if (base2?.specJson) {
-        await rebuildFlatPricesForProduct(productTypeStr);
-      }
     } catch (e) {
-      console.error("❌ 同步 spec_index/扁平表失败：", e instanceof Error ? e.message : e);
+      console.error("❌ 同步 spec_index 失败：", e instanceof Error ? e.message : e);
     }
+
+    await rebuildFlatPricesForProduct(productTypeStr);
+    await rebuildMarketBaseSnapshotsForDate([productTypeStr], makeCurrentDaySnapshotAt());
+
+    setTimeout(() => {
+      void publishNewsFromBasket({
+        trigger: `generate_matrix:${productTypeStr}:${basePriceIdNum}`,
+        targetProductType: productTypeStr,
+      }).catch((err) => {
+        console.error("❌ 矩阵生成后自动发布新闻失败:", err?.message || err);
+      });
+    }, 0);
 
     return NextResponse.json({
       ok: true,

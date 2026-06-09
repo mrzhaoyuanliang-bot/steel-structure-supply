@@ -2,7 +2,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
-import { publishNewsFromBasket } from "@/lib/newsBasketAutoNews";
 import {
   getStableBasePriceSourceFields,
   rebuildFlatPricesForProduct,
@@ -125,18 +124,6 @@ export async function POST(req: NextRequest) {
       return { ...newRecord, ...sourceFields };
     });
 
-    await rebuildFlatPricesForProduct(productType);
-    await rebuildMarketBaseSnapshotsForDate([productType], makeCurrentDaySnapshotAt());
-
-    setTimeout(() => {
-      void publishNewsFromBasket({
-        trigger: `base_price_post:${productType}`,
-        targetProductType: productType,
-      }).catch((err) => {
-        console.error("❌ 基础价变更后自动发布新闻失败:", err?.message || err);
-      });
-    }, 0);
-
     return noStoreJson({ ok: true, basePriceId: result.id, message: "保存成功" });
   } catch (err) {
     console.error("保存基础价失败:", err);
@@ -233,18 +220,6 @@ export async function PATCH(req: NextRequest) {
 
       return { ...row, sourceFields };
     });
-
-    await rebuildFlatPricesForProduct(updated.productType);
-    await rebuildMarketBaseSnapshotsForDate([updated.productType], makeCurrentDaySnapshotAt());
-
-    setTimeout(() => {
-      void publishNewsFromBasket({
-        trigger: `base_price_patch:${id}`,
-        targetProductType: updated.productType,
-      }).catch((err) => {
-        console.error("❌ 基础价变更后自动发布新闻失败:", err?.message || err);
-      });
-    }, 0);
 
     return noStoreJson({ ok: true, basePriceId: updated.id, message: "修改成功" });
   } catch (err) {

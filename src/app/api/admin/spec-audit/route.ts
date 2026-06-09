@@ -81,6 +81,8 @@ interface ProductPriceRuleRow {
   adjustValue: number;
   remark: string | null;
   isActive: boolean;
+  sourceType: string | null;
+  sourceName: string | null;
   updatedAt: Date;
 }
 
@@ -146,6 +148,8 @@ export async function POST(req: Request) {
       adjustValue: r.adjustValue,
       remark: r.remark || null,
       isActive: r.isActive,
+      sourceType: r.sourceType,
+      sourceName: r.sourceName,
       updatedAt: r.updatedAt,
     }));
 

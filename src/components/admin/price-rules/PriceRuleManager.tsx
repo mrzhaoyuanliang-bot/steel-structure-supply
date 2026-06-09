@@ -1,8 +1,8 @@
 // src/components/admin/price-rules/PriceRuleManager.tsx
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, Layers, Table2, Palette, Sparkles, Pencil, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { RefreshCw, Layers, Table2, Palette, Sparkles, Pencil, X, ChevronDown } from "lucide-react";
 import { toast } from "react-hot-toast";
 import RuleForm from "./RuleForm";
 import { MATRIX_RULE_PRODUCTS } from "@/lib/productCatalog";
@@ -73,6 +73,8 @@ export default function PriceRuleManager() {
   const [productType, setProductType] = useState(baseProducts[0]?.code || "");
   const [sourceKey, setSourceKey] = useState<string>(""); // ""=通用；"天钢"=专属
   const [sourceOptions, setSourceOptions] = useState<string[]>([]);
+  const [sourceMenuOpen, setSourceMenuOpen] = useState(false);
+  const sourceMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [rules, setRules] = useState<unknown[]>([]);
   const [editingRule, setEditingRule] = useState<unknown | null>(null);
@@ -144,6 +146,17 @@ export default function PriceRuleManager() {
     setEditingRule(null);
   }, [sourceKey, fetchRules]);
 
+  useEffect(() => {
+    function handlePointerDown(event: MouseEvent) {
+      if (!sourceMenuRef.current?.contains(event.target as Node)) {
+        setSourceMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => document.removeEventListener("mousedown", handlePointerDown);
+  }, []);
+
   function handleEdit(rule: Record<string, unknown>) {
     setEditingRule(rule);
     toast("已进入编辑模式", { icon: "✏️" });
@@ -204,19 +217,47 @@ export default function PriceRuleManager() {
       <div className="mb-4">
         <label className={labelClass}>价格来源 (厂家)</label>
 
-        {/* ✅ 可输入 + 可下拉 */}
-        <input
-          list="rule-source-list"
-          value={sourceKey}
-          onChange={(e) => setSourceKey(normalizeSourceKey(e.target.value))}
-          className={inputClass}
-          placeholder="留空=通用；输入/选择：天钢、丰隆..."
-        />
-        <datalist id="rule-source-list">
-          {sourceOptions.map((s) => (
-            <option key={s} value={s} />
-          ))}
-        </datalist>
+        <div className="relative" ref={sourceMenuRef}>
+          <input
+            value={sourceKey}
+            onChange={(e) => setSourceKey(normalizeSourceKey(e.target.value))}
+            className={`${inputClass} pr-9`}
+            placeholder="留空=通用；输入/选择：天钢、丰隆..."
+          />
+          <button
+            type="button"
+            onClick={() => setSourceMenuOpen((open) => !open)}
+            className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+            title="选择厂家"
+            aria-label="选择厂家"
+          >
+            <ChevronDown className="h-4 w-4" />
+          </button>
+
+          {sourceMenuOpen && (
+            <div className="absolute left-0 right-0 top-9 z-30 max-h-56 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 text-xs shadow-lg">
+              {sourceOptions.length === 0 ? (
+                <div className="px-3 py-2 text-gray-400">暂无厂家来源</div>
+              ) : (
+                sourceOptions.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => {
+                      setSourceKey(s);
+                      setSourceMenuOpen(false);
+                    }}
+                    className={`block w-full px-3 py-2 text-left hover:bg-emerald-50 ${
+                      sourceKey === s ? "font-semibold text-emerald-700" : "text-gray-800"
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </div>
 
         <div className="mt-1 flex items-center gap-2">
           <button

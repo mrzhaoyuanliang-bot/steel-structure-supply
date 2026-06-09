@@ -6,72 +6,78 @@
 
 ## 当前进行中
 
-| 功能                                   | 文件                                                        | 状态            | 下一步                                                                         |
-| -------------------------------------- | ----------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------ |
-| 价格查询页查价效率优化                 | `plans/price-query-ui-density-polish.md`                    | 已完成          | 手工打开 `/prices`，检查桌面端收起/展开、首屏行数和表头显示                     |
-| 后台仪表盘爬虫过滤                     | `plans/dashboard-bot-filter.md`                             | 已完成          | 发布后观察仪表盘 PV/UV 是否回落到合理区间                                      |
-| 厂家明细价目表审核                     | `plans/detail-price-import-review.md`                       | 已完成          | 手工上传基础价/管类/型钢 Excel，确认分组列表、审核加载、保存入库流程           |
-| 首页新闻与关于区风格统一               | `plans/home-news-about-style-align.md`                      | 已完成          | 首页主要内容区风格已基本统一；后续可单独评估手机端全局悬浮按钮遮挡问题         |
-| 首页项目区风格统一                     | `plans/home-project-section-style-align.md`                 | 已完成          | 如继续统一首页下方风格，下一步处理新闻区和关于我们                            |
-| 首页行情快照风格统一                   | `plans/home-market-snapshot-style-align.md`                 | 已完成          | 如继续统一首页下方风格，下一步处理 `热门项目 · 加工与定制` 区域                |
-| 首页第二屏采购路径简化                 | `plans/home-second-screen-simplify.md`                      | 已完成          | 继续观察下方行情区、项目区与新版第二屏的风格衔接；如不统一，下一步单独优化     |
-| 后台数据仪表盘口径统一                 | `plans/admin-dashboard-metrics-logic-align.md`              | 已完成          | 发布或本地启动后，手工打开 `/admin/dashboard` 核对数值和文案                  |
-| 后台账单发票保存修复                   | `plans/admin-billing-invoice-save-fix.md`                   | 已完成          | 手工在客户账单、供应商账单各修改/删除一条测试发票，确认汇总刷新                |
-| 首页业务星链                           | `plans/home-business-graph.md`                              | 已完成          | 本地服务启动后复核首屏右侧数据舱效果，并发布前真机复核第二屏星链与下排展示       |
-| 站点 Logo 更新                         | `plans/site-logo-refresh.md`                                | 已完成          | 发布后在桌面端、移动端和已安装 PWA 上确认图标缓存已刷新                        |
-| AI Context 更新节流                    | `plans/ai-context-update-throttle.md`                       | 已完成          | 发布后手机端确认 Console 不再持续刷 `AI Context Updated`                       |
-| SEO 索引质量收口                       | `plans/seo-index-quality-tightening.md`                     | 已完成          | 发布后重新提交 sitemap，并观察 GSC 索引量与曝光变化                            |
-| 首页有价产品标签性能优化               | `plans/home-priced-product-tags-performance.md`             | 已完成          | 发布后用浏览器 Network 再抽查首页首屏和有价产品标签接口耗时                    |
-| 产品中心数据加载性能优化               | `plans/product-center-data-loading-performance.md`          | 已完成          | 发布后用浏览器 Network 抽查 `/products` 首屏响应时间                           |
-| 钢材智能查询页性能优化                 | `plans/price-query-page-performance.md`                     | 开发完成，待手动 DDL 与同步 | 执行 `product_price_flat` 补列 SQL 后生成 Prisma Client，并同步管类/型钢扁平表 |
-| 地区品类 SEO 承接页                    | `plans/local-product-category-seo-pages.md`                 | 已完成          | 发布后重提 sitemap，并抽查地区词、厂家词、规格词展现                           |
-| SEO 内链增强                           | `plans/seo-internal-link-enhancement.md`                    | 已完成          | 发布后抽查规格页、地区页、价格查询页内链点击                                   |
-| SEO 后续计划清单                       | `plans/seo-roadmap.md`                                      | 已建立          | 下周观察抓取和展现词；下个月规划厂家/来源页和价格表聚合页                      |
-| 产品详情管型钢涨跌箭头修复             | `plans/product-detail-structured-market-delta.md`           | 已完成          | 发布后抽查管类、型钢类详情页；有涨跌差值的价格卡片应显示箭头                   |
-| 首页收藏品种按有价产品展示             | `plans/home-favorite-product-priced-list.md`                | 已完成          | 发布后打开首页，确认“① 收藏品种”包含有价型钢类产品                             |
-| iOS 左右滑动切页闪烁修复               | `plans/ios-swipe-page-flash-fix.md`                         | 已暂停          | 已恢复手机端原导航交互；如继续处理需另起不影响导航的方案                       |
-| 前台页面切换白屏闪烁修复               | `plans/site-navigation-white-flash-fix.md`                  | 已完成          | 发布后抽查桌面导航和手机端左右滑动切页体验                                     |
-| 已删除产品旧链接 301                   | `plans/deleted-product-legacy-301.md`                       | 已完成          | 发布或重启 Next 服务后，抽查热轧带钢 196\*2.5 旧链接是否永久跳转               |
-| 合同详情明细表对齐进货明细样式         | `plans/contract-detail-item-table-purchase-style.md`        | 已完成          | 手机端复核合同详情商品明细卡片和汇总区域                                       |
-| 结算单详情平面卡片样式收敛             | `plans/settlement-order-detail-flat-card-style.md`          | 已完成          | 手机端复核结算单详情整页卡片、明细表和摘要区层级是否一致                       |
-| 结算链路收款节点状态修复               | `plans/settlement-flow-payment-node-state-fix.md`           | 已完成          | 手工复核结算单详情页：未收款时收款节点不显示已完成                             |
-| 装车单详情平面卡片样式收敛             | `plans/loading-order-detail-flat-card-style.md`             | 已完成          | 手机端复核装车单详情整页卡片与表格区域层级是否一致                             |
-| 留货单详情平面卡片样式收敛             | `plans/hold-order-detail-flat-card-style.md`                | 已完成          | 手机端复核留货单详情主信息卡片是否与合同详情页层级一致                         |
-| 合同详情平面卡片样式收敛               | `plans/contract-detail-flat-card-style.md`                  | 已完成          | 手机端复核合同正文和合同完结卡片的视觉一致性                                   |
-| 装车列表手机端头部 UI 优化             | `plans/loading-orders-list-header-ui.md`                    | 已完成          | 手机端复核装车列表头部标题、说明和返回按钮视觉层级                             |
-| 合同列表手机端固定操作栏               | `plans/contracts-list-mobile-fixed-actions.md`              | 已完成          | 手机端空合同列表确认底部删除按钮显示“删除”且为禁用态                           |
-| 产品规格 SEO 承接页                    | `plans/product-spec-seo-pages.md`                           | 已完成          | 发布后重提 sitemap，并抽查 3-5 个规格页的百度收录与标题展示                    |
-| 产品中心产品族 SEO 改造                | `plans/product-center-family-seo.md`                        | 已完成          | 手工复核产品中心卡片展示，再单独规划规格 SEO 承接页                            |
-| SEO 运行时元信息源                     | `plans/seo-runtime-meta-source.md`                          | 已完成          | 发布后确认生产机 `public/logs` 持久化，并手动触发一次 SEO 更新                 |
-| 收藏页手机端底部操作栏                 | `plans/favorites-mobile-action-bar.md`                      | 已完成          | 手工打开手机端收藏页，确认底部栏不遮挡最后一条收藏卡片                         |
-| PWA 收藏价格红点提醒                   | `plans/pwa-favorite-price-badge.md`                         | 已完成          | 发布后在已安装 PWA 上验证收藏价格更新红点出现，进入收藏页后清除                |
-| 每日价格表新闻                         | `plans/daily-price-report-news.md`                          | 已完成          | 观察 PM2 09:15 生成与 09:35 百度推送日志，确认无价格更新时不生成新日报         |
-| SEO 技术基础收口                       | `plans/seo-technical-foundation.md`                         | 已完成          | 发布后重提 sitemap，并确认生产百度推送日志与 state 文件持久化                  |
-| 采购链付款流程链路检查                 | `plans/purchase-chain-payment-flow-check.md`                | 已完成          | 手工打开付款单详情页，确认流程链路不再提示“链路参数无效”                       |
-| 首页性能与行情 UI 优化                 | `plans/home-performance-and-market-ui.md`                   | 已完成          | 手工复核首页行情判断卡片，确认最近有效快照完整展示                             |
-| 首页行情数据与 UI 状态优化             | `plans/home-ui-data-optimization.md`                        | 已完成          | 手工复核首页排版；生产环境发布后确认 Logo 404 消失                             |
-| 结算单明细样式与确认后收款入口         | `plans/settlement-detail-style-and-payment-entry.md`        | 已完成          | 手工验证结算确认后收款节点点亮，以及结算明细表桌面端列宽与输入体验             |
-| 进货确认后点亮应付货款并对齐应付明细表 | `plans/purchase-confirm-payable-and-detail-align.md`        | 已完成          | 手工验证进货单确认后采购链点亮与应付页明细列口径                               |
-| 进货单来源数量改为留货映射             | `plans/purchase-order-source-quantity-from-hold-mapping.md` | 已完成          | 手工验证带钢/方矩管场景，确认来源数量与合同下一步悬浮窗一致                    |
-| 装车转进货详情读取修复                 | `plans/loading-to-purchase-detail-fetch-fix.md`             | 已完成          | 手工从装车单再次生成进货单，确认详情页不再报“未找到进货单”                     |
-| 进货单详情页 UI 重设计                 | `plans/purchase-order-detail-ui-redesign.md`                | 已完成          | 手工验证桌面端与窄屏下阅读/编辑体验，确认导入、保存和付款入口正常              |
-| 装车单计划装车数量 / 过磅重量重构      | `plans/loading-order-planned-vs-weighed-refactor.md`        | 待开始          | 明确字段与页面映射表，再按“详情页/编辑页 -> PDF -> 复制文案”顺序改造           |
-| 发货单创建页 UI 与收货映射修复         | `plans/delivery-order-create-ui-and-consignee-mapping.md`   | 已完成          | 手工验证合同直发/装车转发货两条入口，确认创建页映射与 PDF 保持分离             |
-| 发货单复制文案重量重复修复             | `plans/delivery-order-copy-text-weight-dup-fix.md`          | 已完成          | 手工验证重量型明细复制文本，确认只保留一份重量描述                             |
-| 发货单编辑区 UI 收敛                   | `plans/delivery-order-editor-ui-polish.md`                  | 开发中          | 手工验证详情区与编辑区“卷/件”口径一致后，继续收敛编辑区布局                    |
-| 装车单编辑区 UI 收敛                   | `plans/loading-order-editor-ui-polish.md`                   | 已完成          | 手工验证桌面端与手机端装车单编辑页，确认输入保存与补差提示正常                 |
-| 装车单复制文案实际重量对齐             | `plans/loading-order-copy-text-actual-weight-align.md`      | 已完成          | 手工验证复制文案明细与总重量都按实际重量口径展示                               |
-| 装车单复制文案按司机装货口径           | `plans/loading-order-copy-text-driver-instruction-align.md` | 已完成          | 手工验证复制文案只显示装货数量，不带过磅重量                                   |
-| 装车单 PDF 明细数量与重量口径调整      | `plans/loading-order-pdf-quantity-weight-label-align.md`    | 已完成          | 手工重新导出装车单 PDF，确认明细表改为留货数量和过磅重量                       |
-| 装车单编辑区件支列错位修复             | `plans/loading-order-editor-packcount-column-fix.md`        | 已完成          | 手工验证吨/件/支三种装车场景，确认件支列只显示自动映射信息                     |
-| 装车单手机端进货单入口                 | `plans/loading-order-mobile-purchase-action.md`             | 已完成          | 手机端手工打开装车单详情，确认底部“进货单”可唤起选择弹窗                       |
-| 留货单中间信息卡片表格化               | `plans/hold-order-related-cards-table-ui.md`                | 已完成          | 手工验证列表区对齐、当前页高亮与跳转行为                                       |
-| 合同页链路看板按当前账号隔离修复       | `plans/contracts-pipeline-viewer-scope-fix.md`              | 已完成          | 手工验证切换账号后链路卡片与合同列表一致，节点可进入                           |
-| 利润详情手机端费用保存按钮修复         | `plans/profit-mobile-fee-save-button-fix.md`                | 已完成          | 手机端手工添加一笔利润费用，确认底部“保存费用”按钮可见且保存成功               |
-| 采购付款单测试清理删除入口             | `plans/purchase-payment-record-delete-for-test-cleanup.md`  | 已完成          | 删除测试付款单后，回到进货单改草稿并继续删除采购链路                           |
-| 销售收款单测试清理删除入口             | `plans/sales-payment-record-delete-for-test-cleanup.md`     | 已完成          | 删除测试收款单后，继续清理销售链结算单、发货单等上游单据                       |
-| 库存脏数据清理指引                     | `plans/inventory-dirty-data-cleanup-guidance.md`            | 已完成          | 手工打开库存详情，确认能看到关联装车单并按链路处理                             |
-| 合同列表隐藏空未完成链路               | `plans/contracts-hide-empty-in-progress-flow.md`            | 已完成          | 手工复核合同列表页无未完成合同时不显示链路区                                   |
+| 功能                                   | 文件                                                        | 状态                        | 下一步                                                                             |
+| -------------------------------------- | ----------------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------- |
+| 后台网站设置可靠性与体验优化          | `plans/admin-settings-p1-reliability.md`                   | UI 验收优化完成，待确认     | 手工确认桌面端和手机端设置页保存入口、上传卡片按钮和字段填写体验                   |
+| 我的中心 UI 优化                       | `plans/me-center-ui-polish.md`                              | 已完成                      | 使用登录态浏览器手工打开 `/me`，复核桌面端和手机端视觉                             |
+| 首页 Banner UI 优化                    | `plans/home-banner-ui-polish.md`                            | 已完成                      | 发布前可再手工打开首页，确认桌面端首屏和手机端首屏视觉稳定                         |
+| 收藏页未登录引导 UI 优化               | `plans/favorites-login-gate-ui-polish.md`                   | 已完成                      | 发布前可再手工打开 `/favorites` 未登录态抽查一次                                   |
+| 联系页 UI 转化优化                     | `plans/contact-page-ui-polish.md`                           | 已完成                      | 手工打开 `/contact`，点击“扫码加微信”确认二维码弹窗显示                            |
+| 产品中心首屏入口优化                   | `plans/products-center-ui-entry-polish.md`                  | 已完成                      | 可单独检查产品图加载失败的资源地址，确认是图片缺失、路径错误还是本地环境资源未同步 |
+| 价格查询页查价效率优化                 | `plans/price-query-ui-density-polish.md`                    | 已完成                      | 手工打开 `/prices`，检查桌面端收起/展开、首屏行数和表头显示                        |
+| 后台仪表盘爬虫过滤                     | `plans/dashboard-bot-filter.md`                             | 已完成                      | 发布后观察仪表盘 PV/UV 是否回落到合理区间                                          |
+| 厂家明细价目表审核                     | `plans/detail-price-import-review.md`                       | 已完成                      | 手工上传基础价/管类/型钢 Excel，确认分组列表、审核加载、保存入库流程               |
+| 首页新闻与关于区风格统一               | `plans/home-news-about-style-align.md`                      | 已完成                      | 首页主要内容区风格已基本统一；后续可单独评估手机端全局悬浮按钮遮挡问题             |
+| 首页项目区风格统一                     | `plans/home-project-section-style-align.md`                 | 已完成                      | 如继续统一首页下方风格，下一步处理新闻区和关于我们                                 |
+| 首页行情快照风格统一                   | `plans/home-market-snapshot-style-align.md`                 | 已完成                      | 如继续统一首页下方风格，下一步处理 `热门项目 · 加工与定制` 区域                    |
+| 首页第二屏采购路径简化                 | `plans/home-second-screen-simplify.md`                      | 已完成                      | 继续观察下方行情区、项目区与新版第二屏的风格衔接；如不统一，下一步单独优化         |
+| 后台数据仪表盘口径统一                 | `plans/admin-dashboard-metrics-logic-align.md`              | 已完成                      | 发布或本地启动后，手工打开 `/admin/dashboard` 核对数值和文案                       |
+| 后台账单发票保存修复                   | `plans/admin-billing-invoice-save-fix.md`                   | 已完成                      | 手工在客户账单、供应商账单各修改/删除一条测试发票，确认汇总刷新                    |
+| 首页业务星链                           | `plans/home-business-graph.md`                              | 已完成                      | 本地服务启动后复核首屏右侧数据舱效果，并发布前真机复核第二屏星链与下排展示         |
+| 站点 Logo 更新                         | `plans/site-logo-refresh.md`                                | 已完成                      | 发布后在桌面端、移动端和已安装 PWA 上确认图标缓存已刷新                            |
+| AI Context 更新节流                    | `plans/ai-context-update-throttle.md`                       | 已完成                      | 发布后手机端确认 Console 不再持续刷 `AI Context Updated`                           |
+| SEO 索引质量收口                       | `plans/seo-index-quality-tightening.md`                     | 已完成                      | 发布后重新提交 sitemap，并观察 GSC 索引量与曝光变化                                |
+| 首页有价产品标签性能优化               | `plans/home-priced-product-tags-performance.md`             | 已完成                      | 发布后用浏览器 Network 再抽查首页首屏和有价产品标签接口耗时                        |
+| 产品中心数据加载性能优化               | `plans/product-center-data-loading-performance.md`          | 已完成                      | 发布后用浏览器 Network 抽查 `/products` 首屏响应时间                               |
+| 钢材智能查询页性能优化                 | `plans/price-query-page-performance.md`                     | 开发完成，待手动 DDL 与同步 | 执行 `product_price_flat` 补列 SQL 后生成 Prisma Client，并同步管类/型钢扁平表     |
+| 地区品类 SEO 承接页                    | `plans/local-product-category-seo-pages.md`                 | 已完成                      | 发布后重提 sitemap，并抽查地区词、厂家词、规格词展现                               |
+| SEO 内链增强                           | `plans/seo-internal-link-enhancement.md`                    | 已完成                      | 发布后抽查规格页、地区页、价格查询页内链点击                                       |
+| SEO 后续计划清单                       | `plans/seo-roadmap.md`                                      | 已建立                      | 下周观察抓取和展现词；下个月规划厂家/来源页和价格表聚合页                          |
+| 产品详情管型钢涨跌箭头修复             | `plans/product-detail-structured-market-delta.md`           | 已完成                      | 发布后抽查管类、型钢类详情页；有涨跌差值的价格卡片应显示箭头                       |
+| 首页收藏品种按有价产品展示             | `plans/home-favorite-product-priced-list.md`                | 已完成                      | 发布后打开首页，确认“① 收藏品种”包含有价型钢类产品                                 |
+| iOS 左右滑动切页闪烁修复               | `plans/ios-swipe-page-flash-fix.md`                         | 已暂停                      | 已恢复手机端原导航交互；如继续处理需另起不影响导航的方案                           |
+| 前台页面切换白屏闪烁修复               | `plans/site-navigation-white-flash-fix.md`                  | 已完成                      | 发布后抽查桌面导航和手机端左右滑动切页体验                                         |
+| 已删除产品旧链接 301                   | `plans/deleted-product-legacy-301.md`                       | 已完成                      | 发布或重启 Next 服务后，抽查热轧带钢 196\*2.5 旧链接是否永久跳转                   |
+| 合同详情明细表对齐进货明细样式         | `plans/contract-detail-item-table-purchase-style.md`        | 已完成                      | 手机端复核合同详情商品明细卡片和汇总区域                                           |
+| 结算单详情平面卡片样式收敛             | `plans/settlement-order-detail-flat-card-style.md`          | 已完成                      | 手机端复核结算单详情整页卡片、明细表和摘要区层级是否一致                           |
+| 结算链路收款节点状态修复               | `plans/settlement-flow-payment-node-state-fix.md`           | 已完成                      | 手工复核结算单详情页：未收款时收款节点不显示已完成                                 |
+| 装车单详情平面卡片样式收敛             | `plans/loading-order-detail-flat-card-style.md`             | 已完成                      | 手机端复核装车单详情整页卡片与表格区域层级是否一致                                 |
+| 留货单详情平面卡片样式收敛             | `plans/hold-order-detail-flat-card-style.md`                | 已完成                      | 手机端复核留货单详情主信息卡片是否与合同详情页层级一致                             |
+| 合同详情平面卡片样式收敛               | `plans/contract-detail-flat-card-style.md`                  | 已完成                      | 手机端复核合同正文和合同完结卡片的视觉一致性                                       |
+| 装车列表手机端头部 UI 优化             | `plans/loading-orders-list-header-ui.md`                    | 已完成                      | 手机端复核装车列表头部标题、说明和返回按钮视觉层级                                 |
+| 合同列表手机端固定操作栏               | `plans/contracts-list-mobile-fixed-actions.md`              | 已完成                      | 手机端空合同列表确认底部删除按钮显示“删除”且为禁用态                               |
+| 产品规格 SEO 承接页                    | `plans/product-spec-seo-pages.md`                           | 已完成                      | 发布后重提 sitemap，并抽查 3-5 个规格页的百度收录与标题展示                        |
+| 产品中心产品族 SEO 改造                | `plans/product-center-family-seo.md`                        | 已完成                      | 手工复核产品中心卡片展示，再单独规划规格 SEO 承接页                                |
+| SEO 运行时元信息源                     | `plans/seo-runtime-meta-source.md`                          | 已完成                      | 发布后确认生产机 `public/logs` 持久化，并手动触发一次 SEO 更新                     |
+| 收藏页手机端底部操作栏                 | `plans/favorites-mobile-action-bar.md`                      | 已完成                      | 手工打开手机端收藏页，确认底部栏不遮挡最后一条收藏卡片                             |
+| PWA 收藏价格红点提醒                   | `plans/pwa-favorite-price-badge.md`                         | 已完成                      | 发布后在已安装 PWA 上验证收藏价格更新红点出现，进入收藏页后清除                    |
+| 每日价格表新闻                         | `plans/daily-price-report-news.md`                          | 已完成                      | 观察 PM2 09:15 生成与 09:35 百度推送日志，确认无价格更新时不生成新日报             |
+| SEO 技术基础收口                       | `plans/seo-technical-foundation.md`                         | 已完成                      | 发布后重提 sitemap，并确认生产百度推送日志与 state 文件持久化                      |
+| 采购链付款流程链路检查                 | `plans/purchase-chain-payment-flow-check.md`                | 已完成                      | 手工打开付款单详情页，确认流程链路不再提示“链路参数无效”                           |
+| 首页性能与行情 UI 优化                 | `plans/home-performance-and-market-ui.md`                   | 已完成                      | 手工复核首页行情判断卡片，确认最近有效快照完整展示                                 |
+| 首页行情数据与 UI 状态优化             | `plans/home-ui-data-optimization.md`                        | 已完成                      | 手工复核首页排版；生产环境发布后确认 Logo 404 消失                                 |
+| 结算单明细样式与确认后收款入口         | `plans/settlement-detail-style-and-payment-entry.md`        | 已完成                      | 手工验证结算确认后收款节点点亮，以及结算明细表桌面端列宽与输入体验                 |
+| 进货确认后点亮应付货款并对齐应付明细表 | `plans/purchase-confirm-payable-and-detail-align.md`        | 已完成                      | 手工验证进货单确认后采购链点亮与应付页明细列口径                                   |
+| 进货单来源数量改为留货映射             | `plans/purchase-order-source-quantity-from-hold-mapping.md` | 已完成                      | 手工验证带钢/方矩管场景，确认来源数量与合同下一步悬浮窗一致                        |
+| 装车转进货详情读取修复                 | `plans/loading-to-purchase-detail-fetch-fix.md`             | 已完成                      | 手工从装车单再次生成进货单，确认详情页不再报“未找到进货单”                         |
+| 进货单详情页 UI 重设计                 | `plans/purchase-order-detail-ui-redesign.md`                | 已完成                      | 手工验证桌面端与窄屏下阅读/编辑体验，确认导入、保存和付款入口正常                  |
+| 装车单计划装车数量 / 过磅重量重构      | `plans/loading-order-planned-vs-weighed-refactor.md`        | 待开始                      | 明确字段与页面映射表，再按“详情页/编辑页 -> PDF -> 复制文案”顺序改造               |
+| 发货单创建页 UI 与收货映射修复         | `plans/delivery-order-create-ui-and-consignee-mapping.md`   | 已完成                      | 手工验证合同直发/装车转发货两条入口，确认创建页映射与 PDF 保持分离                 |
+| 发货单复制文案重量重复修复             | `plans/delivery-order-copy-text-weight-dup-fix.md`          | 已完成                      | 手工验证重量型明细复制文本，确认只保留一份重量描述                                 |
+| 发货单编辑区 UI 收敛                   | `plans/delivery-order-editor-ui-polish.md`                  | 开发中                      | 手工验证详情区与编辑区“卷/件”口径一致后，继续收敛编辑区布局                        |
+| 装车单编辑区 UI 收敛                   | `plans/loading-order-editor-ui-polish.md`                   | 已完成                      | 手工验证桌面端与手机端装车单编辑页，确认输入保存与补差提示正常                     |
+| 装车单复制文案实际重量对齐             | `plans/loading-order-copy-text-actual-weight-align.md`      | 已完成                      | 手工验证复制文案明细与总重量都按实际重量口径展示                                   |
+| 装车单复制文案按司机装货口径           | `plans/loading-order-copy-text-driver-instruction-align.md` | 已完成                      | 手工验证复制文案只显示装货数量，不带过磅重量                                       |
+| 装车单 PDF 明细数量与重量口径调整      | `plans/loading-order-pdf-quantity-weight-label-align.md`    | 已完成                      | 手工重新导出装车单 PDF，确认明细表改为留货数量和过磅重量                           |
+| 装车单编辑区件支列错位修复             | `plans/loading-order-editor-packcount-column-fix.md`        | 已完成                      | 手工验证吨/件/支三种装车场景，确认件支列只显示自动映射信息                         |
+| 装车单手机端进货单入口                 | `plans/loading-order-mobile-purchase-action.md`             | 已完成                      | 手机端手工打开装车单详情，确认底部“进货单”可唤起选择弹窗                           |
+| 留货单中间信息卡片表格化               | `plans/hold-order-related-cards-table-ui.md`                | 已完成                      | 手工验证列表区对齐、当前页高亮与跳转行为                                           |
+| 合同页链路看板按当前账号隔离修复       | `plans/contracts-pipeline-viewer-scope-fix.md`              | 已完成                      | 手工验证切换账号后链路卡片与合同列表一致，节点可进入                               |
+| 利润详情手机端费用保存按钮修复         | `plans/profit-mobile-fee-save-button-fix.md`                | 已完成                      | 手机端手工添加一笔利润费用，确认底部“保存费用”按钮可见且保存成功                   |
+| 采购付款单测试清理删除入口             | `plans/purchase-payment-record-delete-for-test-cleanup.md`  | 已完成                      | 删除测试付款单后，回到进货单改草稿并继续删除采购链路                               |
+| 销售收款单测试清理删除入口             | `plans/sales-payment-record-delete-for-test-cleanup.md`     | 已完成                      | 删除测试收款单后，继续清理销售链结算单、发货单等上游单据                           |
+| 库存脏数据清理指引                     | `plans/inventory-dirty-data-cleanup-guidance.md`            | 已完成                      | 手工打开库存详情，确认能看到关联装车单并按链路处理                                 |
+| 合同列表隐藏空未完成链路               | `plans/contracts-hide-empty-in-progress-flow.md`            | 已完成                      | 手工复核合同列表页无未完成合同时不显示链路区                                       |
 
 ## 已完成功能
 

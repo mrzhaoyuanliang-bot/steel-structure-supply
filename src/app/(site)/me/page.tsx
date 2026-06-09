@@ -4,6 +4,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
+  ChevronRight,
   User2,
   Heart,
   FileText,
@@ -31,23 +32,55 @@ interface FeatureCardProps {
   href?: string;
   onClick?: () => void;
   disabled?: boolean;
+  status?: string;
+  tone?: "green" | "red" | "blue" | "gray";
 }
 
 /* 🔹 小组件：功能卡片（企业级极简风） */
-function FeatureCard({ icon, label, desc, href, onClick, disabled }: FeatureCardProps) {
+function FeatureCard({
+  icon,
+  label,
+  desc,
+  href,
+  onClick,
+  disabled,
+  status,
+  tone = "green",
+}: FeatureCardProps) {
+  const toneClass = {
+    green: "bg-green-50 text-green-600",
+    red: "bg-red-50 text-red-500",
+    blue: "bg-blue-50 text-blue-600",
+    gray: "bg-gray-100 text-gray-400",
+  }[tone];
+
   const inner = (
     <div
-      className={`flex flex-col items-start justify-between w-full h-full rounded-xl border p-4 transition
-      bg-white hover:shadow-sm hover:border-green-400
-      ${disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+      className={`flex h-full min-h-[116px] w-full flex-col rounded-xl border bg-white p-4 text-left transition
+      ${
+        disabled
+          ? "cursor-not-allowed border-gray-200 bg-gray-50/70 opacity-75"
+          : "cursor-pointer border-gray-200 hover:-translate-y-0.5 hover:border-green-300 hover:shadow-sm"
+      }`}
     >
-      <div className="flex items-center gap-3">
-        <div className="w-9 h-9 rounded-full bg-green-50 flex items-center justify-center">
-          <span className="text-green-600">{icon}</span>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${toneClass}`}
+          >
+            {icon}
+          </div>
+          <span className="truncate text-sm font-bold text-gray-900">{label}</span>
         </div>
-        <span className="text-sm font-semibold text-gray-800">{label}</span>
+        {status ? (
+          <span className="shrink-0 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-gray-500">
+            {status}
+          </span>
+        ) : (
+          <ChevronRight className="mt-2 shrink-0 text-gray-300" size={16} />
+        )}
       </div>
-      {desc && <p className="mt-3 text-xs leading-relaxed text-gray-500">{desc}</p>}
+      {desc && <p className="mt-4 text-xs leading-6 text-gray-500">{desc}</p>}
     </div>
   );
 
@@ -75,19 +108,19 @@ function FavoriteCard() {
   return (
     <Link href="/favorites" className="block w-full h-full">
       <div
-        className={`flex flex-col items-start justify-between w-full h-full rounded-xl border p-4 transition
-        bg-white hover:shadow-sm hover:border-red-400 cursor-pointer`}
+        className={`flex h-full min-h-[116px] w-full cursor-pointer flex-col rounded-xl border border-gray-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-red-300 hover:shadow-sm`}
       >
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-red-50 flex items-center justify-center">
-            <Heart size={18} className="text-red-500 fill-red-500" />
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-50">
+              <Heart size={18} className="fill-red-500 text-red-500" />
+            </div>
+            <span className="truncate text-sm font-bold text-gray-900">我的收藏</span>
           </div>
-          <span className="text-sm font-semibold text-gray-800">我的收藏</span>
+          <ChevronRight className="mt-2 shrink-0 text-gray-300" size={16} />
         </div>
 
-        <p className="mt-3 text-xs leading-relaxed text-gray-500">
-          查看已收藏的产品与今日价格变动。
-        </p>
+        <p className="mt-4 text-xs leading-6 text-gray-500">查看已收藏的产品与今日价格变动。</p>
       </div>
     </Link>
   );
@@ -223,6 +256,7 @@ export default function MePage() {
               label="理论重量计算"
               desc="快速进入基础价格类理论重量计算页面。"
               href="/weights/universal?mode=base"
+              tone="blue"
             />
 
             {canAccessSalesDocuments ? (
@@ -231,16 +265,19 @@ export default function MePage() {
                 label="销售单据"
                 desc="集中查看合同、留货、装车、发货、结算和回款列表。"
                 href="/me/sales-documents"
+                tone="green"
               />
-            ) : null}
-
-            <FeatureCard
-              icon={<History size={18} />}
-              label="浏览历史"
-              desc="即将支持查看最近访问的产品与价格。"
-              disabled
-              onClick={() => alert("浏览历史功能开发中")}
-            />
+            ) : (
+              <FeatureCard
+                icon={<History size={18} />}
+                label="浏览历史"
+                desc="最近查看过的产品和价格，后续开放。"
+                disabled
+                status="即将开放"
+                tone="gray"
+                onClick={() => alert("浏览历史功能开发中")}
+              />
+            )}
           </div>
         </div>
 
@@ -253,27 +290,30 @@ export default function MePage() {
               label="今日报价"
               desc="快速跳转到价格搜索页面。"
               href="/prices"
+              tone="blue"
             />
 
-            <PwaInstallCard />
+            <PwaInstallCard compact />
 
             <FeatureCard
               icon={<Settings size={18} />}
               label="账户设置"
               desc="后续可修改手机号、通知方式等。"
               disabled
+              status="待完善"
+              tone="gray"
               onClick={() => alert("账户设置功能开发中")}
             />
           </div>
         </div>
 
         {/* 退出登录 */}
-        <div className="pt-2">
+        <div className="flex justify-center pt-2">
           <button
             type="button"
             onClick={logout}
-            className="w-full max-w-4xl mx-auto flex items-center justify-center gap-2 rounded-xl
-              border border-red-200 bg-red-50 py-3 text-sm text-red-600 hover:bg-red-100 transition"
+            className="inline-flex items-center justify-center gap-2 rounded-full
+              border border-red-200 bg-white px-5 py-2.5 text-sm font-semibold text-red-500 transition hover:bg-red-50"
           >
             <LogOut size={16} />
             退出登录

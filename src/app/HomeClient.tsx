@@ -1101,7 +1101,7 @@ export default function HomeClient({
   return (
     <main className="min-h-screen bg-white overflow-hidden">
       {/* ========================= 1) Hero 首屏 ========================= */}
-      <section className="relative w-full min-h-[500px] md:h-[78vh] lg:h-[84vh] overflow-hidden bg-slate-950">
+      <section className="relative w-full min-h-[500px] md:h-[72vh] lg:h-[76vh] overflow-hidden bg-slate-950">
         <div className="absolute inset-0">
           <Image
             src={heroSrc}
@@ -1123,15 +1123,15 @@ export default function HomeClient({
         <div className="absolute inset-0 bg-gradient-to-b from-black/0 via-black/10 to-black/25" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.04)_0%,rgba(0,0,0,0.16)_55%,rgba(0,0,0,0.30)_100%)]" />
 
-        <div className="relative z-10 gxt-container min-h-[500px] md:h-full flex flex-col justify-center py-4 md:py-6">
+        <div className="relative z-10 gxt-container min-h-[500px] md:h-full flex flex-col justify-center py-4 md:py-6 lg:-translate-y-5">
           <div className="flex justify-center md:justify-start">
             <div className="inline-flex items-center gap-2 rounded-full bg-black/30 border border-white/20 px-3 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-[12px] text-white/95 backdrop-blur-md w-fit">
               <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              {heroFreshnessText} · 对公结算 · 支持专票
+              今日价格已更新 · 支持对公结算/专票
             </div>
           </div>
 
-          <div className="mt-5 md:mt-6 grid lg:grid-cols-[1.35fr_0.65fr] gap-8 items-start lg:items-end">
+          <div className="mt-4 md:mt-5 grid lg:grid-cols-[1.42fr_0.58fr] gap-8 items-start lg:items-end">
             <div className="max-w-[740px] flex flex-col items-center md:items-start text-center md:text-left">
               <h1 className={`${h1Class} text-white drop-shadow-[0_4px_10px_rgba(0,0,0,0.55)]`}>
                 {bannerTitle}
@@ -1198,8 +1198,8 @@ export default function HomeClient({
             </div>
 
             {/* ✅ 右侧数据舱：只改首屏右侧视觉，保留真实页面入口 */}
-            <div className="relative hidden h-[320px] w-full max-w-[620px] justify-self-end lg:block lg:mt-[38px] xl:mt-[44px]">
-              <HeroDataCabin className="absolute right-0 top-0 w-[min(620px,48vw)]" />
+            <div className="relative hidden h-[288px] w-full max-w-[560px] justify-self-end lg:block lg:mt-[20px] xl:mt-[26px]">
+              <HeroDataCabin className="absolute right-0 top-0 w-[min(560px,42vw)] origin-top-right scale-90" />
             </div>
           </div>
         </div>
@@ -1244,9 +1244,7 @@ export default function HomeClient({
                       </span>
                     </div>
                     <h3 className="mt-5 text-base font-extrabold text-gray-950">{step.title}</h3>
-                    <p className="mt-2 min-h-[42px] text-sm leading-6 text-gray-500">
-                      {step.desc}
-                    </p>
+                    <p className="mt-2 min-h-[42px] text-sm leading-6 text-gray-500">{step.desc}</p>
                     <span className="mt-4 inline-flex items-center gap-1 text-sm font-extrabold text-gray-950 group-hover:text-yellow-600">
                       {step.action}
                       <ChevronRight className="h-4 w-4" />

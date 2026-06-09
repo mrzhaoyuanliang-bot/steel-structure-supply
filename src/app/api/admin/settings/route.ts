@@ -2,10 +2,27 @@
 
 import { NextResponse } from "next/server";
 import { PrismaClient } from "@prisma/client";
+import sharp from "sharp";
 
 import { uploadFileToOSS } from "@/utils/storage"; // ✅ 导入本地上传工具
 
 const prisma = new PrismaClient();
+type UploadType = "logo" | "banner" | "wechat_qr";
+
+const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const ALLOWED_IMAGE_EXTENSIONS = /\.(png|jpe?g|webp)$/i;
+const MAX_UPLOAD_SIZE: Record<UploadType, number> = {
+  logo: 2 * 1024 * 1024,
+  banner: 5 * 1024 * 1024,
+  wechat_qr: 2 * 1024 * 1024,
+};
+
+class UploadValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UploadValidationError";
+  }
+}
 
 function safeJsonParse<T>(raw: string): T | null {
   try {
@@ -49,13 +66,39 @@ function normalizeQrUrlsForSave(urls: string[]) {
   return JSON.stringify(urls);
 }
 
+function getUploadLabel(type: UploadType) {
+  if (type === "logo") return "Logo";
+  if (type === "banner") return "Banner";
+  return "微信二维码";
+}
+
+async function validateImageFile(file: File, bytes: Buffer, type: UploadType) {
+  const label = getUploadLabel(type);
+  const maxSize = MAX_UPLOAD_SIZE[type];
+
+  if (!ALLOWED_IMAGE_TYPES.has(file.type) || !ALLOWED_IMAGE_EXTENSIONS.test(file.name)) {
+    throw new UploadValidationError(`${label} 仅支持 png / jpg / webp 图片。`);
+  }
+
+  if (file.size > maxSize || bytes.length > maxSize) {
+    throw new UploadValidationError(`${label} 文件不能超过 ${Math.round(maxSize / 1024 / 1024)}MB。`);
+  }
+
+  try {
+    await sharp(bytes).metadata();
+  } catch {
+    throw new UploadValidationError(`${label} 图片文件无效或已损坏。`);
+  }
+}
+
 // --------------------------------------------------
 // ✅ 替换旧的 saveFile：文件上传到本地存储的新逻辑
 // --------------------------------------------------
-async function saveFileToLocal(file: File | null, prefix: string) {
-  if (!file || file.size === 0) return null;
+async function saveFileToLocal(file: unknown, prefix: string, type: UploadType) {
+  if (!(file instanceof File) || file.size === 0) return null;
 
   const bytes = Buffer.from(await file.arrayBuffer());
+  await validateImageFile(file, bytes, type);
 
   // 设置本地目标目录为 'uploads/settings'
   // 文件名包含 prefix，避免同名文件冲突
@@ -86,6 +129,7 @@ export async function GET() {
       data: {
         ...(settings || {}),
         company_name: companyName || settings?.site_name || "",
+        company_name_en: settings?.site_name_en || "",
         banner_title: settings?.bannerTitle || "",
         banner_subtitle: settings?.bannerSubtitle || "",
         slogan: settings?.slogan || "",
@@ -113,14 +157,14 @@ export async function POST(req: Request) {
     const form = await req.formData();
 
     // 上传文件 (改用本地上传函数)
-    const logo_url = await saveFileToLocal(form.get("logo") as File, "logo");
-    const banner_url = await saveFileToLocal(form.get("banner") as File, "banner");
+    const logo_url = await saveFileToLocal(form.get("logo"), "logo", "logo");
+    const banner_url = await saveFileToLocal(form.get("banner"), "banner", "banner");
     const uploadedWechatQrUrls = (
       await Promise.all(
         form
           .getAll("wechat_qr")
           .filter((item): item is File => item instanceof File)
-          .map((file) => saveFileToLocal(file, "wechat-qrcode"))
+          .map((file) => saveFileToLocal(file, "wechat-qrcode", "wechat_qr"))
       )
     ).filter((item): item is string => Boolean(item));
 
@@ -131,6 +175,7 @@ export async function POST(req: Request) {
     const site_name = String(
       form.get("company_name") || form.get("site_name") || "钢信通商贸有限公司"
     );
+    const site_name_en = String(form.get("company_name_en") || form.get("site_name_en") || "");
     const slogan = String(form.get("slogan") || "");
     const bannerTitle = String(form.get("banner_title") || "");
     const bannerSubtitle = String(form.get("banner_subtitle") || "");
@@ -139,6 +184,10 @@ export async function POST(req: Request) {
       form.get("contact_wechat") || form.get("wechat_id") || form.get("email") || ""
     );
     const about_us = String(form.get("about_us") || form.get("seo_desc") || "");
+    const seo_title = String(form.get("seo_title") || "");
+    const seo_keywords = String(form.get("seo_keywords") || "");
+    const address = String(form.get("address") || "");
+    const icp = String(form.get("icp") || "");
 
     // ✅ 更新或创建 SiteSettings
     const existing = await prisma.sitesettings.findFirst();
@@ -158,11 +207,16 @@ export async function POST(req: Request) {
         where: { id: existing.id },
         data: {
           site_name,
+          site_name_en: site_name_en || null,
           bannerTitle: bannerTitle || null,
           bannerSubtitle: bannerSubtitle || null,
           slogan,
           phone,
           email: wechatId,
+          address: address || null,
+          icp: icp || null,
+          seo_title: seo_title || null,
+          seo_keywords: seo_keywords || null,
           seo_desc: about_us,
           logo_url: logo_url || (logoRemove ? null : existing.logo_url),
           wechat_qrcode_url,
@@ -172,11 +226,16 @@ export async function POST(req: Request) {
       await prisma.sitesettings.create({
         data: {
           site_name,
+          site_name_en: site_name_en || null,
           bannerTitle: bannerTitle || null,
           bannerSubtitle: bannerSubtitle || null,
           slogan,
           phone,
           email: wechatId,
+          address: address || null,
+          icp: icp || null,
+          seo_title: seo_title || null,
+          seo_keywords: seo_keywords || null,
           seo_desc: about_us,
           logo_url: logoRemove ? null : logo_url,
           wechat_qrcode_url,
@@ -211,6 +270,10 @@ export async function POST(req: Request) {
     });
   } catch (error: unknown) {
     console.error("❌ [POST /api/admin/settings] 出错:", error);
+    if (error instanceof UploadValidationError) {
+      return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+    }
+
     return NextResponse.json(
       { ok: false, error: getErrorMessage(error) || "保存失败" },
       { status: 500 }

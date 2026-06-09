@@ -1,13 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {
-  Boxes,
-  Database,
-  Factory,
-  PackageSearch,
-  Search,
-} from "lucide-react";
+import { Boxes, Database, Factory, PackageSearch, Search } from "lucide-react";
 
 type HeroDataCabinProps = {
   className?: string;
@@ -52,12 +46,12 @@ const rightFeeds = [
 export default function HeroDataCabin({ className = "" }: HeroDataCabinProps) {
   return (
     <div className={`relative h-[320px] ${className}`}>
-      <div className="absolute inset-0 overflow-hidden rounded-[26px] border border-cyan-100/20 bg-[linear-gradient(135deg,rgba(8,18,24,0.94),rgba(13,32,39,0.9)_45%,rgba(5,15,21,0.96))] shadow-[0_28px_70px_rgba(0,0,0,0.5),inset_0_0_0_1px_rgba(255,255,255,0.06)] backdrop-blur-md">
-        <div className="absolute inset-2 rounded-[21px] border border-white/10" />
-        <div className="absolute left-0 top-14 h-20 w-1 rounded-r-full bg-yellow-300 shadow-[0_0_18px_rgba(250,204,21,0.85)]" />
-        <div className="absolute right-0 top-16 h-12 w-1 rounded-l-full bg-yellow-300 shadow-[0_0_18px_rgba(250,204,21,0.85)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_54%_48%,rgba(34,211,238,0.18),transparent_32%),radial-gradient(circle_at_72%_70%,rgba(250,204,21,0.12),transparent_28%)]" />
-        <div className="absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-cyan-100/50 to-transparent" />
+      <div className="absolute inset-0 overflow-hidden rounded-[26px] border border-cyan-100/14 bg-[linear-gradient(135deg,rgba(8,18,24,0.9),rgba(13,32,39,0.84)_45%,rgba(5,15,21,0.92))] shadow-[0_22px_54px_rgba(0,0,0,0.42),inset_0_0_0_1px_rgba(255,255,255,0.045)] backdrop-blur-md">
+        <div className="absolute inset-2 rounded-[21px] border border-white/7" />
+        <div className="absolute left-0 top-14 h-16 w-1 rounded-r-full bg-yellow-300/80 shadow-[0_0_12px_rgba(250,204,21,0.5)]" />
+        <div className="absolute right-0 top-16 h-10 w-1 rounded-l-full bg-yellow-300/75 shadow-[0_0_12px_rgba(250,204,21,0.45)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_54%_48%,rgba(34,211,238,0.12),transparent_32%),radial-gradient(circle_at_72%_70%,rgba(250,204,21,0.08),transparent_28%)]" />
+        <div className="absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-cyan-100/32 to-transparent" />
 
         <div className="relative z-10 flex h-full flex-col p-4">
           <div className="flex items-start justify-between gap-4">

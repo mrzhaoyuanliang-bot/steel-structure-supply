@@ -12,6 +12,7 @@ interface PwaInstallCardProps {
   className?: string;
   title?: string;
   desc?: string;
+  compact?: boolean;
 }
 
 function detectStandalone() {
@@ -24,7 +25,7 @@ function detectStandalone() {
   );
 }
 
-export default function PwaInstallCard({ className, title, desc }: PwaInstallCardProps) {
+export default function PwaInstallCard({ className, title, desc, compact }: PwaInstallCardProps) {
   const [isStandalone, setIsStandalone] = useState(false);
   const [showPwaDialog, setShowPwaDialog] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -88,28 +89,60 @@ export default function PwaInstallCard({ className, title, desc }: PwaInstallCar
         type="button"
         className={
           className ||
-          "w-full bg-white rounded-2xl border border-gray-100 shadow-sm p-6 text-left transition hover:border-green-400 hover:shadow-md"
+          (compact
+            ? "h-full min-h-[116px] w-full rounded-xl border border-gray-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-green-300 hover:shadow-sm"
+            : "w-full bg-white rounded-2xl border border-gray-100 shadow-sm p-6 text-left transition hover:border-green-400 hover:shadow-md")
         }
         onClick={() => setShowPwaDialog(true)}
       >
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-full bg-green-50 flex items-center justify-center text-green-600 shrink-0">
-              <Download size={22} />
+        <div
+          className={compact ? "flex h-full flex-col" : "flex items-start justify-between gap-4"}
+        >
+          <div
+            className={
+              compact ? "flex items-start justify-between gap-3" : "flex items-start gap-4"
+            }
+          >
+            <div
+              className={
+                compact
+                  ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-600"
+                  : "w-12 h-12 rounded-full bg-green-50 flex items-center justify-center text-green-600 shrink-0"
+              }
+            >
+              <Download size={compact ? 18 : 22} />
             </div>
-            <div>
-              <p className="font-semibold text-gray-800">
+            <div className="min-w-0 flex-1">
+              <p
+                className={
+                  compact
+                    ? "truncate text-sm font-bold text-gray-900"
+                    : "font-semibold text-gray-800"
+                }
+              >
                 {title || (isStandalone ? "应用已安装" : "安装应用")}
               </p>
-              <p className="mt-1 text-sm text-gray-500 leading-6">
+              <p
+                className={
+                  compact
+                    ? "mt-4 text-xs leading-6 text-gray-500"
+                    : "mt-1 text-sm text-gray-500 leading-6"
+                }
+              >
                 {desc || "安装到桌面后打开更快，可像 App 一样使用，并更方便接收价格提醒。"}
               </p>
             </div>
+            {compact ? null : (
+              <span className="shrink-0 rounded-full border border-green-200 bg-green-50 px-3 py-1 text-xs font-medium text-green-600">
+                {isStandalone ? "已安装" : "去安装"}
+              </span>
+            )}
           </div>
-
-          <span className="shrink-0 rounded-full border border-green-200 bg-green-50 px-3 py-1 text-xs font-medium text-green-600">
-            {isStandalone ? "已安装" : "去安装"}
-          </span>
+          {compact ? (
+            <span className="mt-3 w-fit rounded-full border border-green-200 bg-green-50 px-2.5 py-0.5 text-[11px] font-semibold text-green-600">
+              {isStandalone ? "已安装" : "去安装"}
+            </span>
+          ) : null}
         </div>
       </button>
 

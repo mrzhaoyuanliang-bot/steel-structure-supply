@@ -253,9 +253,9 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
   }, [router, typeFilter, categoryFilterRaw]);
 
   return (
-    <div className="container mx-auto px-4 pt-6 pb-12">
+    <div className="container mx-auto px-4 pt-4 pb-12 md:pt-5">
       {/* 顶部标题：增加视觉层次与动态效果 */}
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between md:mb-6">
         <div className="text-center sm:text-left">
           <motion.h1
             initial={{ opacity: 0, x: -10 }}
@@ -266,10 +266,10 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
           </motion.h1>
           <Link
             href="/prices"
-            className="group mx-auto mt-4 flex w-fit items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-blue-200 transition-all hover:bg-blue-700 sm:hidden"
+            className="group mx-auto mt-3 flex w-fit items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-md shadow-blue-100 transition-all hover:bg-blue-700 sm:hidden"
           >
             <TrendingUp size={16} className="group-hover:scale-110 transition-transform" />
-            进入智能调价系统
+            进入智能查价
           </Link>
           <p className="mt-1.5 flex items-center justify-center gap-1.5 text-sm text-gray-500 sm:justify-start">
             <MousePointer2 size={13} className="text-gray-400" />
@@ -278,24 +278,24 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
         </div>
         <Link
           href="/prices"
-          className="group mx-auto hidden items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-blue-200 transition-all hover:bg-blue-700 sm:mx-0 sm:flex"
+          className="group mx-auto hidden items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-md shadow-blue-100 transition-all hover:bg-blue-700 sm:mx-0 sm:flex"
         >
           <TrendingUp size={16} className="group-hover:scale-110 transition-transform" />
-          进入智能调价系统
+          进入智能查价
         </Link>
       </div>
 
       {/* 工具栏：整合搜索与过滤 */}
-      <div className="bg-white border border-gray-100 rounded-3xl shadow-sm p-2 mb-10 ring-4 ring-gray-50/50">
-        <div className="flex flex-col gap-2 md:flex-row md:items-center">
-          <div className="flex flex-wrap gap-1 rounded-2xl bg-gray-50 p-1 md:min-w-fit">
+      <div className="mb-7 rounded-2xl border border-gray-100 bg-white p-2 shadow-sm ring-4 ring-gray-50/50 md:mb-8">
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+          <div className="flex flex-wrap gap-1 rounded-xl bg-gray-50 p-1 lg:min-w-fit">
             {browseCategories.map((cat) => (
               <button
                 key={cat}
                 onClick={() => handleCategoryChange(cat)}
-                className={`px-5 py-2 rounded-xl text-sm font-bold transition-all ${
+                className={`rounded-lg px-4 py-1.5 text-sm font-bold transition-all ${
                   selectedCategory === cat
-                    ? "bg-white text-gray-900 shadow-sm scale-[1.02]"
+                    ? "scale-[1.02] bg-white text-gray-900 shadow-sm"
                     : "text-gray-500 hover:text-gray-800"
                 }`}
               >
@@ -305,16 +305,16 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
           </div>
 
           {selectedCategory !== "全部" && secondaryOptions.length > 0 ? (
-            <div className="flex flex-1 flex-wrap items-center justify-center gap-1 rounded-2xl border border-dashed border-gray-200 bg-white px-2 py-1.5 md:justify-start">
-              <span className="hidden px-2 text-[11px] font-medium tracking-wide text-gray-400 md:inline">
+            <div className="flex flex-1 flex-wrap items-center justify-center gap-1 rounded-xl border border-dashed border-gray-200 bg-white px-2 py-1 lg:justify-start">
+              <span className="hidden px-2 text-[11px] font-medium tracking-wide text-gray-400 lg:inline">
                 二级目录
               </span>
-              <div className="hidden h-4 w-px bg-gray-200 md:block" />
+              <div className="hidden h-4 w-px bg-gray-200 lg:block" />
               {secondaryOptions.map((option) => (
                 <button
                   key={option.key}
                   onClick={() => handleTypeChange(option.key)}
-                  className={`px-3 py-1.5 rounded-lg text-center text-xs font-medium transition-all ${
+                  className={`rounded-lg px-3 py-1.5 text-center text-xs font-medium transition-all ${
                     selectedType === option.key
                       ? "bg-gray-100 text-gray-900"
                       : "text-gray-500 hover:bg-gray-50 hover:text-gray-800"
@@ -325,7 +325,9 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
               ))}
             </div>
           ) : (
-            <div className="hidden flex-1 md:block" />
+            <div className="hidden flex-1 items-center justify-end text-xs font-medium text-gray-400 lg:flex">
+              共 {filteredProducts.length} 个产品
+            </div>
           )}
         </div>
       </div>

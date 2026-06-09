@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -503,6 +504,8 @@ async function copyTextWithFallback(text: string) {
 
 function NeedLoginGate() {
   const router = useRouter();
+  const favoriteBenefits = ["常用规格统一留存", "含税价、不含税价一页查看", "进入详情页继续询价"];
+  const quoteFields = ["仓库", "规格", "材质", "含税价", "不含税价", "询价入口"];
 
   const goLogin = () => {
     const next =
@@ -513,8 +516,8 @@ function NeedLoginGate() {
   };
 
   return (
-    <main className="min-h-[70vh] bg-white">
-      <div className="gxt-container py-6 sm:py-10 lg:py-12">
+    <main className="bg-white lg:flex lg:min-h-[calc(100vh-330px)] lg:items-center">
+      <div className="gxt-container py-5 sm:py-8 lg:py-8">
         <div className="grid gap-4 sm:gap-6 lg:grid-cols-2 lg:items-stretch">
           <div className="rounded-[28px] border border-gray-200 bg-white p-5 shadow-sm sm:p-8">
             <div className="inline-flex w-fit items-center gap-2 rounded-full bg-gray-900 px-3 py-1.5 text-[12px] font-semibold text-white">
@@ -523,7 +526,7 @@ function NeedLoginGate() {
             </div>
 
             <div className="mt-4 space-y-3 sm:space-y-4">
-              <h1 className="overflow-hidden text-ellipsis whitespace-nowrap text-[clamp(15px,5vw,22px)] leading-[1.2] font-extrabold tracking-[-0.03em] text-gray-900 sm:text-[28px] lg:text-[34px]">
+              <h1 className="text-[28px] leading-[1.18] font-extrabold text-gray-900 sm:text-[28px] lg:text-[34px]">
                 收藏常用规格，下次查价更快
               </h1>
 
@@ -532,12 +535,12 @@ function NeedLoginGate() {
               </p>
             </div>
 
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:flex sm:flex-wrap">
+            <div className="mt-6 grid gap-3 sm:mt-8 sm:flex sm:flex-wrap">
               <Button
                 onClick={goLogin}
                 className="h-12 w-full rounded-2xl bg-yellow-400 px-4 text-base font-extrabold text-black hover:bg-yellow-300 sm:w-auto sm:px-6"
               >
-                去登录 <ChevronRight className="ml-1" size={18} />
+                登录查看收藏 <ChevronRight className="ml-1" size={18} />
               </Button>
 
               <Button
@@ -549,25 +552,13 @@ function NeedLoginGate() {
               </Button>
             </div>
 
-            <div className="mt-5 grid gap-3 rounded-3xl bg-slate-50 p-4 sm:mt-8 sm:grid-cols-3 sm:bg-transparent sm:p-0">
-              <div className="rounded-2xl bg-white px-4 py-3 sm:border sm:border-gray-200">
-                <div className="text-[15px] font-bold text-gray-900">收藏规格</div>
-                <div className="mt-1 text-[14px] leading-6 text-gray-600">
-                  常用规格统一留存，不用重复筛选
+            <div className="mt-5 grid gap-2 border-t border-gray-100 pt-5 text-[14px] font-semibold text-gray-700 sm:mt-7 sm:flex sm:flex-nowrap sm:items-center sm:justify-between sm:gap-5">
+              {favoriteBenefits.map((benefit) => (
+                <div key={benefit} className="flex items-center gap-2">
+                  <CheckCircle2 className="shrink-0 text-yellow-500" size={18} />
+                  <span className="sm:whitespace-nowrap">{benefit}</span>
                 </div>
-              </div>
-              <div className="rounded-2xl bg-white px-4 py-3 sm:border sm:border-gray-200">
-                <div className="text-[15px] font-bold text-gray-900">快速看价</div>
-                <div className="mt-1 text-[14px] leading-6 text-gray-600">
-                  含税价、不含税价一页查看
-                </div>
-              </div>
-              <div className="rounded-2xl bg-white px-4 py-3 sm:border sm:border-gray-200">
-                <div className="text-[15px] font-bold text-gray-900">继续询价</div>
-                <div className="mt-1 text-[14px] leading-6 text-gray-600">
-                  可直接进入详情页继续操作
-                </div>
-              </div>
+              ))}
             </div>
           </div>
 
@@ -575,19 +566,21 @@ function NeedLoginGate() {
             <div className="text-xl font-extrabold leading-8 text-gray-900 sm:text-2xl">
               登录后可查看收藏报价清单
             </div>
-            <div className="mt-4 grid gap-3 text-sm text-gray-600">
-              <div className="rounded-2xl border border-gray-200 px-4 py-3 sm:px-5 sm:py-4">
-                <div className="font-semibold text-gray-900">一页查看关键字段</div>
-                <div className="mt-1 leading-6 text-gray-600">
-                  仓库、规格、材质、价格统一展示，手机端阅读更清晰。
+            <p className="mt-3 text-[14px] leading-6 text-gray-600 sm:text-[15px]">
+              登录后会按报价清单展示常用字段，查价、比价和继续询价更直接。
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {quoteFields.map((field) => (
+                <div
+                  key={field}
+                  className="rounded-2xl border border-gray-200 bg-slate-50 px-4 py-3 text-[15px] font-bold text-gray-900"
+                >
+                  {field}
                 </div>
-              </div>
-              <div className="rounded-2xl border border-gray-200 px-4 py-3 sm:px-5 sm:py-4">
-                <div className="font-semibold text-gray-900">支持后续操作</div>
-                <div className="mt-1 leading-6 text-gray-600">
-                  可删除收藏，也可进入详情页继续查价和询单。
-                </div>
-              </div>
+              ))}
+            </div>
+            <div className="mt-5 rounded-2xl bg-yellow-50 px-4 py-3 text-[14px] leading-6 text-gray-700">
+              还没有收藏？先去产品中心添加常用规格，下次报价可直接从这里打开。
             </div>
           </div>
         </div>

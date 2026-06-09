@@ -4,7 +4,17 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Loader2, Search, ArrowUpDown, ChevronLeft, ChevronRight, Menu, X } from "lucide-react";
+import {
+  Loader2,
+  Search,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Menu,
+  X,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
 import {
   getParseStrategy,
   getProductCategory,
@@ -406,6 +416,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
   const [searchTerm, setSearchTerm] = useState("");
   const [mobileTabMenuOpen, setMobileTabMenuOpen] = useState(false);
+  const [desktopCategoryOpen, setDesktopCategoryOpen] = useState(true);
 
   const [page, setPage] = useState(1);
   const pageSize = 80;
@@ -724,13 +735,13 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
 
   return (
     <main className="min-h-screen bg-white">
-      <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-8 py-6 md:py-10">
+      <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-8 py-4 md:py-7">
         {/* ✅ 一屏只允许一个 H1 */}
         <header className="text-center">
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.08] text-gray-900">
+          <h1 className="text-3xl sm:text-4xl lg:text-[2.65rem] font-extrabold tracking-tight leading-[1.08] text-gray-900">
             钢材智能查询
           </h1>
-          <p className={`mt-3 mx-auto max-w-[46rem] ${UI.Body} line-clamp-2`}>
+          <p className={`mt-2 mx-auto max-w-[46rem] ${UI.Body} line-clamp-2`}>
             基于实时快照与 LBS 推荐最优发货方案
           </p>
         </header>
@@ -747,53 +758,80 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
         </section>
 
         {/* ✅ 品类选择：桌面端紧凑分组，手机端下拉 */}
-        <section className="mt-6">
+        <section className="mt-5">
           <div className={`${UI.Card} overflow-visible md:overflow-hidden`}>
             <div className="hidden p-4 md:block">
-              <div className="flex items-center justify-between gap-4 border-b border-gray-100 pb-3">
+              <div
+                className={`flex items-center justify-between gap-4 ${
+                  desktopCategoryOpen ? "border-b border-gray-100 pb-3" : ""
+                }`}
+              >
                 <div>
                   <div className="text-sm font-extrabold text-gray-950">选择品种</div>
                   <div className="mt-1 text-xs text-gray-500">当前：{selectedLabel}</div>
                 </div>
-                <div className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-bold text-gray-500">
-                  {tabOptions.length} 个可查品种
+                <div className="flex items-center gap-2">
+                  <div className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-bold text-gray-500">
+                    {tabOptions.length} 个可查品种
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDesktopCategoryOpen((open) => !open)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 text-xs font-bold text-gray-600 transition hover:border-gray-300 hover:bg-gray-50"
+                  >
+                    {desktopCategoryOpen ? (
+                      <>
+                        <ChevronUp size={14} />
+                        收起
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown size={14} />
+                        展开
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
 
-              <div className="mt-3 space-y-3">
-                {[
-                  { label: "主营", items: groupedTabOptions.base },
-                  { label: "管材", items: groupedTabOptions.pipe },
-                  { label: "型钢", items: groupedTabOptions.steel },
-                  { label: "其他", items: groupedTabOptions.other },
-                ]
-                  .filter((group) => group.items.length > 0)
-                  .map((group) => (
-                    <div
-                      key={group.label}
-                      className="grid grid-cols-[52px_minmax(0,1fr)] items-start gap-3"
-                    >
-                      <div className="pt-1 text-xs font-extrabold text-gray-400">{group.label}</div>
-                      <div className="flex flex-wrap gap-2">
-                        {group.items.map((prod) => (
-                          <button
-                            key={prod.code}
-                            type="button"
-                            onClick={() => setSelectedCode(prod.code)}
-                            className={`inline-flex h-8 max-w-[180px] items-center rounded-full border px-3 text-[13px] font-bold transition ${
-                              selectedCode === prod.code
-                                ? "border-gray-950 bg-gray-950 text-white shadow-sm"
-                                : "border-gray-200 bg-gray-50 text-gray-700 hover:border-yellow-300 hover:bg-yellow-50 hover:text-gray-950"
-                            }`}
-                            title={prod.label}
-                          >
-                            <span className="truncate">{prod.label}</span>
-                          </button>
-                        ))}
+              {desktopCategoryOpen && (
+                <div className="mt-3 space-y-3">
+                  {[
+                    { label: "主营", items: groupedTabOptions.base },
+                    { label: "管材", items: groupedTabOptions.pipe },
+                    { label: "型钢", items: groupedTabOptions.steel },
+                    { label: "其他", items: groupedTabOptions.other },
+                  ]
+                    .filter((group) => group.items.length > 0)
+                    .map((group) => (
+                      <div
+                        key={group.label}
+                        className="grid grid-cols-[52px_minmax(0,1fr)] items-start gap-3"
+                      >
+                        <div className="pt-1 text-xs font-extrabold text-gray-400">
+                          {group.label}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {group.items.map((prod) => (
+                            <button
+                              key={prod.code}
+                              type="button"
+                              onClick={() => setSelectedCode(prod.code)}
+                              className={`inline-flex h-8 max-w-[180px] items-center rounded-full border px-3 text-[13px] font-bold transition ${
+                                selectedCode === prod.code
+                                  ? "border-gray-950 bg-gray-950 text-white shadow-sm"
+                                  : "border-gray-200 bg-gray-50 text-gray-700 hover:border-yellow-300 hover:bg-yellow-50 hover:text-gray-950"
+                              }`}
+                              title={prod.label}
+                            >
+                              <span className="truncate">{prod.label}</span>
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-              </div>
+                    ))}
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-2 p-2 md:hidden">
@@ -870,7 +908,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
         </section>
 
         {/* ✅ 主卡片容器（与首页卡片体系统一：rounded-2xl + border + shadow-sm） */}
-        <section className="mt-6">
+        <section className="mt-4">
           <div className={`${UI.Card} overflow-hidden`}>
             {/* 顶部工具条 */}
             <div className="px-4 sm:px-5 py-4 bg-gray-50 border-b border-gray-200">
@@ -889,10 +927,14 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                   <button
                     onClick={() => setAsc((v) => !v)}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border text-[12px] sm:text-sm font-semibold bg-white text-gray-800 border-gray-200 hover:bg-gray-50 transition"
-                    title={asc ? "当前升序（点一下切换为降序）" : "当前降序（点一下切换为升序）"}
+                    title={
+                      asc
+                        ? "当前按含税价升序，点一下切换为降序"
+                        : "当前按含税价降序，点一下切换为升序"
+                    }
                   >
                     <ArrowUpDown size={16} />
-                    {asc ? "升序" : "降序"}
+                    {asc ? "价格升序" : "价格降序"}
                   </button>
 
                   {/* 搜索 */}
@@ -1047,7 +1089,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                 {/* ✅ 桌面端：与详情页价格表统一 */}
                 <div className="hidden md:block rounded-2xl border border-gray-100 overflow-hidden">
                   <div
-                    className="grid bg-gray-50 text-xs text-gray-500 font-semibold px-4 py-3 gap-x-3"
+                    className="grid bg-gray-50 text-xs text-gray-500 font-semibold px-4 py-2.5 gap-x-3"
                     style={{ gridTemplateColumns: desktopGridTemplate }}
                   >
                     <div>仓库</div>
@@ -1056,8 +1098,8 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                     {showDesktopWeightColumn && <div>理论重量</div>}
                     {columnVisibility.hasMaterial && <div>材质</div>}
                     {columnVisibility.hasPack && <div>支/件</div>}
-                    <div className="text-right">含税价</div>
-                    <div className="text-right">不含税</div>
+                    <div className="text-right">含税价(元/吨)</div>
+                    <div className="text-right">不含税(元/吨)</div>
                     <div className="text-right">收藏</div>
                   </div>
 
@@ -1084,7 +1126,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                         return (
                           <div
                             key={`${record.key || record.spec || "row"}-${i}`}
-                            className="grid px-4 py-3 text-sm hover:bg-blue-50/40 transition cursor-pointer gap-x-3"
+                            className="grid px-4 py-2.5 text-sm hover:bg-blue-50/40 transition cursor-pointer gap-x-3"
                             style={{ gridTemplateColumns: desktopGridTemplate }}
                             onClick={() => goDetail(row)}
                             title="点击进入详情页"
@@ -1093,18 +1135,18 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                               {warehouseName}
                             </div>
                             <div>
-                              <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
+                              <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-0.5 rounded-full text-xs font-bold">
                                 {displaySpec}
                               </span>
                               {!showDesktopWeightColumn && weightText ? (
-                                <span className="ml-2 inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
+                                <span className="ml-2 inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
                                   {weightText}
                                 </span>
                               ) : null}
                             </div>
                             {columnVisibility.hasThickness && (
                               <div>
-                                <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">
+                                <span className="inline-flex items-center bg-gray-100 text-gray-800 px-2 py-0.5 rounded-full text-xs font-bold">
                                   {thickness || "-"}
                                 </span>
                               </div>
@@ -1112,7 +1154,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                             {showDesktopWeightColumn && (
                               <div>
                                 {weightText ? (
-                                  <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
+                                  <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
                                     {weightText}
                                   </span>
                                 ) : (
@@ -1143,7 +1185,7 @@ export default function PricesPageTable({ BASE_PRODUCTS }: PricesPageTableProps)
                                   toggleFav(row);
                                 }}
                                 className={[
-                                  "inline-flex items-center justify-center px-3 py-1.5 rounded-full text-xs font-bold border transition",
+                                  "inline-flex items-center justify-center px-3 py-1 rounded-full text-xs font-bold border transition",
                                   fav
                                     ? "bg-red-50 text-red-600 border-red-200 hover:bg-red-100"
                                     : "bg-white text-gray-600 border-gray-200 hover:border-blue-200 hover:text-blue-700",

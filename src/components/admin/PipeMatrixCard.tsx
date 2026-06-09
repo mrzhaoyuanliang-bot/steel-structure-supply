@@ -204,6 +204,7 @@ export default function PipeMatrixCard() {
   const [parameterSourceLabel, setParameterSourceLabel] = useState("手工填写");
   const [manualFields, setManualFields] = useState<MatrixParamField[]>([]);
 
+  const [urlBatchId, setUrlBatchId] = useState<string | null>(null);
   const listRef = useRef<{ refreshList?: () => void } | null>(null);
   const keyOf = (spec: string, thickness: string) => `${spec}__${thickness}`;
   const weightKeyOf = (side: number, thickness: string, side2?: number | null) =>
@@ -324,6 +325,10 @@ export default function PipeMatrixCard() {
     setManualFields((prev) => (prev.includes(field) ? prev : [...prev, field]));
   };
 
+  useEffect(() => {
+    setUrlBatchId(new URLSearchParams(window.location.search).get("batchId"));
+  }, []);
+
   const resetForm = () => {
     setFactory("");
     setSourceName("");
@@ -427,9 +432,14 @@ export default function PipeMatrixCard() {
     }
   }
 
-  const handleLoadConfig = (data: unknown) => {
+  const applyLoadedConfig = (data: unknown, requireConfirm = true) => {
     const record = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
-    if (!confirm(`当前编辑内容将被覆盖，确定加载【${record.factory || ""}】吗？`)) return;
+    if (
+      requireConfirm &&
+      !confirm(`当前编辑内容将被覆盖，确定加载【${record.factory || ""}】吗？`)
+    ) {
+      return;
+    }
 
     if (record.productType && record.productType !== productType) {
       setProductType(String(record.productType));
@@ -492,6 +502,33 @@ export default function PipeMatrixCard() {
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  const handleLoadConfig = (data: unknown) => {
+    applyLoadedConfig(data, true);
+  };
+
+  useEffect(() => {
+    if (!urlBatchId || draftBatchId === urlBatchId) return;
+    let cancelled = false;
+    async function loadDraftFromUrl() {
+      try {
+        const res = await fetch(`/api/admin/pipe-matrix?batchId=${encodeURIComponent(urlBatchId)}`);
+        const result = await res.json();
+        if (!cancelled && result.ok && result.data) {
+          applyLoadedConfig(result.data, false);
+        } else if (!cancelled) {
+          setMessage("⚠️ 读取管类草稿失败: " + (result.error || "未知错误"));
+        }
+      } catch {
+        if (!cancelled) setMessage("⚠️ 读取管类草稿失败");
+      }
+    }
+    loadDraftFromUrl();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlBatchId, draftBatchId]);
 
   // ⭐⭐ 关键修复：确保 WeightModal 定义在组件 return 之前 ⭐⭐
   const WeightModal = () => {

@@ -118,7 +118,12 @@ export default function SteelProfileMatrixCard() {
   const [parameterSourceLabel, setParameterSourceLabel] = useState("手工填写");
   const [manualFields, setManualFields] = useState<MatrixParamField[]>([]);
 
+  const [urlBatchId, setUrlBatchId] = useState<string | null>(null);
   const listRef = useRef<{ refreshList?: () => void } | null>(null);
+
+  useEffect(() => {
+    setUrlBatchId(new URLSearchParams(window.location.search).get("batchId"));
+  }, []);
 
   useEffect(() => {
     setMessage(null);
@@ -154,9 +159,14 @@ export default function SteelProfileMatrixCard() {
     resetForm();
   };
 
-  const handleLoadConfig = (data: unknown) => {
+  const applyLoadedConfig = (data: unknown, requireConfirm = true) => {
     const record = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
-    if (!confirm(`当前编辑内容将被覆盖，确定加载【${record.factory || ""}】吗？`)) return;
+    if (
+      requireConfirm &&
+      !confirm(`当前编辑内容将被覆盖，确定加载【${record.factory || ""}】吗？`)
+    ) {
+      return;
+    }
 
     if (record.productType || record.profileType) {
       setProfileType(String(record.productType || record.profileType));
@@ -208,6 +218,34 @@ export default function SteelProfileMatrixCard() {
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  const handleLoadConfig = (data: unknown) => {
+    applyLoadedConfig(data, true);
+  };
+
+  useEffect(() => {
+    if (!urlBatchId || draftBatchId === urlBatchId) return;
+    let cancelled = false;
+    async function loadDraftFromUrl() {
+      try {
+        const res = await fetch(
+          `/api/admin/steel-profile?batchId=${encodeURIComponent(urlBatchId)}`
+        );
+        const result = await res.json();
+        if (!cancelled && result.ok) {
+          applyLoadedConfig(result, false);
+        } else if (!cancelled) {
+          setMessage("⚠️ 读取型钢草稿失败: " + (result.error || "未知错误"));
+        }
+      } catch {
+        if (!cancelled) setMessage("⚠️ 读取型钢草稿失败");
+      }
+    }
+    loadDraftFromUrl();
+    return () => {
+      cancelled = true;
+    };
+  }, [urlBatchId, draftBatchId]);
 
   const handleAddRow = () => {
     if (!newSpec) return setMessage("⚠️ 规格不能为空");

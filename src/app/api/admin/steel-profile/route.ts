@@ -283,6 +283,7 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ ok: false, error: "草稿批次不存在或已处理" }, { status: 404 });
       }
       const first = rows[0];
+      const firstRaw = asRecord(first.rawJson);
       const lookup = readDraftSourceLookup(asRecord(first.rawJson), {
         productType: first.productType,
         factoryName: first.factoryName,
@@ -298,13 +299,15 @@ export async function GET(req: NextRequest) {
             productType: first.productType,
             factory: first.factoryName,
             sourceName: resolveSourceName(first.rawJson, first.factoryName),
-            warehouseName: first.warehouseName || "",
-            latitude: null,
-            longitude: null,
-            discountRate: null,
-            profitWithTax: null,
-            profitWithoutTax: null,
-            includeTax: undefined,
+            warehouseName:
+              first.warehouseName || toStringSafe(firstRaw.batchWarehouseName || firstRaw.warehouseName),
+            latitude: firstRaw.latitude ?? null,
+            longitude: firstRaw.longitude ?? null,
+            discountRate: firstRaw.discountRate ?? null,
+            profitWithTax: firstRaw.profitWithTax ?? null,
+            profitWithoutTax: firstRaw.profitWithoutTax ?? null,
+            includeTax:
+              typeof firstRaw.includeTax === "boolean" ? firstRaw.includeTax : undefined,
             rows: rows.map((r) => ({
               spec: r.spec,
               material:

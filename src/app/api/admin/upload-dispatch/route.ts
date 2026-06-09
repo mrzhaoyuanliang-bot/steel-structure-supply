@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import * as XLSX from "xlsx";
-import { PRODUCT_CATALOG_MAP } from "@/lib/productCatalog";
+import { PRODUCT_CATALOG_MAP, isBasePriceProduct } from "@/lib/productCatalog";
 import { resolveDqzsteelProductCodeWithSpec } from "@/lib/importers/dqzsteelProductMap";
 import {
   normalizeDqzsteelImportSpec,
@@ -83,6 +83,10 @@ const readCell = (row: LooseRecord | null, names: string[], fallback = "") => {
   return fallback;
 };
 
+function buildExcelDetailSourceKey(factory: string) {
+  return `EXCEL_DETAIL:${toStringSafe(factory).trim()}`.slice(0, 120);
+}
+
 export async function POST(req: Request) {
   try {
     const formData = await req.formData();
@@ -90,6 +94,13 @@ export async function POST(req: Request) {
     const productType = formData.get("productType") as string;
     const factory = formData.get("factory") as string;
     const category = formData.get("category") as string; // 'base' | 'pipe' | 'profile'
+    const batchWarehouseName = toStringSafe(formData.get("warehouseName")).trim();
+    const batchLatitude = toNullableNumber(formData.get("latitude"));
+    const batchLongitude = toNullableNumber(formData.get("longitude"));
+    const batchIncludeTax = toStringSafe(formData.get("includeTax")) !== "0";
+    const batchDiscountRate = toNullableNumber(formData.get("discountRate"));
+    const batchProfitWithTax = toNullableNumber(formData.get("profitWithTax"));
+    const batchProfitWithoutTax = toNullableNumber(formData.get("profitWithoutTax"));
 
     // 1. 校验参数
     if (!file || !productType || !factory || !category) {
@@ -119,32 +130,123 @@ export async function POST(req: Request) {
     // 分发逻辑 A: 基础价格类 (Base) -> productbaseprice
     // =========================================================
     if (category === "base") {
-      const existRecord = await prisma.productbaseprice.findFirst({
-        where: { productType, factory },
-      });
+      if (!isBasePriceProduct(productType)) {
+        return NextResponse.json(
+          { ok: false, error: `当前品类不支持明细价目表导入: ${productType}` },
+          { status: 400 }
+        );
+      }
 
-      if (existRecord) {
-        // 更新 specJson
-        await prisma.productbaseprice.update({
-          where: { id: existRecord.id },
-          data: {
-            specJson: jsonData as unknown as Prisma.InputJsonValue,
-            specGeneratedAt: new Date(),
-          },
-        });
-      } else {
-        // 创建新记录
-        await prisma.productbaseprice.create({
-          data: {
-            productType,
-            factory,
-            basePrice: 0,
-            specJson: jsonData as unknown as Prisma.InputJsonValue,
-            specGeneratedAt: new Date(),
-          },
+      type DetailRow = Omit<Prisma.DqzsteelRawPriceCreateManyInput, "batchId">;
+      const preparedRows: DetailRow[] = [];
+      const errors: Array<{ index: number; reason: string; spec?: string }> = [];
+      let skipped = 0;
+
+      for (let i = 0; i < jsonData.length; i += 1) {
+        const rowTyped = asRecord(jsonData[i]);
+        const specRaw =
+          readCell(rowTyped, ["规格", "Spec", "spec", "型号", "model"]) ||
+          readCell(rowTyped, ["宽度", "Width", "width"]);
+        const thicknessRaw = readCell(rowTyped, ["厚度", "Thickness", "thickness"]);
+        const widthRaw = readCell(rowTyped, ["宽度", "Width", "width"]);
+        const material =
+          toStringSafe(readCell(rowTyped, ["材质", "Material", "material", "牌号", "钢种"]))
+            .trim()
+            .toUpperCase() || null;
+        const rawPrice =
+          toNullableNumber(readCell(rowTyped, ["原始价", "进价", "basePrice", "BasePrice"])) ??
+          toNullableNumber(readCell(rowTyped, ["含税价", "含税", "taxPrice"])) ??
+          toNullableNumber(readCell(rowTyped, ["不含税价", "净价", "netPrice"])) ??
+          toNullableNumber(readCell(rowTyped, ["Price", "price", "单价", "价格"]));
+        const warehouseName = readCell(rowTyped, ["仓库", "仓库名", "库房"]) || batchWarehouseName || null;
+        const pack = readCell(rowTyped, ["包装形式", "包装", "包"]) || null;
+        const remark = readCell(rowTyped, ["备注", "remark", "Remark"]) || null;
+        const updatedAt = readCell(rowTyped, ["更新时间", "更新", "time", "update_time"]) || null;
+
+        if (!specRaw) {
+          skipped += 1;
+          errors.push({ index: i, reason: "规格/宽度为空" });
+          continue;
+        }
+
+        if (rawPrice == null || rawPrice <= 0) {
+          skipped += 1;
+          errors.push({ index: i, reason: "原始价格无效", spec: specRaw });
+          continue;
+        }
+
+        preparedRows.push({
+          factoryId: null,
+          factoryName: factory,
+          sourceKey: buildExcelDetailSourceKey(factory),
+          productType,
+          dqzProductName: PRODUCT_CATALOG_MAP[productType]?.label || "厂家明细价目",
+          spec: toStringSafe(specRaw).trim(),
+          basePrice: rawPrice,
+          finalPriceTax: null,
+          finalPriceNet: null,
+          priceYesterday: null,
+          pack,
+          remark,
+          dqzUpdatedAt: updatedAt,
+          warehouseName,
+          rawJson: {
+            ...(rowTyped || {}),
+            rowIndex: i + 1,
+            thickness: thicknessRaw || null,
+            width: widthRaw || null,
+            material,
+            sourceName: factory,
+            sourceMode: "detail_import",
+            auditStatus: "active",
+            includeTax: batchIncludeTax,
+            discountRate: batchDiscountRate,
+            profitWithTax: batchProfitWithTax,
+            profitWithoutTax: batchProfitWithoutTax,
+            latitude: batchLatitude,
+            longitude: batchLongitude,
+            batchWarehouseName: batchWarehouseName || null,
+          } as Prisma.InputJsonValue,
+          createdAt: new Date(),
         });
       }
-      count = jsonData.length;
+
+      if (preparedRows.length === 0) {
+        return NextResponse.json(
+          { ok: false, error: "没有可导入的有效明细", skipped, errors },
+          { status: 400 }
+        );
+      }
+
+      const batchId = crypto.randomUUID();
+      await prisma.$transaction(async (tx) => {
+        await tx.dqzsteelRawPrice.createMany({
+          data: preparedRows.map((r) => ({ ...r, batchId })),
+        });
+        await tx.importBatchLog.create({
+          data: {
+            batchId,
+            source: "excel_detail_raw",
+            payloadCount: jsonData.length,
+            createdCount: preparedRows.length,
+            updatedCount: 0,
+            skippedCount: skipped,
+            errorCount: errors.length,
+            createdAt: new Date(),
+          },
+        });
+      });
+
+      count = preparedRows.length;
+      return NextResponse.json({
+        ok: true,
+        mode: "detail-draft",
+        count,
+        skipped,
+        errors,
+        batchId,
+        msg: "已生成厂家明细价目待审核批次",
+      });
     }
 
     // =========================================================
@@ -168,13 +270,15 @@ export async function POST(req: Request) {
         const rowTyped = asRecord(jsonData[i]);
         const specRaw = readCell(rowTyped, ["规格", "Spec", "spec", "型号", "model"]);
         const thkRaw = readCell(rowTyped, ["厚度", "Thickness", "thickness", "壁厚"]);
-        const priceTaxNum = toNullableNumber(
-          readCell(rowTyped, ["含税价", "Price", "price", "单价", "价格"])
-        );
+        const inputPriceNum =
+          toNullableNumber(readCell(rowTyped, ["原始价", "进价", "basePrice", "BasePrice"])) ??
+          toNullableNumber(readCell(rowTyped, ["含税价", "含税", "taxPrice"])) ??
+          toNullableNumber(readCell(rowTyped, ["不含税价", "净价", "netPrice"])) ??
+          toNullableNumber(readCell(rowTyped, ["Price", "price", "单价", "价格"]));
         const priceYesterdayNum = toNullableNumber(readCell(rowTyped, ["昨日", "昨日价"]));
         const pack = readCell(rowTyped, ["包装形式", "包装", "包"]);
         const remarkBase = readCell(rowTyped, ["备注", "remark", "Remark"]);
-        const warehouseName = readCell(rowTyped, ["仓库", "仓库名", "库房"]) || null;
+        const warehouseName = readCell(rowTyped, ["仓库", "仓库名", "库房"]) || batchWarehouseName || null;
         const updatedAt = readCell(rowTyped, ["更新时间", "更新", "time", "update_time"]) || null;
         const productNameFromRow = readCell(rowTyped, ["产品类型", "品类", "product", "产品"]);
         const material =
@@ -190,9 +294,9 @@ export async function POST(req: Request) {
           errors.push({ index: i, reason: "规格为空" });
           continue;
         }
-        if (priceTaxNum == null || priceTaxNum <= 0) {
+        if (inputPriceNum == null || inputPriceNum <= 0) {
           skipped += 1;
-          errors.push({ index: i, reason: "含税价无效", spec: specRaw });
+          errors.push({ index: i, reason: "原始价格无效", spec: specRaw });
           continue;
         }
 
@@ -233,7 +337,7 @@ export async function POST(req: Request) {
           dqzProductName:
             productNameFromRow || PRODUCT_CATALOG_MAP[resolvedType]?.label || "Excel导入",
           spec: specNormalized,
-          basePrice: priceTaxNum,
+          basePrice: inputPriceNum,
           finalPriceTax: null,
           finalPriceNet: null,
           priceYesterday: priceYesterdayNum,
@@ -241,7 +345,20 @@ export async function POST(req: Request) {
           remark,
           dqzUpdatedAt: updatedAt,
           warehouseName,
-          rawJson: { ...(rowTyped || {}), material } as Prisma.InputJsonValue,
+          rawJson: {
+            ...(rowTyped || {}),
+            material,
+            sourceName: factory,
+            factoryName: factory,
+            productType: resolvedType,
+            includeTax: batchIncludeTax,
+            discountRate: batchDiscountRate,
+            profitWithTax: batchProfitWithTax,
+            profitWithoutTax: batchProfitWithoutTax,
+            latitude: batchLatitude,
+            longitude: batchLongitude,
+            batchWarehouseName: batchWarehouseName || null,
+          } as Prisma.InputJsonValue,
           createdAt: new Date(),
         });
       }

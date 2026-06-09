@@ -1,23 +1,74 @@
 "use client";
 
-import { useState } from "react";
-import { UploadCloud, FileSpreadsheet, Download, CheckCircle, Loader2, Info } from "lucide-react";
-import { PRODUCT_CATALOG } from "@/lib/productCatalog";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  UploadCloud,
+  FileSpreadsheet,
+  Download,
+  CheckCircle,
+  Loader2,
+  Info,
+  RefreshCw,
+  Pencil,
+  Navigation,
+  MapPin,
+} from "lucide-react";
+import { PRODUCT_CATALOG, isBasePriceProduct } from "@/lib/productCatalog";
 import * as XLSX from "xlsx";
 import { toast } from "react-hot-toast";
 import DqzSourceManager from "@/components/admin/DqzSourceManager";
+import MapPicker from "@/components/common/MapPicker";
+
+type UploadDraftItem = {
+  batchId: string;
+  status: string;
+  productLabel: string;
+  sourceName: string;
+  warehouseName?: string | null;
+  totalCount: number;
+  warningCount: number;
+  createdAt: string;
+  reviewUrl: string;
+};
+
+type UploadDraftGroups = {
+  base: UploadDraftItem[];
+  pipe: UploadDraftItem[];
+  profile: UploadDraftItem[];
+};
 
 export default function PriceUploadSection() {
+  const router = useRouter();
   const [productCode, setProductCode] = useState("");
   const [factory, setFactory] = useState("");
+  const [warehouseName, setWarehouseName] = useState("");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
+  const [includeTax, setIncludeTax] = useState(true);
+  const [discountRate, setDiscountRate] = useState("0.08");
+  const [profitWithTax, setProfitWithTax] = useState("30");
+  const [profitWithoutTax, setProfitWithoutTax] = useState("30");
+  const [mapOpen, setMapOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [draftGroups, setDraftGroups] = useState<UploadDraftGroups>({
+    base: [],
+    pipe: [],
+    profile: [],
+  });
+  const [draftLoading, setDraftLoading] = useState(false);
 
   const currentProduct = PRODUCT_CATALOG.find((p) => p.code === productCode);
+  const orderedDraftItems = [
+    ...draftGroups.base.map((item) => ({ ...item, categoryLabel: "基础价格类" })),
+    ...draftGroups.pipe.map((item) => ({ ...item, categoryLabel: "管类" })),
+    ...draftGroups.profile.map((item) => ({ ...item, categoryLabel: "型钢类" })),
+  ];
 
   // 判定产品归属大类
   const getProductCategory = (code: string) => {
-    if (["strip_hot", "coil_hot"].includes(code)) return "base";
+    if (isBasePriceProduct(code)) return "base";
     if (
       [
         "angle_steel",
@@ -53,6 +104,88 @@ export default function PriceUploadSection() {
     return "unknown";
   };
 
+  const resolveProductLabel = useCallback(
+    (code: string) => PRODUCT_CATALOG.find((p) => p.code === code)?.label || code || "-",
+    []
+  );
+
+  const fetchUploadDrafts = useCallback(async () => {
+    try {
+      setDraftLoading(true);
+      const [baseRes, pipeRes, profileRes] = await Promise.all([
+        fetch("/api/admin/detail-price-drafts", { cache: "no-store" }),
+        fetch(`/api/admin/pipe-matrix?t=${Date.now()}`, { cache: "no-store" }),
+        fetch(`/api/admin/steel-profile?t=${Date.now()}`, { cache: "no-store" }),
+      ]);
+      const [baseData, pipeData, profileData] = await Promise.all([
+        baseRes.json(),
+        pipeRes.json(),
+        profileRes.json(),
+      ]);
+
+      const baseItems: UploadDraftItem[] =
+        baseData?.ok && Array.isArray(baseData.items)
+          ? baseData.items.map((item: Record<string, unknown>) => ({
+              batchId: String(item.batchId || ""),
+              status: String(item.status || "待审核"),
+              productLabel: String(
+                item.productLabel || resolveProductLabel(String(item.productType || ""))
+              ),
+              sourceName: String(item.sourceName || ""),
+              warehouseName: String(item.warehouseName || ""),
+              totalCount: Number(item.totalCount || 0),
+              warningCount: Number(item.warningCount || 0),
+              createdAt: String(item.createdAt || ""),
+              reviewUrl: `/admin/price-detail-drafts/${encodeURIComponent(String(item.batchId || ""))}`,
+            }))
+          : [];
+
+      const pipeItems: UploadDraftItem[] =
+        pipeData?.ok && Array.isArray(pipeData.list)
+          ? pipeData.list
+              .filter((item: Record<string, unknown>) => item.mode === "draft" && item.batchId)
+              .map((item: Record<string, unknown>) => ({
+                batchId: String(item.batchId || ""),
+                status: "待审核",
+                productLabel: resolveProductLabel(String(item.productType || "")),
+                sourceName: String(item.sourceName || item.factory || ""),
+                warehouseName: String(item.warehouseName || ""),
+                totalCount: Number(item.rowCount || 0),
+                warningCount: 0,
+                createdAt: String(item.updatedAt || ""),
+                reviewUrl: `/admin/prices?tab=pipe&batchId=${encodeURIComponent(String(item.batchId || ""))}`,
+              }))
+          : [];
+
+      const profileItems: UploadDraftItem[] =
+        profileData?.ok && Array.isArray(profileData.list)
+          ? profileData.list
+              .filter((item: Record<string, unknown>) => item.mode === "draft" && item.batchId)
+              .map((item: Record<string, unknown>) => ({
+                batchId: String(item.batchId || ""),
+                status: "待审核",
+                productLabel: resolveProductLabel(String(item.productType || "")),
+                sourceName: String(item.sourceName || item.factory || ""),
+                warehouseName: String(item.warehouseName || ""),
+                totalCount: Number(item.rowCount || 0),
+                warningCount: 0,
+                createdAt: String(item.updatedAt || ""),
+                reviewUrl: `/admin/prices?tab=steel&batchId=${encodeURIComponent(String(item.batchId || ""))}`,
+              }))
+          : [];
+
+      setDraftGroups({ base: baseItems, pipe: pipeItems, profile: profileItems });
+    } catch {
+      setDraftGroups({ base: [], pipe: [], profile: [] });
+    } finally {
+      setDraftLoading(false);
+    }
+  }, [resolveProductLabel]);
+
+  useEffect(() => {
+    fetchUploadDrafts();
+  }, [fetchUploadDrafts]);
+
   // 下载模板
   const handleDownloadTemplate = () => {
     if (!currentProduct) return toast.error("请先选择产品品类");
@@ -62,14 +195,14 @@ export default function PriceUploadSection() {
     let exampleData: unknown[] = [];
 
     if (category === "base") {
-      headers = ["厚度", "宽度", "材质", "含税价", "备注"];
-      exampleData = [{ 厚度: 2.5, 宽度: 355, 材质: "Q235", 含税价: 3850, 备注: "示例" }];
+      headers = ["厚度", "宽度", "材质", "原始价", "备注"];
+      exampleData = [{ 厚度: 2.5, 宽度: 355, 材质: "Q235", 原始价: 3850, 备注: "示例" }];
     } else if (category === "pipe") {
-      headers = ["规格", "厚度", "含税价", "不含税价"];
-      exampleData = [{ 规格: "4分", 厚度: 2.5, 含税价: 4200, 不含税价: 3900 }];
+      headers = ["规格", "厚度", "原始价", "备注"];
+      exampleData = [{ 规格: "4分", 厚度: 2.5, 原始价: 4200, 备注: "示例" }];
     } else if (category === "profile") {
-      headers = ["规格", "支重", "含税价"];
-      exampleData = [{ 规格: "5#", 支重: 3.85, 含税价: 3950 }];
+      headers = ["规格", "支重", "原始价"];
+      exampleData = [{ 规格: "5#", 支重: 3.85, 原始价: 3950 }];
     }
 
     const ws = XLSX.utils.json_to_sheet(exampleData);
@@ -91,6 +224,13 @@ export default function PriceUploadSection() {
     formData.append("productType", productCode);
     formData.append("factory", factory);
     formData.append("category", getProductCategory(productCode));
+    formData.append("warehouseName", warehouseName);
+    formData.append("latitude", latitude);
+    formData.append("longitude", longitude);
+    formData.append("includeTax", includeTax ? "1" : "0");
+    formData.append("discountRate", discountRate);
+    formData.append("profitWithTax", profitWithTax);
+    formData.append("profitWithoutTax", profitWithoutTax);
 
     try {
       const res = await fetch("/api/admin/upload-dispatch", {
@@ -100,11 +240,14 @@ export default function PriceUploadSection() {
       const data = await res.json();
 
       if (data.ok) {
-        if (data?.mode === "draft") {
+        if (data?.mode === "detail-draft") {
+          toast.success(data?.msg || `🎉 已生成厂家明细价目待审核批次 ${data.count} 条`);
+        } else if (data?.mode === "draft") {
           toast.success(data?.msg || `🎉 上传成功！已生成待审核草稿 ${data.count} 条`);
         } else {
           toast.success(`🎉 上传成功！已解析入库 ${data.count} 条数据`);
         }
+        await fetchUploadDrafts();
         setFile(null);
       } else {
         toast.error("上传失败: " + data.error);
@@ -114,6 +257,24 @@ export default function PriceUploadSection() {
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleUseCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      toast.error("当前浏览器不支持定位功能");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLatitude(String(Number(pos.coords.latitude.toFixed(6))));
+        setLongitude(String(Number(pos.coords.longitude.toFixed(6))));
+        toast.success("已获取当前位置坐标");
+      },
+      () => {
+        toast.error("无法获取当前位置");
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
   };
 
   return (
@@ -140,7 +301,7 @@ export default function PriceUploadSection() {
           </button>
         </div>
 
-        <div className="space-y-4 flex-1">
+        <div className="space-y-4">
           {/* 选择器行 */}
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -172,6 +333,92 @@ export default function PriceUploadSection() {
             </div>
           </div>
 
+          {productCode && getProductCategory(productCode) !== "unknown" && (
+            <div className="rounded-lg border border-gray-100 bg-gray-50/60 p-3">
+              <div className="mb-2 text-xs font-semibold text-gray-700">上传批次参数</div>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  value={warehouseName}
+                  onChange={(e) => setWarehouseName(e.target.value)}
+                  placeholder="仓库名称（可选）"
+                  className="h-8 rounded-md border border-gray-300 px-2 text-xs outline-none focus:border-blue-500"
+                />
+                <label className="flex h-8 items-center gap-2 rounded-md border border-gray-300 bg-white px-2 text-xs text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={includeTax}
+                    onChange={(e) => setIncludeTax(e.target.checked)}
+                  />
+                  价格已含税
+                </label>
+                <div className="col-span-2 rounded-md border border-gray-100 bg-white p-2">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-gray-500">仓库坐标</span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={handleUseCurrentLocation}
+                        className="flex items-center gap-1 rounded border border-blue-100 bg-blue-50 px-2 py-0.5 text-[10px] text-blue-600 transition-colors hover:bg-blue-100"
+                      >
+                        <Navigation className="h-3 w-3" />
+                        当前位置
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMapOpen(true)}
+                        className="flex items-center gap-1 rounded border border-purple-100 bg-purple-50 px-2 py-0.5 text-[10px] text-purple-600 transition-colors hover:bg-purple-100"
+                      >
+                        <MapPin className="h-3 w-3" />
+                        地图选点
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <input
+                      type="number"
+                      value={latitude}
+                      onChange={(e) => setLatitude(e.target.value)}
+                      placeholder="纬度 Latitude"
+                      className="h-8 rounded-md border border-gray-300 px-2 text-xs outline-none focus:border-blue-500"
+                    />
+                    <input
+                      type="number"
+                      value={longitude}
+                      onChange={(e) => setLongitude(e.target.value)}
+                      placeholder="经度 Longitude"
+                      className="h-8 rounded-md border border-gray-300 px-2 text-xs outline-none focus:border-blue-500"
+                    />
+                  </div>
+                </div>
+                <input
+                  type="number"
+                  value={discountRate}
+                  onChange={(e) => setDiscountRate(e.target.value)}
+                  placeholder="下浮点"
+                  className="h-8 rounded-md border border-gray-300 px-2 text-xs outline-none focus:border-blue-500"
+                />
+                <input
+                  type="number"
+                  value={profitWithTax}
+                  onChange={(e) => setProfitWithTax(e.target.value)}
+                  placeholder="要票利润"
+                  className="h-8 rounded-md border border-gray-300 px-2 text-xs outline-none focus:border-blue-500"
+                />
+                <input
+                  type="number"
+                  value={profitWithoutTax}
+                  onChange={(e) => setProfitWithoutTax(e.target.value)}
+                  placeholder="不要票利润"
+                  className="col-span-2 h-8 rounded-md border border-gray-300 px-2 text-xs outline-none focus:border-blue-500"
+                />
+              </div>
+              <p className="mt-2 text-[10px] text-gray-400">
+                Excel 中的价格按原始进价处理；审核入库时会用这些参数计算最终含税/不含税价，并同步仓库坐标。
+              </p>
+            </div>
+          )}
+
           {/* 上传区域 */}
           <div className="relative border-2 border-dashed border-gray-200 bg-gray-50/50 hover:bg-blue-50/20 hover:border-blue-300 rounded-xl h-32 flex flex-col items-center justify-center transition-all cursor-pointer">
             <input
@@ -202,7 +449,7 @@ export default function PriceUploadSection() {
                 当前选择：<strong>{currentProduct.label}</strong>。 系统将解析并写入
                 <strong>
                   {getProductCategory(productCode) === "base"
-                    ? " 基础价格表"
+                    ? " 厂家明细价目待审核列表"
                     : getProductCategory(productCode) === "pipe"
                       ? " 管类矩阵待审核列表"
                       : " 型钢矩阵待审核列表"}
@@ -230,10 +477,88 @@ export default function PriceUploadSection() {
             "确认解析并生成待审核"
           )}
         </button>
+
+        <div className="mt-5 border-t border-gray-100 pt-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h4 className="text-xs font-bold text-gray-700">厂家价格表待审核</h4>
+            <button
+              type="button"
+              onClick={fetchUploadDrafts}
+              disabled={draftLoading}
+              className="flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-800 disabled:text-gray-400"
+            >
+              <RefreshCw className={`h-3 w-3 ${draftLoading ? "animate-spin" : ""}`} />
+              {draftLoading ? "刷新中" : "刷新列表"}
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {orderedDraftItems.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-gray-200 bg-gray-50 py-8 text-center text-xs text-gray-400">
+                暂无厂家上传价格表
+              </div>
+            ) : (
+              orderedDraftItems.map((item) => (
+                <div
+                  key={`${item.categoryLabel}:${item.batchId}`}
+                  className="rounded-lg border border-gray-200 bg-white p-4 transition-all hover:border-blue-100 hover:bg-blue-50/20 hover:shadow-sm"
+                >
+                  <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                    <div className="min-w-0">
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-gray-800">
+                          {item.productLabel}
+                        </span>
+                        <span className="rounded-full border border-blue-100 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                          {item.sourceName || "未填厂家"}
+                        </span>
+                        <span className="rounded-full border border-amber-100 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                          {item.categoryLabel}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-500">
+                        <span>
+                          状态: <b className="text-gray-700">{item.status}</b>
+                        </span>
+                        <span>
+                          行数: <b className="text-gray-700">{item.totalCount}</b>
+                          {item.warningCount ? (
+                            <b className="ml-1 text-amber-600">({item.warningCount} 异常)</b>
+                          ) : null}
+                        </span>
+                        <span>仓库: {item.warehouseName || "-"}</span>
+                      </div>
+                      <div className="mt-1 text-[11px] text-gray-400">
+                        上传时间:{" "}
+                        {item.createdAt ? item.createdAt.slice(0, 16).replace("T", " ") : "-"}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => router.push(item.reviewUrl)}
+                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-blue-100 bg-blue-50 px-4 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-100"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      审核
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
       </div>
 
       {/* === 右侧：dqz 采集源管理 === */}
       <DqzSourceManager />
+      <MapPicker
+        visible={mapOpen}
+        onClose={() => setMapOpen(false)}
+        onSelect={(lat, lng) => {
+          setLatitude(String(Number(lat.toFixed(6))));
+          setLongitude(String(Number(lng.toFixed(6))));
+        }}
+      />
     </div>
   );
 }

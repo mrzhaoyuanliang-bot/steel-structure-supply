@@ -40,13 +40,13 @@ const TrendChart: React.FC<TrendChartProps> = ({ data, series, height = 180 }) =
     : 1;
 
   const pointsForKey = (key: SeriesSpec["key"]) => {
-    const pts: { x: number; y: number }[] = [];
+    const pts: { x: number; y: number; value: number }[] = [];
     if (!data.length) return pts;
     data.forEach((d, i) => {
       const value = getVal(d, key);
       const x = margin.left + (i / Math.max(1, data.length - 1)) * innerW;
       const y = margin.top + innerH - (value / maxY) * innerH;
-      pts.push({ x, y });
+      pts.push({ x, y, value });
     });
     return pts;
   };
@@ -103,9 +103,33 @@ const TrendChart: React.FC<TrendChartProps> = ({ data, series, height = 180 }) =
             cy={pt.y}
             r={3}
             fill={paths.find((pp) => pp.key === p.key)?.color || "#000"}
-          />
+          >
+            <title>
+              {dateLabels[i]} {pt.value}
+            </title>
+          </circle>
         ))
       )}
+      {/* point value labels: only show by default for single-series charts to avoid clutter */}
+      {series.length === 1 &&
+        paths.map((p) =>
+          p.points.map((pt, i) => {
+            const labelY = pt.y < margin.top + 14 ? pt.y + 16 : pt.y - 8;
+            return (
+              <text
+                key={`${p.key}-value-${i}`}
+                x={pt.x}
+                y={labelY}
+                fontSize={10}
+                fontWeight={600}
+                textAnchor="middle"
+                fill={p.color}
+              >
+                {pt.value}
+              </text>
+            );
+          })
+        )}
       {/* x-axis labels */}
       {dateLabels.map((label, i) => {
         // show every 2nd label to avoid clutter

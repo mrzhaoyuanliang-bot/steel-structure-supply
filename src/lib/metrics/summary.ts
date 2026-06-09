@@ -1,6 +1,8 @@
 // src/lib/metrics/summary.ts
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getDB } from "@/lib/db";
+import { BOT_USER_AGENT_SQL_PATTERN } from "@/lib/botDetection";
 
 type MetricsCounts = {
   viewCount: number;
@@ -112,6 +114,9 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
   const trendWindowDays = periodDays > 0 ? periodDays : 30;
   const periodStart = new Date(todayStart);
   periodStart.setDate(todayStart.getDate() - (trendWindowDays - 1));
+  const humanBehaviorFilter = Prisma.sql`
+    AND LOWER(COALESCE(ua, '')) NOT REGEXP ${BOT_USER_AGENT_SQL_PATTERN}
+  `;
 
   const [todayRows, yesterdayRows, periodAggRows, periodRows] = await Promise.all([
     prisma.$queryRaw<Array<{ behavior: string | null; cnt: number; dur: number }>>`
@@ -173,6 +178,7 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
       WHERE createdAt >= ${todayStart}
         AND createdAt < ${tomorrowStart}
         AND behavior IN ('view', 'page_view')
+        ${humanBehaviorFilter}
     `,
     prisma.$queryRaw<Array<{ count: number }>>`
       SELECT COUNT(*) AS count
@@ -180,12 +186,14 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
       WHERE createdAt >= ${yesterdayStart}
         AND createdAt < ${todayStart}
         AND behavior IN ('view', 'page_view')
+        ${humanBehaviorFilter}
     `,
     prisma.$queryRaw<Array<{ date: Date | string; count: number }>>`
       SELECT DATE(createdAt) AS date, COUNT(*) AS count
       FROM user_behavior
       WHERE createdAt >= ${periodStart}
         AND behavior IN ('view', 'page_view')
+        ${humanBehaviorFilter}
       GROUP BY DATE(createdAt)
     `,
     prisma.$queryRaw<Array<{ uv: number }>>`
@@ -193,6 +201,7 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
       FROM user_behavior
       WHERE createdAt >= ${periodStart}
         AND behavior IN ('view', 'page_view')
+        ${humanBehaviorFilter}
     `,
     prisma.$queryRaw<Array<{ uv: number }>>`
       SELECT COUNT(DISTINCT COALESCE(NULLIF(userId,''), NULLIF(ip,''), 'unknown')) AS uv
@@ -200,6 +209,7 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
       WHERE createdAt >= ${todayStart}
         AND createdAt < ${tomorrowStart}
         AND behavior IN ('view', 'page_view')
+        ${humanBehaviorFilter}
     `,
     prisma.favorite.groupBy({
       by: ["userId"],
@@ -321,6 +331,7 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
       FROM user_behavior
       WHERE createdAt >= ${periodStart}
         AND behavior IN ('view', 'page_view')
+        ${humanBehaviorFilter}
         AND device IS NOT NULL AND device <> ''
       GROUP BY device
       ORDER BY count DESC
@@ -339,6 +350,7 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
       FROM user_behavior
       WHERE createdAt >= ${periodStart}
         AND behavior IN ('view', 'page_view')
+        ${humanBehaviorFilter}
         AND browser IS NOT NULL AND browser <> ''
       GROUP BY name
       ORDER BY count DESC
@@ -351,6 +363,7 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
         FROM user_behavior
         WHERE createdAt >= ${periodStart}
           AND behavior IN ('view', 'page_view')
+          ${humanBehaviorFilter}
         GROUP BY visitor
         HAVING COUNT(*) > 3
       ) AS t
@@ -358,7 +371,9 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
     prisma.$queryRaw<Array<{ avgViewTime: number | null }>>`
       SELECT AVG(duration) AS avgViewTime
       FROM user_behavior
-      WHERE createdAt >= ${periodStart} AND duration > 0
+      WHERE createdAt >= ${periodStart}
+        AND duration > 0
+        ${humanBehaviorFilter}
     `,
   ]);
 
@@ -369,6 +384,7 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
     SELECT CONCAT(FLOOR(latitude), ',', FLOOR(longitude)) AS region, COUNT(*) AS count
     FROM user_behavior
     WHERE createdAt >= ${periodStart}
+      ${humanBehaviorFilter}
       AND latitude IS NOT NULL AND longitude IS NOT NULL
     GROUP BY region
     ORDER BY count DESC

@@ -1,6 +1,7 @@
 // src/app/api/behavior/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isBotUserAgent } from "@/lib/botDetection";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -102,6 +103,11 @@ export async function POST(req: Request) {
     } catch (e) {
       console.warn("⚠️ body JSON parse failed:", e);
       return NextResponse.json({ ok: false, msg: "Bad JSON" }, { status: 400 });
+    }
+
+    const bodyUa = toStringOrNull(body.ua);
+    if (isBotUserAgent(`${ua} ${bodyUa || ""}`)) {
+      return NextResponse.json({ ok: true, skipped: true, reason: "bot" });
     }
 
     // 3) 字段解析（兼容老字段）

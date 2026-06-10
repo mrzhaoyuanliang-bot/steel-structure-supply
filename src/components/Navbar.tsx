@@ -141,7 +141,8 @@ export default function Navbar() {
     settings?.company_name_en ||
     settings?.site_name_en ||
     "Tianjin Steel Xintong Trading Co., Ltd.";
-  const logoSrc = settings?.logo_url || "/logo.png";
+  const logoSrc =
+    settings?.logo_url === "/logo.png" ? "/logo.webp" : settings?.logo_url || "/logo.webp";
   const [resolvedLogoSrc, setResolvedLogoSrc] = useState(logoSrc);
 
   useEffect(() => {
@@ -414,8 +415,8 @@ export default function Navbar() {
               className="h-10 w-10 object-contain"
               draggable={false}
               onError={() => {
-                if (resolvedLogoSrc !== "/logo.png") {
-                  setResolvedLogoSrc("/logo.png");
+                if (resolvedLogoSrc !== "/logo.webp") {
+                  setResolvedLogoSrc("/logo.webp");
                 }
               }}
             />
@@ -434,6 +435,7 @@ export default function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
+                  prefetch={false}
                   onClick={markFavoriteUpdatesRead}
                   className={`relative flex items-center transition ${
                     isActive(link.href)
@@ -461,6 +463,7 @@ export default function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
+                prefetch={false}
                 className={`transition ${
                   isActive(link.href)
                     ? "text-yellow-500 font-semibold"
@@ -481,6 +484,7 @@ export default function Navbar() {
             <div className="flex items-center gap-2">
               <Link
                 href="/me"
+                prefetch={false}
                 className="flex items-center gap-2 h-[36px] border border-green-500 text-green-700 px-4 rounded-md font-medium hover:bg-green-500 hover:text-white transition"
               >
                 <div className="w-5 h-5 rounded-full bg-green-500/20 flex items-center justify-center">
@@ -505,6 +509,7 @@ export default function Navbar() {
           ) : (
             <Link
               href="/login"
+              prefetch={false}
               className="flex items-center justify-center h-[36px] border border-yellow-400 text-yellow-600 px-4 rounded-md font-medium hover:bg-yellow-400 hover:text-black transition"
             >
               登录
@@ -544,6 +549,7 @@ export default function Navbar() {
                   <Link
                     key={link.href}
                     href={link.href}
+                    prefetch={false}
                     onClick={() => {
                       markFavoriteUpdatesRead();
                       setMenuOpen(false);
@@ -567,6 +573,7 @@ export default function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
+                  prefetch={false}
                   onClick={() => setMenuOpen(false)}
                   className={`transition ${
                     isActive(link.href)

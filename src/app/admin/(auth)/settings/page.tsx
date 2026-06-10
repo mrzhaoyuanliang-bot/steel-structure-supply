@@ -98,6 +98,35 @@ function FieldHint({ children }: { children: React.ReactNode }) {
   return <p className="mt-1 text-xs leading-5 text-gray-500">{children}</p>;
 }
 
+function FieldLabel({ children }: { children: React.ReactNode }) {
+  return <label className="mb-1.5 block text-xs font-semibold text-gray-600">{children}</label>;
+}
+
+function SettingsCard({
+  title,
+  description,
+  pending,
+  children,
+}: {
+  title: string;
+  description?: string;
+  pending?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-6">
+      <div className="mb-4 flex items-start justify-between gap-3 border-b pb-3">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-700">{title}</h2>
+          {description ? <p className="mt-1 text-xs leading-5 text-gray-500">{description}</p> : null}
+        </div>
+        <PendingBadge show={Boolean(pending)} />
+      </div>
+      <div className="space-y-3">{children}</div>
+    </section>
+  );
+}
+
 function PendingBadge({ show }: { show: boolean }) {
   if (!show) return null;
   return (
@@ -390,191 +419,73 @@ export default function AdminSettingsPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-6 md:grid-cols-2 md:gap-8">
-        <div className="bg-white rounded-2xl shadow-sm border p-4 sm:p-6 space-y-5">
-          <div className="flex items-center justify-between border-b pb-2">
-            <h2 className="text-lg font-semibold text-gray-700">公司信息</h2>
-            <PendingBadge show={dirty} />
-          </div>
-
-          <div className="space-y-3">
-            <div>
-              <input
-                name="company_name"
-                placeholder="公司名称"
-                value={form.company_name}
-                onChange={handleChange}
-                disabled={loading || saving}
-                className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
-              />
-              <FieldHint>用于前台导航、联系我们、页脚和默认首页标题。</FieldHint>
-            </div>
-            <div>
-              <input
-                name="company_name_en"
-                placeholder="英文公司名称"
-                value={form.company_name_en}
-                onChange={handleChange}
-                disabled={loading || saving}
-                className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
-              />
-              <FieldHint>用于联系页和品牌英文名展示；留空时前台使用默认英文名。</FieldHint>
-            </div>
-            <div>
-              <input
-                name="banner_title"
-                placeholder="Banner主标题"
-                value={form.banner_title}
-                onChange={handleChange}
-                disabled={loading || saving}
-                className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
-              />
-              <FieldHint>展示在首页首屏主标题；留空时前台会回退默认文案。</FieldHint>
-            </div>
-            <div>
-              <input
-                name="banner_subtitle"
-                placeholder="Banner副标题"
-                value={form.banner_subtitle}
-                onChange={handleChange}
-                disabled={loading || saving}
-                className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
-              />
-              <FieldHint>展示在首页首屏主标题下方，建议控制在一行内。</FieldHint>
-            </div>
-            <div>
-              <textarea
-                name="contact_phone"
-                placeholder={"联系电话（支持多个，一行一个）\n13302173952\n15620702717"}
-                value={form.contact_phone}
-                onChange={handleChange}
-                disabled={loading || saving}
-                className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm h-28 resize-none outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
-              />
-              <FieldHint>前台电话弹窗会按行展示多个号码，第一行作为主要电话。</FieldHint>
-            </div>
-            <div>
-              <input
-                name="contact_wechat"
-                placeholder="微信号"
-                value={form.contact_wechat}
-                onChange={handleChange}
-                disabled={loading || saving}
-                className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
-              />
-              <FieldHint>展示在页脚和联系入口，二维码图片在右侧单独上传。</FieldHint>
-            </div>
-            <div>
-              <textarea
-                name="about_us"
-                placeholder="公司简介"
-                value={form.about_us}
-                onChange={handleChange}
-                disabled={loading || saving}
-                className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm h-28 resize-none outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
-              />
-              <FieldHint>用于关于我们和默认描述文案，建议 80-160 字。</FieldHint>
-            </div>
-            <div className="border-t border-gray-100 pt-3">
-              <div className="mb-3 text-sm font-semibold text-gray-700">SEO 与备案</div>
-              <div className="space-y-3">
-                <div>
-                  <input
-                    name="seo_title"
-                    placeholder="SEO 标题"
-                    value={form.seo_title}
-                    onChange={handleChange}
-                    disabled={loading || saving}
-                    className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
-                  />
-                  <FieldHint>用于首页标题候选；留空时使用 Banner 标题或公司名称。</FieldHint>
-                </div>
-                <div>
-                  <textarea
-                    name="seo_keywords"
-                    placeholder="SEO 关键词（用逗号分隔）"
-                    value={form.seo_keywords}
-                    onChange={handleChange}
-                    disabled={loading || saving}
-                    className="h-20 w-full resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
-                  />
-                  <FieldHint>用于首页关键词元信息，建议 5-10 个核心词。</FieldHint>
-                </div>
-                <div>
-                  <input
-                    name="address"
-                    placeholder="公司地址"
-                    value={form.address}
-                    onChange={handleChange}
-                    disabled={loading || saving}
-                    className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
-                  />
-                  <FieldHint>用于首页结构化数据和后续联系页地址统一。</FieldHint>
-                </div>
-                <div>
-                  <input
-                    name="icp"
-                    placeholder="ICP备案号"
-                    value={form.icp}
-                    onChange={handleChange}
-                    disabled={loading || saving}
-                    className="w-full border-gray-300 border rounded-lg px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
-                  />
-                  <FieldHint>用于后续页脚备案号统一；当前页脚仍保留既有硬编码展示。</FieldHint>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <button
-            onClick={handleSubmit}
-            disabled={saving || loading}
-            className={`w-full mt-4 py-2.5 rounded-lg text-white font-semibold transition ${
-              saving || loading
-                ? "bg-gray-400 cursor-not-allowed"
-                : dirty
-                  ? "bg-green-600 hover:bg-green-700"
-                  : "bg-green-500 hover:bg-green-600"
-            }`}
-          >
-            {saving ? "保存中..." : dirty ? "💾 保存设置" : "保存设置"}
-          </button>
-          <button
-            type="button"
-            disabled={loading || saving}
-            onClick={() => {
-              setForm((prev) => ({
-                ...prev,
-                banner_title: "",
-                banner_subtitle: "",
-                slogan: "",
-                about_us: "",
-              }));
-              setDirty(true);
-            }}
-            className="w-full mt-2 py-2.5 rounded-lg text-gray-700 font-semibold border border-gray-200 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"
-          >
-            🧹 清空文案（回退默认）
-          </button>
-
-          {message ? (
-            <div className="mt-3 min-h-[48px]">
-              <div
-                className={`mt-3 rounded-lg p-2 text-center text-sm ${
-                  message.startsWith("✅")
-                    ? "border border-green-200 bg-green-50 text-green-700"
-                    : "border border-red-200 bg-red-50 text-red-700"
-                }`}
-                aria-live="polite"
-              >
-                {message}
-              </div>
-            </div>
-          ) : null}
+      {message ? (
+        <div
+          className={`mb-6 rounded-xl p-3 text-center text-sm ${
+            message.startsWith("✅")
+              ? "border border-green-200 bg-green-50 text-green-700"
+              : "border border-red-200 bg-red-50 text-red-700"
+          }`}
+          aria-live="polite"
+        >
+          {message}
         </div>
+      ) : null}
 
-        <div className="space-y-6">
-          <div className="bg-white rounded-2xl shadow-sm border p-4 text-center sm:p-6">
+      <div className="grid gap-6 md:grid-cols-2 md:gap-8">
+        <SettingsCard title="基础信息" description="品牌名称和主要联系方式。" pending={dirty}>
+          <div>
+            <FieldLabel>公司名称</FieldLabel>
+            <input
+              name="company_name"
+              placeholder="天津市钢信通商贸有限公司"
+              value={form.company_name}
+              onChange={handleChange}
+              disabled={loading || saving}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
+            />
+            <FieldHint>导航、联系页、页脚和默认首页标题。</FieldHint>
+          </div>
+          <div>
+            <FieldLabel>英文公司名称</FieldLabel>
+            <input
+              name="company_name_en"
+              placeholder="Tianjin Steel Xintong Trading Co., Ltd."
+              value={form.company_name_en}
+              onChange={handleChange}
+              disabled={loading || saving}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
+            />
+            <FieldHint>用于联系页和品牌英文名展示。</FieldHint>
+          </div>
+          <div>
+            <FieldLabel>联系电话</FieldLabel>
+            <textarea
+              name="contact_phone"
+              placeholder={"支持多个，一行一个\n13302173952\n15620702717"}
+              value={form.contact_phone}
+              onChange={handleChange}
+              disabled={loading || saving}
+              className="h-24 w-full resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
+            />
+            <FieldHint>第一行作为主要电话，前台弹窗会展示全部号码。</FieldHint>
+          </div>
+          <div>
+            <FieldLabel>微信号</FieldLabel>
+            <input
+              name="contact_wechat"
+              placeholder="微信号"
+              value={form.contact_wechat}
+              onChange={handleChange}
+              disabled={loading || saving}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
+            />
+            <FieldHint>二维码图片在素材上传里维护。</FieldHint>
+          </div>
+        </SettingsCard>
+
+        <SettingsCard title="素材上传" description="维护前台 Logo、首页 Banner 和微信二维码。">
+          <div className="rounded-xl border border-gray-100 bg-gray-50/50 p-3">
             <div className={uploadCardHeaderClass}>
               <div className="text-left">
                 <div className="flex items-center gap-2">
@@ -633,7 +544,7 @@ export default function AdminSettingsPage() {
             </label>
           </div>
 
-          <div className="bg-white rounded-2xl shadow-sm border p-4 text-center sm:p-6">
+          <div className="rounded-xl border border-gray-100 bg-gray-50/50 p-3">
             <div className={uploadCardHeaderClass}>
               <div className="text-left">
                 <div className="flex items-center gap-2">
@@ -692,7 +603,7 @@ export default function AdminSettingsPage() {
             </label>
           </div>
 
-          <div className="bg-white rounded-2xl shadow-sm border p-4 sm:p-6">
+          <div className="rounded-xl border border-gray-100 bg-gray-50/50 p-3">
             <div className={uploadCardHeaderClass}>
               <div className="text-left">
                 <div className="flex items-center gap-2">
@@ -774,7 +685,113 @@ export default function AdminSettingsPage() {
               前台弹窗支持左右滑动切换二维码；删除或清空后需要点击“保存设置”才会生效。
             </p>
           </div>
-        </div>
+        </SettingsCard>
+
+        <SettingsCard title="首页展示" description="控制首页首屏文案和默认介绍。">
+          <div>
+            <FieldLabel>Banner 主标题</FieldLabel>
+            <input
+              name="banner_title"
+              placeholder="价格与现货信息，一站查询"
+              value={form.banner_title}
+              onChange={handleChange}
+              disabled={loading || saving}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
+            />
+            <FieldHint>留空时前台会回退默认文案。</FieldHint>
+          </div>
+          <div>
+            <FieldLabel>Banner 副标题</FieldLabel>
+            <input
+              name="banner_subtitle"
+              placeholder="带钢、管材、型钢、加工资源每日更新"
+              value={form.banner_subtitle}
+              onChange={handleChange}
+              disabled={loading || saving}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
+            />
+            <FieldHint>建议控制在一行内。</FieldHint>
+          </div>
+          <div>
+            <FieldLabel>公司简介</FieldLabel>
+            <textarea
+              name="about_us"
+              placeholder="公司简介"
+              value={form.about_us}
+              onChange={handleChange}
+              disabled={loading || saving}
+              className="h-24 w-full resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
+            />
+            <FieldHint>用于关于我们和默认描述，建议 80-160 字。</FieldHint>
+          </div>
+          <button
+            type="button"
+            disabled={loading || saving}
+            onClick={() => {
+              setForm((prev) => ({
+                ...prev,
+                banner_title: "",
+                banner_subtitle: "",
+                slogan: "",
+                about_us: "",
+              }));
+              setDirty(true);
+            }}
+            className="w-full rounded-lg border border-gray-200 py-2.5 font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"
+          >
+            🧹 清空文案（回退默认）
+          </button>
+        </SettingsCard>
+
+        <SettingsCard title="SEO 与备案" description="用于搜索展示、结构化数据和备案信息。">
+          <div>
+            <FieldLabel>SEO 标题</FieldLabel>
+            <input
+              name="seo_title"
+              placeholder="SEO 标题"
+              value={form.seo_title}
+              onChange={handleChange}
+              disabled={loading || saving}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
+            />
+            <FieldHint>留空时使用 Banner 标题或公司名称。</FieldHint>
+          </div>
+          <div>
+            <FieldLabel>SEO 关键词</FieldLabel>
+            <textarea
+              name="seo_keywords"
+              placeholder="用逗号分隔，建议 5-10 个核心词"
+              value={form.seo_keywords}
+              onChange={handleChange}
+              disabled={loading || saving}
+              className="h-20 w-full resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
+            />
+          </div>
+          <div>
+            <FieldLabel>公司地址</FieldLabel>
+            <input
+              name="address"
+              placeholder="公司地址"
+              value={form.address}
+              onChange={handleChange}
+              disabled={loading || saving}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
+            />
+            <FieldHint>用于首页结构化数据和后续联系页地址统一。</FieldHint>
+          </div>
+          <div>
+            <FieldLabel>ICP备案号</FieldLabel>
+            <input
+              name="icp"
+              placeholder="ICP备案号"
+              value={form.icp}
+              onChange={handleChange}
+              disabled={loading || saving}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-green-400 focus:ring-2 focus:ring-green-400 disabled:bg-gray-50 disabled:text-gray-400"
+            />
+            <FieldHint>当前页脚仍保留既有硬编码展示。</FieldHint>
+          </div>
+        </SettingsCard>
       </div>
     </main>
   );

@@ -177,11 +177,13 @@ function formatPriceDisplay(v: unknown): string {
 /* ============================================================
 ✅ 登录态（server: /api/auth/me）
 ============================================================ */
-function useIsLoggedIn() {
+function useIsLoggedIn(enabled = true) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
+    if (!enabled) return;
+
     let alive = true;
 
     const check = async () => {
@@ -222,7 +224,7 @@ function useIsLoggedIn() {
       window.removeEventListener("focus", check);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, []);
+  }, [enabled]);
 
   return { isLoggedIn, authReady };
 }
@@ -335,6 +337,7 @@ function NewsSectionLazy() {
             </div>
             <Link
               href="/news"
+              prefetch={false}
               className="inline-flex w-fit items-center gap-1 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-extrabold text-gray-950 shadow-sm transition hover:border-yellow-200 hover:bg-yellow-50"
             >
               查看全部资讯
@@ -355,6 +358,7 @@ function NewsSectionLazy() {
                 <Link
                   key={idx}
                   href={item?.id ? `/news/${item.id}` : "/news"}
+                  prefetch={false}
                   className="group flex min-h-[210px] flex-col rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-yellow-200 hover:shadow-md"
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -622,7 +626,8 @@ export default function HomeClient({
   // ✅ 左侧快照：只留一个“升/降序”按钮（默认降序）
   const [snapshotDir, setSnapshotDir] = useState<"asc" | "desc">("desc");
 
-  const { isLoggedIn, authReady } = useIsLoggedIn();
+  const [shouldResolvePriceAuth, setShouldResolvePriceAuth] = useState(false);
+  const { isLoggedIn, authReady } = useIsLoggedIn(shouldResolvePriceAuth);
 
   useViewTimeTracker(0);
   const { trackProductClick } = useProductClick();
@@ -668,6 +673,21 @@ export default function HomeClient({
       alive = false;
     };
   }, [hasInitialHomeData]);
+
+  useEffect(() => {
+    const scheduleIdle =
+      typeof window !== "undefined" && "requestIdleCallback" in window
+        ? window.requestIdleCallback
+        : null;
+
+    if (scheduleIdle) {
+      const id = scheduleIdle(() => setShouldResolvePriceAuth(true), { timeout: 1800 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+
+    const timer = window.setTimeout(() => setShouldResolvePriceAuth(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -844,7 +864,7 @@ export default function HomeClient({
     return "text-[32px] sm:text-[36px] md:text-[40px] font-bold leading-[1.2]";
   }, [bannerTitle]);
 
-  const DEFAULT_HERO = "/images/hero-industrial-bg.webp";
+  const DEFAULT_HERO = "/images/hero-clean-steel-factory.webp";
   const HERO_BLUR = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
 
   const heroCandidate = useMemo(() => {
@@ -1154,14 +1174,14 @@ export default function HomeClient({
               ) : null}
 
               <div className="mt-6 grid grid-cols-2 gap-3 w-full max-w-[420px] sm:flex sm:w-auto sm:max-w-none sm:flex-row sm:gap-4">
-                <Link href="/prices" className="w-full">
+                <Link href="/prices" prefetch={false} className="w-full">
                   <button
                     className={`w-full px-4 py-3 ${UI.PrimaryBtn} text-sm sm:text-base flex items-center justify-center gap-2`}
                   >
                     立即查价 <ArrowRight size={16} className="hidden sm:block" />
                   </button>
                 </Link>
-                <Link href="/products" className="w-full">
+                <Link href="/products" prefetch={false} className="w-full">
                   <button
                     className={`w-full px-4 py-3 ${UI.SecondaryBtn} text-sm sm:text-base flex items-center justify-center gap-2 whitespace-nowrap`}
                   >
@@ -1233,6 +1253,7 @@ export default function HomeClient({
                   <Link
                     key={step.title}
                     href={step.href}
+                    prefetch={false}
                     className="group rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-yellow-200 hover:shadow-md"
                   >
                     <div className="flex items-start justify-between gap-4">
@@ -1302,12 +1323,14 @@ export default function HomeClient({
               <div className="mt-5 grid grid-cols-2 gap-3">
                 <Link
                   href="/prices"
+                  prefetch={false}
                   className="inline-flex items-center justify-center rounded-full bg-yellow-400 px-4 py-3 text-sm font-extrabold text-gray-950 transition hover:bg-yellow-300"
                 >
                   先查价
                 </Link>
                 <Link
                   href="/contact"
+                  prefetch={false}
                   className="inline-flex items-center justify-center rounded-full border border-white/18 bg-white/8 px-4 py-3 text-sm font-extrabold text-white transition hover:bg-white/14"
                 >
                   确认库存
@@ -1716,6 +1739,7 @@ export default function HomeClient({
             </div>
             <Link
               href="/projects"
+              prefetch={false}
               className="inline-flex w-fit items-center gap-1 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-extrabold text-gray-950 shadow-sm transition hover:border-yellow-200 hover:bg-yellow-50"
             >
               查看全部项目
@@ -1780,6 +1804,7 @@ export default function HomeClient({
                               project.href ||
                               `/projects/${encodeURIComponent(String(project.code || ""))}`
                             }
+                            prefetch={false}
                             className="inline-flex items-center gap-1 rounded-full bg-gray-950 px-3 py-1.5 text-sm font-extrabold text-white transition hover:bg-gray-800"
                           >
                             了解详情

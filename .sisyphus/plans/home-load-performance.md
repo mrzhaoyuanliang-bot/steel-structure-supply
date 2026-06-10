@@ -33,6 +33,7 @@
 - 首页报价表登录态检查改为空闲后执行，避免首屏阶段和图片/JS 抢资源。
 - 关闭 Navbar 与首页内部 Link 的自动预取，减少首页加载后对动态页面的后台 RSC 请求。
 - 为 `/images`、`/home-doc-previews`、`/icons` 增加长期缓存头。
+- 线上如缺少小版默认 hero 图，会自动退回线上已有的旧版 hero 图，避免首页 Banner 空白。
 - 已通过 `npm run type-check` 和 `npm run build`。
 
 ## 下一步

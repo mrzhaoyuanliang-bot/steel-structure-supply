@@ -865,6 +865,7 @@ export default function HomeClient({
   }, [bannerTitle]);
 
   const DEFAULT_HERO = "/images/hero-clean-steel-factory.webp";
+  const FALLBACK_HERO = "/images/hero-industrial-bg.webp";
   const HERO_BLUR = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
 
   const heroCandidate = useMemo(() => {
@@ -1134,7 +1135,11 @@ export default function HomeClient({
             blurDataURL={HERO_BLUR}
             className="object-cover object-center"
             onError={() => {
-              if (heroSrc !== DEFAULT_HERO) setHeroSrc(DEFAULT_HERO);
+              if (heroSrc !== DEFAULT_HERO) {
+                setHeroSrc(DEFAULT_HERO);
+                return;
+              }
+              setHeroSrc(FALLBACK_HERO);
             }}
           />
         </div>

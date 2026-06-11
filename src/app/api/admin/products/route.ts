@@ -226,9 +226,41 @@ export async function GET(req: Request) {
     const search = (searchParams.get("search") || "").trim().toLowerCase();
     const sort = searchParams.get("sort") || "createdAt";
     const order = searchParams.get("order") || "desc";
+    const categoryFilter = (searchParams.get("category") || "all").trim();
+    const dataFilter = (searchParams.get("dataFilter") || "all").trim();
+
+    const categoryWhere = (() => {
+      if (categoryFilter === "main") return { category: { in: ["带钢", "板卷"] } };
+      if (categoryFilter === "pipe") return { category: "管材" };
+      if (categoryFilter === "profile") return { category: "型钢" };
+      if (categoryFilter === "project") return { category: "项目" };
+      if (categoryFilter === "other") {
+        return { NOT: { category: { in: ["带钢", "板卷", "管材", "型钢", "项目"] } } };
+      }
+      return null;
+    })();
+
+    const dataWhere = (() => {
+      if (dataFilter === "missingImage") {
+        return {
+          OR: [
+            { main_image: null },
+            { main_image: "" },
+            { main_image: "/images/default-product.webp" },
+          ],
+        };
+      }
+      if (dataFilter === "missingSpec") {
+        return { OR: [{ spec: null }, { spec: "" }] };
+      }
+      if (dataFilter === "missingDescription") {
+        return { OR: [{ description: null }, { description: "" }] };
+      }
+      return null;
+    })();
 
     // 构建 where 子句（搜索条件）
-    const where = search
+    const searchWhere = search
       ? {
           OR: [
             { name: { contains: search, mode: "insensitive" as const } },
@@ -239,6 +271,9 @@ export async function GET(req: Request) {
           ],
         }
       : {};
+
+    const andConditions = [searchWhere, categoryWhere, dataWhere].filter(Boolean);
+    const where = andConditions.length ? { AND: andConditions } : {};
 
     // 构建排序条件
     const orderBy: Record<string, "asc" | "desc"> = {};
@@ -251,7 +286,7 @@ export async function GET(req: Request) {
     }
 
     // 缓存 key
-    const cacheKey = `products_count:${search}:${sort}:${order}`;
+    const cacheKey = `products_count:${search}:${sort}:${order}:${categoryFilter}:${dataFilter}`;
     let total = getCountFromCache(cacheKey);
 
     if (total === null) {
@@ -422,6 +457,45 @@ export async function POST(req: Request) {
       standardCode = await ensureStandardExists(def);
     }
 
+    let preparedDescription = description;
+    if (!preparedDescription) {
+      try {
+        const prompt = buildProductDescriptionPrompt({
+          id: 0,
+          name,
+          spec,
+          material,
+          standard,
+          origin,
+          features,
+          productType,
+        });
+        preparedDescription = await callQwenChat(
+          [
+            {
+              role: "system",
+              content: "你是钢材行业内容编辑，输出对外详情描述。",
+            },
+            { role: "user", content: prompt },
+          ],
+          { temperature: 0.7, maxTokens: 800 }
+        );
+      } catch (e) {
+        console.warn("⚠️ AI 描述生成失败，使用本地模板：", e);
+        preparedDescription = buildProductDescription({
+          id: 0,
+          name,
+          spec,
+          material,
+          standard,
+          origin,
+          features,
+          productType,
+        });
+      }
+    }
+    const finalDescription = clampDescription(preparedDescription);
+
     const createdProduct = await prisma.$transaction(
       async (tx) => {
         const temp = await tx.product.create({
@@ -453,45 +527,6 @@ export async function POST(req: Request) {
         // 确保主图路径规范
         const normalizedMainImage = normalizePath(main_image);
         const normalizedThumb = normalizePath(main_image_thumb) || normalizedMainImage;
-
-        let autoDescription = description;
-        if (!autoDescription) {
-          try {
-            const prompt = buildProductDescriptionPrompt({
-              id: temp.id,
-              name,
-              spec,
-              material,
-              standard,
-              origin,
-              features,
-              productType,
-            });
-            autoDescription = await callQwenChat(
-              [
-                {
-                  role: "system",
-                  content: "你是钢材行业内容编辑，输出对外详情描述。",
-                },
-                { role: "user", content: prompt },
-              ],
-              { temperature: 0.7, maxTokens: 800 }
-            );
-          } catch (e) {
-            console.warn("⚠️ AI 描述生成失败，使用本地模板：", e);
-            autoDescription = buildProductDescription({
-              id: temp.id,
-              name,
-              spec,
-              material,
-              standard,
-              origin,
-              features,
-              productType,
-            });
-          }
-        }
-        const finalDescription = clampDescription(autoDescription);
 
         const finalProduct = await tx.product.update({
           where: { id: temp.id },

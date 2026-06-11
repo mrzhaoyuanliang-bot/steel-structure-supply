@@ -4,18 +4,24 @@
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { RefreshCw } from "lucide-react";
+import { ImagePlus, RefreshCw, Trash2, Upload } from "lucide-react";
 
 import { AdminProduct } from "./_components/ProductCard";
 import MobileProductCard from "./_components/MobileProductCard";
 import RowProductList from "./_components/RowProductList";
 
 import { ParsedSpec, parseSpec } from "@/lib/specParser";
-import { PRODUCT_CATALOG, getProductSelectGroups } from "@/lib/productCatalog";
+import { PRODUCT_CATALOG, getParseStrategy, getProductSelectGroups } from "@/lib/productCatalog";
 import { getProductImageUrl } from "@/utils/image-utils";
 
 // --- 类型定义 ---
 type SpecMode = "simple" | "advanced";
+type AdvancedSpecKind =
+  | "widthThickness"
+  | "sizeThickness"
+  | "modelThickness"
+  | "diameterThickness"
+  | "simpleOnly";
 
 // ✅ 高级模式：只保留两个输入框
 // - main：主规格/型号（带钢：宽度；方矩管：40*40；圆管：2寸；C/Z：80*40*20）
@@ -24,6 +30,17 @@ interface SpecAdvState {
   main: string;
   thickness: string;
 }
+
+type AdvancedSpecConfig = {
+  kind: AdvancedSpecKind;
+  supported: boolean;
+  summary: string;
+  mainLabel: string;
+  mainPlaceholder: string;
+  thicknessLabel: string;
+  thicknessPlaceholder: string;
+  disabledReason?: string;
+};
 
 // ✅ 小工具：判断是否是 blob: 预览 URL（ObjectURL）
 function isBlobUrl(u: string | null | undefined) {
@@ -48,6 +65,108 @@ function normalizeProductCode(input: unknown): string {
 
   // 兜底：返回原值（可能是自定义 code）
   return raw;
+}
+
+function getAdvancedSpecConfig(productCode: string): AdvancedSpecConfig {
+  const code = normalizeProductCode(productCode);
+  const product = PRODUCT_CATALOG.find((item) => item.code === code);
+  const strategy = getParseStrategy(code);
+  const label = product?.label || "";
+
+  if (strategy === "WT") {
+    return {
+      kind: "widthThickness",
+      supported: true,
+      summary: "专业模式按“宽度 + 厚度”录入。",
+      mainLabel: label.includes("扁钢") ? "宽度" : "宽度",
+      mainPlaceholder: label.includes("扁钢") ? "宽度（如 40）" : "宽度（如 295 / 1000）",
+      thicknessLabel: "厚度",
+      thicknessPlaceholder: "厚度（如 2.5 / 0.5）",
+    };
+  }
+
+  if (strategy === "AB_C") {
+    return {
+      kind: "sizeThickness",
+      supported: true,
+      summary: "专业模式按“宽*高 + 厚度”录入。",
+      mainLabel: "宽*高",
+      mainPlaceholder: "宽*高（如 40*40 / 40*60）",
+      thicknessLabel: "厚度",
+      thicknessPlaceholder: "厚度（如 2.0 / 2.5）",
+    };
+  }
+
+  if (strategy === "MODEL_THICKNESS") {
+    return {
+      kind: "modelThickness",
+      supported: true,
+      summary: "专业模式按“型号 + 厚度”录入。",
+      mainLabel: "型号",
+      mainPlaceholder: "型号（如 80*40*20）",
+      thicknessLabel: "厚度",
+      thicknessPlaceholder: "厚度（如 2.0 / 2.5）",
+    };
+  }
+
+  if (strategy === "MAX_MIN") {
+    return {
+      kind: "diameterThickness",
+      supported: true,
+      summary: "专业模式按“口径/外径 + 厚度”录入。",
+      mainLabel: "口径/外径",
+      mainPlaceholder: "口径/外径（如 Φ89 / 2寸 / 219）",
+      thicknessLabel: "厚度",
+      thicknessPlaceholder: "厚度（如 2.5 / 4 / 6）",
+    };
+  }
+
+  return {
+    kind: "simpleOnly",
+    supported: false,
+    summary: "该品类规格口径不适合拆成厚度字段，默认使用简易模式。",
+    mainLabel: "规格",
+    mainPlaceholder: "完整规格（如 5#21-22 / 10# / H 型钢规格）",
+    thicknessLabel: "厚度",
+    thicknessPlaceholder: "不适用",
+    disabledReason: "该品类默认使用简易模式",
+  };
+}
+
+function isNumericText(value: string) {
+  return /^\d+(?:\.\d+)?$/.test(value.trim());
+}
+
+function splitSpecToAdvByKind(specStr: string, kind: AdvancedSpecKind): SpecAdvState {
+  const fallback = splitSpecToAdv(specStr);
+  const s = (specStr || "").trim();
+  if (!s || kind === "simpleOnly") return fallback;
+
+  const parts = s
+    .split("*")
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+  if (parts.length !== 2) return fallback;
+
+  const [first, second] = parts;
+  const firstNum = Number(first.replace(/^Φ/i, ""));
+  const secondNum = Number(second.replace(/^Φ/i, ""));
+  const firstIsNumber = isNumericText(first.replace(/^Φ/i, ""));
+  const secondIsNumber = isNumericText(second.replace(/^Φ/i, ""));
+
+  if (
+    (kind === "widthThickness" || kind === "diameterThickness") &&
+    firstIsNumber &&
+    secondIsNumber &&
+    firstNum > 0 &&
+    firstNum <= 20 &&
+    secondNum >= 30
+  ) {
+    return { main: second, thickness: first };
+  }
+
+  return fallback;
 }
 
 /**
@@ -115,6 +234,7 @@ export default function AdminProductsPage() {
   });
 
   const [mainImage, setMainImage] = useState<File | null>(null);
+  const [removeExistingMainImage, setRemoveExistingMainImage] = useState(false);
   const [gallery, setGallery] = useState<File[]>([]);
   const [galleryKeep, setGalleryKeep] = useState<string[]>([]);
 
@@ -126,16 +246,21 @@ export default function AdminProductsPage() {
   const [totalProducts, setTotalProducts] = useState(0);
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [mobilePanel, setMobilePanel] = useState<"list" | "form">("list");
+  const [imagePanelOpen, setImagePanelOpen] = useState(false);
 
   // 规格双模式状态
   const [specMode, setSpecMode] = useState<SpecMode>("simple");
   const [specSimple, setSpecSimple] = useState<string>("");
   const [specAdv, setSpecAdv] = useState<SpecAdvState>({ main: "", thickness: "" });
+  const advancedSpecConfig = getAdvancedSpecConfig(form.category);
 
   // 搜索 + 分页 + 排序
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("createdAt");
   const [order, setOrder] = useState<"asc" | "desc">("desc");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [dataFilter, setDataFilter] = useState("all");
   const [page, setPage] = useState(1);
   const pageSize = 6;
 
@@ -154,6 +279,8 @@ export default function AdminProductsPage() {
       if (currentSearch) params.append("search", currentSearch);
       params.append("sort", sort);
       params.append("order", order);
+      params.append("category", categoryFilter);
+      params.append("dataFilter", dataFilter);
 
       const url = `/api/admin/products?${params.toString()}`;
       const res = await fetch(url, { cache: "no-store" });
@@ -167,24 +294,7 @@ export default function AdminProductsPage() {
           ? safeData.list
           : []; // 兜底其他可能字段名
 
-      console.log("📦 API响应数据:", {
-        ok: safeData.ok,
-        itemsCount: safeItems.length,
-        total: safeData.total,
-        page: safeData.page,
-        totalPages: safeData.totalPages,
-        append,
-      });
-
       if (safeData.ok) {
-        console.log(
-          "✅ 设置产品数组，数量:",
-          safeItems.length,
-          "总数:",
-          safeData.total,
-          "追加模式:",
-          append
-        );
         if (append) {
           setProducts((prev) => {
             const existingIds = new Set(prev.map((p) => p.id));
@@ -214,6 +324,15 @@ export default function AdminProductsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const nextConfig = getAdvancedSpecConfig(form.category);
+    if (!nextConfig.supported && specMode === "advanced") {
+      setSpecMode("simple");
+    }
+    setSpecAdv(splitSpecToAdvByKind(specSimple, nextConfig.kind));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.category]);
+
   // 监听页码变化，重新获取数据（加载更多）
   useEffect(() => {
     if (page > 1) {
@@ -227,7 +346,7 @@ export default function AdminProductsPage() {
     setPage(1);
     fetchProducts(1, search);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, sort, order]);
+  }, [search, sort, order, categoryFilter, dataFilter]);
 
   // ⭐ 内存清理：组件卸载时释放所有 ObjectURL（只释放 blob:，不要释放 http(s)）
   useEffect(() => {
@@ -268,12 +387,14 @@ export default function AdminProductsPage() {
     if (file) {
       if (isBlobUrl(mainPreview)) URL.revokeObjectURL(mainPreview!);
       setMainImage(file);
+      setRemoveExistingMainImage(false);
       setMainPreview(URL.createObjectURL(file));
     }
   };
 
   const removeMainImage = () => {
     setMainImage(null);
+    setRemoveExistingMainImage(true);
     if (isBlobUrl(mainPreview)) URL.revokeObjectURL(mainPreview!);
     setMainPreview(null);
     if (mainImageInputRef.current) mainImageInputRef.current.value = "";
@@ -311,8 +432,8 @@ export default function AdminProductsPage() {
   const handleSpecSimpleChange = (value: string) => {
     setSpecSimple(value);
 
-    // ✅ 同步到高级两段式（只做 split，不做“宽高口径”那套）
-    const adv = splitSpecToAdv(value);
+    // ✅ 同步到当前产品对应的专业字段
+    const adv = splitSpecToAdvByKind(value, advancedSpecConfig.kind);
     setSpecAdv(adv);
   };
 
@@ -334,8 +455,12 @@ export default function AdminProductsPage() {
 
   // 切换到高级模式：从 specSimple 反推两段式
   const switchToAdvanced = () => {
+    if (!advancedSpecConfig.supported) {
+      setSpecMode("simple");
+      return;
+    }
     setSpecMode("advanced");
-    const adv = splitSpecToAdv(specSimple);
+    const adv = splitSpecToAdvByKind(specSimple, advancedSpecConfig.kind);
     setSpecAdv(adv);
   };
 
@@ -372,6 +497,7 @@ export default function AdminProductsPage() {
     formData.append("spec_json", JSON.stringify(specJson));
 
     formData.append("gallery_keep", JSON.stringify(galleryKeep));
+    if (removeExistingMainImage) formData.append("remove_main_image", "1");
 
     if (mainImage) formData.append("mainImage", mainImage);
     gallery.forEach((file) => formData.append("gallery", file));
@@ -418,6 +544,7 @@ export default function AdminProductsPage() {
       description: "",
     });
     setMainImage(null);
+    setRemoveExistingMainImage(false);
     setGallery([]);
     setGalleryKeep([]);
     setMainPreview(null);
@@ -430,15 +557,23 @@ export default function AdminProductsPage() {
     setSpecMode("simple");
     setSpecSimple("");
     setSpecAdv({ main: "", thickness: "" });
+    setMobilePanel("list");
+    setImagePanelOpen(false);
+  };
+
+  const openCreateForm = () => {
+    resetForm();
+    setMobilePanel("form");
   };
 
   // --- 编辑回填 ---
   const handleEdit = (product: AdminProduct) => {
+    const categoryCode = normalizeProductCode(product.productType || product.category || "");
     setForm({
       id: product.id,
       name: product.name || "",
       // ✅ 优先用 productType(code)，避免把中文 category 当作产品 code 提交回后端
-      category: normalizeProductCode(product.productType || product.category || ""),
+      category: categoryCode,
       spec: product.spec || "",
       material: product.material || "",
       standard: product.standard || "",
@@ -450,6 +585,7 @@ export default function AdminProductsPage() {
     // 编辑回填主图预览：优先使用缩略图，回退到主图
     const mainPreviewUrl = getProductImageUrl(product);
     setMainPreview(mainPreviewUrl);
+    setRemoveExistingMainImage(false);
     setGalleryKeep(Array.isArray(product.gallery) ? product.gallery : []);
     setGalleryPreviews([]);
 
@@ -466,10 +602,12 @@ export default function AdminProductsPage() {
         : specStr;
 
     setSpecSimple(raw);
-    setSpecAdv(splitSpecToAdv(raw));
+    setSpecAdv(splitSpecToAdvByKind(raw, getAdvancedSpecConfig(categoryCode).kind));
     setSpecMode("simple"); // 进入编辑默认简单模式（你也可以改为 advanced）
 
     setEditing(true);
+    setImagePanelOpen(false);
+    setMobilePanel("form");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -544,335 +682,477 @@ export default function AdminProductsPage() {
   const hasMore = page < totalPages;
   const isLoadingMore = loading && page > 1;
 
-  console.log("📄 分页计算:", {
-    totalPages,
-    currentPage: page,
-    totalProducts,
-    currentItemCount: safeProducts.length,
-    hasMore,
-  });
-
   // --- 渲染 ---
   return (
-    <div className="p-6 grid grid-cols-1 lg:grid-cols-2 gap-8">
-      {/* 左侧：编辑区 */}
-      <div className="bg-white rounded-xl shadow-md p-6 border border-gray-100">
-        <h1 className="text-xl font-semibold mb-6">
-          {editing ? "✏️ 编辑产品" : "🧱 产品信息管理"}
-        </h1>
-
-        {/* ✅ 按你的要求：不显示 code / 类型分类输入框（系统自动匹配） */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <select
-            name="name"
-            value={form.name}
-            onChange={handleInputChange}
-            className="border rounded-md p-2 w-full text-sm"
+    <div className="p-5 lg:p-6 grid grid-cols-1 lg:grid-cols-[520px_minmax(0,1fr)] xl:grid-cols-[520px_minmax(0,1fr)] gap-6 xl:gap-8">
+      <div className="lg:hidden rounded-xl border border-gray-100 bg-white p-2 shadow-sm">
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setMobilePanel("list")}
+            className={`h-10 rounded-lg text-sm font-semibold transition-colors ${
+              mobilePanel === "list"
+                ? "bg-gray-950 text-white"
+                : "bg-gray-50 text-gray-700 hover:bg-gray-100"
+            }`}
           >
-            <option value="">请选择产品名称</option>
-            {productSelectGroups.flatMap((group) => [
-              <option key={`group-${group.group}`} value="" disabled>
-                {`──── ${group.group} ────`}
-              </option>,
-              ...group.list.map((item) => (
-                <option key={item.code} value={item.label}>
-                  {item.label}
-                </option>
-              )),
-            ])}
-          </select>
-
-          <input
-            name="material"
-            value={form.material}
-            onChange={handleInputChange}
-            className="border rounded-md p-2 w-full text-sm"
-            placeholder="材质 (如 Q235B)"
-          />
-
-          <input
-            name="standard"
-            value={form.standard}
-            onChange={handleInputChange}
-            className="border rounded-md p-2 w-full text-sm"
-            placeholder="执行标准 (如 GB/T 3091)"
-          />
-
-          <input
-            name="origin"
-            value={form.origin}
-            onChange={handleInputChange}
-            className="border rounded-md p-2 w-full text-sm"
-            placeholder="产地"
-          />
+            产品列表
+          </button>
+          <button
+            type="button"
+            onClick={openCreateForm}
+            className={`h-10 rounded-lg text-sm font-semibold transition-colors ${
+              mobilePanel === "form"
+                ? "bg-gray-950 text-white"
+                : "bg-gray-50 text-gray-700 hover:bg-gray-100"
+            }`}
+          >
+            {editing ? "编辑表单" : "新增产品"}
+          </button>
         </div>
+      </div>
 
-        {/* 规格双模式模块 */}
-        <div className="mt-4 border rounded-md p-3 bg-gray-50">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-semibold">规格设置</span>
-            <div className="flex gap-2 text-xs">
-              <button
-                type="button"
-                onClick={switchToSimple}
-                className={`px-2 py-1 rounded border ${
-                  specMode === "simple"
-                    ? "bg-black text-white border-black"
-                    : "bg-white border-gray-300"
-                }`}
-              >
-                简易模式
-              </button>
-              <button
-                type="button"
-                onClick={switchToAdvanced}
-                className={`px-2 py-1 rounded border ${
-                  specMode === "advanced"
-                    ? "bg-black text-white border-black"
-                    : "bg-white border-gray-300"
-                }`}
-              >
-                专业模式
-              </button>
-            </div>
-          </div>
-
-          {specMode === "simple" ? (
-            <div className="space-y-2">
-              <input
-                value={specSimple}
-                onChange={(e) => handleSpecSimpleChange(e.target.value)}
-                className="border rounded-md p-2 w-full text-sm"
-                placeholder="例如：295*2.5、40*40*2.5、80*40*20*2.0、Φ89*4、5#21-22"
-              />
-              <p className="text-[11px] text-gray-500">
-                简易模式适合直接粘贴完整规格；系统会写入 spec_json.raw，供后续统一解析。
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {/* ✅ 只保留两个输入框 */}
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  value={specAdv.main}
-                  onChange={(e) => handleSpecAdvChange("main", e.target.value)}
-                  className="border rounded-md p-2 w-full text-sm"
-                  placeholder="主规格/型号（如 295 / 40*40 / 80*40*20 / 2寸）"
-                />
-                <input
-                  value={specAdv.thickness}
-                  onChange={(e) => handleSpecAdvChange("thickness", e.target.value)}
-                  className="border rounded-md p-2 w-full text-sm"
-                  placeholder="厚度（如 2.0 / 2.5）"
-                />
-              </div>
-
-              <p className="text-[11px] text-gray-500">
-                两段式：主规格 / 型号 + 厚度（切回简易不会丢厚度）
-              </p>
-
-              <div className="mt-1 bg-white px-2 py-1 text-[11px] text-gray-600 border rounded">
-                预览：{specSimple || "（未填写）"}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <input
-          name="features"
-          value={form.features}
-          onChange={handleInputChange}
-          className="border rounded-md p-2 w-full mt-4 text-sm"
-          placeholder="产品特性"
-        />
-        <textarea
-          name="description"
-          value={form.description}
-          onChange={handleInputChange}
-          className="border rounded-md p-2 w-full h-32 resize-none mt-4 text-sm"
-          placeholder="详细描述..."
-        />
-
-        {/* 图片上传区域 */}
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* 主图 */}
+      {/* 左侧：编辑区 */}
+      <div
+        className={`bg-white rounded-xl shadow-sm p-5 xl:p-6 border border-gray-100 lg:sticky lg:top-6 self-start lg:block ${
+          mobilePanel === "form" ? "block" : "hidden"
+        }`}
+      >
+        <div className="mb-5 flex items-start justify-between gap-4">
           <div>
-            <h3 className="block text-sm font-semibold mb-2">主图上传</h3>
-            <input
-              ref={mainImageInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleMainImageChange}
-            />
-            {!mainPreview ? (
-              <button
-                type="button"
-                className="px-4 py-2 rounded-md border border-gray-300 text-sm hover:bg-gray-50"
-                onClick={() => mainImageInputRef.current?.click()}
+            <h1 className="text-xl font-semibold text-gray-950">
+              {editing ? "编辑产品" : "产品信息管理"}
+            </h1>
+            <p className="mt-1 text-xs text-gray-500">维护产品基础信息、规格描述和展示图片。</p>
+          </div>
+          {editing && form.id ? (
+            <span className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+              编辑 #{form.id}
+            </span>
+          ) : null}
+        </div>
+
+        {editing && (
+          <div className="mb-5 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-sm text-blue-800">
+            正在编辑：<span className="font-semibold">{form.name || "未命名产品"}</span>
+          </div>
+        )}
+
+        <div className="space-y-6">
+          <section>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-gray-950">基础信息</h2>
+              <span className="text-[11px] text-gray-400">名称、材质、标准、产地</span>
+            </div>
+
+            {/* ✅ 按你的要求：不显示 code / 类型分类输入框（系统自动匹配） */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <select
+                name="name"
+                value={form.name}
+                onChange={handleInputChange}
+                className="h-11 border border-gray-200 rounded-lg px-3 w-full text-sm focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none"
               >
-                选择主图
-              </button>
-            ) : (
-              <div className="relative inline-block mt-2 rounded-xl overflow-hidden border">
-                <Image
-                  src={mainPreview || FALLBACK_IMG}
-                  alt="主图"
-                  width={260}
-                  height={260}
-                  className="object-cover"
-                  onError={(e) => {
-                    const img = e.currentTarget as HTMLImageElement;
-                    if (img?.src && img.src !== FALLBACK_IMG) img.src = FALLBACK_IMG;
-                  }}
-                />
+                <option value="">请选择产品名称</option>
+                {productSelectGroups.flatMap((group) => [
+                  <option key={`group-${group.group}`} value={`__group_${group.group}`} disabled>
+                    {`──── ${group.group} ────`}
+                  </option>,
+                  ...group.list.map((item) => (
+                    <option key={item.code} value={item.label}>
+                      {item.label}
+                    </option>
+                  )),
+                ])}
+              </select>
+
+              <input
+                name="material"
+                value={form.material}
+                onChange={handleInputChange}
+                className="h-11 border border-gray-200 rounded-lg px-3 w-full text-sm focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none"
+                placeholder="材质 (如 Q235B)"
+              />
+
+              <input
+                name="standard"
+                value={form.standard}
+                onChange={handleInputChange}
+                className="h-11 border border-gray-200 rounded-lg px-3 w-full text-sm focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none"
+                placeholder="执行标准 (如 GB/T 3091)"
+              />
+
+              <input
+                name="origin"
+                value={form.origin}
+                onChange={handleInputChange}
+                className="h-11 border border-gray-200 rounded-lg px-3 w-full text-sm focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none"
+                placeholder="产地"
+              />
+            </div>
+          </section>
+
+          <section className="border-t border-gray-100 pt-5">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-gray-950">规格信息</h2>
+                <p className="mt-1 text-[11px] text-gray-500">
+                  简易模式用于粘贴完整规格；专业模式会按当前产品类型拆分字段。
+                </p>
+              </div>
+              <div className="flex shrink-0 gap-2 text-xs">
                 <button
                   type="button"
-                  onClick={removeMainImage}
-                  className="absolute top-1 right-1 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center"
+                  onClick={switchToSimple}
+                  className={`h-8 rounded-lg border px-3 font-semibold ${
+                    specMode === "simple"
+                      ? "bg-gray-950 text-white border-gray-950"
+                      : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
+                  }`}
                 >
-                  ×
+                  简易
+                </button>
+                <button
+                  type="button"
+                  onClick={switchToAdvanced}
+                  disabled={!advancedSpecConfig.supported}
+                  title={advancedSpecConfig.disabledReason}
+                  className={`h-8 rounded-lg border px-3 font-semibold ${
+                    specMode === "advanced"
+                      ? "bg-gray-950 text-white border-gray-950"
+                      : !advancedSpecConfig.supported
+                        ? "cursor-not-allowed border-gray-100 bg-gray-50 text-gray-300"
+                      : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
+                  }`}
+                >
+                  专业
                 </button>
               </div>
-            )}
-          </div>
+            </div>
 
-          {/* 附图 */}
-          <div>
-            <h3 className="block text-sm font-semibold mb-2">附图上传</h3>
-            <input
-              ref={galleryInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              onChange={handleGalleryChange}
-            />
-            {galleryKeep.length === 0 && galleryPreviews.length === 0 && (
-              <button
-                type="button"
-                className="px-4 py-2 rounded-md border border-gray-300 text-sm hover:bg-gray-50"
-                onClick={() => galleryInputRef.current?.click()}
-              >
-                选择附图
-              </button>
-            )}
-            {galleryKeep.length + galleryPreviews.length > 0 && (
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                {[...galleryKeep, ...galleryPreviews].map((src, i) => (
-                  <div
-                    key={i}
-                    className="relative w-full aspect-[4/3] rounded-xl overflow-hidden border bg-gray-50"
-                  >
-                    <Image
-                      src={src || FALLBACK_IMG}
-                      alt={`附图 ${i}`}
-                      fill
-                      className="object-cover"
-                      onError={(e) => {
-                        const img = e.currentTarget as HTMLImageElement;
-                        if (img?.src && img.src !== FALLBACK_IMG) img.src = FALLBACK_IMG;
-                      }}
+            {specMode === "simple" ? (
+              <div className="space-y-2">
+                <input
+                  value={specSimple}
+                  onChange={(e) => handleSpecSimpleChange(e.target.value)}
+                  className="h-11 border border-gray-200 rounded-lg px-3 w-full text-sm focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none"
+                  placeholder="例如：295*2.5、40*40*2.5、80*40*20*2.0、Φ89*4、5#21-22"
+                />
+                <p className="text-[11px] text-gray-500">
+                  {advancedSpecConfig.summary} 保存时会写入 spec_json.raw，供后续统一解析。
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] font-semibold text-gray-500">
+                      {advancedSpecConfig.mainLabel}
+                    </span>
+                    <input
+                      value={specAdv.main}
+                      onChange={(e) => handleSpecAdvChange("main", e.target.value)}
+                      className="h-11 border border-gray-200 rounded-lg px-3 w-full text-sm focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none"
+                      placeholder={advancedSpecConfig.mainPlaceholder}
                     />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] font-semibold text-gray-500">
+                      {advancedSpecConfig.thicknessLabel}
+                    </span>
+                    <input
+                      value={specAdv.thickness}
+                      onChange={(e) => handleSpecAdvChange("thickness", e.target.value)}
+                      className="h-11 border border-gray-200 rounded-lg px-3 w-full text-sm focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none"
+                      placeholder={advancedSpecConfig.thicknessPlaceholder}
+                    />
+                  </label>
+                </div>
+
+                <div className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 text-[11px] text-gray-600">
+                  预览：{specSimple || "（未填写）"}
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section className="border-t border-gray-100 pt-5">
+            <div className="mb-3">
+              <h2 className="text-sm font-semibold text-gray-950">图文信息</h2>
+              <p className="mt-1 text-[11px] text-gray-500">产品特性、详情描述、主图和附图。</p>
+            </div>
+
+            <input
+              name="features"
+              value={form.features}
+              onChange={handleInputChange}
+              className="h-11 border border-gray-200 rounded-lg px-3 w-full text-sm focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none"
+              placeholder="产品特性"
+            />
+            <textarea
+              name="description"
+              value={form.description}
+              onChange={handleInputChange}
+              className="mt-4 border border-gray-200 rounded-lg p-3 w-full h-32 resize-none text-sm focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none"
+              placeholder="详细描述..."
+            />
+
+            <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 text-xs text-gray-600">
+                  <span className="font-semibold text-gray-800">图片：</span>
+                  主图 {mainPreview ? "已设置" : "未设置"} · 附图{" "}
+                  {galleryKeep.length + galleryPreviews.length} 张
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setImagePanelOpen((open) => !open)}
+                  className="shrink-0 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 border border-gray-200 hover:bg-gray-100"
+                >
+                  {imagePanelOpen ? "收起图片" : "管理图片"}
+                </button>
+              </div>
+            </div>
+
+            {imagePanelOpen && (
+              <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-gray-900">主图</h3>
+                    {mainPreview ? (
+                      <button
+                        type="button"
+                        onClick={() => mainImageInputRef.current?.click()}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        替换
+                      </button>
+                    ) : null}
+                  </div>
+                  <input
+                    ref={mainImageInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleMainImageChange}
+                  />
+                  {!mainPreview ? (
                     <button
                       type="button"
-                      onClick={() => removeGalleryImage(i)}
-                      className="absolute top-1 right-1 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center"
+                      className="flex w-full aspect-[4/3] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 bg-gray-50 text-sm font-semibold text-gray-600 hover:bg-gray-100"
+                      onClick={() => mainImageInputRef.current?.click()}
                     >
-                      ×
+                      <ImagePlus className="h-6 w-6 text-gray-400" />
+                      上传主图
                     </button>
+                  ) : (
+                    <div className="relative w-full aspect-[4/3] overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
+                      <Image
+                        src={mainPreview || FALLBACK_IMG}
+                        alt="主图"
+                        fill
+                        sizes="(max-width: 768px) 100vw, 260px"
+                        className="object-cover"
+                        onError={(e) => {
+                          const img = e.currentTarget as HTMLImageElement;
+                          if (img?.src && img.src !== FALLBACK_IMG) img.src = FALLBACK_IMG;
+                        }}
+                      />
+                      <button
+                        type="button"
+                        aria-label="移除主图"
+                        onClick={removeMainImage}
+                        className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white hover:bg-black/80"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-gray-900">附图</h3>
+                    <span className="text-xs text-gray-500">
+                      {galleryKeep.length + galleryPreviews.length} 张
+                    </span>
                   </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => galleryInputRef.current?.click()}
-                  className="w-full aspect-[4/3] rounded-xl border border-dashed flex items-center justify-center text-gray-400 hover:bg-gray-50"
-                >
-                  +
-                </button>
+                  <input
+                    ref={galleryInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={handleGalleryChange}
+                  />
+                  {galleryKeep.length === 0 && galleryPreviews.length === 0 ? (
+                    <button
+                      type="button"
+                      className="flex w-full aspect-[4/3] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 bg-gray-50 text-sm font-semibold text-gray-600 hover:bg-gray-100"
+                      onClick={() => galleryInputRef.current?.click()}
+                    >
+                      <ImagePlus className="h-6 w-6 text-gray-400" />
+                      上传附图
+                    </button>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-3">
+                      {[...galleryKeep, ...galleryPreviews].map((src, i) => (
+                        <div
+                          key={i}
+                          className="relative w-full aspect-[4/3] rounded-xl overflow-hidden border border-gray-200 bg-gray-50"
+                        >
+                          <Image
+                            src={src || FALLBACK_IMG}
+                            alt={`附图 ${i}`}
+                            fill
+                            sizes="(max-width: 768px) 50vw, 130px"
+                            className="object-cover"
+                            onError={(e) => {
+                              const img = e.currentTarget as HTMLImageElement;
+                              if (img?.src && img.src !== FALLBACK_IMG) img.src = FALLBACK_IMG;
+                            }}
+                          />
+                          <button
+                            type="button"
+                            aria-label={`移除附图 ${i + 1}`}
+                            onClick={() => removeGalleryImage(i)}
+                            className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white hover:bg-black/80"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => galleryInputRef.current?.click()}
+                        className="flex w-full aspect-[4/3] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-gray-300 text-xs font-semibold text-gray-500 hover:bg-gray-50"
+                      >
+                        <ImagePlus className="h-5 w-5 text-gray-400" />
+                        继续添加
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
-          </div>
-        </div>
+          </section>
 
-        {/* 底部按钮 */}
-        <div className="mt-8 flex gap-4">
-          <button
-            onClick={handleSubmit}
-            disabled={loading}
-            className="bg-black text-white px-4 py-2 rounded-md hover:bg-gray-800 text-sm disabled:opacity-50"
-          >
-            {loading ? "处理中..." : editing ? "💾 更新产品" : "💾 保存产品"}
-          </button>
-          {editing && (
-            <button
-              onClick={resetForm}
-              className="bg-gray-100 px-4 py-2 rounded-md hover:bg-gray-200 text-sm"
-            >
-              取消编辑
-            </button>
-          )}
+          <section className="sticky bottom-0 -mx-5 border-t border-gray-100 bg-white/95 px-5 pb-1 pt-4 backdrop-blur">
+            <div className="flex gap-3">
+              <button
+                onClick={handleSubmit}
+                disabled={loading}
+                className="bg-black text-white px-5 py-2.5 rounded-lg hover:bg-gray-800 text-sm font-semibold disabled:opacity-50"
+              >
+                {loading ? "处理中..." : editing ? "更新产品" : "保存产品"}
+              </button>
+              {editing && (
+                <button
+                  onClick={resetForm}
+                  className="bg-gray-100 px-5 py-2.5 rounded-lg hover:bg-gray-200 text-sm font-semibold text-gray-700"
+                >
+                  取消编辑
+                </button>
+              )}
+            </div>
+          </section>
         </div>
       </div>
 
       {/* 右侧：列表区 */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-100 relative flex flex-col h-full">
+      <div
+        className={`bg-white rounded-xl shadow-sm border border-gray-100 relative min-w-0 h-full lg:flex lg:flex-col ${
+          mobilePanel === "list" ? "flex flex-col" : "hidden"
+        }`}
+      >
         {/* 桌面端：完整布局 */}
         <div className="hidden lg:block">
-          <div className="p-6 border-b border-gray-100">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-semibold whitespace-nowrap">🗂 产品列表</h2>
-              <div className="flex gap-2 items-center">
-                <input
-                  type="text"
-                  placeholder="🔍 搜索名称 / 规格 / 材质"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="border rounded-md px-3 py-1 text-sm w-40 whitespace-nowrap"
-                />
-                <select
-                  value={`${sort}-${order}`}
-                  onChange={(e) => {
-                    const [newSort, newOrder] = e.target.value.split("-") as [
-                      string,
-                      "asc" | "desc",
-                    ];
-                    setSort(newSort);
-                    setOrder(newOrder);
-                  }}
-                  className="border rounded-md px-2 py-1 text-sm whitespace-nowrap"
-                >
-                  <option value="createdAt-desc">创建时间 ↓</option>
-                  <option value="createdAt-asc">创建时间 ↑</option>
-                  <option value="name-asc">名称 A-Z</option>
-                  <option value="name-desc">名称 Z-A</option>
-                  <option value="spec-asc">规格 A-Z</option>
-                  <option value="spec-desc">规格 Z-A</option>
-                </select>
-                <button
-                  onClick={() => {
-                    setPage(1);
-                    setProducts([]);
-                    fetchProducts(1, search, false);
-                  }}
-                  className="px-3 py-1 bg-gray-100 text-sm rounded hover:bg-gray-200 whitespace-nowrap"
-                >
-                  刷新
-                </button>
+          <div className="sticky top-0 z-10 border-b border-gray-100 bg-white p-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-semibold whitespace-nowrap text-gray-950">产品列表</h2>
+                <p className="mt-1 text-xs text-gray-500">共 {totalProducts} 条产品</p>
               </div>
+              <button
+                onClick={() => {
+                  setPage(1);
+                  setProducts([]);
+                  fetchProducts(1, search, false);
+                }}
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-gray-100 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-200"
+              >
+                <RefreshCw className="h-4 w-4" />
+                刷新
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-2 min-[1180px]:grid-cols-2 2xl:grid-cols-[minmax(180px,1fr)_140px_140px_150px]">
+              <input
+                type="text"
+                placeholder="🔍 搜索名称 / 规格 / 材质"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-10 min-w-0 border border-gray-200 rounded-lg px-3 text-sm focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none min-[1180px]:col-span-2 2xl:col-span-1"
+              />
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="h-10 min-w-0 border border-gray-200 rounded-lg px-2 text-sm focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none"
+              >
+                <option value="all">全部品类</option>
+                <option value="main">主营/板卷</option>
+                <option value="pipe">管材</option>
+                <option value="profile">型钢</option>
+                <option value="project">项目</option>
+                <option value="other">其他</option>
+              </select>
+              <select
+                value={dataFilter}
+                onChange={(e) => setDataFilter(e.target.value)}
+                className="h-10 min-w-0 border border-gray-200 rounded-lg px-2 text-sm focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none"
+              >
+                <option value="all">全部状态</option>
+                <option value="missingImage">缺主图</option>
+                <option value="missingSpec">缺规格</option>
+                <option value="missingDescription">缺描述</option>
+              </select>
+              <select
+                value={`${sort}-${order}`}
+                onChange={(e) => {
+                  const [newSort, newOrder] = e.target.value.split("-") as [string, "asc" | "desc"];
+                  setSort(newSort);
+                  setOrder(newOrder);
+                }}
+                className="h-10 min-w-0 border border-gray-200 rounded-lg px-2 text-sm focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none"
+              >
+                <option value="createdAt-desc">创建时间 ↓</option>
+                <option value="createdAt-asc">创建时间 ↑</option>
+                <option value="name-asc">名称 A-Z</option>
+                <option value="name-desc">名称 Z-A</option>
+                <option value="spec-asc">规格 A-Z</option>
+                <option value="spec-desc">规格 Z-A</option>
+              </select>
             </div>
           </div>
 
-          <div className="flex-1 p-6 overflow-hidden">
+          <div className="flex-1 p-5 overflow-hidden">
             {loading && safeProducts.length === 0 ? (
-              <p className="text-gray-400 text-sm">加载中...</p>
+              <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-sm text-gray-500">
+                <RefreshCw className="mb-3 h-5 w-5 animate-spin text-gray-400" />
+                正在加载产品列表
+              </div>
             ) : safeProducts.length === 0 ? (
-              <p className="text-gray-400 text-sm">暂无数据</p>
+              <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-center">
+                <p className="text-sm font-semibold text-gray-700">暂无匹配产品</p>
+                <p className="mt-1 text-xs text-gray-500">可以调整搜索词、品类或数据状态。</p>
+              </div>
             ) : (
               <>
                 <div className="max-h-[600px] overflow-y-auto pr-2">
                   <RowProductList
                     products={safeProducts}
+                    activeId={editing ? form.id : null}
                     onEdit={handleEdit}
                     onDelete={handleDelete}
                     onOpenMatrix={handleOpenMatrix}
@@ -886,7 +1166,7 @@ export default function AdminProductsPage() {
                   <button
                     disabled={!hasMore || isLoadingMore}
                     onClick={() => setPage((p) => p + 1)}
-                    className="px-4 py-2 border rounded disabled:opacity-50 bg-black text-white hover:bg-gray-800"
+                    className="px-4 py-2 border rounded-lg disabled:opacity-50 bg-black text-white hover:bg-gray-800 font-semibold"
                   >
                     {isLoadingMore ? "加载中..." : hasMore ? "加载更多" : "已全部加载"}
                   </button>
@@ -901,17 +1181,29 @@ export default function AdminProductsPage() {
           {/* 移动端头部 */}
           <div className="p-4 border-b border-gray-100 bg-white sticky top-0 z-10">
             <div className="flex items-center justify-between mb-3 gap-2">
-              <h1 className="text-lg font-semibold text-gray-900 whitespace-nowrap">产品列表</h1>
-              <button
-                onClick={() => {
-                  setPage(1);
-                  setProducts([]);
-                  fetchProducts(1, search, false);
-                }}
-                className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded transition-colors whitespace-nowrap flex-shrink-0"
-              >
-                <RefreshCw className="w-5 h-5 flex-shrink-0" />
-              </button>
+              <div>
+                <h1 className="text-lg font-semibold text-gray-900 whitespace-nowrap">产品列表</h1>
+                <p className="text-xs text-gray-500">共 {totalProducts} 条产品</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={openCreateForm}
+                  className="h-9 rounded-lg bg-gray-950 px-3 text-sm font-semibold text-white hover:bg-gray-800"
+                >
+                  新增
+                </button>
+                <button
+                  onClick={() => {
+                    setPage(1);
+                    setProducts([]);
+                    fetchProducts(1, search, false);
+                  }}
+                  className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded transition-colors whitespace-nowrap flex-shrink-0"
+                >
+                  <RefreshCw className="w-5 h-5 flex-shrink-0" />
+                </button>
+              </div>
             </div>
 
             {/* 移动端搜索框 */}
@@ -923,18 +1215,44 @@ export default function AdminProductsPage() {
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 whitespace-nowrap"
               />
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="all">全部品类</option>
+                  <option value="main">主营/板卷</option>
+                  <option value="pipe">管材</option>
+                  <option value="profile">型钢</option>
+                  <option value="project">项目</option>
+                  <option value="other">其他</option>
+                </select>
+                <select
+                  value={dataFilter}
+                  onChange={(e) => setDataFilter(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="all">全部状态</option>
+                  <option value="missingImage">缺主图</option>
+                  <option value="missingSpec">缺规格</option>
+                  <option value="missingDescription">缺描述</option>
+                </select>
+              </div>
             </div>
           </div>
 
           {/* 移动端列表 */}
           <div className="flex-1 overflow-y-auto p-4">
             {loading && safeProducts.length === 0 ? (
-              <div className="flex justify-center items-center h-32">
-                <p className="text-gray-400 text-sm">加载中...</p>
+              <div className="flex h-40 flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-sm text-gray-500">
+                <RefreshCw className="mb-3 h-5 w-5 animate-spin text-gray-400" />
+                正在加载产品列表
               </div>
             ) : safeProducts.length === 0 ? (
-              <div className="flex justify-center items-center h-32">
-                <p className="text-gray-400 text-sm">暂无数据</p>
+              <div className="flex h-40 flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-center">
+                <p className="text-sm font-semibold text-gray-700">暂无匹配产品</p>
+                <p className="mt-1 px-6 text-xs text-gray-500">换个搜索词或筛选条件再试。</p>
               </div>
             ) : (
               <>

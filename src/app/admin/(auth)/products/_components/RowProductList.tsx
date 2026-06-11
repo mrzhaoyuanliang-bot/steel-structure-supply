@@ -1,8 +1,11 @@
 // src/app/admin/(auth)/products/_components/RowProductList.tsx
 "use client";
 
+import { useState } from "react";
+import type { MouseEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { BarChart3, Grid2X2, MoreHorizontal, Trash2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { getProductImageUrl } from "@/utils/image-utils";
 import type { AdminProduct } from "./ProductCard";
@@ -11,6 +14,7 @@ const FALLBACK_IMG = "/images/default-product.webp";
 
 type RowProductListProps = {
   products: AdminProduct[];
+  activeId?: number | null;
   onEdit: (product: AdminProduct) => void;
   onDelete: (id: number, name: string) => void;
   onOpenMatrix?: (product: AdminProduct) => void;
@@ -18,10 +22,36 @@ type RowProductListProps = {
 
 export default function RowProductList({
   products,
+  activeId,
   onEdit,
   onDelete,
   onOpenMatrix,
 }: RowProductListProps) {
+  const [openMenuId, setOpenMenuId] = useState<number | null>(null);
+  const [menuPosition, setMenuPosition] = useState<{ left: number; top: number }>({
+    left: 0,
+    top: 0,
+  });
+
+  const openMenu = (event: MouseEvent<HTMLButtonElement>, productId: number) => {
+    if (openMenuId === productId) {
+      setOpenMenuId(null);
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const menuWidth = 128;
+    const menuHeight = 116;
+    const left = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth));
+    const top =
+      rect.bottom + menuHeight + 8 > window.innerHeight
+        ? Math.max(8, rect.top - menuHeight - 6)
+        : rect.bottom + 6;
+
+    setMenuPosition({ left, top });
+    setOpenMenuId(productId);
+  };
+
   return (
     <div className="space-y-2">
       {products.map((product) => {
@@ -68,19 +98,20 @@ export default function RowProductList({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="
-              flex items-stretch gap-3 rounded-lg border
-              border-gray-200 bg-white p-3 hover:shadow-md
-              hover:border-gray-300 transition-all
-            "
+            className={[
+              "flex items-center gap-3 rounded-lg border bg-white p-2.5 transition-all",
+              activeId === product.id
+                ? "border-blue-300 bg-blue-50/60 shadow-sm"
+                : "border-gray-200 hover:border-gray-300 hover:bg-gray-50",
+            ].join(" ")}
           >
             <div className="flex-shrink-0">
-              <div className="relative w-20 h-20 overflow-hidden rounded-lg border bg-gray-50">
+              <div className="relative w-16 h-16 overflow-hidden rounded-lg border bg-gray-50">
                 <Image
                   src={thumb}
                   alt={product.name}
                   fill
-                  sizes="80px"
+                  sizes="64px"
                   className="object-cover"
                   onError={(e) => {
                     const img = e.currentTarget as HTMLImageElement;
@@ -94,7 +125,7 @@ export default function RowProductList({
 
             <div className="flex-1 min-w-0 flex flex-col justify-center">
               <div className="flex items-center gap-2 mb-1">
-                <h3 className="text-sm font-semibold text-gray-900 truncate max-w-[140px]">
+                <h3 className="text-sm font-semibold text-gray-900 truncate max-w-[220px]">
                   {product.name || "未命名产品"}
                 </h3>
 
@@ -118,7 +149,7 @@ export default function RowProductList({
                       最近报价：{latestQuote.price} 元/吨
                     </span>
                     {latestQuote.remark && (
-                      <span className="rounded bg-amber-50 px-1.5 py-[1px] text-amber-700 border border-amber-100">
+                      <span className="rounded bg-amber-50 px-1.5 py-[1px] text-amber-700 border border-amber-100 truncate max-w-[160px]">
                         {latestQuote.remark}
                       </span>
                     )}
@@ -137,42 +168,75 @@ export default function RowProductList({
               </div>
             </div>
 
-            <div className="flex flex-col items-end gap-1 justify-center">
-              <div className="flex gap-1">
+            <div className="flex items-center gap-2 justify-center shrink-0">
+              <button
+                type="button"
+                onClick={() => onEdit(product)}
+                className="px-3 py-1.5 text-xs rounded-md bg-blue-600 text-white hover:bg-blue-700 transition-colors whitespace-nowrap font-semibold"
+              >
+                编辑
+              </button>
+
+              <div className="relative">
                 <button
                   type="button"
-                  onClick={() => onEdit(product)}
-                  className="px-3 py-1.5 text-xs rounded bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors whitespace-nowrap"
+                  aria-label={`${product.name || "产品"} 更多操作`}
+                  onClick={(event) => openMenu(event, product.id)}
+                  className="flex h-8 w-8 items-center justify-center rounded-md bg-gray-50 text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
                 >
-                  编辑
+                  <MoreHorizontal className="h-4 w-4" />
                 </button>
 
-                <Link
-                  href={statsPath}
-                  className="px-3 py-1.5 text-xs rounded bg-amber-50 text-amber-600 hover:bg-amber-100 transition-colors whitespace-nowrap"
-                >
-                  统计
-                </Link>
-              </div>
+                {openMenuId === product.id && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="关闭菜单"
+                      className="fixed inset-0 z-40 cursor-default"
+                      onClick={() => setOpenMenuId(null)}
+                    />
+                    <div
+                      className="fixed z-50 w-32 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg"
+                      style={{ left: menuPosition.left, top: menuPosition.top }}
+                    >
+                      <Link
+                        href={statsPath}
+                        onClick={() => setOpenMenuId(null)}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                      >
+                        <BarChart3 className="h-3.5 w-3.5 text-gray-500" />
+                        统计
+                      </Link>
 
-              <div className="flex gap-1 mt-1">
-                {onOpenMatrix && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenMatrix(product)}
-                    className="px-3 py-1.5 text-xs rounded bg-purple-50 text-purple-600 hover:bg-purple-100 transition-colors whitespace-nowrap"
-                  >
-                    矩阵
-                  </button>
+                      {onOpenMatrix && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            onOpenMatrix(product);
+                          }}
+                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-purple-600 hover:bg-purple-50"
+                        >
+                          <Grid2X2 className="h-3.5 w-3.5" />
+                          矩阵
+                        </button>
+                      )}
+
+                      <div className="border-t border-gray-100" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenMenuId(null);
+                          onDelete(product.id, product.name || "未命名产品");
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        删除
+                      </button>
+                    </div>
+                  </>
                 )}
-
-                <button
-                  type="button"
-                  onClick={() => onDelete(product.id, product.name || "未命名产品")}
-                  className="px-3 py-1.5 text-xs rounded bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors whitespace-nowrap"
-                >
-                  删除
-                </button>
               </div>
             </div>
           </motion.div>

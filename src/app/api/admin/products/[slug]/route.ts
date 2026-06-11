@@ -198,6 +198,7 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
     // multipart 表单
     if (contentType.includes("multipart/form-data")) {
       const formData = await req.formData();
+      const shouldRemoveMainImage = formData.get("remove_main_image") === "1";
 
       data = {
         name: getStringFromForm(formData, "name", product.name),
@@ -227,6 +228,9 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
         const rawMainImagePath = await saveFileToLocal(mainFile, "main");
         data.main_image = normalizePath(rawMainImagePath);
         data.main_image_thumb = data.main_image; // ✅ 不再生成缩略图
+      } else if (shouldRemoveMainImage) {
+        data.main_image = "/images/default-product.webp";
+        data.main_image_thumb = "/images/default-product.webp";
       } else {
         // 如果没有上传新主图，但用户可能在编辑时清空了main_image，需要规范化现有路径
         const dataMainImage = getStringValue(data.main_image);

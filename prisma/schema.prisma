@@ -1481,6 +1481,7 @@ model SupplierRule {
   discountRateOverride     Float?
   profitWithTaxOverride    Float?
   profitWithoutTaxOverride Float?
+  isPublished              Boolean  @default(true) @map("is_published")
   updatedAt                DateTime @default(now()) @updatedAt
   supplier                 Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
 

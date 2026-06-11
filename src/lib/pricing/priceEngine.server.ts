@@ -3,6 +3,7 @@
 // 这是纯 Server Engine，会被 API / Server Actions 共同调用
 
 import { prisma } from "@/lib/prisma";
+import { filterPublishedSnapshots } from "@/lib/pricing/publishState";
 import { calculateDistance, estimateFreightPerTon } from "@/lib/logistics";
 import { getSpecVariants } from "@/utils/spec-helper";
 
@@ -119,11 +120,12 @@ export async function getSmartRecommendation(
   }> = [];
 
   // 1️⃣ 管材快照
-  const pipeSnaps = await prisma.pipeSnapshot.findMany({
+  const pipeSnapsAll = await prisma.pipeSnapshot.findMany({
     where: { productType },
     orderBy: { createdAt: "desc" },
     take: 5,
   });
+  const pipeSnaps = await filterPublishedSnapshots(productType, pipeSnapsAll);
 
   pipeSnaps.forEach((snap) => {
     const snapRecord = toRecord(snap.snapshotJson);
@@ -145,11 +147,12 @@ export async function getSmartRecommendation(
   });
 
   // 2️⃣ 型钢快照
-  const steelSnaps = await prisma.steelSnapshot.findMany({
+  const steelSnapsAll = await prisma.steelSnapshot.findMany({
     where: { profileType: productType },
     orderBy: { createdAt: "desc" },
     take: 5,
   });
+  const steelSnaps = await filterPublishedSnapshots(productType, steelSnapsAll);
 
   steelSnaps.forEach((snap) => {
     const snapRecord = toRecord(snap.snapshotJson);

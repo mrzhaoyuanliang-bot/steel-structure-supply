@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getParseStrategy, resolveProductCode } from "@/lib/productCatalog";
+import {
+  filterPublishedSnapshots,
+  getMatrixPublishStateMap,
+  getPublishStateFromMap,
+} from "@/lib/pricing/publishState";
 import type { BudgetPublishedOptionPayload, BudgetPublishedSpecMeta } from "@/lib/budget/types";
 
 export const runtime = "nodejs";
@@ -361,14 +366,16 @@ export async function GET(req: NextRequest) {
     }
 
     if (isPipeProduct) {
-      const snapshots = await prisma.pipeSnapshot.findMany({
+      const snapshotsAll = await prisma.pipeSnapshot.findMany({
         where: { productType },
         orderBy: { createdAt: "desc" },
         take: 10,
         select: {
+          factory: true,
           snapshotJson: true,
         },
       });
+      const snapshots = await filterPublishedSnapshots(productType, snapshotsAll);
 
       const specMetaBySpec = new Map<string, BudgetPublishedSpecMeta>();
       const materialSet = new Set<string>();
@@ -427,14 +434,23 @@ export async function GET(req: NextRequest) {
 
     if (isSteelProfileProduct) {
       const candidateTypes = getSteelProfileTypeCandidates(productType);
-      const snapshots = await prisma.steelSnapshot.findMany({
+      const snapshotsAll = await prisma.steelSnapshot.findMany({
         where: { profileType: { in: candidateTypes } },
         orderBy: { createdAt: "desc" },
         take: 10,
         select: {
+          profileType: true,
+          factory: true,
           snapshotJson: true,
         },
       });
+      const publishStateMap = await getMatrixPublishStateMap({
+        productTypes: snapshotsAll.map((snapshot) => snapshot.profileType),
+        factories: snapshotsAll.map((snapshot) => snapshot.factory),
+      });
+      const snapshots = snapshotsAll.filter((snapshot) =>
+        getPublishStateFromMap(publishStateMap, snapshot.profileType, snapshot.factory)
+      );
 
       const specMetaBySpec = new Map<string, BudgetPublishedSpecMeta>();
       const materialSet = new Set<string>();

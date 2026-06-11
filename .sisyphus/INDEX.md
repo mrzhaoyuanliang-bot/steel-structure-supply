@@ -89,6 +89,7 @@
 | 后台规格透视支持管类型钢快照           | `plans/admin-spec-preview-snapshot-mode.md`                 | 已完成                             | 手工打开 `/admin/spec-preview/[id]`，从下拉分别选择基础价、管类、型钢，确认展示模式和字段正确                   |
 | 价格矩阵逻辑加固                       | `plans/price-matrix-logic-hardening.md`                     | 已完成                             | 手工复核管类空保存、坐标回显、支重矩阵未命中、型钢选项接口                                                      |
 | 矩阵重量公式收口                       | `plans/matrix-weight-formula-convergence.md`                | 已完成                             | 手工抽查基础价矩阵生成，确认 `weight` 字段仍按原精度展示                                                        |
+| 价格矩阵上下架                         | `plans/price-matrix-publish-toggle.md`                      | 已完成                             | 执行 DDL、生成 Prisma Client 后手工验证下架/上架链路                                                            |
 
 ## 已完成功能
 

@@ -8,6 +8,11 @@ import {
 } from "@/lib/dqz-source-defaults";
 import { scheduleFlatPriceUpsert } from "@/lib/pricing/flatPrice";
 import { computePriceByEngine } from "@/lib/pricing/priceEngine";
+import {
+  getMatrixPublishStateMap,
+  getPublishStateFromMap,
+  setMatrixPublishState,
+} from "@/lib/pricing/publishState";
 
 type PipeMatrixPayloadRow = {
   specRaw?: string;
@@ -453,6 +458,10 @@ export async function GET(req: NextRequest) {
           );
         }
       }
+      const publishStateMap = await getMatrixPublishStateMap({
+        productTypes: rules.map((r) => r.productType),
+        factories: rules.map((r) => r.supplier.name),
+      });
 
       return NextResponse.json({
         ok: true,
@@ -469,6 +478,11 @@ export async function GET(req: NextRequest) {
             warehouseName: r.supplier.warehouseName,
             discountRate: r.discountRateOverride,
             profitWithTax: r.profitWithTaxOverride,
+            isPublished: getPublishStateFromMap(
+              publishStateMap,
+              r.productType,
+              r.supplier.name
+            ),
             updatedAt: r.updatedAt,
           })),
         ],
@@ -535,6 +549,31 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json({ ok: true, data: null });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "服务器错误" },
+      { status: 500 }
+    );
+  }
+}
+
+/* ======================================================
+   PATCH：上架 / 下架配置
+====================================================== */
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = (await req.json().catch(() => null)) as LooseRecord | null;
+    const productType = toStringSafe(body?.productType).trim();
+    const factory = toStringSafe(body?.factory).trim();
+    const isPublished = Boolean(body?.isPublished);
+
+    if (!productType || !factory) {
+      return NextResponse.json({ ok: false, error: "缺少参数" }, { status: 400 });
+    }
+
+    await setMatrixPublishState({ productType, factory, isPublished });
+    scheduleFlatPriceUpsert(productType, []);
+    return NextResponse.json({ ok: true, isPublished });
   } catch (err) {
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : "服务器错误" },

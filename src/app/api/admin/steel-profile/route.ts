@@ -11,6 +11,11 @@ import {
 } from "@/lib/dqz-source-defaults";
 import { scheduleFlatPriceUpsert } from "@/lib/pricing/flatPrice";
 import { computePriceByEngine } from "@/lib/pricing/priceEngine";
+import {
+  getMatrixPublishStateMap,
+  getPublishStateFromMap,
+  setMatrixPublishState,
+} from "@/lib/pricing/publishState";
 
 export const runtime = "nodejs";
 
@@ -471,6 +476,11 @@ export async function GET(req: NextRequest) {
           rowCount: d.rowCount,
         }));
 
+      const publishStateMap = await getMatrixPublishStateMap({
+        productTypes: snapshots.map((s) => s.profileType),
+        factories: snapshots.map((s) => s.factory),
+      });
+
       const savedList = snapshots.map((s) => {
         const supplier = supplierMap.get(s.factory);
         const rule = supplier ? ruleMap.get(`${supplier.id}__${s.profileType}`) : null;
@@ -485,6 +495,7 @@ export async function GET(req: NextRequest) {
           warehouseName: s.warehouseName || supplier?.warehouseName || null,
           discountRate: rule?.discountRateOverride ?? null,
           profitWithTax: rule?.profitWithTaxOverride ?? null,
+          isPublished: getPublishStateFromMap(publishStateMap, s.profileType, s.factory),
           updatedAt: s.createdAt,
         };
       });
@@ -559,6 +570,31 @@ export async function GET(req: NextRequest) {
   } catch (err) {
     console.error("GET Error:", err);
     return NextResponse.json({ ok: false, error: "获取数据失败" }, { status: 500 });
+  }
+}
+
+// ==========================================
+// PATCH: 上架 / 下架
+// ==========================================
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = (await req.json().catch(() => null)) as LooseRecord | null;
+    const profileType = toStringSafe(body?.profileType || body?.productType).trim();
+    const factory = toStringSafe(body?.factory).trim();
+    const isPublished = Boolean(body?.isPublished);
+
+    if (!profileType || !factory) {
+      return NextResponse.json({ ok: false, error: "缺少参数" }, { status: 400 });
+    }
+
+    await setMatrixPublishState({ productType: profileType, factory, isPublished });
+    scheduleFlatPriceUpsert(profileType, []);
+    return NextResponse.json({ ok: true, isPublished });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "服务器错误" },
+      { status: 500 }
+    );
   }
 }
 

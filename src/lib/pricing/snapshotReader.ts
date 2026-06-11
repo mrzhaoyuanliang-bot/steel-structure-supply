@@ -34,6 +34,7 @@ import {
   type UnifiedQuoteRow,
 } from "@/lib/pricing/unifiedSnapshot";
 import { calculateDistance, estimateFreightPerTon } from "@/lib/logistics";
+import { filterPublishedSnapshots } from "@/lib/pricing/publishState";
 
 export type ReadUnifiedSnapshotOptions = {
   takeRaw?: number;
@@ -211,7 +212,7 @@ export async function readUnifiedSnapshotRows(
 
   // ✅ Pipe
   if (category === "管材") {
-    const rawSnaps = await prisma.pipeSnapshot.findMany({
+    const rawSnapsAll = await prisma.pipeSnapshot.findMany({
       where: { productType: productCode },
       orderBy: { createdAt: "desc" },
       take: o.takeRaw,
@@ -224,6 +225,7 @@ export async function readUnifiedSnapshotRows(
         snapshotJson: true,
       },
     });
+    const rawSnaps = await filterPublishedSnapshots(productCode, rawSnapsAll);
 
     // ✅ 同厂家/仓库的新价格表整表替换旧价格表：历史快照不再参与前台合并
     const snaps = keepLatestSnapshotsBySource(rawSnaps);
@@ -237,7 +239,7 @@ export async function readUnifiedSnapshotRows(
 
   // ✅ Steel
   if (category === "型钢") {
-    const rawSnaps = await prisma.steelSnapshot.findMany({
+    const rawSnapsAll = await prisma.steelSnapshot.findMany({
       where: { profileType: productCode },
       orderBy: { createdAt: "desc" },
       take: o.takeRaw,
@@ -250,6 +252,7 @@ export async function readUnifiedSnapshotRows(
         snapshotJson: true,
       },
     });
+    const rawSnaps = await filterPublishedSnapshots(productCode, rawSnapsAll);
 
     // ✅ 型钢同样按“最新价格表整表替换旧表”处理
     const snaps = keepLatestSnapshotsBySource(rawSnaps, { productTypeField: "profileType" });

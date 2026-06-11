@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useState, useEffect, forwardRef, useImperativeHandle, useCallback } from "react";
-import { Edit, Trash2, RefreshCw, History, X } from "lucide-react";
+import { Edit, Trash2, RefreshCw, History, X, Eye, EyeOff } from "lucide-react";
 import { formatDateTimeInShanghai } from "@/lib/date";
 import { resolveProductLabel } from "@/lib/productCatalog";
 
@@ -24,6 +24,7 @@ interface SavedConfigItem {
   warehouseName: string | null;
   discountRate: number | null;
   profitWithTax: number | null;
+  isPublished?: boolean;
   updatedAt: string;
 }
 
@@ -129,6 +130,39 @@ const PipeMatrixList = forwardRef((props: Props, ref) => {
     }
   };
 
+  const handleTogglePublishClick = async (item: SavedConfigItem) => {
+    const nextPublished = item.isPublished === false;
+    const actionText = nextPublished ? "上架" : "下架";
+    const cnName = resolveProductLabel(item.productType);
+    if (
+      !confirm(
+        `确定要${actionText}【${item.factory}】的【${cnName}】价格表吗？\n${nextPublished ? "上架后前台将重新展示该报价。" : "下架后前台将不再展示该报价，但后台配置和历史快照会保留。"}`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/admin/pipe-matrix", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productType: item.productType,
+          factory: item.factory,
+          isPublished: nextPublished,
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        fetchSavedList();
+      } else {
+        alert(`${actionText}失败: ${data.error || "未知错误"}`);
+      }
+    } catch {
+      alert(`${actionText}失败`);
+    }
+  };
+
   const openHistory = async (item: SavedConfigItem) => {
     setHistoryTarget(item);
     setHistoryOpen(true);
@@ -203,7 +237,11 @@ const PipeMatrixList = forwardRef((props: Props, ref) => {
           {savedList.map((item) => (
             <div
               key={item.id}
-              className="group border border-gray-200 rounded-lg p-5 hover:shadow-md transition-all bg-white flex flex-col md:flex-row md:items-center justify-between gap-4"
+              className={`group border rounded-lg p-5 hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+                item.isPublished === false
+                  ? "border-gray-200 bg-gray-50 opacity-80"
+                  : "border-gray-200 bg-white"
+              }`}
             >
               <div>
                 <div className="flex items-center gap-3 mb-2">
@@ -221,6 +259,11 @@ const PipeMatrixList = forwardRef((props: Props, ref) => {
                   {item.mode === "draft" && (
                     <span className="bg-orange-50 text-orange-700 text-xs px-2.5 py-1 rounded-full border border-orange-100">
                       待审核草稿{item.rowCount ? ` · ${item.rowCount}行` : ""}
+                    </span>
+                  )}
+                  {item.mode !== "draft" && item.isPublished === false && (
+                    <span className="bg-gray-100 text-gray-600 text-xs px-2.5 py-1 rounded-full border border-gray-200">
+                      已下架
                     </span>
                   )}
                 </div>
@@ -252,6 +295,27 @@ const PipeMatrixList = forwardRef((props: Props, ref) => {
                   >
                     <History className="w-4 h-4" />
                     <span className="text-sm">历史快照</span>
+                  </button>
+                )}
+
+                {item.mode !== "draft" && (
+                  <button
+                    onClick={() => handleTogglePublishClick(item)}
+                    className={`flex items-center justify-center gap-2 px-4 py-2 border rounded-lg transition-all active:scale-95 ${
+                      item.isPublished === false
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-100"
+                        : "bg-amber-50 text-amber-700 border-amber-100 hover:bg-amber-100"
+                    }`}
+                    title={item.isPublished === false ? "上架价格表" : "下架价格表"}
+                  >
+                    {item.isPublished === false ? (
+                      <Eye className="w-4 h-4" />
+                    ) : (
+                      <EyeOff className="w-4 h-4" />
+                    )}
+                    <span className="text-sm">
+                      {item.isPublished === false ? "上架" : "下架"}
+                    </span>
                   </button>
                 )}
 

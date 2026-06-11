@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { filterPublishedSnapshots } from "@/lib/pricing/publishState";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -176,7 +177,7 @@ async function getStructuredTrend(params: {
   const isProfile = PROFILE_TYPES.has(params.productType);
   if (!isPipe && !isProfile) return null;
 
-  const snapshots = isPipe
+  const snapshotsAll = isPipe
     ? await prisma.pipeSnapshot.findMany({
         where: { productType: params.productType },
         orderBy: { createdAt: "desc" },
@@ -199,6 +200,7 @@ async function getStructuredTrend(params: {
           snapshotJson: true,
         },
       });
+  const snapshots = await filterPublishedSnapshots(params.productType, snapshotsAll);
 
   let todayPrice: number | null = null;
   let todayAt: Date | null = null;

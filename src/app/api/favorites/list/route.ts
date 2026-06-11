@@ -59,6 +59,7 @@ type FlatRow = {
   pack?: string | null;
   weightPerMeter?: number | string | null;
   weightPerPiece?: number | string | null;
+  pieceLengthM?: number | string | null;
 };
 
 function compareFlatRow(a: FlatRow, b: FlatRow): number {
@@ -169,6 +170,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
           priceNet: true,
           weightPerMeter: true,
           weightPerPiece: true,
+          pieceLengthM: true,
           updatedAt: true,
         },
       })
@@ -226,6 +228,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
             priceNet: true,
             weightPerMeter: true,
             weightPerPiece: true,
+            pieceLengthM: true,
             updatedAt: true,
           },
         })
@@ -248,8 +251,15 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     if (compareFlatRow(r, prev) < 0) baseMap.set(baseKey, r);
   }
 
-  // ✅ 扁平表优先，快照兜底；同时给收藏页补 pack 等透传字段
-  const snapMap = await readFavoriteRowsByKeys(keys);
+  const snapKeys = keys.filter((k) => {
+    if (flatMap.has(k)) return false;
+    const baseKey = keyMeta.get(k)?.baseKey;
+    const canUseBase = baseKey && !(keyMeta.get(k)?.hasWarehouse || false);
+    return !(canUseBase && baseMap.has(baseKey));
+  });
+
+  // ✅ 扁平表优先，只有扁平表未命中时才回读快照兜底，避免收藏页重复解析整份快照。
+  const snapMap = snapKeys.length ? await readFavoriteRowsByKeys(snapKeys) : new Map();
 
   const rows = favs.map((f) => {
     const k = String(f.key || "").trim();
@@ -291,6 +301,9 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       taxPrice: tax,
       netPrice: net,
       updateTime: (hitRecord.updatedAt as string | Date | null | undefined) || null,
+      weightPerMeter: toNumOrNull(hitRecord.weightPerMeter),
+      weightPerPiece: toNumOrNull(hitRecord.weightPerPiece),
+      pieceLengthM: toNumOrNull(hitRecord.pieceLengthM),
     };
   });
 

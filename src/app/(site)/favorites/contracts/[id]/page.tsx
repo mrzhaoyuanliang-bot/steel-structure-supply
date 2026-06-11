@@ -271,7 +271,6 @@ export default function ContractDetailPage() {
                   </div>
                 </div>
               </div>
-
             </section>
             <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">

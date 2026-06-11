@@ -110,9 +110,12 @@ export default function DetailPriceDraftReviewPage() {
     try {
       setLoading(true);
       setMsg(null);
-      const res = await fetch(`/api/admin/detail-price-drafts?batchId=${encodeURIComponent(batchId)}`, {
-        cache: "no-store",
-      });
+      const res = await fetch(
+        `/api/admin/detail-price-drafts?batchId=${encodeURIComponent(batchId)}`,
+        {
+          cache: "no-store",
+        }
+      );
       const data = await res.json();
       if (!data?.ok) throw new Error(data?.error || "读取失败");
       setBatch(data.batch);
@@ -136,10 +139,7 @@ export default function DetailPriceDraftReviewPage() {
     return rows;
   }, [filter, rows]);
 
-  const selectedIds = useMemo(
-    () => Object.keys(selected).filter((id) => selected[id]),
-    [selected]
-  );
+  const selectedIds = useMemo(() => Object.keys(selected).filter((id) => selected[id]), [selected]);
 
   function updateRow(id: string, patch: Partial<DraftRow>) {
     setRows((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)));
@@ -246,13 +246,13 @@ export default function DetailPriceDraftReviewPage() {
         ["价格模式", batch.priceMode],
         ["含税状态", batch.includeTaxLabel],
         ["下浮点", batch.discountRate == null ? "未设置" : String(batch.discountRate)],
-        [
-          "利润",
-          `要票 ${batch.profitWithTax ?? 0} / 不要票 ${batch.profitWithoutTax ?? 0}`,
-        ],
+        ["利润", `要票 ${batch.profitWithTax ?? 0} / 不要票 ${batch.profitWithoutTax ?? 0}`],
         ["批次号", batch.batchId.slice(0, 8)],
         ["上传时间", batch.createdAt.slice(0, 16).replace("T", " ")],
-        ["行数统计", `总 ${batch.totalCount} / 有效 ${batch.validCount} / 异常 ${batch.warningCount}`],
+        [
+          "行数统计",
+          `总 ${batch.totalCount} / 有效 ${batch.validCount} / 异常 ${batch.warningCount}`,
+        ],
       ]
     : [];
 
@@ -395,7 +395,9 @@ export default function DetailPriceDraftReviewPage() {
                     <input
                       type="checkbox"
                       onChange={(e) => toggleVisible(e.target.checked)}
-                      checked={visibleRows.length > 0 && visibleRows.every((row) => selected[row.id])}
+                      checked={
+                        visibleRows.length > 0 && visibleRows.every((row) => selected[row.id])
+                      }
                     />
                   </th>
                   {[
@@ -424,107 +426,111 @@ export default function DetailPriceDraftReviewPage() {
                   const preview = calcPreview(row);
                   return (
                     <tr key={row.id} className={row.deleted ? "bg-gray-50 text-gray-400" : ""}>
-                    <td className="px-2 py-2">
-                      <input
-                        type="checkbox"
-                        disabled={row.deleted}
-                        checked={!!selected[row.id]}
-                        onChange={(e) => setSelected((prev) => ({ ...prev, [row.id]: e.target.checked }))}
-                      />
-                    </td>
-                    <td className="px-2 py-2">
-                      <input
-                        value={row.spec}
-                        onChange={(e) => updateRow(row.id, { spec: e.target.value })}
-                        className="h-8 w-28 rounded border px-2"
-                      />
-                    </td>
-                    <td className="px-2 py-2">
-                      <input
-                        value={row.thickness}
-                        onChange={(e) => updateRow(row.id, { thickness: e.target.value })}
-                        className="h-8 w-20 rounded border px-2"
-                      />
-                    </td>
-                    <td className="px-2 py-2">
-                      <input
-                        value={row.width}
-                        onChange={(e) => updateRow(row.id, { width: e.target.value })}
-                        className="h-8 w-20 rounded border px-2"
-                      />
-                    </td>
-                    <td className="px-2 py-2">
-                      <input
-                        value={row.material}
-                        onChange={(e) => updateRow(row.id, { material: e.target.value })}
-                        className="h-8 w-20 rounded border px-2"
-                      />
-                    </td>
-                    <td className="px-2 py-2">
-                      <input
-                        value={toInput(row.rawPrice)}
-                        onChange={(e) => updateRow(row.id, { rawPrice: toNumOrNull(e.target.value) })}
-                        className="h-8 w-24 rounded border px-2"
-                      />
-                    </td>
-                    <td className="px-2 py-2">
-                      <span className="font-medium text-gray-800">{preview.priceTax || "-"}</span>
-                    </td>
-                    <td className="px-2 py-2">
-                      <span className="font-medium text-gray-800">{preview.priceNet || "-"}</span>
-                    </td>
-                    <td className="px-2 py-2">
-                      <input
-                        value={row.warehouseName}
-                        onChange={(e) => updateRow(row.id, { warehouseName: e.target.value })}
-                        className="h-8 w-28 rounded border px-2"
-                      />
-                    </td>
-                    <td className="px-2 py-2">
-                      <input
-                        value={row.sourceName}
-                        onChange={(e) => updateRow(row.id, { sourceName: e.target.value })}
-                        className="h-8 w-24 rounded border px-2"
-                      />
-                    </td>
-                    <td className="px-2 py-2">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] ${
-                          row.deleted
-                            ? "bg-gray-100 text-gray-500"
-                            : row.status === "valid"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-amber-50 text-amber-700"
-                        }`}
-                      >
-                        {row.deleted ? "已删除" : row.status === "valid" ? "有效" : "异常"}
-                      </span>
-                    </td>
-                    <td className="max-w-[220px] px-2 py-2 text-amber-700">
-                      <span className="line-clamp-2">{row.issue || "-"}</span>
-                    </td>
-                    <td className="px-2 py-2 text-gray-500">{row.rowIndex || "-"}</td>
-                    <td className="px-2 py-2">
-                      {row.deleted ? (
-                        <button
-                          type="button"
-                          onClick={() => updateRow(row.id, { deleted: false })}
-                          className="rounded p-1 text-blue-600 hover:bg-blue-50"
-                          title="恢复"
+                      <td className="px-2 py-2">
+                        <input
+                          type="checkbox"
+                          disabled={row.deleted}
+                          checked={!!selected[row.id]}
+                          onChange={(e) =>
+                            setSelected((prev) => ({ ...prev, [row.id]: e.target.checked }))
+                          }
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <input
+                          value={row.spec}
+                          onChange={(e) => updateRow(row.id, { spec: e.target.value })}
+                          className="h-8 w-28 rounded border px-2"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <input
+                          value={row.thickness}
+                          onChange={(e) => updateRow(row.id, { thickness: e.target.value })}
+                          className="h-8 w-20 rounded border px-2"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <input
+                          value={row.width}
+                          onChange={(e) => updateRow(row.id, { width: e.target.value })}
+                          className="h-8 w-20 rounded border px-2"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <input
+                          value={row.material}
+                          onChange={(e) => updateRow(row.id, { material: e.target.value })}
+                          className="h-8 w-20 rounded border px-2"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <input
+                          value={toInput(row.rawPrice)}
+                          onChange={(e) =>
+                            updateRow(row.id, { rawPrice: toNumOrNull(e.target.value) })
+                          }
+                          className="h-8 w-24 rounded border px-2"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <span className="font-medium text-gray-800">{preview.priceTax || "-"}</span>
+                      </td>
+                      <td className="px-2 py-2">
+                        <span className="font-medium text-gray-800">{preview.priceNet || "-"}</span>
+                      </td>
+                      <td className="px-2 py-2">
+                        <input
+                          value={row.warehouseName}
+                          onChange={(e) => updateRow(row.id, { warehouseName: e.target.value })}
+                          className="h-8 w-28 rounded border px-2"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <input
+                          value={row.sourceName}
+                          onChange={(e) => updateRow(row.id, { sourceName: e.target.value })}
+                          className="h-8 w-24 rounded border px-2"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] ${
+                            row.deleted
+                              ? "bg-gray-100 text-gray-500"
+                              : row.status === "valid"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-amber-50 text-amber-700"
+                          }`}
                         >
-                          <Undo2 className="h-4 w-4" />
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => updateRow(row.id, { deleted: true })}
-                          className="rounded p-1 text-red-600 hover:bg-red-50"
-                          title="删除"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </td>
+                          {row.deleted ? "已删除" : row.status === "valid" ? "有效" : "异常"}
+                        </span>
+                      </td>
+                      <td className="max-w-[220px] px-2 py-2 text-amber-700">
+                        <span className="line-clamp-2">{row.issue || "-"}</span>
+                      </td>
+                      <td className="px-2 py-2 text-gray-500">{row.rowIndex || "-"}</td>
+                      <td className="px-2 py-2">
+                        {row.deleted ? (
+                          <button
+                            type="button"
+                            onClick={() => updateRow(row.id, { deleted: false })}
+                            className="rounded p-1 text-blue-600 hover:bg-blue-50"
+                            title="恢复"
+                          >
+                            <Undo2 className="h-4 w-4" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => updateRow(row.id, { deleted: true })}
+                            className="rounded p-1 text-red-600 hover:bg-red-50"
+                            title="删除"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}

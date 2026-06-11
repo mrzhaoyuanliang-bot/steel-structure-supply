@@ -5,8 +5,11 @@
     <meta name="viewport" content="width=1080, height=1920" />
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
     <style>
-      * { box-sizing: border-box; }
-      html, body {
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
         margin: 0;
         width: 1080px;
         height: 1920px;
@@ -77,7 +80,9 @@
         line-height: 1.08;
         font-weight: 1000;
       }
-      .red { color: #ff4b55; }
+      .red {
+        color: #ff4b55;
+      }
       .sub {
         max-width: 880px;
         color: rgba(248, 250, 252, 0.88);
@@ -97,14 +102,16 @@
         object-fit: cover;
         border: 1px solid rgba(248, 250, 252, 0.24);
       }
-      .board, .phone {
+      .board,
+      .phone {
         overflow: hidden;
         border-radius: 30px;
         background: #f8fafc;
         color: #101418;
         box-shadow: 0 34px 90px rgba(0, 0, 0, 0.42);
       }
-      .board-head, .row {
+      .board-head,
+      .row {
         display: grid;
         grid-template-columns: 1.1fr 1.35fr 0.95fr;
         align-items: center;
@@ -145,9 +152,15 @@
         border-radius: 50%;
         background: #e3262f;
       }
-      .dot:nth-child(2) { background: #f6b33d; }
-      .dot:nth-child(3) { background: #16a34a; }
-      .panel { padding: 34px; }
+      .dot:nth-child(2) {
+        background: #f6b33d;
+      }
+      .dot:nth-child(3) {
+        background: #16a34a;
+      }
+      .panel {
+        padding: 34px;
+      }
       .search {
         display: flex;
         justify-content: space-between;
@@ -157,7 +170,9 @@
         font-size: 38px;
         font-weight: 1000;
       }
-      .search strong { color: #e3262f; }
+      .search strong {
+        color: #e3262f;
+      }
       .chips {
         display: grid;
         grid-template-columns: repeat(2, 1fr);
@@ -186,7 +201,10 @@
         font-size: 34px;
         font-weight: 1000;
       }
-      .result-title strong { color: #f6b33d; white-space: nowrap; }
+      .result-title strong {
+        color: #f6b33d;
+        white-space: nowrap;
+      }
       .fav-list {
         display: flex;
         flex-direction: column;
@@ -202,7 +220,10 @@
         background: rgba(248, 250, 252, 0.12);
         border: 1px solid rgba(248, 250, 252, 0.16);
       }
-      .fav-name { font-size: 32px; font-weight: 1000; }
+      .fav-name {
+        font-size: 32px;
+        font-weight: 1000;
+      }
       .fav-meta {
         margin-top: 8px;
         color: rgba(248, 250, 252, 0.74);
@@ -291,7 +312,14 @@
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-start="0" data-duration="18" data-width="1080" data-height="1920">
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="18"
+      data-width="1080"
+      data-height="1920"
+    >
       <audio
         id="narration"
         data-start="0"
@@ -302,27 +330,155 @@
       ></audio>
 
       <section id="s1" class="scene">
-        <div class="top"><div class="brand"><img src="assets/logo.webp" alt="" /><span>钢信通</span></div><div class="tag">今日现货价</div></div>
-        <div class="copy"><div class="eyebrow">每天更新 · 钢材行情</div><div class="headline">钢材价格，<span class="red">别再到处问</span></div><div class="sub">打开网站，一分钟看懂今天市场价格。</div></div>
-        <div class="photos"><img src="assets/product-1.webp" alt="" /><img src="assets/product-2.webp" alt="" /><img src="assets/steel-yard.webp" alt="" /></div>
+        <div class="top">
+          <div class="brand">
+            <img src="assets/logo.webp" alt="" />
+            <span>钢信通</span>
+          </div>
+          <div class="tag">今日现货价</div>
+        </div>
+        <div class="copy">
+          <div class="eyebrow">每天更新 · 钢材行情</div>
+          <div class="headline">
+            钢材价格，
+            <span class="red">别再到处问</span>
+          </div>
+          <div class="sub">打开网站，一分钟看懂今天市场价格。</div>
+        </div>
+        <div class="photos">
+          <img src="assets/product-1.webp" alt="" />
+          <img src="assets/product-2.webp" alt="" />
+          <img src="assets/steel-yard.webp" alt="" />
+        </div>
       </section>
       <section id="s2" class="scene">
-        <div class="top"><div class="brand"><img src="assets/logo.webp" alt="" /><span>实时价格表</span></div><div class="tag">每日更新</div></div>
-        <div class="copy"><div class="headline">现货价格，<span class="red">当天看</span></div><div class="sub">价格、规格、库存状态集中展示，采购前先有数。</div></div>
-        <div class="board"><div class="board-head"><span>品类</span><span>规格型号</span><span>今日价</span></div><div class="row"><span>热轧带钢</span><span class="spec">2.5*355*C</span><span class="price">¥ 3560</span></div><div class="row"><span>镀锌管</span><span class="spec">DN50*3.5</span><span class="price">¥ 4210</span></div><div class="row"><span>H 型钢</span><span class="spec">200*200*8*12</span><span class="price">¥ 3680</span></div></div>
+        <div class="top">
+          <div class="brand">
+            <img src="assets/logo.webp" alt="" />
+            <span>实时价格表</span>
+          </div>
+          <div class="tag">每日更新</div>
+        </div>
+        <div class="copy">
+          <div class="headline">
+            现货价格，
+            <span class="red">当天看</span>
+          </div>
+          <div class="sub">价格、规格、库存状态集中展示，采购前先有数。</div>
+        </div>
+        <div class="board">
+          <div class="board-head">
+            <span>品类</span>
+            <span>规格型号</span>
+            <span>今日价</span>
+          </div>
+          <div class="row">
+            <span>热轧带钢</span>
+            <span class="spec">2.5*355*C</span>
+            <span class="price">¥ 3560</span>
+          </div>
+          <div class="row">
+            <span>镀锌管</span>
+            <span class="spec">DN50*3.5</span>
+            <span class="price">¥ 4210</span>
+          </div>
+          <div class="row">
+            <span>H 型钢</span>
+            <span class="spec">200*200*8*12</span>
+            <span class="price">¥ 3680</span>
+          </div>
+        </div>
       </section>
       <section id="s3" class="scene">
-        <div class="top"><div class="brand"><img src="assets/logo.webp" alt="" /><span>型号查价</span></div><div class="tag">精确到规格</div></div>
-        <div class="copy"><div class="headline">想查哪个型号，<span class="red">直接搜</span></div><div class="sub">带钢、管材、型钢等常用规格，快速定位对应报价。</div></div>
-        <div class="phone"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div><div class="panel"><div class="search"><span>搜索规格</span><strong>DN50*3.5</strong></div><div class="chips"><div class="chip">品类：镀锌管</div><div class="chip">地区：华北</div><div class="chip">含税价</div><div class="chip">现货可询</div></div><div class="result"><div class="result-title"><span>镀锌管 DN50*3.5</span><strong>¥ 4210/吨</strong></div></div></div></div>
+        <div class="top">
+          <div class="brand">
+            <img src="assets/logo.webp" alt="" />
+            <span>型号查价</span>
+          </div>
+          <div class="tag">精确到规格</div>
+        </div>
+        <div class="copy">
+          <div class="headline">
+            想查哪个型号，
+            <span class="red">直接搜</span>
+          </div>
+          <div class="sub">带钢、管材、型钢等常用规格，快速定位对应报价。</div>
+        </div>
+        <div class="phone">
+          <div class="bar">
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+          </div>
+          <div class="panel">
+            <div class="search">
+              <span>搜索规格</span>
+              <strong>DN50*3.5</strong>
+            </div>
+            <div class="chips">
+              <div class="chip">品类：镀锌管</div>
+              <div class="chip">地区：华北</div>
+              <div class="chip">含税价</div>
+              <div class="chip">现货可询</div>
+            </div>
+            <div class="result">
+              <div class="result-title">
+                <span>镀锌管 DN50*3.5</span>
+                <strong>¥ 4210/吨</strong>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
       <section id="s4" class="scene">
-        <div class="top"><div class="brand"><img src="assets/logo.webp" alt="" /><span>我的收藏</span></div><div class="tag">下次更快</div></div>
-        <div class="copy"><div class="headline">常用规格，<span class="red">一键收藏</span></div><div class="sub">下次打开收藏页，直接看关注型号的最新市场价。</div></div>
-        <div class="fav-list"><div class="fav"><div><div class="fav-name">热轧带钢 2.5*355*C</div><div class="fav-meta">已收藏 · 今日价格 ¥ 3560/吨</div></div><div class="star">★</div></div><div class="fav"><div><div class="fav-name">镀锌管 DN50*3.5</div><div class="fav-meta">已收藏 · 今日价格 ¥ 4210/吨</div></div><div class="star">★</div></div><div class="minute"><div><span>下次一分钟</span><span>了解市场价格</span></div><strong>1min</strong></div></div>
+        <div class="top">
+          <div class="brand">
+            <img src="assets/logo.webp" alt="" />
+            <span>我的收藏</span>
+          </div>
+          <div class="tag">下次更快</div>
+        </div>
+        <div class="copy">
+          <div class="headline">
+            常用规格，
+            <span class="red">一键收藏</span>
+          </div>
+          <div class="sub">下次打开收藏页，直接看关注型号的最新市场价。</div>
+        </div>
+        <div class="fav-list">
+          <div class="fav">
+            <div>
+              <div class="fav-name">热轧带钢 2.5*355*C</div>
+              <div class="fav-meta">已收藏 · 今日价格 ¥ 3560/吨</div>
+            </div>
+            <div class="star">★</div>
+          </div>
+          <div class="fav">
+            <div>
+              <div class="fav-name">镀锌管 DN50*3.5</div>
+              <div class="fav-meta">已收藏 · 今日价格 ¥ 4210/吨</div>
+            </div>
+            <div class="star">★</div>
+          </div>
+          <div class="minute">
+            <div>
+              <span>下次一分钟</span>
+              <span>了解市场价格</span>
+            </div>
+            <strong>1min</strong>
+          </div>
+        </div>
       </section>
       <section id="s5" class="scene">
-        <div class="final"><img src="assets/logo.webp" alt="" /><div class="final-title">每天更新钢材现货价格<br />采购查价先看钢信通</div><div class="url">www.gangxintong.com</div></div>
+        <div class="final">
+          <img src="assets/logo.webp" alt="" />
+          <div class="final-title">
+            每天更新钢材现货价格
+            <br />
+            采购查价先看钢信通
+          </div>
+          <div class="url">www.gangxintong.com</div>
+        </div>
       </section>
       <div id="caption" class="caption"></div>
     </div>
@@ -340,24 +496,62 @@
       function enter(scene, at) {
         tl.to(".scene", { opacity: 0, duration: 0.3, ease: "power2.inOut" }, at);
         tl.to(scene, { opacity: 1, duration: 0.45, ease: "power2.out" }, at + 0.1);
-        tl.from(`${scene} .top, ${scene} .copy, ${scene} .board, ${scene} .phone, ${scene} .fav-list, ${scene} .final, ${scene} .photos`, { y: 58, opacity: 0, duration: 0.62, stagger: 0.08, ease: "power3.out" }, at + 0.22);
+        tl.from(
+          `${scene} .top, ${scene} .copy, ${scene} .board, ${scene} .phone, ${scene} .fav-list, ${scene} .final, ${scene} .photos`,
+          { y: 58, opacity: 0, duration: 0.62, stagger: 0.08, ease: "power3.out" },
+          at + 0.22
+        );
       }
       tl.from("#s1 .top", { y: -46, opacity: 0, duration: 0.7, ease: "power3.out" }, 0);
       tl.from("#s1 .copy", { y: 70, opacity: 0, duration: 0.8, ease: "power3.out" }, 0.22);
-      tl.from("#s1 .photos img", { y: 55, opacity: 0, duration: 0.62, stagger: 0.1, ease: "power3.out" }, 0.7);
+      tl.from(
+        "#s1 .photos img",
+        { y: 55, opacity: 0, duration: 0.62, stagger: 0.1, ease: "power3.out" },
+        0.7
+      );
       enter("#s2", 3.35);
-      tl.from("#s2 .row", { x: 70, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 4.45);
+      tl.from(
+        "#s2 .row",
+        { x: 70, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" },
+        4.45
+      );
       enter("#s3", 6.9);
-      tl.from("#s3 .chip", { scale: 0.92, opacity: 0, duration: 0.42, stagger: 0.07, ease: "back.out(1.4)" }, 8.05);
+      tl.from(
+        "#s3 .chip",
+        { scale: 0.92, opacity: 0, duration: 0.42, stagger: 0.07, ease: "back.out(1.4)" },
+        8.05
+      );
       enter("#s4", 10.55);
-      tl.from("#s4 .fav", { x: -68, opacity: 0, duration: 0.55, stagger: 0.14, ease: "power3.out" }, 11.65);
-      tl.from("#s4 .star", { scale: 0.5, rotation: -18, duration: 0.42, stagger: 0.14, ease: "back.out(2)" }, 12.05);
+      tl.from(
+        "#s4 .fav",
+        { x: -68, opacity: 0, duration: 0.55, stagger: 0.14, ease: "power3.out" },
+        11.65
+      );
+      tl.from(
+        "#s4 .star",
+        { scale: 0.5, rotation: -18, duration: 0.42, stagger: 0.14, ease: "back.out(2)" },
+        12.05
+      );
       enter("#s5", 14.25);
       captions.forEach((item, i) => {
         const next = captions[i + 1]?.[0] || 17.7;
-        tl.call(() => { document.querySelector("#caption").textContent = item[1]; }, [], item[0]);
-        tl.to("#caption", { opacity: 1, y: 0, duration: 0.18, ease: "power2.out", overwrite: "auto" }, item[0]);
-        tl.to("#caption", { opacity: 0, y: 18, duration: 0.18, ease: "power2.in", overwrite: "auto" }, next - 0.25);
+        tl.call(
+          () => {
+            document.querySelector("#caption").textContent = item[1];
+          },
+          [],
+          item[0]
+        );
+        tl.to(
+          "#caption",
+          { opacity: 1, y: 0, duration: 0.18, ease: "power2.out", overwrite: "auto" },
+          item[0]
+        );
+        tl.to(
+          "#caption",
+          { opacity: 0, y: 18, duration: 0.18, ease: "power2.in", overwrite: "auto" },
+          next - 0.25
+        );
       });
       window.__timelines["main"] = tl;
     </script>

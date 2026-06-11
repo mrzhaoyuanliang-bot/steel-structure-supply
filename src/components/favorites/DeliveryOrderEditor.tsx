@@ -476,7 +476,9 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
                   <div className="text-sm font-bold text-gray-900">
                     {index + 1}. {value?.productNameSnapshot || ""}
                   </div>
-                  <div className="mt-1 text-xs text-gray-500">规格：{value?.specSnapshot || "—"}</div>
+                  <div className="mt-1 text-xs text-gray-500">
+                    规格：{value?.specSnapshot || "—"}
+                  </div>
                 </div>
                 <div className="rounded-xl bg-white px-3 py-2 text-right shadow-sm">
                   <div className="text-[11px] text-gray-400">重量</div>
@@ -488,13 +490,17 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
 
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <label className="block">
-                  <div className="mb-1 text-[11px] text-gray-500">{isCaseAndWeight ? `${caseUnit}数` : "每件支数"}</div>
+                  <div className="mb-1 text-[11px] text-gray-500">
+                    {isCaseAndWeight ? `${caseUnit}数` : "每件支数"}
+                  </div>
                   {!isWeightOnly ? (
                     <div className="relative">
                       <input
                         value={value?.packCountInput || ""}
                         onChange={(e) =>
-                          updateRow(item.id, { packCountInput: e.target.value.replace(/[^\d]/g, "") })
+                          updateRow(item.id, {
+                            packCountInput: e.target.value.replace(/[^\d]/g, ""),
+                          })
                         }
                         disabled={!editing}
                         placeholder={isCaseAndWeight ? `${caseUnit}数` : "每件多少支"}
@@ -517,7 +523,9 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
                       <input
                         value={value?.quantityPiece || ""}
                         onChange={(e) =>
-                          updateRow(item.id, { quantityPiece: e.target.value.replace(/[^\d]/g, "") })
+                          updateRow(item.id, {
+                            quantityPiece: e.target.value.replace(/[^\d]/g, ""),
+                          })
                         }
                         disabled={!editing}
                         placeholder="总支数"

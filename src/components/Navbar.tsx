@@ -318,6 +318,7 @@ export default function Navbar() {
 
   useEffect(() => {
     if (isLogin !== true || !authUserId) return;
+    if (pathname === "/favorites" || pathname?.startsWith("/favorites/")) return;
 
     const storageKey = `gxt:pwa-favorite-price-snapshot:v1:${authUserId}`;
     let alive = true;
@@ -372,7 +373,7 @@ export default function Navbar() {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [authUserId, isLogin, isStandalone]);
+  }, [authUserId, isLogin, isStandalone, pathname]);
 
   /* ============================================================
      5. 顶部导航菜单

@@ -107,7 +107,10 @@ function selectionValue(snapshotType: BasePriceLite["snapshotType"] | undefined,
   return `${snapshotType || "base"}:${id}`;
 }
 
-function parseSelectionValue(value: string): { snapshotType: BasePriceLite["snapshotType"]; id: string } {
+function parseSelectionValue(value: string): {
+  snapshotType: BasePriceLite["snapshotType"];
+  id: string;
+} {
   const [rawType, rawId] = String(value || "").split(":");
   const snapshotType =
     rawType === "pipe" || rawType === "profile" || rawType === "base" ? rawType : "base";
@@ -470,7 +473,8 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
           <p className="text-sm text-gray-500 mt-1">
             {isSnapshotMode ? (
               <>
-                快照说明：展示管类/型钢最新 snapshotJson 行数据，用于核对前台查价字段，不做规则重算审计。
+                快照说明：展示管类/型钢最新 snapshotJson
+                行数据，用于核对前台查价字段，不做规则重算审计。
               </>
             ) : (
               <>
@@ -504,7 +508,10 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
           <Package className="w-4 h-4 text-gray-500" />
           <select
             className="appearance-none bg-transparent text-sm font-semibold text-blue-700 outline-none pr-8 cursor-pointer w-full min-w-0 max-w-full overflow-hidden text-ellipsis whitespace-nowrap sm:min-w-[320px]"
-            value={selectionValue(currentSnapshotType || selectedSupplier?.snapshotType, Number(currentBasePriceId))}
+            value={selectionValue(
+              currentSnapshotType || selectedSupplier?.snapshotType,
+              Number(currentBasePriceId)
+            )}
             onChange={(e) => {
               const next = parseSelectionValue(e.target.value);
               setCurrentSnapshotType(next.snapshotType);
@@ -512,7 +519,10 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
             }}
           >
             {dropdownOptions.map((s) => (
-              <option key={selectionValue(s.snapshotType, s.id)} value={selectionValue(s.snapshotType, s.id)}>
+              <option
+                key={selectionValue(s.snapshotType, s.id)}
+                value={selectionValue(s.snapshotType, s.id)}
+              >
                 [{s.category}] {s.warehouseName ? `${s.warehouseName} / ` : ""}
                 {s.source} - {prettyProductType(s.productType)}
               </option>
@@ -555,7 +565,9 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
               icon={<Ruler className="text-orange-500" />}
               label="矩阵维度"
               value={`${options.thickness.length} × ${options.specOrWidth.length}`}
-              subValue={isSnapshotMode ? "厚度 × 规格" : isModelBased ? "厚度 × 型号" : "厚度 × 宽度"}
+              subValue={
+                isSnapshotMode ? "厚度 × 规格" : isModelBased ? "厚度 × 型号" : "厚度 × 宽度"
+              }
             />
             <StatCard
               icon={<Calculator className="text-pink-500" />}
@@ -669,7 +681,9 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
               <table className="w-full text-sm text-left">
                 <thead className="bg-gray-50 text-gray-500 font-semibold text-[11px] uppercase">
                   <tr>
-                    <th className="px-6 py-4 border-b">{isModelBased ? "型号/规格" : "规格/宽度"}</th>
+                    <th className="px-6 py-4 border-b">
+                      {isModelBased ? "型号/规格" : "规格/宽度"}
+                    </th>
                     <th className="px-6 py-4 border-b">厚度</th>
                     <th className="px-6 py-4 border-b">材质</th>
                     {isSnapshotMode && <th className="px-6 py-4 border-b">理论重量</th>}

@@ -89,9 +89,7 @@ function asString(value: unknown) {
 }
 
 function asStringList(value: unknown) {
-  return Array.isArray(value)
-    ? value.map((item) => String(item || "").trim()).filter(Boolean)
-    : [];
+  return Array.isArray(value) ? value.map((item) => String(item || "").trim()).filter(Boolean) : [];
 }
 
 function FieldHint({ children }: { children: React.ReactNode }) {
@@ -118,7 +116,9 @@ function SettingsCard({
       <div className="mb-4 flex items-start justify-between gap-3 border-b pb-3">
         <div>
           <h2 className="text-lg font-semibold text-gray-700">{title}</h2>
-          {description ? <p className="mt-1 text-xs leading-5 text-gray-500">{description}</p> : null}
+          {description ? (
+            <p className="mt-1 text-xs leading-5 text-gray-500">{description}</p>
+          ) : null}
         </div>
         <PendingBadge show={Boolean(pending)} />
       </div>
@@ -195,8 +195,7 @@ export default function AdminSettingsPage() {
           banner_title: asString(data.banner_title) || asString(data.bannerTitle),
           banner_subtitle: asString(data.banner_subtitle) || asString(data.bannerSubtitle),
           slogan: asString(data.slogan),
-          contact_phone:
-            phoneList.length > 0 ? phoneList.join("\n") : asString(data.phone),
+          contact_phone: phoneList.length > 0 ? phoneList.join("\n") : asString(data.phone),
           contact_wechat: asString(data.contact_wechat) || asString(data.email),
           about_us: asString(data.about_us) || asString(data.seo_desc),
           seo_title: asString(data.seo_title),
@@ -538,7 +537,9 @@ export default function AdminSettingsPage() {
               ) : (
                 <p className="text-gray-500 text-sm">
                   <span className="sm:hidden">点击选择图片（.png / .jpg / .webp）</span>
-                  <span className="hidden sm:inline">点击选择或拖拽上传（.png / .jpg / .webp）</span>
+                  <span className="hidden sm:inline">
+                    点击选择或拖拽上传（.png / .jpg / .webp）
+                  </span>
                 </p>
               )}
             </label>
@@ -597,7 +598,9 @@ export default function AdminSettingsPage() {
               ) : (
                 <p className="text-gray-500 text-sm">
                   <span className="sm:hidden">点击选择图片（.png / .jpg / .webp）</span>
-                  <span className="hidden sm:inline">点击选择或拖拽上传（.png / .jpg / .webp）</span>
+                  <span className="hidden sm:inline">
+                    点击选择或拖拽上传（.png / .jpg / .webp）
+                  </span>
                 </p>
               )}
             </label>

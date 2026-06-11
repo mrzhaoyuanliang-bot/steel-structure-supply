@@ -18,8 +18,7 @@ export async function GET(req: Request) {
         typeof u === "object" && u !== null ? (u as Record<string, unknown>).id : undefined;
       isLoggedIn = !!userId;
     } catch {
-      const cookie = req.headers.get("cookie") || "";
-      isLoggedIn = cookie.split(";").some((c) => c.trim().startsWith("gxt_user="));
+      isLoggedIn = false;
     }
 
     const db = await getDB();

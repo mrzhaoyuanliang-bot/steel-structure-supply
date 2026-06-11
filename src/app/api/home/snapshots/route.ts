@@ -1,6 +1,7 @@
 // src/app/api/home/snapshots/route.ts
 import { NextResponse } from "next/server";
 import { toBusinessIsoString } from "@/lib/date";
+import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import { prisma } from "@/lib/prisma";
 import { BASE_PRICE_PRODUCTS } from "@/lib/productCatalog";
 
@@ -11,13 +12,6 @@ type LooseRecord = Record<string, unknown>;
 
 const asRecord = (value: unknown): LooseRecord | null =>
   value && typeof value === "object" ? (value as LooseRecord) : null;
-
-// ✅ 统一用 gxt_user 判断是否登录（与前端一致）
-function isLoggedInByCookie(cookie: string) {
-  if (!cookie) return false;
-  // 匹配：gxt_user=xxx（不关心值）
-  return /(?:^|;\s*)gxt_user=/.test(cookie);
-}
 
 function fmtNum(v: unknown) {
   const n = Number(v);
@@ -102,8 +96,8 @@ export async function GET(req: Request) {
     const limitRaw = Number(searchParams.get("limit") || "20");
     const limit = Math.min(Math.max(Number.isFinite(limitRaw) ? limitRaw : 20, 1), 60);
 
-    const cookie = req.headers.get("cookie") || "";
-    const loggedIn = isLoggedInByCookie(cookie);
+    const user = await getUserFromRequest();
+    const loggedIn = !!user?.id;
 
     const baseTypes = BASE_PRICE_PRODUCTS.map((p) => p.code);
     const cat = catRaw === "all" ? "all" : baseTypes.includes(catRaw) ? catRaw : "strip_hot";

@@ -54,13 +54,19 @@ function readSeoHomeMeta() {
   return {};
 }
 
-function normalizeKeywords(value: SeoMetaFile["home"] extends infer Home
-  ? Home extends { keywords?: infer Keywords }
-    ? Keywords
+function normalizeKeywords(
+  value: SeoMetaFile["home"] extends infer Home
+    ? Home extends { keywords?: infer Keywords }
+      ? Keywords
+      : never
     : never
-  : never) {
+) {
   if (Array.isArray(value)) return value.filter(Boolean);
-  if (typeof value === "string") return value.split(/[,，、]/).map((s) => s.trim()).filter(Boolean);
+  if (typeof value === "string")
+    return value
+      .split(/[,，、]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
   return DEFAULT_HOME_META.keywords;
 }
 
@@ -71,19 +77,19 @@ export async function generateMetadata(): Promise<Metadata> {
   const keywords = normalizeKeywords(homeMeta.keywords);
 
   return {
-  metadataBase: new URL("https://gangxintong.com"),
-  title,
-  description,
-  keywords,
-  openGraph: {
+    metadataBase: new URL("https://gangxintong.com"),
     title,
     description,
-    url: "https://gangxintong.com",
-    siteName: "Steel Xintong",
-    images: [{ url: "/images/banner.webp", width: 1200, height: 630, alt: "钢信通首页横幅" }],
-    locale: "zh_CN",
-    type: "website",
-  },
+    keywords,
+    openGraph: {
+      title,
+      description,
+      url: "https://gangxintong.com",
+      siteName: "Steel Xintong",
+      images: [{ url: "/images/banner.webp", width: 1200, height: 630, alt: "钢信通首页横幅" }],
+      locale: "zh_CN",
+      type: "website",
+    },
   };
 }
 

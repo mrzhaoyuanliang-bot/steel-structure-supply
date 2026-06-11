@@ -478,7 +478,9 @@ export default function InventoryListPage() {
                 <label className="inline-flex items-center gap-1.5">
                   <input
                     type="checkbox"
-                    checked={selectableRows.length > 0 && selectedIds.length === selectableRows.length}
+                    checked={
+                      selectableRows.length > 0 && selectedIds.length === selectableRows.length
+                    }
                     onChange={toggleSelectAll}
                     className="h-4 w-4"
                     aria-label="全选库存"
@@ -537,7 +539,9 @@ export default function InventoryListPage() {
                           {row.buyerNameSnapshot ? ` · ${row.buyerNameSnapshot}` : ""}
                         </div>
                       ) : null}
-                      <div className="mt-1 text-gray-500">批次 {row.inventoryBatchNo || `#${row.id}`}</div>
+                      <div className="mt-1 text-gray-500">
+                        批次 {row.inventoryBatchNo || `#${row.id}`}
+                      </div>
                       <div className="mt-1 text-gray-500">更新于 {formatDate(row.updatedAt)}</div>
                     </div>
 

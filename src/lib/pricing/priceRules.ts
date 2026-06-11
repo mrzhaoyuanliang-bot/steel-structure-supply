@@ -22,7 +22,9 @@ function ruleScopePriority(rule: PriceRuleRow) {
 }
 
 function ruleKey(rule: PriceRuleRow) {
-  return `${String(rule.ruleType || "").trim().toLowerCase()}|${String(rule.condition || "").trim()}`;
+  return `${String(rule.ruleType || "")
+    .trim()
+    .toLowerCase()}|${String(rule.condition || "").trim()}`;
 }
 
 function compareRuleFreshness(a: PriceRuleRow, b: PriceRuleRow) {

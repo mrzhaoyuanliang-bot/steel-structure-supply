@@ -1132,7 +1132,11 @@ export default function PurchaseOrderDetailPage() {
             onClick={isEditing ? handleAddBlankRow : () => setIsEditing(true)}
             className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
           >
-            {isEditing ? <Plus className="h-[22px] w-[22px]" /> : <PencilLine className="h-[22px] w-[22px]" />}
+            {isEditing ? (
+              <Plus className="h-[22px] w-[22px]" />
+            ) : (
+              <PencilLine className="h-[22px] w-[22px]" />
+            )}
             <span>{isEditing ? "加明细" : "编辑"}</span>
           </button>
           <button
@@ -1161,7 +1165,11 @@ export default function PurchaseOrderDetailPage() {
               isEditing ? "text-gray-950" : "text-red-600",
             ].join(" ")}
           >
-            {isEditing ? <ChevronLeft className="h-[22px] w-[22px]" /> : <Trash2 className="h-[22px] w-[22px]" />}
+            {isEditing ? (
+              <ChevronLeft className="h-[22px] w-[22px]" />
+            ) : (
+              <Trash2 className="h-[22px] w-[22px]" />
+            )}
             <span>{isEditing ? "取消" : deleting ? "删除中" : "删除"}</span>
           </button>
         </div>

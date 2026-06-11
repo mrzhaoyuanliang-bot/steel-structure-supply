@@ -41,6 +41,9 @@ export interface FavoriteListItem {
   taxPrice?: number | null;
   netPrice?: number | null;
   updateTime?: string | null;
+  weightPerMeter?: number | null;
+  weightPerPiece?: number | null;
+  pieceLengthM?: number | null;
   createdAt: string;
 }
 
@@ -172,6 +175,9 @@ export async function fetchFavoriteList(): Promise<{
       taxPrice: readNullableNumber(item.taxPrice ?? item.tax_price),
       netPrice: readNullableNumber(item.netPrice ?? item.net_price),
       updateTime: readNullableString(item.updateTime ?? item.update_time),
+      weightPerMeter: readNullableNumber(item.weightPerMeter ?? item.weight_per_meter),
+      weightPerPiece: readNullableNumber(item.weightPerPiece ?? item.weight_per_piece),
+      pieceLengthM: readNullableNumber(item.pieceLengthM ?? item.piece_length_m),
       createdAt: readString(item.createdAt ?? item.created_at),
     };
   });

@@ -8,17 +8,30 @@ const prisma = new PrismaClient();
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function normalizePhone(phone: unknown) {
+  return String(phone || "").replace(/[^\d]/g, "");
+}
+
+function isValidCnPhone(phone: string) {
+  return /^1\d{10}$/.test(phone);
+}
+
 export async function POST(req: Request) {
   try {
-    const { phone, code } = await req.json();
+    const { phone: rawPhone, code: rawCode } = await req.json();
+    const phone = normalizePhone(rawPhone);
+    const code = String(rawCode || "").trim();
 
     if (!phone || !code) {
       return NextResponse.json({ ok: false, msg: "缺少参数" }, { status: 400 });
     }
+    if (!isValidCnPhone(phone)) {
+      return NextResponse.json({ ok: false, msg: "手机号格式不正确" }, { status: 400 });
+    }
 
-    const realCode = codeStore.get(phone);
-    if (!realCode || realCode !== code) {
-      return NextResponse.json({ ok: false, msg: "验证码错误或过期" }, { status: 401 });
+    const verifyResult = codeStore.verify(phone, code);
+    if (!verifyResult.ok) {
+      return NextResponse.json({ ok: false, msg: verifyResult.msg }, { status: 401 });
     }
 
     let user = await prisma.user.findUnique({ where: { phone } });
@@ -44,8 +57,6 @@ export async function POST(req: Request) {
 
     // ❌ 不再写 gxt_user（避免双体系导致循环）
     // res.cookies.set(...)
-
-    codeStore.delete(phone);
 
     res.headers.set("Cache-Control", "no-store");
     return res;

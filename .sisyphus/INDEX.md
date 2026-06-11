@@ -8,6 +8,8 @@
 
 | 功能                                   | 文件                                                        | 状态                               | 下一步                                                                                                          |
 | -------------------------------------- | ----------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 登录系统安全与状态统一                 | `plans/auth-login-security-hardening.md`                    | 已完成                             | 手工验证前台登录后首页快照不含税价、后台导入源配置和无效 cookie 拒绝                                            |
+| 收藏列表加载性能优化                   | `plans/favorites-list-load-performance.md`                  | 已完成                             | 使用已登录账号打开 `/favorites`，在 Network 中确认首屏不再出现 `/api/public/quotes`                             |
 | 首页打开速度优化                       | `plans/home-load-performance.md`                            | 已完成                             | 发布前用真机复核首页默认 hero 视觉和透明 Logo；后续可单独评估全站重复请求收敛                                   |
 | 后台网站设置可靠性与体验优化           | `plans/admin-settings-p1-reliability.md`                    | 四块并排布局完成，待确认           | 手工确认四块 `2 x 2` 布局、字段 label、桌面端和手机端设置页填写体验                                             |
 | 我的中心 UI 优化                       | `plans/me-center-ui-polish.md`                              | 已完成                             | 使用登录态浏览器手工打开 `/me`，复核桌面端和手机端视觉                                                          |
@@ -83,9 +85,10 @@
 | 合同列表隐藏空未完成链路               | `plans/contracts-hide-empty-in-progress-flow.md`            | 已完成                             | 手工复核合同列表页无未完成合同时不显示链路区                                                                    |
 | 收藏精确到报价行                       | `plans/favorite-row-level-key.md`                           | 已完成                             | 手工打开价格详情页，分别收藏同规格不同仓库的多行，确认按钮状态和收藏页列表都按行区分                            |
 | WT 规格解析口径统一                    | `plans/wt-spec-parsing-consistency.md`                      | 已完成                             | 手工验证智能查价和报价接口对 `1000*0.3`、`0.3*1000` 返回一致                                                    |
-| 产品详情页规格解析收敛                 | `plans/product-detail-parser-convergence.md`                | 已完成                             | 手工打开详情页，抽查板卷、方矩管、圆管、C/Z 型钢、角钢/槽钢默认规格回填和规格列展示是否和查价接口一致            |
-| 后台规格透视支持管类型钢快照           | `plans/admin-spec-preview-snapshot-mode.md`                 | 已完成                             | 手工打开 `/admin/spec-preview/[id]`，从下拉分别选择基础价、管类、型钢，确认展示模式和字段正确                    |
+| 产品详情页规格解析收敛                 | `plans/product-detail-parser-convergence.md`                | 已完成                             | 手工打开详情页，抽查板卷、方矩管、圆管、C/Z 型钢、角钢/槽钢默认规格回填和规格列展示是否和查价接口一致           |
+| 后台规格透视支持管类型钢快照           | `plans/admin-spec-preview-snapshot-mode.md`                 | 已完成                             | 手工打开 `/admin/spec-preview/[id]`，从下拉分别选择基础价、管类、型钢，确认展示模式和字段正确                   |
 | 价格矩阵逻辑加固                       | `plans/price-matrix-logic-hardening.md`                     | 已完成                             | 手工复核管类空保存、坐标回显、支重矩阵未命中、型钢选项接口                                                      |
+| 矩阵重量公式收口                       | `plans/matrix-weight-formula-convergence.md`                | 已完成                             | 手工抽查基础价矩阵生成，确认 `weight` 字段仍按原精度展示                                                        |
 
 ## 已完成功能
 

@@ -502,8 +502,7 @@ function createMicroNodes(count: number): MicroNode[] {
     const spread = 6 + ((i * 17) % 23);
     const x = Math.max(5, Math.min(95, center.x + Math.cos(angle) * spread + ((i * 7) % 9) - 4));
     const y = Math.max(6, Math.min(94, center.y + Math.sin(angle) * spread + ((i * 11) % 7) - 3));
-    const tone =
-      i % 19 === 0 ? "red" : i % 11 === 0 ? "gold" : i % 5 === 0 ? "blue" : "white";
+    const tone = i % 19 === 0 ? "red" : i % 11 === 0 ? "gold" : i % 5 === 0 ? "blue" : "white";
     const r = i % 13 === 0 ? 0.8 : i % 7 === 0 ? 0.55 : 0.34;
     return {
       x: stableNumber(x),
@@ -551,7 +550,11 @@ function buildOrbitPoints(orbit: OrbitConfig, graphSize: GraphSize): OrbitPoint[
   });
 }
 
-function buildOrbitPointAt(orbit: OrbitConfig, graphSize: GraphSize, timeSeconds: number): OrbitPoint {
+function buildOrbitPointAt(
+  orbit: OrbitConfig,
+  graphSize: GraphSize,
+  timeSeconds: number
+): OrbitPoint {
   const rad = ((orbit.phase + (timeSeconds * 360) / orbit.duration) * Math.PI) / 180;
   const depth = (Math.sin(rad) + 1) / 2;
 
@@ -591,7 +594,11 @@ function FavoriteFileGlyph({ node, center = false }: { node: BusinessNode; cente
         <span
           className={`absolute left-2 top-0.5 h-3 w-5 rounded-t-[5px] border border-b-0 ${tone.file}`}
         />
-        <FolderOpen className="relative z-10 text-yellow-100 drop-shadow" size={26} strokeWidth={2} />
+        <FolderOpen
+          className="relative z-10 text-yellow-100 drop-shadow"
+          size={26}
+          strokeWidth={2}
+        />
       </span>
     );
   }
@@ -699,13 +706,7 @@ function GraphNode({
   const nodeTone = favoriteFileMode ? favoriteTone.node : baseTone.node;
   const orbit = node.orbit;
   const orbitPoints = orbit ? buildOrbitPoints(orbit, graphSize) : null;
-  const depthClass = compact
-    ? isCenter
-      ? "z-30"
-      : isSmall
-        ? "z-20"
-        : "z-[25]"
-    : "z-20";
+  const depthClass = compact ? (isCenter ? "z-30" : isSmall ? "z-20" : "z-[25]") : "z-20";
 
   return (
     <motion.div
@@ -1293,10 +1294,8 @@ export default function PurchaseGraph({
           const isDesktopEdge = !compact && !isFavorites;
           const isActiveDesktopEdge =
             isDesktopEdge &&
-            (!!hoveredNodeId &&
-              (hoveredNodeId === edge.from ||
-                hoveredNodeId === edge.to ||
-                hoveredNodeId === "home"));
+            !!hoveredNodeId &&
+            (hoveredNodeId === edge.from || hoveredNodeId === edge.to || hoveredNodeId === "home");
           const start = getNodePoint(a);
           const end = getNodePoint(b);
           const path = `M ${stableNumber(start.x)} ${stableNumber(start.y)} L ${stableNumber(
@@ -1369,18 +1368,18 @@ export default function PurchaseGraph({
       {nodes
         .filter((node) => !isFavorites || !node.orbit)
         .map((node) => (
-        <GraphNode
-          key={node.id}
-          node={node}
-          compact={compact}
-          graphSize={graphSize}
-          favoriteFileMode={isFavorites}
-          onHoverChange={isFavorites ? setOrbitPaused : undefined}
-          onHoverNodeChange={!compact && !isFavorites ? setHoveredNodeId : undefined}
-          onDragMove={handleNodeDragMove}
-          onDragDone={handleNodeDragDone}
-        />
-      ))}
+          <GraphNode
+            key={node.id}
+            node={node}
+            compact={compact}
+            graphSize={graphSize}
+            favoriteFileMode={isFavorites}
+            onHoverChange={isFavorites ? setOrbitPaused : undefined}
+            onHoverNodeChange={!compact && !isFavorites ? setHoveredNodeId : undefined}
+            onDragMove={handleNodeDragMove}
+            onDragDone={handleNodeDragDone}
+          />
+        ))}
 
       {isFavorites &&
         mounted &&
@@ -1388,7 +1387,11 @@ export default function PurchaseGraph({
           .filter((node) => node.orbit)
           .map((node) => {
             if (!node.orbit) return null;
-            const orbitPoint = buildOrbitPointAt(node.orbit, { width: 100, height: 100 }, orbitTime);
+            const orbitPoint = buildOrbitPointAt(
+              node.orbit,
+              { width: 100, height: 100 },
+              orbitTime
+            );
             const point = {
               x: 50 + orbitPoint.x,
               y: 50 + orbitPoint.y,

@@ -158,7 +158,8 @@ export async function POST(req: Request) {
           toNullableNumber(readCell(rowTyped, ["含税价", "含税", "taxPrice"])) ??
           toNullableNumber(readCell(rowTyped, ["不含税价", "净价", "netPrice"])) ??
           toNullableNumber(readCell(rowTyped, ["Price", "price", "单价", "价格"]));
-        const warehouseName = readCell(rowTyped, ["仓库", "仓库名", "库房"]) || batchWarehouseName || null;
+        const warehouseName =
+          readCell(rowTyped, ["仓库", "仓库名", "库房"]) || batchWarehouseName || null;
         const pack = readCell(rowTyped, ["包装形式", "包装", "包"]) || null;
         const remark = readCell(rowTyped, ["备注", "remark", "Remark"]) || null;
         const updatedAt = readCell(rowTyped, ["更新时间", "更新", "time", "update_time"]) || null;
@@ -278,7 +279,8 @@ export async function POST(req: Request) {
         const priceYesterdayNum = toNullableNumber(readCell(rowTyped, ["昨日", "昨日价"]));
         const pack = readCell(rowTyped, ["包装形式", "包装", "包"]);
         const remarkBase = readCell(rowTyped, ["备注", "remark", "Remark"]);
-        const warehouseName = readCell(rowTyped, ["仓库", "仓库名", "库房"]) || batchWarehouseName || null;
+        const warehouseName =
+          readCell(rowTyped, ["仓库", "仓库名", "库房"]) || batchWarehouseName || null;
         const updatedAt = readCell(rowTyped, ["更新时间", "更新", "time", "update_time"]) || null;
         const productNameFromRow = readCell(rowTyped, ["产品类型", "品类", "product", "产品"]);
         const material =

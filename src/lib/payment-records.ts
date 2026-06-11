@@ -199,10 +199,7 @@ async function getContractPaymentSummary(userId: number, contractId: number) {
   const row = rows[0];
   const receivableAmount = Math.max(0, toNullableNumber(row?.receivableAmount) || 0);
   const paidAmount = Math.max(0, toNullableNumber(row?.paidAmount) || 0);
-  const acceptedShortfallAmount = Math.max(
-    0,
-    toNullableNumber(row?.acceptedShortfallAmount) || 0
-  );
+  const acceptedShortfallAmount = Math.max(0, toNullableNumber(row?.acceptedShortfallAmount) || 0);
   const effectivePaidAmount = round2(paidAmount + acceptedShortfallAmount);
   const depositAmount = Math.max(0, toNullableNumber(row?.depositAmount) || 0);
   return {

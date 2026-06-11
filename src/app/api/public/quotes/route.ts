@@ -1,6 +1,5 @@
 // src/app/api/public/quotes/route.ts
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { parseBusinessDate } from "@/lib/date";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
@@ -275,19 +274,12 @@ function normalizeQuoteWeights<T extends QuoteRow>(row: T): T {
 
 /**
  * ✅ 统一鉴权：以登录系统为准（getUserFromRequest）
- * - 优先用 getUserFromRequest
- * - 兼容兜底：老 cookie gxt_user 仍可用
+ * - 只接受 JWT 登录态
  */
 async function getCanSeeNet(): Promise<boolean> {
   try {
     const u = await getUserFromRequest();
-    if (u?.id) return true;
-  } catch {
-    // ignore
-  }
-  try {
-    const cookieStore = await cookies();
-    return !!cookieStore.get("gxt_user")?.value;
+    return !!u?.id;
   } catch {
     return false;
   }

@@ -414,7 +414,8 @@ export default function PriceUploadSection() {
                 />
               </div>
               <p className="mt-2 text-[10px] text-gray-400">
-                Excel 中的价格按原始进价处理；审核入库时会用这些参数计算最终含税/不含税价，并同步仓库坐标。
+                Excel
+                中的价格按原始进价处理；审核入库时会用这些参数计算最终含税/不含税价，并同步仓库坐标。
               </p>
             </div>
           )}
@@ -506,9 +507,7 @@ export default function PriceUploadSection() {
                   <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div className="min-w-0">
                       <div className="mb-2 flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold text-gray-800">
-                          {item.productLabel}
-                        </span>
+                        <span className="text-sm font-bold text-gray-800">{item.productLabel}</span>
                         <span className="rounded-full border border-blue-100 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
                           {item.sourceName || "未填厂家"}
                         </span>

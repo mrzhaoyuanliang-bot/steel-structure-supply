@@ -50,22 +50,10 @@ interface FavoriteItem {
   taxPrice?: number | null;
   netPrice?: number | null;
   updateTime?: string | null;
-}
-
-type QuoteByKey = {
-  key: string;
-  warehouseName?: string | null;
-  spec?: string | null;
-  thickness?: number | null;
-  material?: string | null;
-  pack?: string | null;
-  priceTax?: number | null;
-  priceNet?: number | null;
-  weight?: number | null;
   weightPerMeter?: number | null;
   weightPerPiece?: number | null;
   pieceLengthM?: number | null;
-};
+}
 
 type RowInputDraft = {
   tons: string;
@@ -589,7 +577,6 @@ export default function FavoritesPage() {
   const searchParams = useSearchParams();
   const activeListId = Number(searchParams.get("listId") || 0) || null;
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
-  const [quoteByKey, setQuoteByKey] = useState<Record<string, QuoteByKey>>({});
   const [weightFallbackByKey, setWeightFallbackByKey] = useState<Record<string, WeightFallback>>(
     {}
   );
@@ -626,7 +613,6 @@ export default function FavoritesPage() {
         if (res.status === 401) {
           setFavorites([]);
           setNeedLogin(true);
-          setQuoteByKey({});
           setPermissionMap(createDefaultPermissionMap());
           setCurrentList(null);
           return;
@@ -652,7 +638,6 @@ export default function FavoritesPage() {
         );
       } catch {
         setFavorites([]);
-        setQuoteByKey({});
         setCurrentList(null);
       } finally {
         setLoading(false);
@@ -788,31 +773,6 @@ export default function FavoritesPage() {
     }
   };
 
-  const fetchQuotesByKeys = async (keys: string[]) => {
-    try {
-      const list = keys.map((k) => String(k || "").trim()).filter(Boolean);
-      if (!list.length) {
-        setQuoteByKey({});
-        return;
-      }
-
-      const res = await fetch("/api/public/quotes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        cache: "no-store",
-        body: JSON.stringify({ keys: list }),
-      });
-      const json = await res.json().catch(() => ({}));
-      const next =
-        (json?.map && typeof json.map === "object" ? json.map : null) ||
-        (json?.data && typeof json.data === "object" ? json.data : null) ||
-        {};
-      setQuoteByKey(next as Record<string, QuoteByKey>);
-    } catch {
-      setQuoteByKey({});
-    }
-  };
-
   const removeFavorite = async (productId: number, key?: string | null) => {
     const k = String(key || "").trim();
     if (!k) return;
@@ -833,11 +793,6 @@ export default function FavoritesPage() {
       if (result?.ok) {
         setFavorites((prev) => prev.filter((f) => String(f.key || "").trim() !== k));
         setDraftByKey((prev) => {
-          const next = { ...prev };
-          delete next[k];
-          return next;
-        });
-        setQuoteByKey((prev) => {
           const next = { ...prev };
           delete next[k];
           return next;
@@ -991,12 +946,11 @@ export default function FavoritesPage() {
   const rows = useMemo<DisplayRow[]>(() => {
     return favorites.map((item, index) => {
       const key = String(item.key || "").trim();
-      const q = key ? quoteByKey[key] : null;
       const parsedKey = parseFavoriteKey(key);
 
-      const materialRaw = q?.material || item.material || parsedKey?.material || "";
+      const materialRaw = item.material || parsedKey?.material || "";
       const material = materialRaw === "UNDEFINED" ? "" : normalizeDisplayText(materialRaw);
-      const warehouseName = String(q?.warehouseName ?? item.warehouseName ?? "").trim();
+      const warehouseName = String(item.warehouseName ?? "").trim();
 
       return {
         index: index + 1,
@@ -1004,27 +958,19 @@ export default function FavoritesPage() {
         key,
         warehouseName,
         productName: item.productName || "未命名产品",
-        spec:
-          (q?.spec ? String(q.spec) : null) ||
-          parsedKey?.spec ||
-          (item.specification ? String(item.specification) : null) ||
-          "",
-        thickness:
-          (q?.thickness != null ? String(q.thickness) : null) ||
-          parsedKey?.thickness ||
-          (item.thickness ? String(item.thickness) : null) ||
-          "",
+        spec: parsedKey?.spec || (item.specification ? String(item.specification) : null) || "",
+        thickness: parsedKey?.thickness || (item.thickness ? String(item.thickness) : null) || "",
         material,
-        pack: normalizeDisplayText(q?.pack ?? item.pack ?? ""),
-        taxPrice: toRoundedPrice(q?.priceTax ?? item.taxPrice ?? null),
-        netPrice: toRoundedPrice(q?.priceNet ?? item.netPrice ?? null),
-        weight: toPositiveNumberOrNull(q?.weight),
-        weightPerMeter: toPositiveNumberOrNull(q?.weightPerMeter),
-        weightPerPiece: toPositiveNumberOrNull(q?.weightPerPiece),
-        pieceLengthM: toPositiveNumberOrNull(q?.pieceLengthM),
+        pack: normalizeDisplayText(item.pack ?? ""),
+        taxPrice: toRoundedPrice(item.taxPrice ?? null),
+        netPrice: toRoundedPrice(item.netPrice ?? null),
+        weight: null,
+        weightPerMeter: toPositiveNumberOrNull(item.weightPerMeter),
+        weightPerPiece: toPositiveNumberOrNull(item.weightPerPiece),
+        pieceLengthM: toPositiveNumberOrNull(item.pieceLengthM),
       };
     });
-  }, [favorites, quoteByKey]);
+  }, [favorites]);
 
   const totals = useMemo(() => {
     return rows.reduce(
@@ -1482,12 +1428,6 @@ export default function FavoritesPage() {
   }, [activeListId, canManageQuoteLists, permissionLoaded, router]);
 
   useEffect(() => {
-    if (needLogin) return;
-    const keys = favorites.map((x) => String(x.key || "").trim()).filter(Boolean);
-    fetchQuotesByKeys(keys);
-  }, [favorites, needLogin]);
-
-  useEffect(() => {
     if (needLogin || !rows.length) {
       setWeightFallbackByKey({});
       return;
@@ -1724,9 +1664,7 @@ export default function FavoritesPage() {
     canManageQuoteLists || canCopyWechat || canExportPdf || Boolean(currentList);
 
   return (
-    <main
-      className={`min-h-screen bg-gray-50 ${hasMobileActionBar ? "pb-32 md:pb-16" : "pb-16"}`}
-    >
+    <main className={`min-h-screen bg-gray-50 ${hasMobileActionBar ? "pb-32 md:pb-16" : "pb-16"}`}>
       <div className="border-b border-gray-200 bg-white">
         <div className="gxt-container px-4 py-6 md:px-8">
           <div className="md:hidden">
@@ -1735,9 +1673,7 @@ export default function FavoritesPage() {
                 <h1 className="text-2xl font-extrabold tracking-tight text-gray-950">
                   {pageTitle}
                 </h1>
-                <span className="text-sm font-bold text-gray-500">
-                  共 {favorites.length} 条
-                </span>
+                <span className="text-sm font-bold text-gray-500">共 {favorites.length} 条</span>
               </div>
               {pageSubtitle ? (
                 <p className="mt-2 truncate text-center text-sm font-medium text-gray-500">

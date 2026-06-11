@@ -81,7 +81,9 @@ async function validateImageFile(file: File, bytes: Buffer, type: UploadType) {
   }
 
   if (file.size > maxSize || bytes.length > maxSize) {
-    throw new UploadValidationError(`${label} 文件不能超过 ${Math.round(maxSize / 1024 / 1024)}MB。`);
+    throw new UploadValidationError(
+      `${label} 文件不能超过 ${Math.round(maxSize / 1024 / 1024)}MB。`
+    );
   }
 
   try {

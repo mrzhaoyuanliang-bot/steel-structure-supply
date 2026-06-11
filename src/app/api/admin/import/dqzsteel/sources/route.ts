@@ -232,9 +232,8 @@ function isAuthorizedRequest(req: NextRequest) {
   const adminCookie = toStr(req.cookies.get("gxt_admin")?.value);
   if (!adminCookie) return false;
   const payload = verifyAdminToken(adminCookie);
-  // 本地开发兼容：若中间件已放行 admin 页，会话 cookie 存在即可执行
   if (payload && payload.role === "admin") return true;
-  return adminCookie.length > 10;
+  return false;
 }
 
 export async function OPTIONS() {

@@ -485,16 +485,11 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
       avgSessionTime: Math.round(Number(avgRows?.[0]?.avgViewTime || 0)),
       bounceRate:
         uvPeriod > 0
-          ? (
-              ((uvPeriod - Number(repeatRows?.[0]?.repeatUsers || 0)) / uvPeriod) *
-              100
-            ).toFixed(2)
+          ? (((uvPeriod - Number(repeatRows?.[0]?.repeatUsers || 0)) / uvPeriod) * 100).toFixed(2)
           : "0.00",
       returningUserRate:
         uvPeriod > 0
-          ? (
-              (Number(repeatRows?.[0]?.repeatUsers || 0) / uvPeriod) * 100
-            ).toFixed(2)
+          ? ((Number(repeatRows?.[0]?.repeatUsers || 0) / uvPeriod) * 100).toFixed(2)
           : "0.00",
     },
     price: {
@@ -514,10 +509,7 @@ export async function getAdminMetricsSummary(days: number): Promise<AdminMetrics
       uvToday,
       favoritesToday: todayStats.favCount,
       inquiriesToday: contactTodayCount,
-      conversionRate:
-        uvToday > 0
-          ? ((contactTodayCount / uvToday) * 100).toFixed(2)
-          : "0.00",
+      conversionRate: uvToday > 0 ? ((contactTodayCount / uvToday) * 100).toFixed(2) : "0.00",
       totalProducts,
       totalFavorites,
       todayQuotes,

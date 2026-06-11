@@ -16,6 +16,14 @@ function generateCode() {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
+function normalizePhone(phone: unknown) {
+  return String(phone || "").replace(/[^\d]/g, "");
+}
+
+function isValidCnPhone(phone: string) {
+  return /^1\d{10}$/.test(phone);
+}
+
 // 阿里云 HMAC-SHA1 签名
 function signString(stringToSign: string, secret: string) {
   return crypto
@@ -36,14 +44,27 @@ function aliEncode(str: string) {
 
 export async function POST(req: Request) {
   try {
-    const { phone } = await req.json();
+    const { phone: rawPhone } = await req.json();
+    const phone = normalizePhone(rawPhone);
     if (!phone) {
-      return NextResponse.json({ ok: false, msg: "手机号不能为空" });
+      return NextResponse.json({ ok: false, msg: "手机号不能为空" }, { status: 400 });
+    }
+    if (!isValidCnPhone(phone)) {
+      return NextResponse.json({ ok: false, msg: "手机号格式不正确" }, { status: 400 });
+    }
+    if (!accessKeyId || !accessKeySecret || !signName || !templateCode) {
+      return NextResponse.json({ ok: false, msg: "短信服务未配置" }, { status: 500 });
     }
 
-    // 生成验证码并缓存
+    const sendState = codeStore.canSend(phone);
+    if (!sendState.ok) {
+      return NextResponse.json(
+        { ok: false, msg: `验证码发送太频繁，请 ${sendState.retryAfter} 秒后再试` },
+        { status: 429 }
+      );
+    }
+
     const code = generateCode();
-    codeStore.set(phone, code);
 
     // 公共参数
     const params: Record<string, string> = {
@@ -99,6 +120,8 @@ export async function POST(req: Request) {
         detail: result,
       });
     }
+
+    codeStore.set(phone, code);
 
     return NextResponse.json({ ok: true, msg: "验证码已发送" });
   } catch (err) {

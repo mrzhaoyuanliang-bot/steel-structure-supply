@@ -1,7 +1,6 @@
 // src/app/api/public/product-price/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import { cookies } from "next/headers";
 import {
   findBestPricePreferFlat,
   normalizeFlatPriceText,
@@ -33,12 +32,7 @@ export async function GET(req: NextRequest) {
       const u = await getUserFromRequest();
       canSeeNet = !!u?.id;
     } catch {
-      try {
-        const cookieStore = await cookies();
-        canSeeNet = !!cookieStore.get("gxt_user")?.value;
-      } catch {
-        canSeeNet = false;
-      }
+      canSeeNet = false;
     }
 
     const url = new URL(req.url);

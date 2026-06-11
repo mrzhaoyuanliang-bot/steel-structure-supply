@@ -392,8 +392,7 @@ export async function POST(req: Request) {
         base: {
           basePrice: basePriceNum,
           profitWithTax: toNum((base as { profitWithTax?: number }).profitWithTax) || 0,
-          profitWithoutTax:
-            toNum((base as { profitWithoutTax?: number }).profitWithoutTax) || 0,
+          profitWithoutTax: toNum((base as { profitWithoutTax?: number }).profitWithoutTax) || 0,
           discountRate: toNum((base as { discountRate?: number }).discountRate) || 0.08,
           includeTax: (base as { includeTax?: boolean }).includeTax ?? true,
         },

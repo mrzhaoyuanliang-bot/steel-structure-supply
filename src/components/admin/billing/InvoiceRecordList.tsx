@@ -276,7 +276,9 @@ export default function InvoiceRecordList({
           {emptyText}
         </div>
       ) : null}
-      {message ? <div className="border-t border-gray-100 px-4 py-3 text-xs text-red-600">{message}</div> : null}
+      {message ? (
+        <div className="border-t border-gray-100 px-4 py-3 text-xs text-red-600">{message}</div>
+      ) : null}
     </div>
   );
 }

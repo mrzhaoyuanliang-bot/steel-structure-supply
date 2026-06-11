@@ -6,7 +6,6 @@ import { PRODUCT_CATALOG } from "@/lib/productCatalog";
 import { getSmartRecommendation } from "./priceEngine.server";
 import type { SearchResult } from "./priceEngine.server";
 import { readUnifiedSnapshotRows } from "@/lib/pricing/snapshotReader";
-import { cookies } from "next/headers";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 
 type MatrixSortKey =
@@ -80,20 +79,13 @@ function cmpNum(a: unknown, b: unknown) {
 
 /**
  * ✅ 统一鉴权（和 /api/public/quotes 对齐）
- * - 优先用 getUserFromRequest（新登录系统）
- * - 兼容兜底：老 cookie gxt_user
+ * - 只接受 getUserFromRequest（JWT 登录系统）
  */
 async function getCanSeeNet(): Promise<boolean> {
   try {
     const u = await getUserFromRequest();
     const userId = u && typeof u === "object" ? (u as Record<string, unknown>).id : undefined;
-    if (userId) return true;
-  } catch {
-    // ignore
-  }
-  try {
-    const cookieStore = await cookies();
-    return !!cookieStore.get("gxt_user")?.value;
+    return !!userId;
   } catch {
     return false;
   }

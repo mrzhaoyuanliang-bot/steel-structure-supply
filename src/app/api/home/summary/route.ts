@@ -1,6 +1,7 @@
 // src/app/api/home/summary/route.ts
 import { NextResponse } from "next/server";
 import { toBusinessIsoString } from "@/lib/date";
+import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import { prisma } from "@/lib/prisma";
 import { BASE_PRICE_PRODUCTS } from "@/lib/productCatalog";
 
@@ -11,20 +12,6 @@ type LooseRecord = Record<string, unknown>;
 
 const asRecord = (value: unknown): LooseRecord | null =>
   value && typeof value === "object" ? (value as LooseRecord) : null;
-
-function isLoggedInByCookie(cookie: string) {
-  if (!cookie) return false;
-  const keys = [
-    "token=",
-    "session=",
-    "auth=",
-    "admin_token=",
-    "gxt_token=",
-    "next-auth.session-token=",
-    "__Secure-next-auth.session-token=",
-  ];
-  return keys.some((k) => cookie.includes(k));
-}
 
 function fmtNum(v: unknown) {
   const n = Number(v);
@@ -101,10 +88,10 @@ async function getHrefByProductType(types: string[]) {
   return map;
 }
 
-export async function GET(req: Request) {
+export async function GET() {
   try {
-    const cookie = req.headers.get("cookie") || "";
-    const loggedIn = isLoggedInByCookie(cookie);
+    const user = await getUserFromRequest();
+    const loggedIn = !!user?.id;
 
     const types = BASE_PRICE_PRODUCTS.map((p) => p.code);
 

@@ -1,7 +1,10 @@
 // src/lib/matrix/strip_galvanized.ts
 
+import { calcStripKgPerMeter } from "@/lib/steelWeightFormula";
+
 function calcWeightKgPerM(thicknessMm: number, widthMm: number) {
-  return Number((thicknessMm * widthMm * 0.00785).toFixed(4));
+  const kg = calcStripKgPerMeter(widthMm, thicknessMm);
+  return kg == null ? null : Number(kg.toFixed(4));
 }
 
 export function generateSpecs(product: Record<string, unknown>) {

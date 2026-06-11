@@ -155,10 +155,7 @@ function serializeRow(row: {
   };
 }
 
-function validateRows(
-  rows: ReturnType<typeof serializeRow>[],
-  onlineKeys: Set<string>
-) {
+function validateRows(rows: ReturnType<typeof serializeRow>[], onlineKeys: Set<string>) {
   const seen = new Map<string, number>();
 
   return rows.map((row) => {
@@ -263,7 +260,9 @@ export async function GET(req: Request) {
     }
 
     const logs = await prisma.importBatchLog.findMany({
-      where: { source: { in: ["excel_detail_raw", "excel_detail_applied", "excel_detail_rejected"] } },
+      where: {
+        source: { in: ["excel_detail_raw", "excel_detail_applied", "excel_detail_rejected"] },
+      },
       orderBy: { createdAt: "desc" },
       take: 100,
     });
@@ -308,7 +307,10 @@ export async function GET(req: Request) {
     return json({ ok: true, items });
   } catch (err) {
     console.error("detail-price-drafts GET error:", err);
-    return json({ ok: false, error: err instanceof Error ? err.message : "读取失败" }, { status: 500 });
+    return json(
+      { ok: false, error: err instanceof Error ? err.message : "读取失败" },
+      { status: 500 }
+    );
   }
 }
 
@@ -357,7 +359,10 @@ export async function PATCH(req: Request) {
     return json({ ok: true });
   } catch (err) {
     console.error("detail-price-drafts PATCH error:", err);
-    return json({ ok: false, error: err instanceof Error ? err.message : "保存失败" }, { status: 500 });
+    return json(
+      { ok: false, error: err instanceof Error ? err.message : "保存失败" },
+      { status: 500 }
+    );
   }
 }
 
@@ -385,7 +390,10 @@ export async function POST(req: Request) {
     const rows = detail.rows.filter((row) => row.status !== "deleted");
     const invalid = rows.filter((row) => !row.canApply);
     if (invalid.length > 0) {
-      return json({ ok: false, error: `存在 ${invalid.length} 条无效明细，不能入库` }, { status: 400 });
+      return json(
+        { ok: false, error: `存在 ${invalid.length} 条无效明细，不能入库` },
+        { status: 400 }
+      );
     }
 
     const productTypes = Array.from(new Set(rows.map((r) => r.productType)));
@@ -440,6 +448,9 @@ export async function POST(req: Request) {
     return json({ ok: true, count: rows.length });
   } catch (err) {
     console.error("detail-price-drafts POST error:", err);
-    return json({ ok: false, error: err instanceof Error ? err.message : "入库失败" }, { status: 500 });
+    return json(
+      { ok: false, error: err instanceof Error ? err.message : "入库失败" },
+      { status: 500 }
+    );
   }
 }

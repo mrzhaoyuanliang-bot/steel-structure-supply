@@ -822,7 +822,7 @@ export default function AdminProductsPage() {
                       ? "bg-gray-950 text-white border-gray-950"
                       : !advancedSpecConfig.supported
                         ? "cursor-not-allowed border-gray-100 bg-gray-50 text-gray-300"
-                      : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
+                        : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
                   }`}
                 >
                   专业

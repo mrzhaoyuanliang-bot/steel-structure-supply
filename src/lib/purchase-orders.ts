@@ -1362,9 +1362,7 @@ export async function createPurchaseOrderFromLoadingOrder(
   });
   if (!loadingItems.length) {
     throw new Error(
-      useSelectedItems
-        ? "所选商品已生成进货单，请不要重复生成"
-        : "该装车单商品已全部生成进货单"
+      useSelectedItems ? "所选商品已生成进货单，请不要重复生成" : "该装车单商品已全部生成进货单"
     );
   }
 
@@ -1423,8 +1421,9 @@ export async function createPurchaseOrderFromLoadingOrder(
     )
   );
   const createdId = await prisma.$transaction(async (tx) => {
-    const primarySpec = toNullableString(primary.inventory.originalSpec)
-      || resolvePurchaseOrderSpec({
+    const primarySpec =
+      toNullableString(primary.inventory.originalSpec) ||
+      resolvePurchaseOrderSpec({
         originalSpec: primary.inventory.originalSpec,
         currentSpec: primary.inventory.currentSpec,
       });

@@ -1,5 +1,7 @@
 // src/lib/matrix/strip_hot.ts
 
+import { calcStripKgPerMeter } from "@/lib/steelWeightFormula";
+
 /**
  * 热轧带钢规格矩阵模块（通用矩阵 API 专用）
  * - spec：展示用（带钢=宽度）
@@ -9,9 +11,8 @@
  */
 
 function calcWeightKgPerM(thicknessMm: number, widthMm: number) {
-  // 正确：t(mm) * w(mm) * 0.00785 = kg/m
-  const kg = thicknessMm * widthMm * 0.00785;
-  return Number(kg.toFixed(4));
+  const kg = calcStripKgPerMeter(widthMm, thicknessMm);
+  return kg == null ? null : Number(kg.toFixed(4));
 }
 
 export function generateSpecs(product: Record<string, unknown>) {

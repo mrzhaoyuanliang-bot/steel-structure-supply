@@ -60,9 +60,7 @@ export default function RightSidebarMarketPanel({
                 {emptyBadge}
               </div>
               <div className="mt-4 text-base font-extrabold text-gray-900">{emptyTitle}</div>
-              <div className="mt-2 text-sm leading-6 text-gray-500">
-                {emptyDescription}
-              </div>
+              <div className="mt-2 text-sm leading-6 text-gray-500">{emptyDescription}</div>
 
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div className="rounded-2xl border border-gray-100 bg-white px-4 py-3">

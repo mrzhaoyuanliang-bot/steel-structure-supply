@@ -300,14 +300,14 @@ export async function GET(req: NextRequest) {
             factory: first.factoryName,
             sourceName: resolveSourceName(first.rawJson, first.factoryName),
             warehouseName:
-              first.warehouseName || toStringSafe(firstRaw.batchWarehouseName || firstRaw.warehouseName),
+              first.warehouseName ||
+              toStringSafe(firstRaw.batchWarehouseName || firstRaw.warehouseName),
             latitude: firstRaw.latitude ?? null,
             longitude: firstRaw.longitude ?? null,
             discountRate: firstRaw.discountRate ?? null,
             profitWithTax: firstRaw.profitWithTax ?? null,
             profitWithoutTax: firstRaw.profitWithoutTax ?? null,
-            includeTax:
-              typeof firstRaw.includeTax === "boolean" ? firstRaw.includeTax : undefined,
+            includeTax: typeof firstRaw.includeTax === "boolean" ? firstRaw.includeTax : undefined,
             rows: rows.map((r) => ({
               spec: r.spec,
               material:

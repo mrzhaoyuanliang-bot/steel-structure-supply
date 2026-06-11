@@ -175,9 +175,9 @@ async function hasHoldOrderSupplierColumn() {
 async function hasPurchaseOrderItemsTable() {
   if (purchaseOrderItemsTableExistsCache != null) return purchaseOrderItemsTableExistsCache;
   try {
-    const rows = (await prisma.$queryRawUnsafe(
-      `SHOW TABLES LIKE 'purchase_order_items'`
-    )) as Array<Record<string, unknown>>;
+    const rows = (await prisma.$queryRawUnsafe(`SHOW TABLES LIKE 'purchase_order_items'`)) as Array<
+      Record<string, unknown>
+    >;
     purchaseOrderItemsTableExistsCache = rows.length > 0;
   } catch {
     purchaseOrderItemsTableExistsCache = false;

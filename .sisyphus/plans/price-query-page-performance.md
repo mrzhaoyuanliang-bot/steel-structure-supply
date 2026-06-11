@@ -1,7 +1,7 @@
 # 钢材智能查询页性能优化
 
-- 状态：`开发完成，待手动 DDL 与同步`
-- 日期：`2026-05-08`
+- 状态：`查询入口收口完成，待手动 DDL、历史同步与线上验收`
+- 日期：`2026-06-10`
 
 ## 目标
 
@@ -15,6 +15,7 @@
 - 品类按钮来自 `/api/products` 的已发布产品列表；首屏不需要逐个品类请求矩阵接口来判断是否有数据。
 - 快照型产品一次读取过多历史快照会拖慢部分管类、型钢类品类，接口应只读取足够覆盖当前查询的候选数据。
 - 管类和普通型钢可通过预同步到 `product_price_flat` 加速，前台继续保持“扁平表优先、无数据回退快照”的安全路径。
+- 详情页最佳价、旧产品价接口、智能查价候选列表已统一为 `product_price_flat` 优先，缺失时再回退统一快照读取。
 - 本次只补齐扁平表展示必需字段和同步链路，不改快照表、不改价格公式、不改收藏 key。
 
 ## 涉及文件
@@ -29,6 +30,10 @@
 - `src/app/api/admin/steel-profile/route.ts`
 - `src/app/api/public/quotes/route.ts`
 - `src/app/api/favorites/list/route.ts`
+- `src/lib/pricing/flatPriceQuery.ts`
+- `src/app/api/public/board-price/route.ts`
+- `src/app/api/public/product-price/route.ts`
+- `src/app/api/public/price-search/route.ts`
 
 ## 已完成
 
@@ -45,12 +50,18 @@
 - 管类、型钢后台保存或删除快照后，会异步重建对应品类扁平表；手动 `/api/admin/flat-price/sync` 同步也支持管类/型钢。
 - `/api/public/matrix` 取消普通型钢强制跳过扁平表的限制；只要扁平表有数据即走快路径，否则仍回退快照。
 - 批量报价和收藏列表的扁平表读取补充透传包装、米重/支重字段，避免后续快路径缺少展示信息。
+- 新增 `flatPriceQuery` 公共查询服务，统一 flat 表读取、字段塑形、规格/材质匹配和 snapshot fallback。
+- `/api/public/board-price` 改为使用公共查询服务，详情页最佳价优先从 `product_price_flat` 命中。
+- `/api/public/product-price` 改为使用公共查询服务，保留旧返回结构和宽松宽度/厚度匹配。
+- `/api/public/price-search` 的候选列表改为 flat 优先；没有 flat 数据时仍回退 snapshot，保留多候选 ambiguous 行为。
 
 ## 下一步
 
 - 手动执行 DDL 后运行 `npx prisma generate` 并重启服务。
 - 对当前已有管类/型钢数据逐个调用 `/api/admin/flat-price/sync`，把快照解析结果写入 `product_price_flat`。
 - 发布后用浏览器 Network 抽查 `/prices` 首屏请求数量和管类/型钢类矩阵接口耗时。
+- 抽查详情页 `/api/public/board-price`、旧 `/api/public/product-price`、智能查价 `/api/public/price-search`，确认和价格查询页同规格同仓库价格一致。
+- 后续如继续提速，再为 `product_price_flat` 增加规范化搜索字段和组合索引，把更多过滤、排序、分页下推到数据库。
 
 ```sql
 ALTER TABLE product_price_flat

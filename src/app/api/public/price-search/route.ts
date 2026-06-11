@@ -5,7 +5,7 @@ import {
   getProductLabel,
   resolveProductCode,
 } from "@/lib/productCatalog";
-import { readUnifiedSnapshotRows } from "@/lib/pricing/snapshotReader";
+import { readRowsPreferFlat } from "@/lib/pricing/flatPriceQuery";
 import { parseSteelHashRangeSpec } from "@/lib/specParser";
 
 export const runtime = "nodejs";
@@ -291,16 +291,15 @@ export async function GET(req: NextRequest) {
 
     const category = getProductCategory(productType);
     const strategy = getParseStrategy(productType);
-    const rows = await readUnifiedSnapshotRows(productType, {
-      takeRaw: 300,
-      takeFinal: 5000,
-      dropInvalidPrice: true,
-      includeWarehouseVariants: true,
+    const read = await readRowsPreferFlat(productType, {
+      flatTake: 5000,
+      snapshotTakeRaw: 300,
+      snapshotTakeFinal: 5000,
       includeSourceVariants: true,
     });
 
     const candidateRows = findCandidateRows(
-      rows.map((row) => shapeRow(row as LooseRecord)),
+      read.rows.map((row) => shapeRow(row as LooseRecord)),
       {
         category,
         strategy,

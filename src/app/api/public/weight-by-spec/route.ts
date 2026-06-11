@@ -527,26 +527,6 @@ export async function GET(req: NextRequest) {
         });
       }
 
-      const formulaWeight = resolveSteelWeight({
-        productType,
-        spec: specRaw,
-        dimensions: { thicknessMm: qThk },
-      });
-      const formulaWeightPerMeter = formulaWeight?.kgPerMeter ?? null;
-      if (formulaWeightPerMeter != null) {
-        return NextResponse.json({
-          ok: true,
-          data: {
-            productType,
-            spec: qSpec || specRaw,
-            thickness: qThk,
-            weightPerMeter: Number(formulaWeightPerMeter.toFixed(3)),
-            weightPerPiece: formulaWeight?.kgPerPiece ?? null,
-            sourceTable: "formula_pipe",
-          },
-        });
-      }
-
       return NextResponse.json(
         {
           ok: false,

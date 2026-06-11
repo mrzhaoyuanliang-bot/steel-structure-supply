@@ -113,6 +113,9 @@ export async function POST(req: Request) {
     if (!productTypeStr || !factoryStr || !rowsList) {
       return NextResponse.json({ ok: false, error: "缺少必要字段" }, { status: 400 });
     }
+    if (rowsList.length === 0) {
+      return NextResponse.json({ ok: false, error: "请至少提交一条有效价格数据" }, { status: 400 });
+    }
 
     const lat = latitude ? toNumber(latitude) : null;
     const lng = longitude ? toNumber(longitude) : null;
@@ -170,12 +173,25 @@ export async function POST(req: Request) {
       });
 
       // D. 准备新数据
-      const matrixRows = rowsList.map((row) => {
+      const matrixRows = rowsList.flatMap((row) => {
         const rowRecord = asRecord(row) || {};
         const specRaw = toStringSafe(rowRecord.spec ?? rowRecord.specRaw, "");
         const specStr = specRaw.replace("×", "x");
-        const sideVal = parseFloat(specStr.split(/x|\*/)[0]);
+        const sideFromPayload = toNumber(rowRecord.side, Number.NaN);
+        const sideVal = Number.isFinite(sideFromPayload)
+          ? sideFromPayload
+          : parseFloat(specStr.split(/x|\*/)[0]);
+        const thicknessVal = toNumber(rowRecord.thickness, Number.NaN);
         const inputPrice = toNumber(rowRecord.priceTax);
+        if (
+          !Number.isFinite(sideVal) ||
+          sideVal <= 0 ||
+          !Number.isFinite(thicknessVal) ||
+          thicknessVal <= 0 ||
+          inputPrice <= 0
+        ) {
+          return [];
+        }
         const priceResult = computePriceByEngine({
           productType: productTypeStr,
           spec: {},
@@ -200,8 +216,8 @@ export async function POST(req: Request) {
             extractMaterial(asRecord(rowRecord.rawJson)?.remark) ||
             null,
           pack: normalizePack(rowRecord.pack) || normalizePack(asRecord(rowRecord.rawJson)?.pack),
-          side: isNaN(sideVal) ? 0 : sideVal,
-          thickness: toNumber(rowRecord.thickness),
+          side: sideVal,
+          thickness: thicknessVal,
           priceTax: priceResult.finalTaxIncluded,
           priceNet: priceResult.finalNet,
           supplierId: supplier!.id,
@@ -210,6 +226,10 @@ export async function POST(req: Request) {
           longitude: lng,
         };
       });
+
+      if (matrixRows.length === 0) {
+        throw new Error("请至少提交一条有效价格数据");
+      }
 
       const dbRows = matrixRows.map((row) => {
         const plainRow = { ...row };

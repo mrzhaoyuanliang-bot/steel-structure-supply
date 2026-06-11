@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState, useRef } from "react";
 import { Save, RefreshCw, X, MapPin, Calculator } from "lucide-react";
 import MapPicker from "@/components/common/MapPicker";
+import { resolveSteelWeight } from "@/lib/steelWeight";
 import PipeMatrixList from "./PipeMatrixList";
 
 const PRODUCT_CATALOG = [
@@ -97,64 +98,13 @@ function normalizePipeSpecForWeight(productType: string, spec: string): string {
 }
 
 const calculateTheoreticalWeight = (productType: string, spec: string, thickness: number) => {
-  const t = thickness;
-  if (!t || t <= 0) return "";
-  const head = String(spec || "")
-    .split(/[×xX*]/)[0]
-    .trim();
-  const roundPipeMap: Record<string, number> = {
-    "4分": 21.3,
-    "6分": 26.9,
-    "1寸": 33.7,
-    "1.2寸": 42.4,
-    "1寸2": 42.4,
-    "1.5寸": 48.3,
-    "1寸半": 48.3,
-    "2寸": 60.3,
-    "2.5寸": 76.1,
-    "3寸": 88.9,
-    "4寸": 114.3,
-    "5寸": 140,
-    "6寸": 165,
-    "8寸": 219,
-  };
-  let parts: number[] = [];
-  const isSquareRectType =
-    productType === "square_rect_pipe" ||
-    productType === "galvanized_square_rect_pipe" ||
-    productType === "strip_galvanized_square_rect_pipe" ||
-    productType === "zam_square_rect_pipe";
-  const isRoundType = !isSquareRectType;
-  if (isRoundType && roundPipeMap[head]) {
-    parts = [roundPipeMap[head]];
-  } else {
-    parts = spec
-      .toLowerCase()
-      .split(/[x*×]/)
-      .map((s) => parseFloat(s))
-      .filter((n) => !isNaN(n));
-  }
-  if (parts.length === 0) return "";
-  const isRectSpec = parts.length === 2 && parts[0] !== parts[1];
-  if (isRectSpec) {
-    const w1 = parts[0];
-    const w2 = parts[1] || w1;
-    const w = 2 * (w1 + w2 - 2 * t) * t * 0.00785;
-    return w > 0 ? w.toFixed(3) : "";
-  }
-  if (isSquareRectType) {
-    const side = parts[0];
-    if (side <= t) return "";
-    const w = 4 * (side - t) * t * 0.00785;
-    return w > 0 ? w.toFixed(3) : "";
-  }
-  if (isRoundType) {
-    const diameter = parts[0];
-    if (diameter <= t) return "";
-    const w = (diameter - t) * t * 0.02466;
-    return w > 0 ? w.toFixed(3) : "";
-  }
-  return "";
+  if (!thickness || thickness <= 0) return "";
+  const result = resolveSteelWeight({
+    productType,
+    spec,
+    dimensions: { thicknessMm: thickness },
+  });
+  return result?.kgPerMeter != null ? result.kgPerMeter.toFixed(3) : "";
 };
 
 export default function PipeMatrixCard() {
@@ -373,20 +323,28 @@ export default function PipeMatrixCard() {
       for (const th of thicknessList) {
         const val = matrix[keyOf(spec, th)];
         if (!val) continue;
+        const thickness = Number(th);
+        const priceTax = Number(val);
+        if (!Number.isFinite(thickness) || thickness <= 0) continue;
+        if (!Number.isFinite(priceTax) || priceTax <= 0) continue;
         priceRows.push({
           productType,
           specRaw: spec,
           material: normalizeMaterial(materialMatrix[keyOf(spec, th)] || "") || null,
           pack: normalizePack(packMatrix[keyOf(spec, th)] || "") || null,
           side: sideVal,
-          thickness: Number(th),
-          priceTax: Number(val),
+          thickness,
+          priceTax,
           factory: factory.trim(),
           warehouseName: warehouseName.trim() || null,
           latitude: latitude ? Number(latitude) : null,
           longitude: longitude ? Number(longitude) : null,
         });
       }
+    }
+    if (priceRows.length === 0) {
+      setSaving(false);
+      return setMessage("⚠️ 请至少填写一条有效价格数据");
     }
 
     try {
@@ -447,11 +405,11 @@ export default function PipeMatrixCard() {
     setFactory(String(record.factory || ""));
     setSourceName(String(record.sourceName || ""));
     setWarehouseName(String(record.warehouseName || ""));
-    if (record.discountRate) setDiscountRate(String(record.discountRate));
-    if (record.profitWithTax) setProfitWithTax(String(record.profitWithTax));
-    if (record.profitWithoutTax) setProfitWithoutTax(String(record.profitWithoutTax));
-    if (record.latitude) setLatitude(String(record.latitude));
-    if (record.longitude) setLongitude(String(record.longitude));
+    if (record.discountRate !== undefined) setDiscountRate(String(record.discountRate));
+    if (record.profitWithTax !== undefined) setProfitWithTax(String(record.profitWithTax));
+    if (record.profitWithoutTax !== undefined) setProfitWithoutTax(String(record.profitWithoutTax));
+    setLatitude(record.latitude != null ? String(record.latitude) : "");
+    setLongitude(record.longitude != null ? String(record.longitude) : "");
     setDraftBatchId(record.draftBatchId ? String(record.draftBatchId) : null);
     setParameterSourceLabel(String(record.parameterSourceLabel || "手工填写"));
     setManualFields([]);

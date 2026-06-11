@@ -268,6 +268,11 @@ export async function GET(req: NextRequest) {
       "h_steel",
       "i_beam",
       "i_beam_gi",
+      "flat_bar",
+      "flat_hot_steel",
+      "flat_gi_steel",
+      "round_steel",
+      "round_gi_steel",
     ].includes(productType);
     const isBasePriceWidthProduct =
       strategy === "WT" &&

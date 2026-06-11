@@ -5,6 +5,7 @@ import { useEffect, useState, useRef } from "react";
 import { Save, RefreshCw, Plus, Trash2, MapPin } from "lucide-react";
 import MapPicker from "@/components/common/MapPicker";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
+import { resolveSteelWeight } from "@/lib/steelWeight";
 import SteelMatrixList from "./SteelMatrixList";
 
 const STEEL_PROFILE_CODES = new Set([
@@ -50,19 +51,9 @@ function inferWeightPerMeter(spec: string, profileType?: string): string {
     .replace(/\s+/g, "");
   if (!s) return "";
 
-  const nums = Array.from(s.matchAll(/(\d+(?:\.\d+)?)/g)).map((m) => Number(m[1]));
-  const isRoundSteel = profileType === "round_steel" || profileType === "round_gi_steel";
-  if (isRoundSteel && nums.length === 1 && Number.isFinite(nums[0]) && nums[0] > 0) {
-    const diameter = nums[0];
-    const area = (Math.PI * diameter * diameter) / 4;
-    return String(Number((area * 0.00785).toFixed(3)));
-  }
-  if (nums.length === 2 && Number.isFinite(nums[0]) && Number.isFinite(nums[1])) {
-    const a = nums[0];
-    const b = nums[1];
-    const t = Math.min(a, b);
-    const w = Math.max(a, b);
-    return String(Number((w * t * 0.00785).toFixed(3)));
+  const resolved = resolveSteelWeight({ productType: profileType, spec: s });
+  if (resolved?.kgPerMeter != null && resolved.source !== "pending") {
+    return String(Number(resolved.kgPerMeter.toFixed(3)));
   }
 
   const matches = Array.from(s.matchAll(/(\d+(?:\.\d+)?)\-(\d+(?:\.\d+)?)/g));
@@ -174,8 +165,8 @@ export default function SteelProfileMatrixCard() {
     setFactory(String(record.factory || ""));
     setSourceName(String(record.sourceName || ""));
     setWarehouseName(String(record.warehouseName || ""));
-    if (record.latitude) setLatitude(String(record.latitude));
-    if (record.longitude) setLongitude(String(record.longitude));
+    setLatitude(record.latitude != null ? String(record.latitude) : "");
+    setLongitude(record.longitude != null ? String(record.longitude) : "");
 
     if (record.discountRate !== undefined) setDiscountRate(String(record.discountRate));
     if (record.profitWithTax !== undefined) setProfitWithTax(String(record.profitWithTax));

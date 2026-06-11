@@ -49,6 +49,11 @@ interface SpecItem {
   material: string;
 
   costTaxIncluded: number; // 快照含税销售价
+  costNet?: number | null;
+  weight?: number | null;
+  weightPerMeter?: number | null;
+  weightPerPiece?: number | null;
+  pack?: string | null;
   ruleHits: RuleHitLite[];
 
   // ✅ 审计字段
@@ -60,6 +65,7 @@ interface SpecItem {
 
 interface BasePriceLite {
   id: number;
+  snapshotType: "base" | "pipe" | "profile";
   productType: string; // ✅ 统一：code
   source: string;
   warehouseName: string | null;
@@ -70,6 +76,7 @@ interface BasePriceLite {
 
 interface MatrixData {
   basePriceId: number;
+  snapshotType?: "base" | "pipe" | "profile";
   productType: string; // ✅ 统一：code
   source: string;
   warehouseName: string | null;
@@ -81,13 +88,30 @@ interface MatrixData {
 const formatMoney = (val: number) =>
   new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY" }).format(val);
 
+const formatNumber = (val?: number | null) => {
+  if (typeof val !== "number" || !Number.isFinite(val) || val <= 0) return "";
+  return val.toFixed(3).replace(/\.?0+$/, "");
+};
+
 function supplierUniqKey(s: BasePriceLite) {
   return [
     String(s.category || ""),
+    String(s.snapshotType || ""),
     String(s.warehouseName || ""),
     String(s.source || ""),
     String(s.productType || ""),
   ].join("|");
+}
+
+function selectionValue(snapshotType: BasePriceLite["snapshotType"] | undefined, id: number) {
+  return `${snapshotType || "base"}:${id}`;
+}
+
+function parseSelectionValue(value: string): { snapshotType: BasePriceLite["snapshotType"]; id: string } {
+  const [rawType, rawId] = String(value || "").split(":");
+  const snapshotType =
+    rawType === "pipe" || rawType === "profile" || rawType === "base" ? rawType : "base";
+  return { snapshotType, id: rawId || rawType || "" };
 }
 
 // ✅ 统一展示：label（code）
@@ -119,6 +143,9 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
   const router = useRouter();
   const searchParams = useSearchParams();
   const [currentBasePriceId, setCurrentBasePriceId] = useState<string>(initialId);
+  const [currentSnapshotType, setCurrentSnapshotType] = useState<
+    BasePriceLite["snapshotType"] | ""
+  >("");
   const [data, setData] = useState<MatrixData | null>(null);
   const [loading, setLoading] = useState(true);
   const [resolving, setResolving] = useState(false);
@@ -128,8 +155,14 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
   // ✅ 当前选择项（用于拿到 productType 传给后端，减少误判）
   const selectedSupplier = useMemo(() => {
     const idNum = Number(currentBasePriceId);
-    return suppliersAll.find((s) => s.id === idNum) || null;
-  }, [suppliersAll, currentBasePriceId]);
+    return (
+      suppliersAll.find(
+        (s) => s.id === idNum && (!currentSnapshotType || s.snapshotType === currentSnapshotType)
+      ) ||
+      suppliersAll.find((s) => s.id === idNum) ||
+      null
+    );
+  }, [suppliersAll, currentBasePriceId, currentSnapshotType]);
 
   const backHref = useMemo(() => {
     const from = String(searchParams.get("from") || "").trim();
@@ -204,6 +237,8 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
           const i = asRecord(item) || {};
           return {
             id: Number(i.basePriceId ?? i.id),
+            snapshotType:
+              i.snapshotType === "pipe" || i.snapshotType === "profile" ? i.snapshotType : "base",
             productType: String(i.productType ?? ""),
             source: String(i.source ?? ""),
             warehouseName: (i.warehouseName as string | null) ?? null,
@@ -250,16 +285,11 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
           data?.productType || // 如果 suppliers 还没加载出来，至少用已有 data（通常第一次没有）
           "";
 
-        const hintSource = selectedSupplier?.source || "";
+        const hintSnapshotType = selectedSupplier?.snapshotType || currentSnapshotType || "";
 
-        const url =
-          hintType && hintSource
-            ? `/api/admin/spec-json?productType=${encodeURIComponent(
-                hintType
-              )}&sourceName=${encodeURIComponent(hintSource)}`
-            : `/api/admin/spec-json?basePriceId=${encodeURIComponent(
-                currentBasePriceId
-              )}${hintType ? `&productType=${encodeURIComponent(hintType)}` : ""}`;
+        const url = `/api/admin/spec-json?basePriceId=${encodeURIComponent(currentBasePriceId)}${
+          hintSnapshotType ? `&snapshotType=${encodeURIComponent(hintSnapshotType)}` : ""
+        }${hintType ? `&productType=${encodeURIComponent(hintType)}` : ""}`;
 
         const res = await fetch(url, { cache: "no-store" });
         const json = await res.json();
@@ -267,7 +297,11 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
         if (!isCurrentRequest) return;
 
         if (json.ok && json.items?.[0]) {
-          setData(json.items[0]);
+          const nextData = json.items[0] as MatrixData;
+          setData(nextData);
+          if (!currentSnapshotType && nextData.snapshotType) {
+            setCurrentSnapshotType(nextData.snapshotType);
+          }
         } else {
           setData(null);
         }
@@ -284,7 +318,7 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
       isCurrentRequest = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentBasePriceId, selectedSupplier?.productType]);
+  }, [currentBasePriceId, currentSnapshotType, selectedSupplier?.productType]);
 
   // --- C. 数据计算 ---
   const [filters, setFilters] = useState({
@@ -299,9 +333,10 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
   const fullSpecList = useMemo(() => data?.spec || [], [data]);
 
   const isModelBased = useMemo(
-    () => isModelBasedProductType(data?.productType),
-    [data?.productType]
+    () => data?.snapshotType !== "base" || isModelBasedProductType(data?.productType),
+    [data?.productType, data?.snapshotType]
   );
+  const isSnapshotMode = data?.snapshotType === "pipe" || data?.snapshotType === "profile";
 
   const options = useMemo(() => {
     const t = new Set<string>();
@@ -351,17 +386,19 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
   const chartData = useMemo(() => {
     const tMap = new Map<string, { total: number; count: number }>();
     fullSpecList.forEach((s) => {
-      const prev = tMap.get(s.thickness) || { total: 0, count: 0 };
-      tMap.set(s.thickness, {
+      const name = isSnapshotMode ? getDisplaySpec(s) : s.thickness;
+      if (!name || name === "-") return;
+      const prev = tMap.get(name) || { total: 0, count: 0 };
+      tMap.set(name, {
         total: prev.total + (s.costTaxIncluded || 0),
         count: prev.count + 1,
       });
     });
     return Array.from(tMap.entries())
       .map(([name, v]) => ({ name, avgCost: Math.round(v.total / v.count) }))
-      .sort((a, b) => parseFloat(a.name) - parseFloat(b.name))
+      .sort((a, b) => a.name.localeCompare(b.name, "zh-CN", { numeric: true }))
       .slice(0, 30);
-  }, [fullSpecList]);
+  }, [fullSpecList, isSnapshotMode]);
 
   const dropdownOptions = useMemo(() => {
     const list = [...suppliersAll];
@@ -374,14 +411,16 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
         source: data?.source || "加载中",
         warehouseName: data?.warehouseName || null,
         category: "当前查看",
+        snapshotType: data?.snapshotType || currentSnapshotType || "base",
       });
     }
 
-    const uniqueById = new Map<number, BasePriceLite>();
+    const uniqueById = new Map<string, BasePriceLite>();
     for (const item of list) {
-      const existing = uniqueById.get(item.id);
+      const key = selectionValue(item.snapshotType, item.id);
+      const existing = uniqueById.get(key);
       if (!existing || item.category === "当前查看") {
-        uniqueById.set(item.id, item);
+        uniqueById.set(key, item);
       }
     }
 
@@ -395,7 +434,7 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
       if (sa !== sb) return sa.localeCompare(sb, "zh-CN");
       return (a.productType || "").localeCompare(b.productType || "");
     });
-  }, [suppliersAll, currentBasePriceId, data]);
+  }, [suppliersAll, currentBasePriceId, currentSnapshotType, data]);
 
   // 统计：审计通过/失败数量
   const auditStats = useMemo(() => {
@@ -425,16 +464,31 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
             返回上一页
           </button>
           <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-            <Database className="text-blue-600" /> 规格矩阵透视
+            <Database className="text-blue-600" />{" "}
+            {isSnapshotMode ? "价格快照透视" : "规格矩阵透视"}
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            审计说明：使用<strong>同一套报价引擎</strong>重新计算“含税销售价”，对比快照
-            costTaxIncluded。
+            {isSnapshotMode ? (
+              <>
+                快照说明：展示管类/型钢最新 snapshotJson 行数据，用于核对前台查价字段，不做规则重算审计。
+              </>
+            ) : (
+              <>
+                审计说明：使用<strong>同一套报价引擎</strong>重新计算“含税销售价”，对比快照
+                costTaxIncluded。
+              </>
+            )}
           </p>
-          <p className="text-[12px] text-gray-500 mt-2">
-            审计统计：通过 {auditStats.ok}，不一致 {auditStats.mismatch}，不支持/缺参{" "}
-            {auditStats.na}
-          </p>
+          {isSnapshotMode ? (
+            <p className="text-[12px] text-gray-500 mt-2">
+              快照统计：共 {fullSpecList.length} 行，筛选后 {filteredList.length} 行。
+            </p>
+          ) : (
+            <p className="text-[12px] text-gray-500 mt-2">
+              审计统计：通过 {auditStats.ok}，不一致 {auditStats.mismatch}，不支持/缺参{" "}
+              {auditStats.na}
+            </p>
+          )}
           {data?.productType ? (
             <p className="text-[12px] text-gray-500 mt-1">
               当前品类：
@@ -450,11 +504,15 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
           <Package className="w-4 h-4 text-gray-500" />
           <select
             className="appearance-none bg-transparent text-sm font-semibold text-blue-700 outline-none pr-8 cursor-pointer w-full min-w-0 max-w-full overflow-hidden text-ellipsis whitespace-nowrap sm:min-w-[320px]"
-            value={currentBasePriceId}
-            onChange={(e) => setCurrentBasePriceId(e.target.value)}
+            value={selectionValue(currentSnapshotType || selectedSupplier?.snapshotType, Number(currentBasePriceId))}
+            onChange={(e) => {
+              const next = parseSelectionValue(e.target.value);
+              setCurrentSnapshotType(next.snapshotType);
+              setCurrentBasePriceId(next.id);
+            }}
           >
             {dropdownOptions.map((s) => (
-              <option key={s.id} value={s.id}>
+              <option key={selectionValue(s.snapshotType, s.id)} value={selectionValue(s.snapshotType, s.id)}>
                 [{s.category}] {s.warehouseName ? `${s.warehouseName} / ` : ""}
                 {s.source} - {prettyProductType(s.productType)}
               </option>
@@ -497,13 +555,13 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
               icon={<Ruler className="text-orange-500" />}
               label="矩阵维度"
               value={`${options.thickness.length} × ${options.specOrWidth.length}`}
-              subValue={isModelBased ? "厚度 × 型号" : "厚度 × 宽度"}
+              subValue={isSnapshotMode ? "厚度 × 规格" : isModelBased ? "厚度 × 型号" : "厚度 × 宽度"}
             />
             <StatCard
               icon={<Calculator className="text-pink-500" />}
               label="报价算法"
-              value="个位3/7入"
-              subValue="钢贸取整"
+              value={isSnapshotMode ? "快照透视" : "个位3/7入"}
+              subValue={isSnapshotMode ? "不做规则审计" : "钢贸取整"}
             />
           </div>
 
@@ -572,16 +630,18 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
                   options={options.material}
                 />
 
-                <label className="flex items-center gap-2 text-xs text-gray-700">
-                  <input
-                    type="checkbox"
-                    checked={filters.auditOnlyMismatch}
-                    onChange={(e) =>
-                      setFilters((p) => ({ ...p, auditOnlyMismatch: e.target.checked }))
-                    }
-                  />
-                  只看审计不一致
-                </label>
+                {!isSnapshotMode && (
+                  <label className="flex items-center gap-2 text-xs text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={filters.auditOnlyMismatch}
+                      onChange={(e) =>
+                        setFilters((p) => ({ ...p, auditOnlyMismatch: e.target.checked }))
+                      }
+                    />
+                    只看审计不一致
+                  </label>
+                )}
               </div>
             </div>
           </div>
@@ -589,7 +649,9 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
           {/* 表格 */}
           <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
             <div className="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
-              <h3 className="font-bold text-gray-800 text-sm">SKU 明细（快照 vs 审计）</h3>
+              <h3 className="font-bold text-gray-800 text-sm">
+                {isSnapshotMode ? "SKU 明细（快照字段）" : "SKU 明细（快照 vs 审计）"}
+              </h3>
               <select
                 className="text-xs border rounded px-2 py-1 outline-none"
                 value={pagination.pageSize}
@@ -607,17 +669,25 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
               <table className="w-full text-sm text-left">
                 <thead className="bg-gray-50 text-gray-500 font-semibold text-[11px] uppercase">
                   <tr>
-                    <th className="px-6 py-4 border-b">{isModelBased ? "型号" : "规格/宽度"}</th>
+                    <th className="px-6 py-4 border-b">{isModelBased ? "型号/规格" : "规格/宽度"}</th>
                     <th className="px-6 py-4 border-b">厚度</th>
                     <th className="px-6 py-4 border-b">材质</th>
-
-                    <th className="px-6 py-4 border-b text-right">快照含税销售价</th>
-                    <th className="px-6 py-4 border-b text-right bg-blue-50/50 text-blue-700">
-                      审计含税销售价
+                    {isSnapshotMode && <th className="px-6 py-4 border-b">理论重量</th>}
+                    {isSnapshotMode && <th className="px-6 py-4 border-b">支/件</th>}
+                    <th className="px-6 py-4 border-b text-right">
+                      {isSnapshotMode ? "含税价" : "快照含税销售价"}
                     </th>
-
-                    <th className="px-6 py-4 border-b text-right">差值Δ</th>
-                    <th className="px-6 py-4 border-b">生效规则</th>
+                    {isSnapshotMode ? (
+                      <th className="px-6 py-4 border-b text-right">不含税价</th>
+                    ) : (
+                      <>
+                        <th className="px-6 py-4 border-b text-right bg-blue-50/50 text-blue-700">
+                          审计含税销售价
+                        </th>
+                        <th className="px-6 py-4 border-b text-right">差值Δ</th>
+                        <th className="px-6 py-4 border-b">生效规则</th>
+                      </>
+                    )}
                   </tr>
                 </thead>
 
@@ -634,55 +704,81 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
                         </td>
                         <td className="px-6 py-3 text-gray-600">{item.thickness || ""}</td>
                         <td className="px-6 py-3 text-gray-500">{item.material || ""}</td>
+                        {isSnapshotMode && (
+                          <td className="px-6 py-3 text-gray-600">
+                            {item.weightPerPiece
+                              ? `${formatNumber(item.weightPerPiece)} kg/支`
+                              : item.weightPerMeter
+                                ? `${formatNumber(item.weightPerMeter)} kg/m`
+                                : item.weight
+                                  ? formatNumber(item.weight)
+                                  : "—"}
+                          </td>
+                        )}
+                        {isSnapshotMode && (
+                          <td className="px-6 py-3 text-sky-700 font-semibold">
+                            {item.pack || "—"}
+                          </td>
+                        )}
 
                         <td className="px-6 py-3 text-right text-gray-600 font-mono">
                           {formatMoney(item.costTaxIncluded)}
                         </td>
 
-                        <td className="px-6 py-3 text-right font-bold font-mono bg-blue-50/30">
-                          {auditVal == null ? (
-                            <span className="text-red-600 text-xs">
-                              审计失败
-                              <span className="block text-[11px] text-red-500">
-                                {item.auditMsg || "参数不足"}
-                              </span>
-                            </span>
-                          ) : ok ? (
-                            <span className="text-green-700">{formatMoney(auditVal)}</span>
-                          ) : (
-                            <span className="text-orange-700">
-                              {formatMoney(auditVal)}
-                              <span className="block text-[11px] text-orange-600">
-                                {item.auditMsg || "不一致"}
-                              </span>
-                            </span>
-                          )}
-                        </td>
+                        {isSnapshotMode ? (
+                          <td className="px-6 py-3 text-right text-gray-600 font-mono">
+                            {item.costNet ? formatMoney(item.costNet) : "—"}
+                          </td>
+                        ) : (
+                          <>
+                            <td className="px-6 py-3 text-right font-bold font-mono bg-blue-50/30">
+                              {auditVal == null ? (
+                                <span className="text-red-600 text-xs">
+                                  审计失败
+                                  <span className="block text-[11px] text-red-500">
+                                    {item.auditMsg || "参数不足"}
+                                  </span>
+                                </span>
+                              ) : ok ? (
+                                <span className="text-green-700">{formatMoney(auditVal)}</span>
+                              ) : (
+                                <span className="text-orange-700">
+                                  {formatMoney(auditVal)}
+                                  <span className="block text-[11px] text-orange-600">
+                                    {item.auditMsg || "不一致"}
+                                  </span>
+                                </span>
+                              )}
+                            </td>
 
-                        <td className="px-6 py-3 text-right font-mono">
-                          {auditVal == null ? (
-                            <span className="text-gray-400">—</span>
-                          ) : (
-                            <span
-                              className={mismatch ? "text-orange-700 font-bold" : "text-gray-500"}
-                            >
-                              {item.auditDelta ?? auditVal - item.costTaxIncluded}
-                            </span>
-                          )}
-                        </td>
+                            <td className="px-6 py-3 text-right font-mono">
+                              {auditVal == null ? (
+                                <span className="text-gray-400">—</span>
+                              ) : (
+                                <span
+                                  className={
+                                    mismatch ? "text-orange-700 font-bold" : "text-gray-500"
+                                  }
+                                >
+                                  {item.auditDelta ?? auditVal - item.costTaxIncluded}
+                                </span>
+                              )}
+                            </td>
 
-                        <td className="px-6 py-3">
-                          <div className="flex flex-wrap gap-1">
-                            {item.ruleHits?.map((r, i) => (
-                              <span
-                                key={i}
-                                className="px-1.5 py-0.5 bg-orange-50 text-orange-600 text-[10px] rounded border border-orange-100"
-                              >
-                                {r.ruleType}: +{r.adjustValue}
-                              </span>
-                            ))}
-                          </div>
-                        </td>
+                            <td className="px-6 py-3">
+                              <div className="flex flex-wrap gap-1">
+                                {item.ruleHits?.map((r, i) => (
+                                  <span
+                                    key={i}
+                                    className="px-1.5 py-0.5 bg-orange-50 text-orange-600 text-[10px] rounded border border-orange-100"
+                                  >
+                                    {r.ruleType}: +{r.adjustValue}
+                                  </span>
+                                ))}
+                              </div>
+                            </td>
+                          </>
+                        )}
                       </tr>
                     );
                   })}

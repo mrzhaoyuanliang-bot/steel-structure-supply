@@ -84,6 +84,8 @@
 | 收藏精确到报价行                       | `plans/favorite-row-level-key.md`                           | 已完成                             | 手工打开价格详情页，分别收藏同规格不同仓库的多行，确认按钮状态和收藏页列表都按行区分                            |
 | WT 规格解析口径统一                    | `plans/wt-spec-parsing-consistency.md`                      | 已完成                             | 手工验证智能查价和报价接口对 `1000*0.3`、`0.3*1000` 返回一致                                                    |
 | 产品详情页规格解析收敛                 | `plans/product-detail-parser-convergence.md`                | 已完成                             | 手工打开详情页，抽查板卷、方矩管、圆管、C/Z 型钢、角钢/槽钢默认规格回填和规格列展示是否和查价接口一致            |
+| 后台规格透视支持管类型钢快照           | `plans/admin-spec-preview-snapshot-mode.md`                 | 已完成                             | 手工打开 `/admin/spec-preview/[id]`，从下拉分别选择基础价、管类、型钢，确认展示模式和字段正确                    |
+| 价格矩阵逻辑加固                       | `plans/price-matrix-logic-hardening.md`                     | 已完成                             | 手工复核管类空保存、坐标回显、支重矩阵未命中、型钢选项接口                                                      |
 
 ## 已完成功能
 

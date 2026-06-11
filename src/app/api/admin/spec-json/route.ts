@@ -4,6 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { PriceRuleRow } from "@/lib/pricing/priceRuleTypes";
 import { computePriceByEngine, cleanStrOrNull, toNumberOrNull } from "@/lib/pricing/priceEngine";
 import { PRODUCT_CATALOG } from "@/lib/productCatalog";
+import {
+  normalizePipeSnapshotRows,
+  normalizeSteelSnapshotRows,
+  type UnifiedQuoteRow,
+} from "@/lib/pricing/unifiedSnapshot";
 import { SafeInput } from "@/types/common";
 
 export const runtime = "nodejs";
@@ -23,8 +28,11 @@ interface SpecItem {
   width: string; // ✅ 对外仍叫 width（你前端兼容字段），但实际含义：型号/规格
   material: string;
   weight: number;
+  weightPerMeter?: number | null;
+  weightPerPiece?: number | null;
+  pack?: string | null;
   costTaxIncluded: number;
-  costNet: number;
+  costNet: number | null;
   totalAdjust: number;
   ruleHits: unknown[];
 
@@ -162,41 +170,30 @@ function stripThicknessFromModel(modelRaw: string, thickRaw: string) {
   return parts.slice(0, -1).join("*");
 }
 
-/** ✅ 多字段提取“型号/规格”（解决 c_steel 在不同数据源字段名不一致） */
-function pickModel(r: unknown) {
-  const record = asRecord(r);
-  const raw =
-    cleanStrOrNull(record?.spec as SafeInput) ||
-    cleanStrOrNull(record?.model as SafeInput) ||
-    cleanStrOrNull(record?.spec as SafeInput) ||
-    cleanStrOrNull(record?.width as SafeInput) ||
-    cleanStrOrNull(record?.size as SafeInput) ||
-    cleanStrOrNull(record?.name as SafeInput) ||
-    "";
-  return raw;
-}
+function snapshotRowToSpecItem(row: UnifiedQuoteRow): SpecItem {
+  const displaySpec = String(row.spec || "").trim() || "未定义";
+  const weight = row.weightPerPiece ?? row.weightPerMeter ?? row.weight ?? 0;
 
-/** ✅ 多字段提取厚度 */
-function pickThickness(r: unknown, fallback = "") {
-  const record = asRecord(r);
-  return (
-    cleanStrOrNull(record?.thickness as SafeInput) ||
-    cleanStrOrNull(record?.thk as SafeInput) ||
-    cleanStrOrNull(record?.t as SafeInput) ||
-    cleanStrOrNull(record?.thick as SafeInput) ||
-    fallback
-  );
-}
-
-/** ✅ 多字段提取材质（不要强兜 Q235B，空就空，前端可显示 -） */
-function pickMaterial(r: unknown) {
-  const record = asRecord(r);
-  return (
-    cleanStrOrNull(record?.material as SafeInput) ||
-    cleanStrOrNull(record?.mat as SafeInput) ||
-    cleanStrOrNull(record?.steel as SafeInput) ||
-    ""
-  );
+  return {
+    spec: displaySpec,
+    specification: displaySpec,
+    model: displaySpec,
+    thickness: row.thickness || "",
+    width: displaySpec,
+    material: row.material || "",
+    weight: Number(weight || 0),
+    weightPerMeter: row.weightPerMeter,
+    weightPerPiece: row.weightPerPiece,
+    pack: row.pack,
+    costTaxIncluded: Number(row.priceTax || 0),
+    costNet: row.priceNet,
+    totalAdjust: 0,
+    ruleHits: [],
+    auditTaxIncluded: null,
+    auditDelta: null,
+    auditOk: undefined,
+    auditMsg: null,
+  };
 }
 
 export async function GET(req: NextRequest) {
@@ -689,30 +686,9 @@ export async function GET(req: NextRequest) {
       if (type === "pipe") {
         const pt =
           normalizeProductType(rawRecord.productType) || (rawRecord.productType as string) || "";
-        const normalizedSpec: SpecItem[] = (list || []).map((r) => {
-          const rowRecord = asRecord(r) || {};
-          const thickness = pickThickness(r, "");
-          const rawModel = pickModel(r) || "未定义";
-          const width = stripThicknessFromModel(rawModel, thickness);
-          const material = pickMaterial(r);
-
-          return {
-            thickness,
-            width,
-            material,
-            weight: 0,
-            costTaxIncluded: Number(
-              rowRecord.priceTax || rowRecord.taxPrice || rowRecord.price || 0
-            ),
-            costNet: Number(rowRecord.priceNet || rowRecord.netPrice || 0),
-            totalAdjust: 0,
-            ruleHits: [],
-            auditTaxIncluded: null,
-            auditDelta: null,
-            auditOk: false,
-            auditMsg: "暂不支持审计（管材）",
-          };
-        });
+        const normalizedSpec: SpecItem[] = normalizePipeSnapshotRows(pt, rawRecord, {
+          dropInvalidPrice: false,
+        }).map(snapshotRowToSpecItem);
 
         return NextResponse.json({
           ok: true,
@@ -742,30 +718,9 @@ export async function GET(req: NextRequest) {
           (rawRecord.productType as string) ||
           "";
 
-        const normalizedSpec: SpecItem[] = (list || []).map((r) => {
-          const rowRecord = asRecord(r) || {};
-          const thickness = pickThickness(r, ""); // ✅ 不要默认"标"，否则会影响 strip 判断
-          const rawModel = pickModel(r) || "未定义";
-          const width = stripThicknessFromModel(rawModel, thickness); // ✅ 只在"厚度数字"时剥离
-          const material = pickMaterial(r);
-          const tax = Number(rowRecord.priceTax ? (rowRecord.taxPrice ? rowRecord.price : 0) : 0);
-          const net = Number(rowRecord.priceNet ? (rowRecord.netPrice ? 0 : 0) : 0);
-
-          return {
-            thickness: thickness || "",
-            width,
-            material,
-            weight: Number(rowRecord.weightPerMeter || rowRecord.weight || 0),
-            costTaxIncluded: tax,
-            costNet: net,
-            totalAdjust: 0,
-            ruleHits: [],
-            auditTaxIncluded: null,
-            auditDelta: null,
-            auditOk: false,
-            auditMsg: "暂不支持审计（型钢）",
-          };
-        });
+        const normalizedSpec: SpecItem[] = normalizeSteelSnapshotRows(pt, rawRecord, {
+          dropInvalidPrice: false,
+        }).map(snapshotRowToSpecItem);
 
         return NextResponse.json({
           ok: true,

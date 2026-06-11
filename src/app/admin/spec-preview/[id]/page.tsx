@@ -377,7 +377,15 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
       });
     }
 
-    return list.sort((a, b) => {
+    const uniqueById = new Map<number, BasePriceLite>();
+    for (const item of list) {
+      const existing = uniqueById.get(item.id);
+      if (!existing || item.category === "当前查看") {
+        uniqueById.set(item.id, item);
+      }
+    }
+
+    return Array.from(uniqueById.values()).sort((a, b) => {
       if (a.category !== b.category) return a.category.localeCompare(b.category, "zh-CN");
       const wa = a.warehouseName || "";
       const wb = b.warehouseName || "";

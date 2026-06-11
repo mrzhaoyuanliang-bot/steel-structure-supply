@@ -698,12 +698,7 @@ export default function PriceQuerySection(props: {
                 const wh = strOrEmpty(rr.warehouseName) || "—";
                 const spec = strOrEmpty(rr.spec) || "—";
                 const weightText = showTheoryWeight ? getWeightBadgeText(rr) : null;
-                const thk =
-                  parseStrategy === "STEEL_HASH_RANGE"
-                    ? weightText || "—"
-                    : rr.thickness != null
-                      ? String(rr.thickness)
-                      : "—";
+                const thk = rr.thickness != null ? String(rr.thickness) : "—";
                 const mat = readDisplayValue(rr.material) || "—";
                 const pack = readDisplayValue(rr.pack) || "—";
                 const fav = !!rr.is_favorite;
@@ -828,12 +823,7 @@ export default function PriceQuerySection(props: {
                   const wh = strOrEmpty(rr.warehouseName) || "—";
                   const spec = strOrEmpty(rr.spec) || "—";
                   const weightText = showTheoryWeight ? getWeightBadgeText(rr) : null;
-                  const thk =
-                    parseStrategy === "STEEL_HASH_RANGE"
-                      ? weightText || "—"
-                      : rr.thickness != null
-                        ? String(rr.thickness)
-                        : "—";
+                  const thk = rr.thickness != null ? String(rr.thickness) : "—";
                   const mat = readDisplayValue(rr.material) || "—";
                   const pack = readDisplayValue(rr.pack) || "—";
                   const fav = !!rr.is_favorite;

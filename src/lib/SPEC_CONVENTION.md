@@ -179,15 +179,21 @@ row.stripWidth
 
 七、收藏 / 唯一 Key 规范（全系统一致）
 
-key = `${productType}|${spec}|${thickness}|${material}`
+收藏 key 以完整报价行 key 为准，必须包含仓库维度：
+
+key = `${productType}|${spec}|${thickness}|${material}|${warehouse}`
 
 示例
 
-c_steel|80*40*20|2.5|Q195
+c_steel|80*40*20|2.5|Q195|日鑫
 
 ❌ 错误示例：
 
 c_steel|355|2.5|Q195
+
+说明：
+• 同规格、同厚度、同材质、不同仓库是不同报价行，可以分别收藏
+• 价格不进入 key，收藏页按 key 回查最新价格
 
 ⸻
 

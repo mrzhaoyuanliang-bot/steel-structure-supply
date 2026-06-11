@@ -2,7 +2,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import { buildRowKey, splitUnifiedKey } from "@/lib/pricing/unifiedSnapshot";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,28 +33,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, favoritedKeys: [], set: {} });
     }
 
-    const baseKeys: string[] = [];
-    const baseSet = new Set<string>();
-    for (const k of keys) {
-      try {
-        const meta = splitUnifiedKey(k);
-        const baseKey = buildRowKey({
-          productType: meta.productType,
-          spec: meta.spec,
-          thickness: meta.thickness ?? null,
-          material: meta.material ?? null,
-        });
-        if (baseKey && baseKey !== k && !baseSet.has(baseKey)) {
-          baseSet.add(baseKey);
-          baseKeys.push(baseKey);
-        }
-      } catch {
-        // ignore
-      }
-    }
-
     const rows = await prisma.favorite.findMany({
-      where: { userId: String(u.id), key: { in: [...keys, ...baseKeys] } },
+      where: { userId: String(u.id), key: { in: keys } },
       select: { key: true },
     });
 
@@ -65,19 +44,6 @@ export async function POST(req: Request) {
     for (const k of keys) {
       if (favSet.has(k)) {
         set[k] = true;
-        continue;
-      }
-      try {
-        const meta = splitUnifiedKey(k);
-        const baseKey = buildRowKey({
-          productType: meta.productType,
-          spec: meta.spec,
-          thickness: meta.thickness ?? null,
-          material: meta.material ?? null,
-        });
-        if (baseKey && favSet.has(baseKey)) set[k] = true;
-      } catch {
-        // ignore
       }
     }
 

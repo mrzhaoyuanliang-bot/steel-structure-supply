@@ -81,6 +81,9 @@
 | 销售收款单测试清理删除入口             | `plans/sales-payment-record-delete-for-test-cleanup.md`     | 已完成                             | 删除测试收款单后，继续清理销售链结算单、发货单等上游单据                                                        |
 | 库存脏数据清理指引                     | `plans/inventory-dirty-data-cleanup-guidance.md`            | 已完成                             | 手工打开库存详情，确认能看到关联装车单并按链路处理                                                              |
 | 合同列表隐藏空未完成链路               | `plans/contracts-hide-empty-in-progress-flow.md`            | 已完成                             | 手工复核合同列表页无未完成合同时不显示链路区                                                                    |
+| 收藏精确到报价行                       | `plans/favorite-row-level-key.md`                           | 已完成                             | 手工打开价格详情页，分别收藏同规格不同仓库的多行，确认按钮状态和收藏页列表都按行区分                            |
+| WT 规格解析口径统一                    | `plans/wt-spec-parsing-consistency.md`                      | 已完成                             | 手工验证智能查价和报价接口对 `1000*0.3`、`0.3*1000` 返回一致                                                    |
+| 产品详情页规格解析收敛                 | `plans/product-detail-parser-convergence.md`                | 已完成                             | 手工打开详情页，抽查板卷、方矩管、圆管、C/Z 型钢、角钢/槽钢默认规格回填和规格列展示是否和查价接口一致            |
 
 ## 已完成功能
 

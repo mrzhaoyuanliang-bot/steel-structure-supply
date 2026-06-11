@@ -81,6 +81,22 @@ function isSameNum(a: unknown, b: unknown) {
   return Math.abs(nA - nB) < 0.001;
 }
 
+function readWTFromRow(row: QuoteRow): { w: number | null; t: number | null } {
+  const specText = normStr(row.spec);
+  const rowThickness = Number(row.thickness);
+  const hasRowThickness = Number.isFinite(rowThickness) && rowThickness > 0;
+
+  if (specText && hasRowThickness) {
+    const widthNum = Number(specText);
+    if (Number.isFinite(widthNum) && widthNum > 0) {
+      return { w: widthNum, t: rowThickness };
+    }
+    return parseSpecWT(`${specText}*${rowThickness}`);
+  }
+
+  return parseSpecWT(specText);
+}
+
 function clampInt(n: number, min: number, max: number) {
   const x = Math.floor(n);
   if (!Number.isFinite(x)) return min;
@@ -660,7 +676,7 @@ export async function GET(req: Request) {
       }
 
       hits = rows.filter((r) => {
-        const { w, t } = parseSpecWT(r.spec);
+        const { w, t } = readWTFromRow(r);
         if (!isSameNum(w, width) || !isSameNum(t, thickness)) return false;
         if (material && normLower(r.material) !== material) return false;
         return true;

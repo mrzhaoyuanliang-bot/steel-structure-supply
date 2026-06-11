@@ -7,6 +7,7 @@ import {
 } from "@/lib/productCatalog";
 import { readRowsPreferFlat } from "@/lib/pricing/flatPriceQuery";
 import { parseSteelHashRangeSpec } from "@/lib/specParser";
+import { parseSpecWT } from "@/lib/pricing/unifiedSnapshot";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -102,7 +103,10 @@ function splitNumericSpec(
   if (thickness) return { spec, thickness };
 
   if (strategy === "WT" && parts.length >= 2) {
-    return { spec: parts[0], thickness: parts[1] };
+    const parsed = parseSpecWT(spec);
+    const width = parsed.w != null ? String(parsed.w) : parts[0];
+    const parsedThickness = parsed.t != null ? String(parsed.t) : parts[1];
+    return { spec: width, thickness: parsedThickness };
   }
 
   if (strategy === "AB_C" && parts.length >= 3) {

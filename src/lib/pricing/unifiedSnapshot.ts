@@ -4,9 +4,9 @@
 // - Pipe：pipe_snapshot.snapshotJson（已计算，前端只读）
 // - Steel：steel_snapshot.snapshotJson（已计算，前端只读）
 //
-// ✅ A 方案（你选的）：
-// 1) 收藏 key 仍保持“同型号只收藏一条”（不含仓库/来源维度）—— buildRowKey
-// 2) 报价列表展示要“同规格显示全部仓库”，去重时必须包含仓库维度
+// ✅ A 方案（当前业务口径）：
+// 1) 收藏 key 精确到报价行：包含型号、厚度、材质、仓库维度 —— buildFavoriteKey
+// 2) 不含仓库的 buildRowKey 只用于基础行去重/兼容，不用于判断当前行是否已收藏
 //    —— buildRowKeyWithWarehouse / uniqByKeyWithWarehouse（给 snapshotReader/quotes 用）
 //
 // ✅ 最小改法（本次新增）：来源维度（厂家/来源）
@@ -34,7 +34,7 @@ export type UnifiedQuoteRow = {
 
   /**
    * ✅ 新增：来源维度（厂家/供应商/人工导入…）
-   * - 不参与收藏 key（收藏仍是“同型号只收藏一条”）
+   * - 不参与收藏 key（当前收藏精确到仓库行，来源只参与展示列表去重）
    * - 展示列表（多仓库/多来源）去重时可参与 dedupKey
    */
   sourceType?: string | null; // e.g. "FACTORY" | "SUPPLIER" | "MANUAL" ...
@@ -70,8 +70,8 @@ export type UnifiedQuoteRow = {
   updatedAt: string; // ISO
 
   /**
-   * ✅ 收藏 / 业务全局 key（不含仓库/来源维度）
-   * - 同型号只收藏一条（防止“一收藏全收藏”）
+   * ✅ 收藏 / 业务全局 key（含仓库维度）
+   * - 点击哪一行，就收藏哪一行
    */
   key: string;
 
@@ -146,8 +146,8 @@ function isLikelyThicknessNum(n: number) {
 }
 
 /**
- * ✅ 公共工具：解析 "145*1.2" / "145×1.2" / "145x1.2"
- * 返回：w=第一段，t=第二段
+ * ✅ 公共工具：解析 WT 规格（宽*厚），兼容 "145*1.2" / "1.2*145"
+ * 返回：w=宽度（较大值），t=厚度（较小值）
  */
 export function parseSpecWT(spec: string): { w: number | null; t: number | null } {
   const s = normSep(spec);
@@ -156,13 +156,12 @@ export function parseSpecWT(spec: string): { w: number | null; t: number | null 
   const m = s.match(/([0-9]+(?:\.[0-9]+)?)\*([0-9]+(?:\.[0-9]+)?)/);
   if (!m) return { w: null, t: null };
 
-  const w = Number(m[1]);
-  const t = Number(m[2]);
+  const a = Number(m[1]);
+  const b = Number(m[2]);
 
-  return {
-    w: Number.isFinite(w) ? w : null,
-    t: Number.isFinite(t) ? t : null,
-  };
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return { w: null, t: null };
+
+  return a < b ? { w: b, t: a } : { w: a, t: b };
 }
 
 /**
@@ -554,10 +553,10 @@ function parseByStrategy(
 }
 
 /* ============================================================
-   ✅ 收藏/去重 key：必须“同型号只收藏一条”（不含仓库/来源维度）
+   ✅ 基础行 key：不含仓库/来源维度，用于去重和兼容，不用于收藏状态判断
    ============================================================ */
 
-/** ✅ 收藏 key（不含仓库/来源维度）：同型号只收藏一条 */
+/** ✅ 基础行 key（不含仓库/来源维度）：用于去重和兼容 */
 export function buildRowKey(x: {
   productType: string;
   spec: string;
@@ -1126,7 +1125,7 @@ export function normalizeSteelSnapshotRows(
   return out;
 }
 
-/** ✅ 去重（按 row.key）：用于“收藏维度去重”（同型号只留一条） */
+/** ✅ 去重（按基础行 key）：用于首页/摘要场景，同规格只留一条代表行 */
 export function uniqByKey(rows: UnifiedQuoteRow[], take?: number): UnifiedQuoteRow[] {
   const m = new Map<string, UnifiedQuoteRow>();
   for (const r of rows) {

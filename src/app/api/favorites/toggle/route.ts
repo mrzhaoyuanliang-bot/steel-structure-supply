@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import { buildFavoriteKey, buildRowKey, splitUnifiedKey } from "@/lib/pricing/unifiedSnapshot";
+import { buildFavoriteKey, splitUnifiedKey } from "@/lib/pricing/unifiedSnapshot";
 import { getParseStrategy } from "@/lib/productCatalog";
 
 export const runtime = "nodejs";
@@ -180,16 +180,6 @@ export async function POST(req: Request) {
       });
     })();
 
-    const baseKey =
-      metaKeyRecord?.productType && metaKeyRecord?.spec
-        ? buildRowKey({
-            productType: String(metaKeyRecord.productType || ""),
-            spec: String(metaKeyRecord.spec || ""),
-            thickness: toStrOrNull(metaKeyRecord.thickness),
-            material: toStrOrNull(metaKeyRecord.material),
-          })
-        : rawKey.replace(/\|W:.*$/i, "");
-
     const where = { userId: String(u.id), key };
 
     const existed = await prisma.favorite.findFirst({ where, select: { id: true } });
@@ -197,11 +187,6 @@ export async function POST(req: Request) {
     if (on === false) {
       if (existed) {
         await prisma.favorite.deleteMany({ where });
-      }
-      if (baseKey && baseKey !== key) {
-        await prisma.favorite.deleteMany({
-          where: { userId: String(u.id), key: baseKey },
-        });
       }
       return NextResponse.json({ ok: true, favorited: false, productId, key });
     }
@@ -212,18 +197,7 @@ export async function POST(req: Request) {
 
     if (existed) {
       await prisma.favorite.deleteMany({ where });
-      if (baseKey && baseKey !== key) {
-        await prisma.favorite.deleteMany({
-          where: { userId: String(u.id), key: baseKey },
-        });
-      }
       return NextResponse.json({ ok: true, favorited: false, productId, key });
-    }
-
-    if (baseKey && baseKey !== key) {
-      await prisma.favorite.deleteMany({
-        where: { userId: String(u.id), key: baseKey },
-      });
     }
 
     const meta = (() => {

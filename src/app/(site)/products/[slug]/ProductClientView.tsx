@@ -16,6 +16,12 @@ import {
   resolveProductCode,
   shouldShowPriceTableWeight,
 } from "@/lib/productCatalog";
+import {
+  parseSpecAB_C,
+  parseSpecMAX_MIN,
+  parseSpecMODEL_THICKNESS,
+  parseSpecWT,
+} from "@/lib/pricing/unifiedSnapshot";
 
 import DefaultDescription from "@/components/product-detail/DefaultDescription";
 import ProductHeroGallery from "@/components/product-detail/ProductHeroGallery";
@@ -339,35 +345,18 @@ function extractLastNumber(s: string) {
   return m?.[1] ?? null;
 }
 
-function parseSpecWTLocal(specRaw: string): { spec: string; thickness: string | null } {
+type ParsedBestPriceSpec = { spec: string; thickness: string | null };
+
+function parseSpecWTForBestPrice(specRaw: string): ParsedBestPriceSpec {
   const s = normSpecSep(specRaw);
   if (!s) return { spec: "标准规格", thickness: null };
 
-  const m = s.match(/^([0-9]+(?:\.[0-9]+)?)\*([0-9]+(?:\.[0-9]+)?)$/);
-  if (!m) return { spec: String(specRaw || "标准规格").trim(), thickness: extractLastNumber(s) };
-
-  const a = Number(m[1]);
-  const b = Number(m[2]);
-
-  if (Number.isFinite(a) && Number.isFinite(b)) {
-    // WT：大的是宽度，小的是厚度
-    if (a < b) return { spec: `${b}*${a}`, thickness: String(a) };
-    return { spec: `${a}*${b}`, thickness: String(b) };
+  const parsed = parseSpecWT(s);
+  if (parsed.w != null && parsed.t != null) {
+    return { spec: `${parsed.w}*${parsed.t}`, thickness: String(parsed.t) };
   }
-  return { spec: `${m[1]}*${m[2]}`, thickness: m[2] || null };
-}
 
-function parseSpecAB_CLocal(specRaw: string): { spec: string; thickness: string | null } {
-  const s = normSpecSep(specRaw);
-  const parts = s.split("*").filter(Boolean);
-  if (parts.length < 3)
-    return { spec: String(specRaw || "标准规格").trim(), thickness: extractLastNumber(s) };
-
-  const a = parts[0];
-  const b = parts[1];
-  const c = parts[2];
-  const thickness = extractLastNumber(c) ?? extractLastNumber(s);
-  return { spec: `${a}*${b}`, thickness };
+  return { spec: String(specRaw || "标准规格").trim(), thickness: extractLastNumber(s) };
 }
 
 /**
@@ -395,29 +384,13 @@ function parseSpecABC_TLocal(specRaw: string): { spec: string; thickness: string
   return { spec: String(specRaw || "标准规格").trim(), thickness: extractLastNumber(s) };
 }
 
-function parseSpecMaxMinLocal(specRaw: string): { spec: string; thickness: string | null } {
+function parseSpecModelThicknessForBestPrice(specRaw: string): ParsedBestPriceSpec {
   const raw = String(specRaw ?? "").trim();
-  if (!raw) return { spec: "标准规格", thickness: null };
-
-  if (/[分寸]/.test(raw)) {
-    return { spec: raw.replace(/[×xX]/g, "*"), thickness: extractLastNumber(raw) };
-  }
-
-  const s = normSpecSep(raw);
-  const nums = (s.match(/[0-9]+(?:\.[0-9]+)?/g) || [])
-    .map((x) => Number(x))
-    .filter(Number.isFinite);
-
-  if (nums.length < 2) {
-    return { spec: raw.replace(/[×xX]/g, "*"), thickness: extractLastNumber(raw) };
-  }
-
-  const max = Math.max(...nums);
-  const min = Math.min(...nums);
-  return { spec: String(max), thickness: String(min) };
+  const parsed = parseSpecMODEL_THICKNESS(raw);
+  return { spec: parsed.spec || normSpecSep(raw || "标准规格"), thickness: parsed.thickness };
 }
 
-function parseSpecForBestPrice(productType: string, specRaw?: string | null) {
+function parseSpecForBestPrice(productType: string, specRaw?: string | null): ParsedBestPriceSpec {
   const st = (getParseStrategy(productType) as ParseStrategy) || "WT";
   const raw = String(specRaw ?? "").trim();
 
@@ -427,15 +400,20 @@ function parseSpecForBestPrice(productType: string, specRaw?: string | null) {
 
   if (st === "STEEL_HASH_RANGE") return { spec: raw || "标准规格", thickness: null };
 
-  // ✅ C/Z 型钢等“型号+厚度”类：spec 用原始型号，不拆厚度
   if (st === "MODEL_THICKNESS") {
-    return { spec: normSpecSep(raw || "标准规格"), thickness: null };
+    return parseSpecModelThicknessForBestPrice(raw);
   }
 
   if (st === "ABC_T") return parseSpecABC_TLocal(raw);
-  if (st === "AB_C") return parseSpecAB_CLocal(raw);
-  if (st === "MAX_MIN") return parseSpecMaxMinLocal(raw);
-  return parseSpecWTLocal(raw);
+  if (st === "AB_C") {
+    const parsed = parseSpecAB_C(raw);
+    return { spec: parsed.spec, thickness: parsed.thickness };
+  }
+  if (st === "MAX_MIN") {
+    const parsed = parseSpecMAX_MIN(raw);
+    return { spec: parsed.spec, thickness: parsed.thickness };
+  }
+  return parseSpecWTForBestPrice(raw);
 }
 
 /* ============================================================

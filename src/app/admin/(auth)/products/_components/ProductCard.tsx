@@ -14,6 +14,7 @@ export type AdminProduct = {
   id: number;
   name: string;
   category: string;
+  productType?: string | null;
   slug?: string | null; // ⭐ 新增 slug
   spec?: string | null;
   spec_json?: unknown | null; // ⭐ 新增结构化规格

@@ -1,18 +1,17 @@
 // src/app/api/admin/products/[slug]/route.ts
 import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
 import type { Prisma } from "@prisma/client";
 // import fs from "fs"; // <-- 不再需要
 // import path from "path"; // <-- 不再需要
 
+import { prisma } from "@/lib/prisma";
+import { PRODUCT_CATALOG } from "@/lib/productCatalog";
 import { uploadFileToOSS } from "@/utils/storage"; // ✅ 导入本地上传工具
 import { deleteFileFromOSS } from "@/utils/storage";
 import { buildProductDescription } from "@/lib/content/productDescription";
 import { buildProductDescriptionPrompt } from "@/lib/content/productDescription";
 import { callQwenChat } from "@/lib/ai/qwen";
 import { buildProductSlugBase, ensureUniqueProductSlug } from "@/lib/seo/productSlug";
-
-const prisma = new PrismaClient();
 
 // --------------------------------------------------
 // ✅ 替换旧的 saveFile：文件上传到本地存储的新逻辑
@@ -70,6 +69,35 @@ function normalizePath(imagePath: string | null | undefined): string | null {
   if (!path) return null;
   if (path.startsWith("http://") || path.startsWith("https://")) return path;
   return path.startsWith("/") ? path : `/${path}`;
+}
+
+function resolveCatalogProduct(input: {
+  name?: string | null;
+  productType?: string | null;
+  category?: string | null;
+}) {
+  const category = String(input.category || "").trim();
+  if (category) {
+    const byCategoryCode = PRODUCT_CATALOG.find((item) => item.code === category);
+    if (byCategoryCode) return byCategoryCode;
+  }
+
+  const productType = String(input.productType || "").trim();
+  if (productType) {
+    const byCode = PRODUCT_CATALOG.find((item) => item.code === productType);
+    if (byCode) return byCode;
+  }
+
+  const name = String(input.name || "").trim();
+  if (name) {
+    return (
+      PRODUCT_CATALOG.find((item) => item.label === name) ||
+      PRODUCT_CATALOG.find((item) => name.includes(item.label)) ||
+      null
+    );
+  }
+
+  return null;
 }
 
 // ✅ 公共查询函数：优先用 id，没 id 再用 slug
@@ -302,14 +330,19 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
     }
     finalDescription = clampDescription(finalDescription);
 
-    const nextSpecJson = (data.spec_json ?? product.spec_json) as Prisma.InputJsonValue;
-    const nextGallery = (data.gallery ?? product.gallery) as Prisma.InputJsonValue;
     const nextName = (data.name as string) || product.name;
-    const nextCategory = (data.category as string) || product.category;
     const nextSpec = (data.spec as string) || product.spec;
     const nextMaterial = (data.material as string) || product.material;
     const nextStandard = (data.standard as string) || product.standard;
-    const nextProductType = product.productType || null;
+    const catalogMatch = resolveCatalogProduct({
+      name: nextName,
+      productType: (data.productType as string | undefined) || null,
+      category: (data.category as string | undefined) || null,
+    });
+    const nextProductType = catalogMatch?.code || product.productType || null;
+    const nextCategory = catalogMatch?.category || product.category;
+    const nextSpecJson = (data.spec_json ?? product.spec_json) as Prisma.InputJsonValue;
+    const nextGallery = (data.gallery ?? product.gallery) as Prisma.InputJsonValue;
 
     const previousSlug = String(product.slug || "").trim();
     const hasCoreSlugChange =
@@ -347,6 +380,7 @@ export async function PUT(req: Request, context: { params: Promise<{ slug: strin
           spec_json: nextSpecJson,
           material: nextMaterial,
           standard: nextStandard,
+          productType: nextProductType,
           origin: (data.origin as string) || product.origin,
           features: (data.features as string) || product.features,
           description: finalDescription,

@@ -1,6 +1,6 @@
 # 开发文档总索引
 
-- 最后更新：2026-06-10
+- 最后更新：2026-06-11
 - 默认读取顺序：`AGENTS.md` -> `INDEX.md` -> 当前功能文档
 - 原则：只在需要时打开单个 `plans/*.md`；研究文档和排障 notes 默认不读
 
@@ -31,6 +31,7 @@
 | 首页有价产品标签性能优化               | `plans/home-priced-product-tags-performance.md`             | 已完成                      | 发布后用浏览器 Network 再抽查首页首屏和有价产品标签接口耗时                        |
 | 产品中心数据加载性能优化               | `plans/product-center-data-loading-performance.md`          | 已完成                      | 发布后用浏览器 Network 抽查 `/products` 首屏响应时间                               |
 | 钢材智能查询页性能优化                 | `plans/price-query-page-performance.md`                     | 查询入口收口完成，待 DDL/同步/验收 | 执行 `product_price_flat` 补列 SQL 后生成 Prisma Client，同步历史扁平表，并抽查 `/prices`、详情页和智能查价接口 |
+| 后台产品管理页修复                     | `plans/admin-products-management-fixes.md`                  | 已完成，待线上手工验收    | 线上手工打开 `/admin/products`，抽查编辑保存、矩阵入口和移动端统计入口              |
 | 地区品类 SEO 承接页                    | `plans/local-product-category-seo-pages.md`                 | 已完成                      | 发布后重提 sitemap，并抽查地区词、厂家词、规格词展现                               |
 | SEO 内链增强                           | `plans/seo-internal-link-enhancement.md`                    | 已完成                      | 发布后抽查规格页、地区页、价格查询页内链点击                                       |
 | SEO 后续计划清单                       | `plans/seo-roadmap.md`                                      | 已建立                      | 下周观察抓取和展现词；下个月规划厂家/来源页和价格表聚合页                          |

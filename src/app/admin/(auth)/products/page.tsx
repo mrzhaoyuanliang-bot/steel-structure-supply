@@ -4,6 +4,7 @@
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { RefreshCw } from "lucide-react";
 
 import { AdminProduct } from "./_components/ProductCard";
 import MobileProductCard from "./_components/MobileProductCard";
@@ -433,12 +434,11 @@ export default function AdminProductsPage() {
 
   // --- 编辑回填 ---
   const handleEdit = (product: AdminProduct) => {
-    const productMeta: AdminProduct & { productType?: string | null } = product;
     setForm({
       id: product.id,
       name: product.name || "",
-      // ✅ 回填时也 normalize（防止历史数据为 label）
-      category: normalizeProductCode(productMeta.category || productMeta.productType || ""),
+      // ✅ 优先用 productType(code)，避免把中文 category 当作产品 code 提交回后端
+      category: normalizeProductCode(product.productType || product.category || ""),
       spec: product.spec || "",
       material: product.material || "",
       standard: product.standard || "",
@@ -825,7 +825,7 @@ export default function AdminProductsPage() {
               <div className="flex gap-2 items-center">
                 <input
                   type="text"
-                  placeholder="🔍 搜索名称 / 规格 / material"
+                  placeholder="🔍 搜索名称 / 规格 / 材质"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="border rounded-md px-3 py-1 text-sm w-40 whitespace-nowrap"
@@ -910,19 +910,7 @@ export default function AdminProductsPage() {
                 }}
                 className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded transition-colors whitespace-nowrap flex-shrink-0"
               >
-                <svg
-                  className="w-5 h-5 flex-shrink-0"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 15m0-2A8.001 8.001 0 00-15.356 2H4"
-                  />
-                </svg>
+                <RefreshCw className="w-5 h-5 flex-shrink-0" />
               </button>
             </div>
 
@@ -957,9 +945,7 @@ export default function AdminProductsPage() {
                       product={p}
                       onEdit={() => handleEdit(p)}
                       onDelete={() => handleDelete(p.id, p.name)}
-                      onStats={() => {
-                        /* 移动端统计功能 */
-                      }}
+                      onStats={() => router.push(`/admin/products/stats/${p.id}`)}
                       onMatrix={() => handleOpenMatrix(p)}
                     />
                   ))}

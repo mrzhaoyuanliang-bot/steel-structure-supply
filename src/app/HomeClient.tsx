@@ -26,16 +26,11 @@ import useViewTimeTracker from "@/hooks/useViewTimeTracker";
 import useProductClick from "@/hooks/useProductClick";
 
 import TypingTagline from "@/components/TypingTagline";
-import SectionTitle from "@/components/SectionTitle";
 import HeroDataCabin from "@/components/home/HeroDataCabin";
-import {
-  BASE_PRICE_PRODUCTS,
-  getProductBrowseCategories,
-  getProductBrowseCategory,
-} from "@/lib/productCatalog";
+import { BASE_PRICE_PRODUCTS, getProductBrowseCategories } from "@/lib/productCatalog";
 
 // ✅ 新右侧栏：价格涨跌 + 指数（通用组件）
-import PriceDeltaPanel, { type PriceDeltaGroup } from "@/components/market/PriceDeltaPanel";
+import type { PriceDeltaGroup } from "@/components/market/PriceDeltaPanel";
 import type { SxtIndexData } from "@/components/market/SxtIndexPanel";
 import { formatDateInShanghai } from "@/lib/date";
 import { renderPriceSpecWithThickness } from "@/lib/priceSpecDisplay";
@@ -507,16 +502,6 @@ function renderSpecPretty(width?: string | null, thickness?: string | null, fall
 
   if (w && !raw) return w;
   return raw;
-}
-
-function normalizeRightSidebarNote(note?: string): string | undefined {
-  const text = String(note || "").trim();
-  if (!text) return undefined;
-  // 屏蔽技术错误文案，避免把底层异常直接展示到首页卡片中
-  if (/pool is closed|prisma|sql|mysql|database|timeout|econn/i.test(text)) {
-    return undefined;
-  }
-  return text;
 }
 
 /* ============================================================
@@ -1030,30 +1015,11 @@ export default function HomeClient({
     return `${parts.year}/${parts.month}/${parts.day} 更新`;
   }, [latestSnapshotUpdatedAt]);
 
-  const heroFreshnessText = useMemo(() => {
-    if (!latestSnapshotUpdatedAt) return "报价更新中";
-
-    const current = getShanghaiDateParts(new Date());
-    const latest = getShanghaiDateParts(latestSnapshotUpdatedAt);
-    const isToday =
-      current.year === latest.year && current.month === latest.month && current.day === latest.day;
-
-    return isToday ? "今日已更新" : `${latest.year}/${latest.month}/${latest.day} 更新`;
-  }, [latestSnapshotUpdatedAt]);
-
-  // ✅ 桌面端：让“左快照”和“右侧栏”同高（左右底部对齐）
-  const DESKTOP_MARKET_PANEL_H = 680;
-
   const finalPriceUpdatedAt = rightState.priceUpdatedAt || "—";
-  const rightSidebarNote = useMemo(
-    () => normalizeRightSidebarNote(rightState.note),
-    [rightState.note]
-  );
   const finalPriceGroups = useMemo(
     () => (rightState.priceGroups?.length ? rightState.priceGroups : []),
     [rightState.priceGroups]
   );
-  const finalIndexData = rightState.indexData;
   const activePriceGroups = useMemo(
     () => filterUpdatedPriceGroups(finalPriceGroups),
     [finalPriceGroups]

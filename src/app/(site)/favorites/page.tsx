@@ -263,11 +263,6 @@ function resolveRowProductType(productType?: string | null, productName?: string
   );
 }
 
-function isRoundSteelRow(productType?: string | null, productName?: string | null) {
-  const resolvedType = resolveRowProductType(productType, productName);
-  return resolvedType === "round_steel" || resolvedType === "round_gi_steel";
-}
-
 function resolveWeightMode(row: {
   productType?: string | null;
   productName?: string | null;

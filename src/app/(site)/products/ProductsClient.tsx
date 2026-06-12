@@ -98,6 +98,19 @@ type SecondaryFilterOption = {
   label: string;
 };
 
+function isAppleTouchDevice() {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return false;
+
+  const userAgent = navigator.userAgent || "";
+  const platform = navigator.platform || "";
+  const maxTouchPoints = navigator.maxTouchPoints || 0;
+
+  return (
+    /iPad|iPhone|iPod/i.test(userAgent) ||
+    (platform === "MacIntel" && maxTouchPoints > 1)
+  );
+}
+
 function getInitialTypeFilter(typeFilter: string, category: ProductBrowseCategory) {
   if (category !== "全部") return typeFilter;
   return "";
@@ -157,6 +170,11 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
   const [selectedType, setSelectedType] = useState<string>(
     getInitialTypeFilter(typeFilter, initialCategory)
   );
+  const [enableListMotion, setEnableListMotion] = useState(false);
+
+  useEffect(() => {
+    setEnableListMotion(!isAppleTouchDevice());
+  }, []);
 
   useEffect(() => {
     setSelectedCategory(initialCategory);
@@ -258,8 +276,8 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between md:mb-6">
         <div className="text-center sm:text-left">
           <motion.h1
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
+            initial={enableListMotion ? { opacity: 0, x: -10 } : false}
+            animate={enableListMotion ? { opacity: 1, x: 0 } : undefined}
             className="text-2xl font-black tracking-tight text-gray-900 md:text-3xl"
           >
             产品中心
@@ -333,11 +351,11 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
       </div>
 
       {/* 产品网格展示 */}
-      <AnimatePresence mode="popLayout">
+      <AnimatePresence mode={enableListMotion ? "popLayout" : "sync"}>
         {filteredProducts.length === 0 ? (
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={enableListMotion ? { opacity: 0, y: 10 } : false}
+            animate={enableListMotion ? { opacity: 1, y: 0 } : undefined}
             className="text-center py-24 bg-gray-50 rounded-3xl border border-dashed border-gray-200"
           >
             <div className="bg-white w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
@@ -354,7 +372,7 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
           </motion.div>
         ) : (
           <motion.div
-            layout
+            layout={enableListMotion}
             className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6 md:gap-8"
           >
             {filteredProducts.map((p) => {
@@ -366,11 +384,11 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
               return (
                 <motion.div
                   key={p.id}
-                  layout
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ duration: 0.2 }}
+                  layout={enableListMotion}
+                  initial={enableListMotion ? { opacity: 0, scale: 0.9 } : false}
+                  animate={enableListMotion ? { opacity: 1, scale: 1 } : undefined}
+                  exit={enableListMotion ? { opacity: 0, scale: 0.9 } : undefined}
+                  transition={enableListMotion ? { duration: 0.2 } : undefined}
                 >
                   {/* 传入签名后的数据到卡片 */}
                   <ProductCard product={p} />
@@ -383,8 +401,8 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
 
       {/* 底部备注 */}
       <motion.p
-        initial={{ opacity: 0 }}
-        whileInView={{ opacity: 1 }}
+        initial={enableListMotion ? { opacity: 0 } : false}
+        whileInView={enableListMotion ? { opacity: 1 } : undefined}
         className="text-center text-gray-400 text-[10px] mt-16 font-medium uppercase tracking-widest"
       >
         Tianjin Gangxintong Trading Co., Ltd. · Steel Information Platform

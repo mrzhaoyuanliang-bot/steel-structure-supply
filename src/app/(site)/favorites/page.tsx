@@ -509,8 +509,9 @@ function NeedLoginGate() {
             </div>
 
             <div className="mt-4 space-y-3 sm:space-y-4">
-              <h1 className="text-[28px] leading-[1.18] font-extrabold text-gray-900 sm:text-[28px] lg:text-[34px]">
-                收藏常用规格，下次查价更快
+              <h1 className="favorites-login-title text-[28px] leading-[1.2] font-extrabold text-gray-900 lg:text-[34px]">
+                <span className="block whitespace-nowrap">收藏常用规格，</span>
+                <span className="block whitespace-nowrap">下次查价更快</span>
               </h1>
 
               <p className="max-w-[34rem] text-[14px] leading-6 text-gray-600 sm:text-[15px] sm:leading-7">
@@ -568,6 +569,14 @@ function NeedLoginGate() {
           </div>
         </div>
       </div>
+      <style jsx>{`
+        @media (max-width: 480px) {
+          .favorites-login-title {
+            font-size: 26px;
+            line-height: 1.2;
+          }
+        }
+      `}</style>
     </main>
   );
 }

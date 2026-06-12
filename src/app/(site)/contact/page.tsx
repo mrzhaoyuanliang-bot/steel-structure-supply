@@ -45,9 +45,13 @@ export default function ContactPage() {
               height={64}
               className="mx-auto h-12 w-12 shrink-0 opacity-90 sm:mx-0 sm:h-16 sm:w-16"
             />
-            <div className="leading-tight">
-              <h1 className="text-lg sm:text-2xl font-bold text-gray-900">{companyName}</h1>
-              <p className="mt-1 text-xs text-gray-500 sm:text-sm">{companyNameEn}</p>
+            <div className="min-w-0 max-w-full leading-tight">
+              <h1 className="whitespace-nowrap text-[clamp(1.15rem,5.8vw,1.5rem)] font-bold text-gray-900">
+                {companyName}
+              </h1>
+              <p className="mt-1 whitespace-nowrap text-[clamp(0.68rem,3.25vw,0.875rem)] text-gray-500">
+                {companyNameEn}
+              </p>
               <p className="mt-2 text-sm text-gray-500">
                 专注带钢 · 管材 · 型材 · 镀锌 · 十年服务经验
               </p>

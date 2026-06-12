@@ -15,7 +15,8 @@
 | 我的中心 UI 优化                       | `plans/me-center-ui-polish.md`                              | 已完成                             | 使用登录态浏览器手工打开 `/me`，复核桌面端和手机端视觉                                                          |
 | 首页 Banner UI 优化                    | `plans/home-banner-ui-polish.md`                            | 已完成                             | 发布前可再手工打开首页，确认桌面端首屏和手机端首屏视觉稳定                                                      |
 | 收藏页未登录引导 UI 优化               | `plans/favorites-login-gate-ui-polish.md`                   | 已完成                             | 发布前可再手工打开 `/favorites` 未登录态抽查一次                                                                |
-| 联系页 UI 转化优化                     | `plans/contact-page-ui-polish.md`                           | 已完成                             | 手工打开 `/contact`，点击“扫码加微信”确认二维码弹窗显示                                                         |
+| 收藏未登录页手机端标题换行修复         | `plans/favorites-login-gate-mobile-title-wrap.md`           | 已完成                             | 手机端打开 `/favorites` 未登录态，确认标题两行展示正常                                                          |
+| 联系页 UI 转化优化                     | `plans/contact-page-ui-polish.md`                           | 已完成                             | 手工打开 `/contact`，用窄屏手机宽度确认公司名保持单行，并点击“扫码加微信”确认二维码弹窗显示                     |
 | 产品中心首屏入口优化                   | `plans/products-center-ui-entry-polish.md`                  | 已完成                             | 可单独检查产品图加载失败的资源地址，确认是图片缺失、路径错误还是本地环境资源未同步                              |
 | 价格查询页查价效率优化                 | `plans/price-query-ui-density-polish.md`                    | 已完成                             | 手工打开 `/prices`，检查桌面端收起/展开、首屏行数和表头显示                                                     |
 | 后台仪表盘爬虫过滤                     | `plans/dashboard-bot-filter.md`                             | 已完成                             | 发布后观察仪表盘 PV/UV 是否回落到合理区间                                                                       |
@@ -40,6 +41,7 @@
 | SEO 后续计划清单                       | `plans/seo-roadmap.md`                                      | 已建立                             | 下周观察抓取和展现词；下个月规划厂家/来源页和价格表聚合页                                                       |
 | 产品详情管型钢涨跌箭头修复             | `plans/product-detail-structured-market-delta.md`           | 已完成                             | 发布后抽查管类、型钢类详情页；有涨跌差值的价格卡片应显示箭头                                                    |
 | 首页收藏品种按有价产品展示             | `plans/home-favorite-product-priced-list.md`                | 已完成                             | 发布后打开首页，确认“① 收藏品种”包含有价型钢类产品                                                              |
+| iOS 产品中心手势返回闪烁修复           | `plans/ios-product-center-swipe-back-flash-fix.md`          | 已完成                             | 发布后用 iPhone Safari/PWA 从详情页右滑返回产品中心，确认列表不再闪一下                                         |
 | iOS 左右滑动切页闪烁修复               | `plans/ios-swipe-page-flash-fix.md`                         | 已暂停                             | 已恢复手机端原导航交互；如继续处理需另起不影响导航的方案                                                        |
 | 前台页面切换白屏闪烁修复               | `plans/site-navigation-white-flash-fix.md`                  | 已完成                             | 发布后抽查桌面导航和手机端左右滑动切页体验                                                                      |
 | 已删除产品旧链接 301                   | `plans/deleted-product-legacy-301.md`                       | 已完成                             | 发布或重启 Next 服务后，抽查热轧带钢 196\*2.5 旧链接是否永久跳转                                                |

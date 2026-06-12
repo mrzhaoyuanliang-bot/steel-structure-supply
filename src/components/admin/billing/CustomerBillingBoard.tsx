@@ -19,6 +19,12 @@ function formatCurrency(value: number) {
   })}`;
 }
 
+function formatInvoiceGap(requiredAmount: number, issuedAmount: number) {
+  const gap = Math.round((requiredAmount - issuedAmount) * 100) / 100;
+  if (gap >= 0) return formatCurrency(gap);
+  return `多开 ${formatCurrency(Math.abs(gap))}`;
+}
+
 type SortKey = "unpaid" | "receivable" | "invoice" | "profit" | "count" | "name";
 
 export default function CustomerBillingBoard({ stats, customers }: CustomerBillingBoardProps) {
@@ -164,7 +170,10 @@ export default function CustomerBillingBoard({ stats, customers }: CustomerBilli
                         {formatCurrency(customer.salesInvoiceIssuedAmount)}
                       </td>
                       <td className="whitespace-nowrap px-5 py-4 tabular-nums text-amber-600">
-                        {formatCurrency(customer.salesInvoiceUnissuedAmount)}
+                        {formatInvoiceGap(
+                          customer.salesInvoiceRequiredAmount,
+                          customer.salesInvoiceIssuedAmount
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-5 py-4 tabular-nums text-emerald-700">
                         {formatCurrency(customer.netProfit)}
@@ -243,7 +252,10 @@ export default function CustomerBillingBoard({ stats, customers }: CustomerBilli
                                         {formatCurrency(contract.salesInvoiceRequiredAmount)}
                                       </td>
                                       <td className="whitespace-nowrap px-4 py-3 tabular-nums text-amber-600">
-                                        {formatCurrency(contract.salesInvoiceUnissuedAmount)}
+                                        {formatInvoiceGap(
+                                          contract.salesInvoiceRequiredAmount,
+                                          contract.salesInvoiceIssuedAmount
+                                        )}
                                       </td>
                                       <td className="px-4 py-3">
                                         <div className="whitespace-nowrap font-semibold tabular-nums text-emerald-700">

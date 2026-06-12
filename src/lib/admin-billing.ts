@@ -279,6 +279,7 @@ async function getSalesRows(userIds: number[]) {
       LEFT JOIN delivery_orders do ON do.id = so.delivery_order_id
       LEFT JOIN contract_orders co ON co.id = COALESCE(so.contract_id, do.contract_order_id)
       WHERE so.user_id IN (${inClause})
+        AND so.status = 'SETTLED'
       ORDER BY so.updated_at DESC, so.id DESC
     `
   )) as SalesSettlementRow[];
@@ -322,6 +323,7 @@ async function getPurchaseRows(userIds: number[]) {
       ) payment_rows ON payment_rows.purchase_order_id = po.id
       LEFT JOIN purchase_order_payment_adjustments poa ON poa.purchase_order_id = po.id
       WHERE po.user_id IN (${inClause})
+        AND po.status IN ('CONFIRMED', 'COMPLETED')
       ORDER BY po.updated_at DESC, po.id DESC
     `
   )) as PurchaseOrderRow[];
@@ -496,13 +498,11 @@ function buildStats(values: {
   purchaseInvoiceRequiredAmount: number;
   purchaseInvoiceReceivedAmount: number;
 }) {
-  const salesInvoiceUnissuedAmount = Math.max(
-    0,
-    round2(values.salesInvoiceRequiredAmount - values.salesInvoiceIssuedAmount)
+  const salesInvoiceGapAmount = round2(
+    values.salesInvoiceRequiredAmount - values.salesInvoiceIssuedAmount
   );
-  const purchaseInvoiceUnreceivedAmount = Math.max(
-    0,
-    round2(values.purchaseInvoiceRequiredAmount - values.purchaseInvoiceReceivedAmount)
+  const purchaseInvoiceGapAmount = round2(
+    values.purchaseInvoiceRequiredAmount - values.purchaseInvoiceReceivedAmount
   );
 
   return [
@@ -522,9 +522,9 @@ function buildStats(values: {
       tone: "emerald" as const,
     },
     {
-      label: "未开发票",
-      value: formatCurrency(salesInvoiceUnissuedAmount),
-      tone: "warning" as const,
+      label: salesInvoiceGapAmount >= 0 ? "未开发票" : "多开发票",
+      value: formatCurrency(Math.abs(salesInvoiceGapAmount)),
+      tone: salesInvoiceGapAmount >= 0 ? ("warning" as const) : ("danger" as const),
     },
     {
       label: "应收发票",
@@ -537,9 +537,9 @@ function buildStats(values: {
       tone: "emerald" as const,
     },
     {
-      label: "未收发票",
-      value: formatCurrency(purchaseInvoiceUnreceivedAmount),
-      tone: "warning" as const,
+      label: purchaseInvoiceGapAmount >= 0 ? "未收发票" : "多收发票",
+      value: formatCurrency(Math.abs(purchaseInvoiceGapAmount)),
+      tone: purchaseInvoiceGapAmount >= 0 ? ("warning" as const) : ("danger" as const),
     },
   ];
 }

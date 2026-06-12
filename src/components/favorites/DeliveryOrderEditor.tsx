@@ -22,6 +22,8 @@ import type {
 type DeliveryOrderEditorProps = {
   order: DeliveryOrderDetail;
   onSaved: (order: DeliveryOrderDetail) => void;
+  defaultEditing?: boolean;
+  onClose?: () => void;
 };
 
 type RowState = {
@@ -59,8 +61,13 @@ function normalizeLookupText(value: string | null | undefined) {
   return String(value || "").trim();
 }
 
-export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEditorProps) {
-  const [editing, setEditing] = useState(false);
+export default function DeliveryOrderEditor({
+  order,
+  onSaved,
+  defaultEditing = false,
+  onClose,
+}: DeliveryOrderEditorProps) {
+  const [editing, setEditing] = useState(defaultEditing);
   const [saving, setSaving] = useState(false);
   const [customerNameSnapshot, setCustomerNameSnapshot] = useState(
     order.customerNameSnapshot || ""
@@ -260,6 +267,7 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
       toast.success("发货单已更新");
       setEditing(false);
       onSaved(json.order as DeliveryOrderDetail);
+      onClose?.();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "保存失败");
     } finally {
@@ -291,7 +299,10 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
             <div className="hidden gap-3 md:flex">
               <Button
                 variant="outline"
-                onClick={() => setEditing(false)}
+                onClick={() => {
+                  setEditing(false);
+                  onClose?.();
+                }}
                 className="h-9 rounded-full px-4 text-sm font-semibold"
               >
                 取消
@@ -308,7 +319,10 @@ export default function DeliveryOrderEditor({ order, onSaved }: DeliveryOrderEdi
             <div className="grid grid-cols-2 gap-2 md:hidden">
               <Button
                 variant="outline"
-                onClick={() => setEditing(false)}
+                onClick={() => {
+                  setEditing(false);
+                  onClose?.();
+                }}
                 className="h-10 rounded-xl px-4 text-sm font-semibold"
               >
                 取消

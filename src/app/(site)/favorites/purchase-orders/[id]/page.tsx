@@ -308,6 +308,13 @@ export default function PurchaseOrderDetailPage() {
       totalAmount,
     };
   }, [displayItems]);
+  const isPurchasePaid = order?.paymentStatus === "PAID" || Number(order?.unpaidAmount || 0) <= 0;
+  const paymentRecordsHref = order
+    ? `/favorites/purchase-payment-records?purchaseOrderId=${order.id}`
+    : "/favorites/purchase-payment-records";
+  const otherRelatedOrders = order ? relatedOrders.filter((item) => item.id !== order.id) : [];
+  const shouldShowRelatedOrders =
+    Boolean(order?.contractId) && (loadingRelatedOrders || otherRelatedOrders.length > 0);
 
   const syncResponse = (json: PurchaseOrderResponse) => {
     const next = mapResponse(json);
@@ -470,44 +477,25 @@ export default function PurchaseOrderDetailPage() {
   return (
     <main className="min-h-screen bg-gray-50 pb-28 md:pb-16">
       <div className="border-b border-gray-200 bg-white">
-        <div className="gxt-container flex items-center justify-between px-4 py-6 md:px-8">
+        <div className="gxt-container px-4 py-6 md:px-8">
           <h1 className="text-3xl font-extrabold text-gray-900">进货单详情</h1>
-          <div className="hidden items-center gap-2 md:flex">
-            <Button
-              variant="outline"
-              onClick={handleDeletePurchaseOrder}
-              disabled={deleting}
-              className="h-8 rounded-full border-red-200 px-3 text-xs font-semibold text-red-600 hover:bg-red-50"
-            >
-              <Trash2 className="mr-1 h-3 w-3" />
-              {deleting ? "删除中..." : "删除进货单"}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => router.back()}
-              className="h-8 rounded-full px-3 text-xs font-semibold"
-            >
-              <ChevronLeft className="mr-1 h-3 w-3" />
-              返回
-            </Button>
-          </div>
         </div>
       </div>
 
       <div className="gxt-container space-y-5 px-4 py-6 md:px-8">
         <DocumentFlowSection docType="purchase" docId={order.id} />
 
-        {order.contractId ? (
+        {shouldShowRelatedOrders ? (
           <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="text-base font-semibold text-gray-900">本合同进货单</div>
+                <div className="text-base font-semibold text-gray-900">同合同其他进货单</div>
                 <div className="mt-1 text-sm text-gray-500">
-                  显示合同 {order.contractNoSnapshot || "—"} 下的全部进货单，点击可进入详情。
+                  显示合同 {order.contractNoSnapshot || "—"} 下除当前单据外的其他进货单。
                 </div>
               </div>
               <div className="text-sm font-semibold text-gray-400">
-                共 {relatedOrders.length} 张
+                共 {otherRelatedOrders.length} 张
               </div>
             </div>
 
@@ -517,9 +505,8 @@ export default function PurchaseOrderDetailPage() {
                   <Loader2 className="h-4 w-4 animate-spin" />
                   正在加载本合同进货单...
                 </div>
-              ) : relatedOrders.length > 0 ? (
-                relatedOrders.map((item) => {
-                  const isCurrent = item.id === order.id;
+              ) : otherRelatedOrders.length > 0 ? (
+                otherRelatedOrders.map((item) => {
                   const content = (
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
@@ -527,14 +514,8 @@ export default function PurchaseOrderDetailPage() {
                           <span className="text-lg font-semibold text-gray-900">
                             {item.purchaseNo || `CG${String(item.id).padStart(6, "0")}`}
                           </span>
-                          <span
-                            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                              isCurrent
-                                ? "border border-amber-200 bg-amber-50 text-amber-700"
-                                : "border border-gray-200 bg-white text-gray-600"
-                            }`}
-                          >
-                            {isCurrent ? "当前查看" : formatPurchaseOrderStatus(item.status)}
+                          <span className="rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600">
+                            {formatPurchaseOrderStatus(item.status)}
                           </span>
                         </div>
                         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
@@ -544,22 +525,9 @@ export default function PurchaseOrderDetailPage() {
                           <span>总金额：{formatAmount(item.totalAmount)} 元</span>
                         </div>
                       </div>
-                      <div className="text-sm font-medium text-gray-500">
-                        {isCurrent ? "当前页" : "查看详情"}
-                      </div>
+                      <div className="text-sm font-medium text-gray-500">查看详情</div>
                     </div>
                   );
-
-                  if (isCurrent) {
-                    return (
-                      <div
-                        key={item.id}
-                        className="rounded-2xl border border-amber-200 bg-amber-50/50 px-4 py-4"
-                      >
-                        {content}
-                      </div>
-                    );
-                  }
 
                   return (
                     <Link
@@ -580,26 +548,82 @@ export default function PurchaseOrderDetailPage() {
           </section>
         ) : null}
 
-        <section className="rounded-3xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-200 px-6 py-5">
+        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+          <div className="hidden flex-wrap gap-3 border-b border-slate-100 pb-5 md:flex">
+            <Button
+              variant="outline"
+              onClick={() =>
+                router.push(
+                  isPurchasePaid
+                    ? paymentRecordsHref
+                    : `/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`
+                )
+              }
+              className="h-10 rounded-full border-slate-200 bg-white px-4 text-sm font-semibold"
+            >
+              <CreditCard className="mr-1.5 h-4 w-4" />
+              {isPurchasePaid ? "查看付款单" : "生成付款单"}
+            </Button>
+            {isEditing ? (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={handleCancelEdit}
+                  className="h-10 rounded-full border-slate-200 bg-white px-4 text-sm font-semibold"
+                >
+                  取消编辑
+                </Button>
+                <Button
+                  onClick={() => void handleSave()}
+                  disabled={saving}
+                  className="h-10 rounded-full bg-slate-950 px-4 text-sm font-semibold text-white hover:bg-slate-800"
+                >
+                  {saving ? "保存中..." : "保存修改"}
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={() => setIsEditing(true)}
+                className="h-10 rounded-full border-slate-200 bg-white px-4 text-sm font-semibold"
+              >
+                <PencilLine className="mr-1.5 h-4 w-4" />
+                编辑单据
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              onClick={() => router.back()}
+              className="h-10 rounded-full border-slate-200 bg-white px-4 text-sm font-semibold"
+            >
+              <ChevronLeft className="mr-1.5 h-4 w-4" />
+              返回
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleDeletePurchaseOrder}
+              disabled={deleting}
+              className="h-10 rounded-full border-red-200 bg-white px-4 text-sm font-semibold text-red-600 hover:bg-red-50"
+            >
+              <Trash2 className="mr-1.5 h-4 w-4" />
+              {deleting ? "删除中..." : "删除进货单"}
+            </Button>
+          </div>
+
+          <div className="pt-0 md:pt-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.26em] text-slate-400">
-                  进货单
+              <div className="min-w-0">
+                <div className="text-[1.35rem] font-bold leading-tight text-slate-950 md:text-[1.55rem]">
+                  天津市钢信通进货单
                 </div>
-                <div className="mt-2 text-[1.75rem] font-black tracking-tight text-slate-950 md:text-[1.875rem]">
-                  {order.purchaseNo || "—"}
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2 text-sm text-slate-500">
-                  <span className="rounded-full bg-slate-100 px-3 py-1.5">
-                    更新于 {formatDate(order.updatedAt)}
-                  </span>
-                  <span className="rounded-full bg-slate-100 px-3 py-1.5">
-                    进货单位 {displayItems[0]?.unit || order.unit || "—"}
-                  </span>
+                <div className="mt-2 break-all text-base font-semibold text-slate-700">
+                  单号：{order.purchaseNo || "—"}
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                <div className="max-w-full rounded-full bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700">
+                  合同号：{order.contractNoSnapshot || "未关联合同"}
+                </div>
                 {isEditing ? (
                   <select
                     value={statusValue}
@@ -623,13 +647,11 @@ export default function PurchaseOrderDetailPage() {
                 )}
               </div>
             </div>
-          </div>
 
-          <div className="px-6 py-5">
-            <div className="overflow-hidden rounded-2xl border border-slate-200">
-              <div className="grid grid-cols-2 border-b border-slate-200 bg-slate-50 lg:grid-cols-4">
-                <div className="border-r border-slate-200 px-4 py-4 lg:border-r">
-                  <div className="text-xs text-slate-500">供应商</div>
+            <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/60">
+              <div className="grid grid-cols-2 gap-x-8 gap-y-4 px-5 py-4 lg:grid-cols-4">
+                <div>
+                  <div className="text-xs font-medium tracking-wide text-slate-500">供应商</div>
                   {isEditing ? (
                     <input
                       value={supplierNameSnapshot}
@@ -638,31 +660,35 @@ export default function PurchaseOrderDetailPage() {
                       className="mt-2 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900"
                     />
                   ) : (
-                    <div className="mt-2 text-lg font-bold text-slate-950">
+                    <div className="mt-1 text-sm font-semibold text-slate-950">
                       {supplierNameSnapshot || "—"}
                     </div>
                   )}
                 </div>
-                <div className="px-4 py-4 lg:border-r lg:border-slate-200">
-                  <div className="text-xs text-slate-500">来源装车</div>
-                  <div className="mt-2 text-lg font-bold text-slate-950">
+                <div>
+                  <div className="text-xs font-medium tracking-wide text-slate-500">来源装车</div>
+                  <div className="mt-1 text-sm font-semibold text-slate-950">
                     {order.sourceLoadingOrderId
                       ? `LC${String(order.sourceLoadingOrderId).padStart(6, "0")}`
                       : "—"}
                   </div>
                 </div>
-                <div className="border-r border-slate-200 px-4 py-4">
-                  <div className="text-xs text-slate-500">合同 / 留货</div>
-                  <div className="mt-2 text-sm font-semibold text-slate-900">
+                <div>
+                  <div className="text-xs font-medium tracking-wide text-slate-500">
+                    合同 / 留货
+                  </div>
+                  <div className="mt-1 text-sm font-semibold text-slate-900">
                     {order.contractNoSnapshot || "—"}
                   </div>
                   <div className="mt-1 text-sm text-slate-500">
                     {order.holdOrderId ? `留货 #${order.holdOrderId}` : "未关联留货"}
                   </div>
                 </div>
-                <div className="px-4 py-4">
-                  <div className="text-xs text-slate-500">库存 / 计税方式</div>
-                  <div className="mt-2 text-sm font-semibold text-slate-900">
+                <div>
+                  <div className="text-xs font-medium tracking-wide text-slate-500">
+                    库存 / 计税方式
+                  </div>
+                  <div className="mt-1 text-sm font-semibold text-slate-900">
                     {order.inventoryId ? `库存 #${order.inventoryId}` : "—"}
                   </div>
                   <div className="mt-1 text-sm text-slate-500">
@@ -672,10 +698,8 @@ export default function PurchaseOrderDetailPage() {
               </div>
             </div>
           </div>
-        </section>
 
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="text-base font-bold text-slate-950">进货明细表</div>
             </div>
@@ -731,11 +755,11 @@ export default function PurchaseOrderDetailPage() {
               return (
                 <article
                   key={`mobile-${item.id}-${index}`}
-                  className={`rounded-2xl border border-slate-200 bg-slate-50 p-4 ${
-                    isEditing ? "border-amber-200 bg-amber-50/20" : ""
+                  className={`overflow-hidden rounded-2xl border border-slate-200 bg-white ${
+                    isEditing ? "border-amber-200" : ""
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start justify-between gap-3 bg-slate-50 px-4 py-3">
                     <div className="min-w-0">
                       <div className="text-sm font-bold text-slate-900">
                         {index + 1}. {item.productName || "—"}
@@ -749,7 +773,7 @@ export default function PurchaseOrderDetailPage() {
                         </div>
                       ) : null}
                     </div>
-                    <div className="rounded-xl bg-white px-3 py-2 text-right shadow-sm">
+                    <div className="shrink-0 rounded-xl bg-white px-3 py-2 text-right shadow-sm">
                       <div className="text-[11px] text-slate-400">金额</div>
                       <div className="mt-1 text-base font-black text-slate-950">
                         {formatAmount(amount)}元
@@ -757,19 +781,19 @@ export default function PurchaseOrderDetailPage() {
                     </div>
                   </div>
 
-                  <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 border-t border-slate-100">
                     <label className="block">
-                      <div className="mb-1 text-[11px] text-slate-500">留货数量</div>
+                      <div className="px-4 pt-3 text-[11px] text-slate-500">留货数量</div>
                       {isEditing ? (
                         <input
                           value={formatSourceQuantityInput(sourceDisplay.quantity, {
                             unit: sourceDisplay.unit,
                           })}
                           onChange={(e) => handleQuantityInputChange(item.id, e.target.value)}
-                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
+                          className="mx-4 mb-3 mt-1 h-10 w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
                         />
                       ) : (
-                        <div className="h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-right text-sm font-medium text-slate-500">
+                        <div className="px-4 pb-3 pt-1 text-right text-sm font-semibold text-slate-500">
                           {sourceDisplay.quantity == null
                             ? "—"
                             : formatSourceQuantityInput(sourceDisplay.quantity, {
@@ -780,7 +804,7 @@ export default function PurchaseOrderDetailPage() {
                     </label>
 
                     <label className="block">
-                      <div className="mb-1 text-[11px] text-slate-500">重量（吨）</div>
+                      <div className="px-4 pt-3 text-[11px] text-slate-500">重量</div>
                       {isEditing ? (
                         <input
                           value={
@@ -788,61 +812,61 @@ export default function PurchaseOrderDetailPage() {
                             (item.weight == null ? "" : String(item.weight))
                           }
                           onChange={(e) => handleWeightInputChange(item.id, e.target.value)}
-                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
+                          className="mx-4 mb-3 mt-1 h-10 w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
                         />
                       ) : (
-                        <div className="h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-right text-sm font-semibold text-slate-900">
+                        <div className="px-4 pb-3 pt-1 text-right text-sm font-semibold text-slate-950">
                           {formatWeight(item.weight)}
                         </div>
                       )}
                     </label>
 
                     <label className="block">
-                      <div className="mb-1 text-[11px] text-slate-500">单价</div>
+                      <div className="px-4 pt-3 text-[11px] text-slate-500">单价</div>
                       {isEditing ? (
                         <input
                           value={String(item.unitPrice ?? "")}
                           onChange={(e) =>
                             handleRowChange(item.id, "unitPrice", Number(e.target.value || 0))
                           }
-                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
+                          className="mx-4 mb-3 mt-1 h-10 w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
                         />
                       ) : (
-                        <div className="h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-right text-sm font-semibold text-slate-900">
+                        <div className="px-4 pb-3 pt-1 text-right text-sm font-semibold text-slate-950">
                           {item.unitPrice == null ? "—" : formatAmount(Number(item.unitPrice))}
                         </div>
                       )}
                     </label>
 
                     <label className="block">
-                      <div className="mb-1 text-[11px] text-slate-500">计税方式</div>
+                      <div className="px-4 pt-3 text-[11px] text-slate-500">计税方式</div>
                       {isEditing ? (
                         <select
                           value={item.taxMode || "incl_tax"}
                           onChange={(e) => handleRowChange(item.id, "taxMode", e.target.value)}
-                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
+                          className="mx-4 mb-3 mt-1 h-10 w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
                         >
                           <option value="incl_tax">含税</option>
                           <option value="excl_tax">不含税</option>
                         </select>
                       ) : (
-                        <div className="h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                        <div className="px-4 pb-3 pt-1 text-right text-sm font-semibold text-slate-700">
                           {item.taxMode === "excl_tax" ? "不含税" : "含税"}
                         </div>
                       )}
                     </label>
                   </div>
 
-                  <label className="mt-2 block">
-                    <div className="mb-1 text-[11px] text-slate-500">备注</div>
+                  <label className="block border-t border-slate-100">
+                    <div className="px-4 pt-3 text-[11px] text-slate-500">备注</div>
                     {isEditing ? (
                       <input
                         value={item.remark || ""}
                         onChange={(e) => handleRowChange(item.id, "remark", e.target.value)}
-                        className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
+                        className="mx-4 mb-3 mt-1 h-10 w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
                       />
                     ) : (
-                      <div className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
+                      <div className="px-4 pb-3 pt-1 text-sm text-slate-600">
                         {item.remark || "—"}
                       </div>
                     )}
@@ -854,39 +878,39 @@ export default function PurchaseOrderDetailPage() {
 
           <div className="hidden overflow-hidden rounded-2xl border border-slate-200 md:block">
             <div className="overflow-x-auto">
-              <table className="min-w-full table-fixed border-collapse text-sm">
+              <table className="min-w-full table-fixed border-collapse text-[13px]">
                 <colgroup>
-                  <col className="w-[6%]" />
-                  <col className="w-[16%]" />
+                  <col className="w-[5%]" />
+                  <col className="w-[14%]" />
                   <col className="w-[20%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[9%]" />
                   <col className="w-[10%]" />
-                  <col className="w-[12%]" />
-                  <col className="w-[7%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[10%]" />
                 </colgroup>
                 <thead>
-                  <tr className="bg-slate-100 text-left text-sm text-slate-700">
-                    <th className="border-b border-slate-200 px-4 py-3 font-semibold">行号</th>
-                    <th className="border-b border-slate-200 px-4 py-3 font-semibold">产品</th>
-                    <th className="border-b border-slate-200 px-4 py-3 font-semibold">规格</th>
-                    <th className="border-b border-slate-200 px-4 py-3 text-right font-semibold">
+                  <tr className="bg-slate-100 text-left text-[13px] text-slate-700">
+                    <th className="border-b border-slate-200 px-3 py-3 font-semibold">行号</th>
+                    <th className="border-b border-slate-200 px-3 py-3 font-semibold">产品</th>
+                    <th className="border-b border-slate-200 px-3 py-3 font-semibold">规格</th>
+                    <th className="border-b border-slate-200 px-3 py-3 text-right font-semibold">
                       留货数量
                     </th>
-                    <th className="border-b border-slate-200 px-4 py-3 text-right font-semibold">
+                    <th className="border-b border-slate-200 px-3 py-3 text-right font-semibold">
                       重量
                     </th>
-                    <th className="border-b border-slate-200 px-4 py-3 text-right font-semibold">
+                    <th className="border-b border-slate-200 px-3 py-3 text-right font-semibold">
                       单价
                     </th>
-                    <th className="border-b border-slate-200 px-4 py-3 text-center font-semibold">
+                    <th className="border-b border-slate-200 px-3 py-3 text-center font-semibold">
                       计税方式
                     </th>
-                    <th className="border-b border-slate-200 px-4 py-3 text-right font-semibold">
+                    <th className="border-b border-slate-200 px-3 py-3 text-right font-semibold">
                       金额
                     </th>
-                    <th className="border-b border-slate-200 px-4 py-3 font-semibold">备注</th>
+                    <th className="border-b border-slate-200 px-3 py-3 font-semibold">备注</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -900,54 +924,54 @@ export default function PurchaseOrderDetailPage() {
                           isEditing ? "bg-amber-50/10" : "bg-white"
                         }`}
                       >
-                        <td className="border-b border-slate-100 px-4 py-4 align-top text-center font-semibold text-slate-900">
+                        <td className="border-b border-slate-100 px-3 py-3 align-top text-center font-semibold text-slate-900">
                           {index + 1}
                         </td>
-                        <td className="border-b border-slate-100 px-4 py-4 align-top">
+                        <td className="border-b border-slate-100 px-3 py-3 align-top">
                           {isEditing ? (
                             <input
                               value={item.productName}
                               onChange={(e) =>
                                 handleRowChange(item.id, "productName", e.target.value)
                               }
-                              className="h-11 w-40 rounded-2xl border border-slate-200 bg-white px-4 text-sm outline-none focus:border-slate-900"
+                              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
                             />
                           ) : (
                             <div className="min-w-0">
-                              <div className="font-semibold text-slate-950">
+                              <div className="break-words font-semibold leading-5 text-slate-950">
                                 {item.productName || "—"}
                               </div>
                             </div>
                           )}
                         </td>
-                        <td className="border-b border-slate-100 px-4 py-4 align-top">
+                        <td className="border-b border-slate-100 px-3 py-3 align-top">
                           {isEditing ? (
                             <input
                               value={item.spec || ""}
                               onChange={(e) => handleRowChange(item.id, "spec", e.target.value)}
-                              className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm outline-none focus:border-slate-900"
+                              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
                             />
                           ) : (
-                            <div className="space-y-2">
-                              <div className="font-semibold text-slate-900">
+                            <div className="space-y-1.5">
+                              <div className="break-words font-semibold leading-5 text-slate-900">
                                 {formatSpecRelation(item).purchaseSpec}
                               </div>
                               {formatSpecRelation(item).isConverted ? (
-                                <div className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-500">
+                                <div className="inline-flex max-w-full rounded-full bg-slate-100 px-2.5 py-1 text-[12px] leading-4 text-slate-500">
                                   合同规格 {formatSpecRelation(item).contractSpec}
                                 </div>
                               ) : null}
                             </div>
                           )}
                         </td>
-                        <td className="border-b border-slate-100 px-4 py-4 text-right align-top">
+                        <td className="border-b border-slate-100 px-3 py-3 text-right align-top">
                           {isEditing ? (
                             <input
                               value={formatSourceQuantityInput(sourceDisplay.quantity, {
                                 unit: sourceDisplay.unit,
                               })}
                               onChange={(e) => handleQuantityInputChange(item.id, e.target.value)}
-                              className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-right text-sm outline-none focus:border-slate-900"
+                              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
                             />
                           ) : (
                             <span className="font-medium text-slate-400">
@@ -959,7 +983,7 @@ export default function PurchaseOrderDetailPage() {
                             </span>
                           )}
                         </td>
-                        <td className="border-b border-slate-100 px-4 py-4 text-right align-top">
+                        <td className="border-b border-slate-100 px-3 py-3 text-right align-top">
                           {isEditing ? (
                             <input
                               value={
@@ -967,7 +991,7 @@ export default function PurchaseOrderDetailPage() {
                                 (item.weight == null ? "" : String(item.weight))
                               }
                               onChange={(e) => handleWeightInputChange(item.id, e.target.value)}
-                              className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-right text-sm outline-none focus:border-slate-900"
+                              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
                             />
                           ) : (
                             <span className="font-semibold text-slate-900">
@@ -975,14 +999,14 @@ export default function PurchaseOrderDetailPage() {
                             </span>
                           )}
                         </td>
-                        <td className="border-b border-slate-100 px-4 py-4 text-right align-top">
+                        <td className="border-b border-slate-100 px-3 py-3 text-right align-top">
                           {isEditing ? (
                             <input
                               value={String(item.unitPrice ?? "")}
                               onChange={(e) =>
                                 handleRowChange(item.id, "unitPrice", Number(e.target.value || 0))
                               }
-                              className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-right text-sm outline-none focus:border-slate-900"
+                              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
                             />
                           ) : (
                             <span className="font-semibold text-slate-900">
@@ -990,12 +1014,12 @@ export default function PurchaseOrderDetailPage() {
                             </span>
                           )}
                         </td>
-                        <td className="border-b border-slate-100 px-4 py-4 text-center align-top">
+                        <td className="border-b border-slate-100 px-3 py-3 text-center align-top">
                           {isEditing ? (
                             <select
                               value={item.taxMode || "incl_tax"}
                               onChange={(e) => handleRowChange(item.id, "taxMode", e.target.value)}
-                              className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-center text-sm outline-none focus:border-slate-900"
+                              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-center text-sm outline-none focus:border-slate-900"
                             >
                               <option value="incl_tax">含税</option>
                               <option value="excl_tax">不含税</option>
@@ -1006,21 +1030,23 @@ export default function PurchaseOrderDetailPage() {
                             <span className="text-slate-700">含税</span>
                           )}
                         </td>
-                        <td className="border-b border-slate-100 px-4 py-4 text-right align-top">
-                          <span className="text-lg font-black tracking-tight text-slate-950">
+                        <td className="border-b border-slate-100 px-3 py-3 text-right align-top">
+                          <span className="text-base font-black tracking-tight text-slate-950">
                             {formatAmount(amount)}
                           </span>
-                          <span className="ml-1 text-sm font-semibold text-slate-500">元</span>
+                          <span className="ml-1 text-xs font-semibold text-slate-500">元</span>
                         </td>
-                        <td className="border-b border-slate-100 px-4 py-4 align-top">
+                        <td className="border-b border-slate-100 px-3 py-3 align-top">
                           {isEditing ? (
                             <input
                               value={item.remark || ""}
                               onChange={(e) => handleRowChange(item.id, "remark", e.target.value)}
-                              className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm outline-none focus:border-slate-900"
+                              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
                             />
                           ) : (
-                            <div className="text-sm text-slate-600">{item.remark || "—"}</div>
+                            <div className="break-words leading-5 text-slate-600">
+                              {item.remark || "—"}
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -1060,20 +1086,20 @@ export default function PurchaseOrderDetailPage() {
             <div className="grid gap-px bg-slate-200 lg:grid-cols-[1.1fr_1fr_1fr]">
               <div className="bg-white px-5 py-4">
                 <div className="text-sm font-semibold text-slate-900">汇总</div>
-                <div className="mt-1 text-sm text-slate-500">数量、重量与金额自动汇总。</div>
+                <div className="mt-1 text-xs text-slate-500">数量、重量与金额自动汇总。</div>
               </div>
               <div className="bg-white px-5 py-4">
                 <div className="text-xs text-slate-500">总重量</div>
-                <div className="mt-2 text-[1.75rem] font-black tracking-tight text-slate-950 md:text-[1.875rem]">
+                <div className="mt-1 text-[1.45rem] font-black tracking-tight text-slate-950 md:text-[1.6rem]">
                   {formatQuantity(summary.totalWeight)}
-                  <span className="ml-1 text-base font-bold text-slate-500">吨</span>
+                  <span className="ml-1 text-sm font-bold text-slate-500">吨</span>
                 </div>
               </div>
               <div className="bg-white px-5 py-4">
                 <div className="text-xs text-slate-500">总金额</div>
-                <div className="mt-2 text-[1.875rem] font-black tracking-tight text-slate-950 md:text-[2rem]">
+                <div className="mt-1 text-[1.5rem] font-black tracking-tight text-slate-950 md:text-[1.7rem]">
                   {formatAmount(summary.totalAmount)}
-                  <span className="ml-1 text-base font-bold text-slate-500">元</span>
+                  <span className="ml-1 text-sm font-bold text-slate-500">元</span>
                 </div>
               </div>
             </div>
@@ -1081,20 +1107,24 @@ export default function PurchaseOrderDetailPage() {
 
           <div className="mt-5 hidden rounded-2xl border border-slate-200 bg-white px-5 py-5 md:block">
             <div className="hidden flex-col gap-4 lg:flex-row lg:items-center lg:justify-between md:flex">
-              <div className="text-sm text-slate-500">单据操作沿用当前逻辑。</div>
+              <div className="text-sm text-slate-500">
+                {isEditing ? "编辑完成后保存修改。" : "单据已保存，如需调整请先进入编辑。"}
+              </div>
               <div className="flex flex-wrap items-center justify-end gap-3">
                 <Button
                   variant="outline"
                   onClick={() =>
                     router.push(
-                      `/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`
+                      isPurchasePaid
+                        ? paymentRecordsHref
+                        : `/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`
                     )
                   }
                   className="h-11 rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold"
                 >
-                  生成付款单
+                  {isPurchasePaid ? "查看付款单" : "生成付款单"}
                 </Button>
-                {isEditing && (
+                {isEditing ? (
                   <Button
                     variant="outline"
                     onClick={handleCancelEdit}
@@ -1102,14 +1132,24 @@ export default function PurchaseOrderDetailPage() {
                   >
                     取消编辑
                   </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsEditing(true)}
+                    className="h-11 rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold"
+                  >
+                    编辑单据
+                  </Button>
                 )}
-                <Button
-                  onClick={() => void handleSave()}
-                  disabled={saving}
-                  className="h-11 rounded-2xl bg-slate-950 px-5 text-sm font-semibold text-white hover:bg-slate-800"
-                >
-                  {saving ? "保存中..." : isEditing ? "保存修改" : "保存当前单据"}
-                </Button>
+                {isEditing ? (
+                  <Button
+                    onClick={() => void handleSave()}
+                    disabled={saving}
+                    className="h-11 rounded-2xl bg-slate-950 px-5 text-sm font-semibold text-white hover:bg-slate-800"
+                  >
+                    {saving ? "保存中..." : "保存修改"}
+                  </Button>
+                ) : null}
               </div>
             </div>
           </div>
@@ -1120,12 +1160,16 @@ export default function PurchaseOrderDetailPage() {
           <button
             type="button"
             onClick={() =>
-              router.push(`/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`)
+              router.push(
+                isPurchasePaid
+                  ? paymentRecordsHref
+                  : `/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`
+              )
             }
             className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
           >
             <CreditCard className="h-[22px] w-[22px]" />
-            <span>付款单</span>
+            <span>{isPurchasePaid ? "付款单" : "付款"}</span>
           </button>
           <button
             type="button"
@@ -1141,12 +1185,16 @@ export default function PurchaseOrderDetailPage() {
           </button>
           <button
             type="button"
-            onClick={() => void handleSave()}
-            disabled={saving}
+            onClick={isEditing ? () => void handleSave() : () => setIsEditing(true)}
+            disabled={isEditing && saving}
             className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
           >
-            <Save className="h-[22px] w-[22px]" />
-            <span>{saving ? "保存中" : "保存"}</span>
+            {isEditing ? (
+              <Save className="h-[22px] w-[22px]" />
+            ) : (
+              <PencilLine className="h-[22px] w-[22px]" />
+            )}
+            <span>{isEditing ? (saving ? "保存中" : "保存") : "编辑"}</span>
           </button>
           <button
             type="button"

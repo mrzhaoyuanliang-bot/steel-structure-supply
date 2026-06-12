@@ -473,6 +473,11 @@ export default function PayableDetailPage() {
 
   const taxMeta = getTaxModeMeta(payable.taxMode);
   const paymentMeta = getPurchasePaymentStatusMeta(payable.paymentStatus);
+  const isPayablePaid = payable.paymentStatus === "PAID" || payable.unpaidAmount <= 0;
+  const paymentRecordsHref = `/favorites/purchase-payment-records?purchaseOrderId=${order.id}`;
+  const otherRelatedPayables = relatedPayables.filter((item) => item.id !== order.id);
+  const shouldShowRelatedPayables =
+    Boolean(order.contractId) && (loadingRelatedPayables || otherRelatedPayables.length > 0);
   const quantityDisplayText =
     payable.totalQuantity > 0
       ? `${formatQuantity(payable.totalQuantity)} ${payable.unit}`
@@ -534,17 +539,17 @@ export default function PayableDetailPage() {
         <div className="gxt-container space-y-4 px-4 py-5 md:space-y-5 md:px-8 md:py-6">
           <DocumentFlowSection docType="payable" docId={order.id} />
 
-          {order.contractId ? (
+          {shouldShowRelatedPayables ? (
             <section className="rounded-[16px] border border-gray-200 bg-white p-4 shadow-sm md:rounded-3xl md:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div className="text-base font-semibold text-gray-900">本合同应付款</div>
+                  <div className="text-base font-semibold text-gray-900">同合同其他应付款</div>
                   <div className="mt-1 text-xs leading-5 text-gray-500 md:text-sm">
-                    显示合同 {order.contractNoSnapshot || "—"} 下的全部应付款，点击可进入详情。
+                    显示合同 {order.contractNoSnapshot || "—"} 下除当前单据外的其他应付款。
                   </div>
                 </div>
                 <div className="text-sm font-semibold text-gray-400">
-                  共 {relatedPayables.length} 张
+                  共 {otherRelatedPayables.length} 张
                 </div>
               </div>
 
@@ -554,9 +559,8 @@ export default function PayableDetailPage() {
                     <Loader2 className="h-4 w-4 animate-spin" />
                     正在加载本合同应付款...
                   </div>
-                ) : relatedPayables.length > 0 ? (
-                  relatedPayables.map((item) => {
-                    const isCurrent = item.id === order.id;
+                ) : otherRelatedPayables.length > 0 ? (
+                  otherRelatedPayables.map((item) => {
                     const itemPayableAmount = Number(item.totalAmount || 0);
                     const itemContent = (
                       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -566,13 +570,9 @@ export default function PayableDetailPage() {
                               {item.purchaseNo || `CG${String(item.id).padStart(6, "0")}`}
                             </span>
                             <span
-                              className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                                isCurrent
-                                  ? "border border-amber-200 bg-amber-50 text-amber-700"
-                                  : "border border-gray-200 bg-white text-gray-600"
-                              }`}
+                              className="rounded-full border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600"
                             >
-                              {isCurrent ? "当前查看" : "查看详情"}
+                              查看详情
                             </span>
                           </div>
                           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 md:text-sm">
@@ -581,22 +581,9 @@ export default function PayableDetailPage() {
                             <span>货款应付：{formatAmount(itemPayableAmount)} 元</span>
                           </div>
                         </div>
-                        <div className="text-sm font-medium text-gray-500">
-                          {isCurrent ? "当前页" : "进入应付"}
-                        </div>
+                        <div className="text-sm font-medium text-gray-500">进入应付</div>
                       </div>
                     );
-
-                    if (isCurrent) {
-                      return (
-                        <div
-                          key={item.id}
-                          className="rounded-[14px] border border-amber-200 bg-amber-50/50 px-3.5 py-3.5 md:rounded-2xl md:px-4 md:py-4"
-                        >
-                          {itemContent}
-                        </div>
-                      );
-                    }
 
                     return (
                       <Link
@@ -638,10 +625,19 @@ export default function PayableDetailPage() {
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <Link
-                  href={`/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`}
-                  className="hidden h-10 items-center rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 md:inline-flex"
+                  href={
+                    isPayablePaid
+                      ? paymentRecordsHref
+                      : `/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`
+                  }
+                  className={[
+                    "hidden h-10 items-center rounded-2xl px-4 text-sm font-semibold transition md:inline-flex",
+                    isPayablePaid
+                      ? "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                      : "bg-slate-900 text-white hover:bg-slate-800",
+                  ].join(" ")}
                 >
-                  进入付款
+                  {isPayablePaid ? "查看付款单" : "进入付款"}
                 </Link>
                 <div className="rounded-[14px] border border-gray-200 bg-gray-50/80 px-3.5 py-3 text-right md:rounded-2xl md:px-4">
                   <div className="text-[11px] font-medium tracking-[0.16em] text-gray-400">
@@ -783,14 +779,27 @@ export default function PayableDetailPage() {
                     <span>累计已付</span>
                     <span className="font-semibold">{formatAmount(payable.paidAmount)} 元</span>
                   </div>
-                  <div className="flex items-center justify-between text-sm text-gray-700">
-                    <span>待核未付</span>
-                    <span className="font-semibold">{formatAmount(payable.pendingAmount)} 元</span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm text-gray-700">
-                    <span>剩余未付</span>
-                    <span className="font-semibold">{formatAmount(payable.unpaidAmount)} 元</span>
-                  </div>
+                  {isPayablePaid ? (
+                    <div className="flex items-center justify-between rounded-2xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+                      <span>结清状态</span>
+                      <span className="font-semibold">已付清</span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between text-sm text-gray-700">
+                        <span>待核未付</span>
+                        <span className="font-semibold">
+                          {formatAmount(payable.pendingAmount)} 元
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm text-gray-700">
+                        <span>剩余未付</span>
+                        <span className="font-semibold">
+                          {formatAmount(payable.unpaidAmount)} 元
+                        </span>
+                      </div>
+                    </>
+                  )}
                   <div className="flex items-center justify-between text-sm text-gray-700">
                     <span>付款进度</span>
                     <span className="font-semibold">{formatAmount(payable.paymentProgress)}%</span>
@@ -1250,13 +1259,19 @@ export default function PayableDetailPage() {
               type="button"
               onClick={() =>
                 router.push(
-                  `/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`
+                  isPayablePaid
+                    ? paymentRecordsHref
+                    : `/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`
                 )
               }
               className="flex flex-col items-center gap-1.5 text-xs font-medium text-emerald-700"
             >
-              <Plus className="h-[22px] w-[22px]" />
-              <span>付款</span>
+              {isPayablePaid ? (
+                <FileText className="h-[22px] w-[22px]" />
+              ) : (
+                <Plus className="h-[22px] w-[22px]" />
+              )}
+              <span>{isPayablePaid ? "付款单" : "付款"}</span>
             </button>
           </div>
           <div className="mx-auto mt-3.5 h-1.5 w-32 rounded-full bg-black" />

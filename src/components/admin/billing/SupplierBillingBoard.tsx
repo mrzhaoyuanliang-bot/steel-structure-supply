@@ -19,6 +19,12 @@ function formatCurrency(value: number) {
   })}`;
 }
 
+function formatInvoiceGap(requiredAmount: number, receivedAmount: number) {
+  const gap = Math.round((requiredAmount - receivedAmount) * 100) / 100;
+  if (gap >= 0) return formatCurrency(gap);
+  return `多收 ${formatCurrency(Math.abs(gap))}`;
+}
+
 type SortKey = "unpaid" | "payable" | "invoice" | "count" | "name";
 
 export default function SupplierBillingBoard({ stats, suppliers }: SupplierBillingBoardProps) {
@@ -165,7 +171,10 @@ export default function SupplierBillingBoard({ stats, suppliers }: SupplierBilli
                         {formatCurrency(supplier.purchaseInvoiceReceivedAmount)}
                       </td>
                       <td className="whitespace-nowrap px-5 py-4 tabular-nums text-amber-600">
-                        {formatCurrency(supplier.purchaseInvoiceUnreceivedAmount)}
+                        {formatInvoiceGap(
+                          supplier.purchaseInvoiceRequiredAmount,
+                          supplier.purchaseInvoiceReceivedAmount
+                        )}
                       </td>
                       <td className="px-5 py-4">
                         <button
@@ -219,12 +228,7 @@ export default function SupplierBillingBoard({ stats, suppliers }: SupplierBilli
                                   {supplier.purchases.map((purchase) => (
                                     <tr key={purchase.purchaseOrderId} className="text-gray-700">
                                       <td className="px-4 py-3 font-semibold text-gray-900">
-                                        <Link
-                                          className="hover:text-cyan-700"
-                                          href={`/favorites/payables/${purchase.purchaseOrderId}`}
-                                        >
-                                          {purchase.purchaseNo}
-                                        </Link>
+                                        {purchase.purchaseNo}
                                       </td>
                                       <td className="px-4 py-3">
                                         {purchase.contractId ? (

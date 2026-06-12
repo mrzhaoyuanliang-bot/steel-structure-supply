@@ -391,6 +391,40 @@ function buildPurchaseSummary(
   };
 }
 
+function buildPayableMetaText(purchaseSummary: PurchaseSummaryRef | null) {
+  if (!purchaseSummary || purchaseSummary.orderCount <= 0) return null;
+  const prefix = `${purchaseSummary.orderCount}张`;
+  if (purchaseSummary.paymentStatus === "PAID") {
+    return `${prefix} · 已付 ¥${formatPipelineAmount(purchaseSummary.paidAmount)}`;
+  }
+  if (purchaseSummary.paymentStatus === "PARTIAL") {
+    return `${prefix} · 已付 ¥${formatPipelineAmount(purchaseSummary.paidAmount)} / 待付 ¥${formatPipelineAmount(purchaseSummary.unpaidAmount)}`;
+  }
+  return `${prefix} · 应付 ¥${formatPipelineAmount(purchaseSummary.totalAmount)}`;
+}
+
+function buildSettlementMetaText(settlement: SettlementRef | null) {
+  if (!settlement) return null;
+  const totalAmount = Math.max(0, Number(settlement.totalAmount || 0));
+  const paidAmount = Math.max(0, Number(settlement.paidAmount || 0));
+  const shortfallAmount = Math.max(0, Number(settlement.acceptedShortfallAmount || 0));
+  const effectivePaidAmount = round2(paidAmount + shortfallAmount);
+  const unpaidAmount = round2(Math.max(0, totalAmount - effectivePaidAmount));
+  const shortfallText =
+    shortfallAmount > 0 ? ` · 抹零 ¥${formatPipelineAmount(shortfallAmount)}` : "";
+
+  if (
+    settlement.paymentStatus === "PAID" ||
+    (totalAmount > 0 && effectivePaidAmount >= totalAmount)
+  ) {
+    return `已收 ¥${formatPipelineAmount(paidAmount)}${shortfallText}`;
+  }
+  if (settlement.paymentStatus === "PARTIAL" || effectivePaidAmount > 0) {
+    return `已收 ¥${formatPipelineAmount(paidAmount)}${shortfallText} / 待收 ¥${formatPipelineAmount(unpaidAmount)}`;
+  }
+  return `应收 ¥${formatPipelineAmount(totalAmount)}`;
+}
+
 function latestByDate<T extends { updatedAt?: Date; createdAt?: Date }>(rows: T[]) {
   return (
     [...rows].sort((a, b) => {
@@ -2079,21 +2113,21 @@ function buildNodes(
         label: STAGE_LABELS[key],
         state: purchasePaymentState,
         metaText:
-          key === "payable"
-            ? purchaseSummary && purchaseSummary.orderCount > 0
-              ? `${purchaseSummary.orderCount}张 · 应付 ¥${formatPipelineAmount(purchaseSummary.totalAmount)}`
-              : null
-            : key === "purchasePayment"
-              ? purchaseSummary && purchaseSummary.orderCount > 0
-                ? purchaseSummary.paymentStatus === "PAID"
-                  ? "完成付款"
-                  : purchaseSummary.paymentStatus === "PARTIAL"
-                    ? `部分付款 · ${purchaseSummary.paymentRecordCount}笔`
-                    : purchaseSummary.paymentRecordCount > 0
-                      ? `未付 · ${purchaseSummary.paymentRecordCount}笔`
-                      : "未付"
-                : null
-              : metaText,
+          key === "settlement"
+            ? buildSettlementMetaText(ctx.settlement)
+            : key === "payable"
+              ? buildPayableMetaText(purchaseSummary)
+              : key === "purchasePayment"
+                ? purchaseSummary && purchaseSummary.orderCount > 0
+                  ? purchaseSummary.paymentStatus === "PAID"
+                    ? "完成付款"
+                    : purchaseSummary.paymentStatus === "PARTIAL"
+                      ? `部分付款 · ${purchaseSummary.paymentRecordCount}笔`
+                      : purchaseSummary.paymentRecordCount > 0
+                        ? `未付 · ${purchaseSummary.paymentRecordCount}笔`
+                        : "未付"
+                  : null
+                : metaText,
         href,
         entityId,
         isClickable: Boolean(href),

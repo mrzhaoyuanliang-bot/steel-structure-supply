@@ -9,6 +9,7 @@ import {
   FileText,
   Loader2,
   MoreHorizontal,
+  Pencil,
   Trash2,
   Truck,
 } from "lucide-react";
@@ -74,6 +75,7 @@ export default function LoadingOrderDetailPage() {
   const [selectedPurchaseItemIds, setSelectedPurchaseItemIds] = useState<number[]>([]);
   const [relatedOrders, setRelatedOrders] = useState<LoadingOrderListRow[]>([]);
   const [loadingRelatedOrders, setLoadingRelatedOrders] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
 
   const sourceLabel = order
     ? order.holdOrderId
@@ -120,6 +122,7 @@ export default function LoadingOrderDetailPage() {
 
   useEffect(() => {
     if (!order) return;
+    setEditorOpen(false);
     setSelectedDeliveryItemIds(order.items.map((item) => item.id));
     setSelectedPurchaseItemIds(
       order.items.filter((item) => item.generatedPurchaseOrderId == null).map((item) => item.id)
@@ -691,60 +694,79 @@ export default function LoadingOrderDetailPage() {
                     </div>
                   </div>
                 </div>
+                <Button
+                  variant="outline"
+                  onClick={() => setEditorOpen((prev) => !prev)}
+                  className="mt-4 h-10 w-full rounded-2xl text-sm font-semibold"
+                >
+                  <Pencil className="mr-1.5 h-4 w-4" />
+                  {editorOpen ? "收起编辑" : "编辑信息"}
+                </Button>
               </section>
 
-              <section className="rounded-[16px] border border-gray-200 bg-white p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-base font-bold text-gray-950">装车内容</div>
-                    <div className="mt-1 text-sm text-gray-500">
-                      生成时间：{formatLoadingOrderDateTime(order.createdAt)}
+              {editorOpen ? (
+                <LoadingOrderEditor
+                  order={order}
+                  onSaved={setOrder}
+                  defaultEditing
+                  onClose={() => setEditorOpen(false)}
+                />
+              ) : null}
+
+              {!editorOpen ? (
+                <section className="rounded-[16px] border border-gray-200 bg-white p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-base font-bold text-gray-950">装车内容</div>
+                      <div className="mt-1 text-sm text-gray-500">
+                        生成时间：{formatLoadingOrderDateTime(order.createdAt)}
+                      </div>
+                    </div>
+                    <div className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600">
+                      {order.listNameSnapshot || "手录链路"}
                     </div>
                   </div>
-                  <div className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600">
-                    {order.listNameSnapshot || "手录链路"}
-                  </div>
-                </div>
 
-                <div className="mt-4 space-y-3">
-                  {order.items.map((item) => (
-                    <div
-                      key={item.id}
-                      className="rounded-[14px] border border-gray-200 bg-white px-4 py-4"
-                    >
-                      <div className="text-base font-bold text-gray-950">
-                        {item.productNameSnapshot}
-                      </div>
-                      <div className="mt-3 grid grid-cols-2 gap-3">
-                        <div className="rounded-xl bg-gray-50 px-3 py-3">
-                          <div className="text-xs text-gray-500">规格</div>
-                          <div className="mt-1 text-sm font-semibold text-gray-950">
-                            {item.specSnapshot || "—"}
+                  <div className="mt-4 space-y-3">
+                    {order.items.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-[14px] border border-gray-200 bg-white px-4 py-4"
+                      >
+                        <div className="text-base font-bold text-gray-950">
+                          {item.productNameSnapshot}
+                        </div>
+                        <div className="mt-3 grid grid-cols-2 gap-3">
+                          <div className="rounded-xl bg-gray-50 px-3 py-3">
+                            <div className="text-xs text-gray-500">规格</div>
+                            <div className="mt-1 text-sm font-semibold text-gray-950">
+                              {item.specSnapshot || "—"}
+                            </div>
+                          </div>
+                          <div className="rounded-xl bg-gray-50 px-3 py-3">
+                            <div className="text-xs text-gray-500">件支信息</div>
+                            <div className="mt-1 text-sm font-semibold text-gray-950">
+                              {resolveLoadingOrderPackCountText(item) ||
+                                item.warehouseSnapshot ||
+                                "—"}
+                            </div>
                           </div>
                         </div>
-                        <div className="rounded-xl bg-gray-50 px-3 py-3">
-                          <div className="text-xs text-gray-500">件支信息</div>
-                          <div className="mt-1 text-sm font-semibold text-gray-950">
-                            {resolveLoadingOrderPackCountText(item) ||
-                              item.warehouseSnapshot ||
-                              "—"}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <span className="inline-flex rounded-full bg-red-50 px-3 py-1 text-sm font-semibold text-red-600">
-                          {buildLoadingOrderQuantityText(item)}
-                        </span>
-                        {buildLoadingOrderWeightText(item) ? (
-                          <span className="inline-flex rounded-full bg-gray-900 px-3 py-1 text-sm font-semibold text-white">
-                            {buildLoadingOrderWeightText(item)}
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <span className="inline-flex rounded-full bg-red-50 px-3 py-1 text-sm font-semibold text-red-600">
+                            {buildLoadingOrderQuantityText(item)}
                           </span>
-                        ) : null}
+                          {buildLoadingOrderWeightText(item) ? (
+                            <span className="inline-flex rounded-full bg-gray-900 px-3 py-1 text-sm font-semibold text-white">
+                              {buildLoadingOrderWeightText(item)}
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
             </div>
 
             <div className="hidden rounded-3xl border border-gray-200 bg-white p-5 md:block">
@@ -784,6 +806,14 @@ export default function LoadingOrderDetailPage() {
                     : creatingPurchaseOrder
                       ? "生成中..."
                       : "生成进货单"}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setEditorOpen((prev) => !prev)}
+                  className="h-8 shrink-0 rounded-full px-3 text-xs font-semibold sm:h-9 sm:px-4 sm:text-sm"
+                >
+                  <Pencil className="mr-1 h-3.5 w-3.5 sm:mr-1.5 sm:h-4 sm:w-4" />
+                  {editorOpen ? "收起编辑" : "编辑信息"}
                 </Button>
                 <Button
                   variant="outline"
@@ -877,75 +907,88 @@ export default function LoadingOrderDetailPage() {
                   </div>
                 </div>
 
-                <div className="mt-5">
-                  <div className="mb-3 flex items-center justify-between">
-                    <div className="text-sm font-semibold text-gray-900">装车明细</div>
-                    <div className="text-xs text-gray-400">共 {order.itemCount} 项</div>
+                {editorOpen ? (
+                  <div className="mt-5">
+                    <LoadingOrderEditor
+                      order={order}
+                      onSaved={setOrder}
+                      defaultEditing
+                      onClose={() => setEditorOpen(false)}
+                    />
                   </div>
-                  <div className="overflow-hidden rounded-2xl border border-gray-200">
-                    <div className="grid grid-cols-[56px_1.4fr_1fr_1fr_120px_130px] bg-gray-100 px-4 py-3 text-sm font-semibold text-gray-700">
-                      <div className="text-center">No.</div>
-                      <div>商品</div>
-                      <div>规格</div>
-                      <div>件支信息</div>
-                      <div>留货数量</div>
-                      <div>装车重量</div>
-                    </div>
-                    {order.items.map((item, index) => (
-                      <div
-                        key={item.id}
-                        className="grid grid-cols-[56px_1.4fr_1fr_1fr_120px_130px] items-start border-t border-gray-100 px-4 py-4 text-sm text-gray-700 transition-colors hover:bg-gray-50/80"
-                      >
-                        <div className="text-center text-sm font-medium text-gray-500">
-                          {index + 1}
+                ) : (
+                  <>
+                    <div className="mt-5">
+                      <div className="mb-3 flex items-center justify-between">
+                        <div className="text-sm font-semibold text-gray-900">装车明细</div>
+                        <div className="text-xs text-gray-400">共 {order.itemCount} 项</div>
+                      </div>
+                      <div className="overflow-hidden rounded-2xl border border-gray-200">
+                        <div className="grid grid-cols-[56px_1.4fr_1fr_1fr_120px_130px] bg-gray-100 px-4 py-3 text-sm font-semibold text-gray-700">
+                          <div className="text-center">No.</div>
+                          <div>商品</div>
+                          <div>规格</div>
+                          <div>件支信息</div>
+                          <div>留货数量</div>
+                          <div>装车重量</div>
                         </div>
-                        <div>
-                          <div className="font-semibold text-gray-900">
-                            {item.productNameSnapshot}
+                        {order.items.map((item, index) => (
+                          <div
+                            key={item.id}
+                            className="grid grid-cols-[56px_1.4fr_1fr_1fr_120px_130px] items-start border-t border-gray-100 px-4 py-4 text-sm text-gray-700 transition-colors hover:bg-gray-50/80"
+                          >
+                            <div className="text-center text-sm font-medium text-gray-500">
+                              {index + 1}
+                            </div>
+                            <div>
+                              <div className="font-semibold text-gray-900">
+                                {item.productNameSnapshot}
+                              </div>
+                            </div>
+                            <div>{item.specSnapshot || "—"}</div>
+                            <div className="text-gray-500">
+                              {resolveLoadingOrderPackCountText(item) || "—"}
+                            </div>
+                            <div className="font-semibold text-gray-700">
+                              {formatPdfLoadingReservedQuantity(item)}
+                            </div>
+                            <div className="font-semibold text-gray-900">
+                              {formatPdfLoadingActualWeight(item)}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 rounded-2xl border border-gray-200 bg-gray-50/70 px-5 py-4">
+                      <div className="flex items-end justify-between">
+                        <div className="text-sm text-gray-500">
+                          汇总口径以装车明细数量与重量为准
+                        </div>
+                        <div className="flex gap-3">
+                          <div className="rounded-2xl bg-white px-4 py-3 text-right">
+                            <div className="text-xs font-medium tracking-wide text-gray-400">
+                              总项数
+                            </div>
+                            <div className="mt-1 text-lg font-semibold text-gray-900">
+                              {order.itemCount} 项
+                            </div>
+                          </div>
+                          <div className="rounded-2xl bg-white px-4 py-3 text-right">
+                            <div className="text-xs font-medium tracking-wide text-gray-400">
+                              总重量
+                            </div>
+                            <div className="mt-1 text-xl font-bold text-gray-900">
+                              {formatWeight(order.totalWeightTon, "吨")}
+                            </div>
                           </div>
                         </div>
-                        <div>{item.specSnapshot || "—"}</div>
-                        <div className="text-gray-500">
-                          {resolveLoadingOrderPackCountText(item) || "—"}
-                        </div>
-                        <div className="font-semibold text-gray-700">
-                          {formatPdfLoadingReservedQuantity(item)}
-                        </div>
-                        <div className="font-semibold text-gray-900">
-                          {formatPdfLoadingActualWeight(item)}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mt-5 rounded-2xl border border-gray-200 bg-gray-50/70 px-5 py-4">
-                  <div className="flex items-end justify-between">
-                    <div className="text-sm text-gray-500">汇总口径以装车明细数量与重量为准</div>
-                    <div className="flex gap-3">
-                      <div className="rounded-2xl bg-white px-4 py-3 text-right">
-                        <div className="text-xs font-medium tracking-wide text-gray-400">
-                          总项数
-                        </div>
-                        <div className="mt-1 text-lg font-semibold text-gray-900">
-                          {order.itemCount} 项
-                        </div>
-                      </div>
-                      <div className="rounded-2xl bg-white px-4 py-3 text-right">
-                        <div className="text-xs font-medium tracking-wide text-gray-400">
-                          总重量
-                        </div>
-                        <div className="mt-1 text-xl font-bold text-gray-900">
-                          {formatWeight(order.totalWeightTon, "吨")}
-                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
+                  </>
+                )}
               </div>
             </div>
-
-            <LoadingOrderEditor order={order} onSaved={setOrder} />
           </div>
         )}
       </div>

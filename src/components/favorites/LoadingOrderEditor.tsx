@@ -24,6 +24,8 @@ import {
 type LoadingOrderEditorProps = {
   order: LoadingOrderDetail;
   onSaved: (order: LoadingOrderDetail) => void;
+  defaultEditing?: boolean;
+  onClose?: () => void;
 };
 
 type QuantityState = {
@@ -136,9 +138,14 @@ function buildQuantityPatch(
   return buildExclusiveQuantityPatch(field, rawValue);
 }
 
-export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEditorProps) {
+export default function LoadingOrderEditor({
+  order,
+  onSaved,
+  defaultEditing = false,
+  onClose,
+}: LoadingOrderEditorProps) {
   const router = useRouter();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(defaultEditing);
   const [saving, setSaving] = useState(false);
   const [companyName, setCompanyName] = useState(order.companyName || "");
   const [pickupPerson, setPickupPerson] = useState(order.pickupPerson || "");
@@ -256,6 +263,7 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
       toast.success("装车单已更新");
       setEditing(false);
       onSaved(json.order as LoadingOrderDetail);
+      onClose?.();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "保存失败");
     } finally {
@@ -294,7 +302,10 @@ export default function LoadingOrderEditor({ order, onSaved }: LoadingOrderEdito
           <div className="flex flex-wrap gap-3">
             <Button
               variant="outline"
-              onClick={() => setEditing(false)}
+              onClick={() => {
+                setEditing(false);
+                onClose?.();
+              }}
               className="h-9 rounded-full px-4 text-sm font-semibold"
             >
               取消

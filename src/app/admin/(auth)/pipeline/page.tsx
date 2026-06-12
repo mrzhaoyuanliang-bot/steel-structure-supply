@@ -12,8 +12,9 @@ export default async function AdminPipelinePage() {
 
   const emptyTopStats: SummaryStat[] = [
     { label: "应收总额", value: "¥ 0.00", tone: "neutral" },
-    { label: "已回款金额", value: "¥ 0.00", tone: "emerald" },
-    { label: "未回款金额", value: "¥ 0.00", tone: "danger" },
+    { label: "实收款金额", value: "¥ 0.00", tone: "emerald" },
+    { label: "抹零核销", value: "¥ 0.00", tone: "warning" },
+    { label: "未收款金额", value: "¥ 0.00", tone: "danger" },
     { label: "逾期金额", value: "¥ 0.00", tone: "warning" },
   ];
   const emptyAllContractStats: SummaryStat[] = [

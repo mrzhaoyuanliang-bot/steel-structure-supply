@@ -145,10 +145,17 @@ export default function SpecPreviewPage({ params }: { params: Promise<{ id: stri
 
   const router = useRouter();
   const searchParams = useSearchParams();
+  const initialSnapshotTypeParam = searchParams.get("snapshotType");
   const [currentBasePriceId, setCurrentBasePriceId] = useState<string>(initialId);
   const [currentSnapshotType, setCurrentSnapshotType] = useState<
     BasePriceLite["snapshotType"] | ""
-  >("");
+  >(
+    initialSnapshotTypeParam === "pipe" ||
+      initialSnapshotTypeParam === "profile" ||
+      initialSnapshotTypeParam === "base"
+      ? initialSnapshotTypeParam
+      : ""
+  );
   const [data, setData] = useState<MatrixData | null>(null);
   const [loading, setLoading] = useState(true);
   const [resolving, setResolving] = useState(false);

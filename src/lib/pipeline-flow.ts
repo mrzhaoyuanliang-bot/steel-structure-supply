@@ -2546,14 +2546,14 @@ export async function getPipelineBoardData(viewerUserId: number) {
   );
   const inProgressOrders = sortByReceivablePriority(
     prioritizedOrders
-      .filter((item) => !item.flow.isPaymentSettled)
+      .filter((item) => item.paymentStatus !== "PAID")
       .map((item) => ({
         ...item,
         priorityRank: waitingPriorityMap.get(item.contractId) || null,
       }))
   );
   const completedOrders = [...prioritizedOrders]
-    .filter((item) => item.flow.isPaymentSettled)
+    .filter((item) => item.paymentStatus === "PAID")
     .sort((a, b) => b.sortTimestamp - a.sortTimestamp)
     .map((item) => ({
       ...item,
@@ -2571,6 +2571,7 @@ export async function getPipelineBoardData(viewerUserId: number) {
     allContractStats: billingOverview.stats,
     statusOptions: [
       { label: "全部收款状态", value: "all" },
+      { label: "未生成结算", value: "PENDING_SETTLEMENT" },
       { label: "未收款", value: "UNPAID" },
       { label: "部分收款", value: "PARTIAL" },
       { label: "已收款", value: "PAID" },

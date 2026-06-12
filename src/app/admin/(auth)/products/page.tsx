@@ -11,7 +11,13 @@ import MobileProductCard from "./_components/MobileProductCard";
 import RowProductList from "./_components/RowProductList";
 
 import { ParsedSpec, parseSpec } from "@/lib/specParser";
-import { PRODUCT_CATALOG, getParseStrategy, getProductSelectGroups } from "@/lib/productCatalog";
+import {
+  PRODUCT_CATALOG,
+  getParseStrategy,
+  getProductCategory,
+  getProductSelectGroups,
+  resolveProductCode,
+} from "@/lib/productCatalog";
 import { getProductImageUrl } from "@/utils/image-utils";
 
 // --- 类型定义 ---
@@ -54,6 +60,9 @@ const FALLBACK_IMG = "/images/default-product.webp";
 function normalizeProductCode(input: unknown): string {
   const raw = input == null ? "" : String(input).trim();
   if (!raw) return "";
+
+  const resolved = resolveProductCode(raw);
+  if (resolved) return resolved;
 
   // 已经是 code
   const byCode = PRODUCT_CATALOG.find((x) => x.code === raw);
@@ -632,21 +641,12 @@ export default function AdminProductsPage() {
   // --- 打开矩阵：✅ 统一 code 入口 ---
   const handleOpenMatrix = async (product: AdminProduct) => {
     const productMeta: AdminProduct & { productType?: string | null } = product;
-    // 1) 优先用 productType（最靠谱）
-    const rawType = (productMeta.productType || "").toString().trim();
-    let productType = normalizeProductCode(rawType);
-
-    // 2) 兜底：用 category（如果历史上塞过 code）
-    if (!productType) {
-      const rawCategory = productMeta.category;
-      productType = normalizeProductCode(rawCategory);
-    }
-
-    // 3) 兜底：用 name 反查目录 code
-    if (!productType) {
-      const byName = PRODUCT_CATALOG.find((x) => x.label === product.name);
-      productType = byName?.code || "";
-    }
+    // 1) 优先用 productType（最靠谱）；旧数据没有 productType 时再从 category/name 反查具体 code。
+    const productType =
+      resolveProductCode(productMeta.productType) ||
+      resolveProductCode(productMeta.category) ||
+      resolveProductCode(product.name) ||
+      "";
 
     if (!productType) {
       alert("未绑定产品类别（code），无法查看矩阵");
@@ -654,6 +654,30 @@ export default function AdminProductsPage() {
     }
 
     try {
+      if (getProductCategory(productType) === "管材") {
+        const res = await fetch("/api/admin/spec-json?list=suppliers", { cache: "no-store" });
+        const json = await res.json();
+        const first = Array.isArray(json.items)
+          ? json.items.find(
+              (item: { snapshotType?: string; productType?: string; basePriceId?: number }) =>
+                item.snapshotType === "pipe" && item.productType === productType && item.basePriceId
+            )
+          : null;
+        const snapshotId = first?.basePriceId ? Number(first.basePriceId) : NaN;
+
+        if (!Number.isFinite(snapshotId) || snapshotId <= 0) {
+          alert("该产品暂无价格快照数据");
+          return;
+        }
+
+        router.push(
+          `/admin/spec-preview/${snapshotId}?snapshotType=pipe&productType=${encodeURIComponent(
+            productType
+          )}&from=${encodeURIComponent("/admin/products")}`
+        );
+        return;
+      }
+
       // ✅ 查“是否存在基础价”，用 latest=1 + take=1（你后端支持哪个就用哪个）
       const url = `/api/admin/base-prices?productType=${encodeURIComponent(productType)}&latest=1&take=1`;
       const res = await fetch(url, { cache: "no-store" });

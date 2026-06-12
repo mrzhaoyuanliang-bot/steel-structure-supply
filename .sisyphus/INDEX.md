@@ -8,6 +8,7 @@
 
 | 功能                                   | 文件                                                        | 状态                               | 下一步                                                                                                          |
 | -------------------------------------- | ----------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 后台交易看板收款状态优化               | `plans/admin-pipeline-payment-status-optimization.md`       | 已完成                             | 业务确认 `PENDING_CONFIRMATION` 结算单是否计入后台应收汇总                                                      |
 | 登录系统安全与状态统一                 | `plans/auth-login-security-hardening.md`                    | 已完成                             | 手工验证前台登录后首页快照不含税价、后台导入源配置和无效 cookie 拒绝                                            |
 | 收藏列表加载性能优化                   | `plans/favorites-list-load-performance.md`                  | 已完成                             | 使用已登录账号打开 `/favorites`，在 Network 中确认首屏不再出现 `/api/public/quotes`                             |
 | 首页打开速度优化                       | `plans/home-load-performance.md`                            | 已完成                             | 发布前用真机复核首页默认 hero 视觉和透明 Logo；后续可单独评估全站重复请求收敛                                   |
@@ -36,6 +37,7 @@
 | 钢材智能查询页性能优化                 | `plans/price-query-page-performance.md`                     | 查询入口收口完成，待 DDL/同步/验收 | 执行 `product_price_flat` 补列 SQL 后生成 Prisma Client，同步历史扁平表，并抽查 `/prices`、详情页和智能查价接口 |
 | 后台产品管理页修复                     | `plans/admin-products-management-fixes.md`                  | 已完成，待线上手工验收             | 线上手工打开 `/admin/products`，抽查编辑保存、矩阵入口和移动端统计入口                                          |
 | 后台产品管理页 UI 优化                 | `plans/admin-products-management-ui-polish.md`              | 已定稿，待手工业务验收             | 手工打开 `/admin/products`，抽查规格简易/专业切换、主图移除保存、筛选换行和更多菜单不裁切                       |
+| 后台产品列表管类矩阵入口修复           | `plans/admin-products-pipe-matrix-entry-fix.md`             | 已完成                             | 手工打开 `/admin/products`，点击方管/镀锌方矩管“矩阵”，确认进入价格快照透视页                                   |
 | 地区品类 SEO 承接页                    | `plans/local-product-category-seo-pages.md`                 | 已完成                             | 发布后重提 sitemap，并抽查地区词、厂家词、规格词展现                                                            |
 | SEO 内链增强                           | `plans/seo-internal-link-enhancement.md`                    | 已完成                             | 发布后抽查规格页、地区页、价格查询页内链点击                                                                    |
 | SEO 后续计划清单                       | `plans/seo-roadmap.md`                                      | 已建立                             | 下周观察抓取和展现词；下个月规划厂家/来源页和价格表聚合页                                                       |

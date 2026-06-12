@@ -40,6 +40,7 @@
 | SEO 内链增强                           | `plans/seo-internal-link-enhancement.md`                    | 已完成                             | 发布后抽查规格页、地区页、价格查询页内链点击                                                                    |
 | SEO 后续计划清单                       | `plans/seo-roadmap.md`                                      | 已建立                             | 下周观察抓取和展现词；下个月规划厂家/来源页和价格表聚合页                                                       |
 | 产品详情管型钢涨跌箭头修复             | `plans/product-detail-structured-market-delta.md`           | 已完成                             | 发布后抽查管类、型钢类详情页；有涨跌差值的价格卡片应显示箭头                                                    |
+| 产品详情主图微闪优化                   | `plans/product-detail-main-image-flash-fix.md`              | 已完成                             | 手工打开 `/products` 进入详情页，确认主图不再微闪；切换缩略图确认图片正常                                       |
 | 首页收藏品种按有价产品展示             | `plans/home-favorite-product-priced-list.md`                | 已完成                             | 发布后打开首页，确认“① 收藏品种”包含有价型钢类产品                                                              |
 | iOS 产品中心手势返回闪烁修复           | `plans/ios-product-center-swipe-back-flash-fix.md`          | 已完成                             | 发布后用 iPhone Safari/PWA 从详情页右滑返回产品中心，确认列表不再闪一下                                         |
 | iOS 左右滑动切页闪烁修复               | `plans/ios-swipe-page-flash-fix.md`                         | 已暂停                             | 已恢复手机端原导航交互；如继续处理需另起不影响导航的方案                                                        |
@@ -85,6 +86,7 @@
 | 销售收款单测试清理删除入口             | `plans/sales-payment-record-delete-for-test-cleanup.md`     | 已完成                             | 删除测试收款单后，继续清理销售链结算单、发货单等上游单据                                                        |
 | 库存脏数据清理指引                     | `plans/inventory-dirty-data-cleanup-guidance.md`            | 已完成                             | 手工打开库存详情，确认能看到关联装车单并按链路处理                                                              |
 | 合同列表隐藏空未完成链路               | `plans/contracts-hide-empty-in-progress-flow.md`            | 已完成                             | 手工复核合同列表页无未完成合同时不显示链路区                                                                    |
+| 合同链路逻辑优化                       | `plans/contract-pipeline-logic-optimization.md`             | 已完成                             | 手工打开含抹零/采购费用的合同详情，复核收款、付款和利润节点状态                                                 |
 | 收藏精确到报价行                       | `plans/favorite-row-level-key.md`                           | 已完成                             | 手工打开价格详情页，分别收藏同规格不同仓库的多行，确认按钮状态和收藏页列表都按行区分                            |
 | WT 规格解析口径统一                    | `plans/wt-spec-parsing-consistency.md`                      | 已完成                             | 手工验证智能查价和报价接口对 `1000*0.3`、`0.3*1000` 返回一致                                                    |
 | 产品详情页规格解析收敛                 | `plans/product-detail-parser-convergence.md`                | 已完成                             | 手工打开详情页，抽查板卷、方矩管、圆管、C/Z 型钢、角钢/槽钢默认规格回填和规格列展示是否和查价接口一致           |

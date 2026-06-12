@@ -49,42 +49,58 @@ export default function ProductHeroGallery({
   const productForImage = { main_image_thumb: mainImageThumb, main_image: activeImage };
   const thumbUrl = getProductImageUrl(productForImage);
   const mainUrl = activeImage;
+  const shouldCrossFade = thumbUrl !== mainUrl;
 
   // 重置加载状态当切换图片时
   useEffect(() => {
     setMainLoaded(false);
-  }, [activeImage]);
+  }, [activeImage, shouldCrossFade]);
 
   return (
     <div className="lg:col-span-7 flex flex-col">
       <div className="relative w-full aspect-[4/3] bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm group">
-        {/* 缩略图层：初始显示 */}
-        <motion.div
-          key={`thumb-${activeImage}`}
-          initial={{ opacity: 1 }}
-          animate={{ opacity: mainLoaded ? 0 : 1 }}
-          transition={{ duration: 0.3 }}
-          className="absolute inset-0"
-        >
-          <Image
-            src={thumbUrl}
-            alt={`${productName} 缩略图`}
-            fill
-            priority={false}
-            sizes="(max-width: 768px) 100vw, 66vw"
-            className="object-contain p-2"
-            unoptimized={isUploadsUrl(thumbUrl)}
-          />
-        </motion.div>
+        {shouldCrossFade ? (
+          <>
+            {/* 缩略图层：初始显示 */}
+            <motion.div
+              key={`thumb-${activeImage}`}
+              initial={{ opacity: 1 }}
+              animate={{ opacity: mainLoaded ? 0 : 1 }}
+              transition={{ duration: 0.3 }}
+              className="absolute inset-0"
+            >
+              <Image
+                src={thumbUrl}
+                alt={`${productName} 缩略图`}
+                fill
+                priority={false}
+                sizes="(max-width: 768px) 100vw, 66vw"
+                className="object-contain p-2"
+                unoptimized={isUploadsUrl(thumbUrl)}
+              />
+            </motion.div>
 
-        {/* 主图层：加载完成后淡入覆盖缩略图 */}
-        <motion.div
-          key={`main-${activeImage}`}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: mainLoaded ? 1 : 0 }}
-          transition={{ duration: 0.3 }}
-          className="absolute inset-0"
-        >
+            {/* 主图层：加载完成后淡入覆盖缩略图 */}
+            <motion.div
+              key={`main-${activeImage}`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: mainLoaded ? 1 : 0 }}
+              transition={{ duration: 0.3 }}
+              className="absolute inset-0"
+            >
+              <Image
+                src={mainUrl}
+                alt={productName}
+                fill
+                priority={activeIndex === 0}
+                sizes="(max-width: 768px) 100vw, 66vw"
+                className="object-contain p-2 transition-transform duration-700 group-hover:scale-[1.02]"
+                unoptimized={isUploadsUrl(mainUrl)}
+                onLoad={() => setMainLoaded(true)}
+              />
+            </motion.div>
+          </>
+        ) : (
           <Image
             src={mainUrl}
             alt={productName}
@@ -93,9 +109,8 @@ export default function ProductHeroGallery({
             sizes="(max-width: 768px) 100vw, 66vw"
             className="object-contain p-2 transition-transform duration-700 group-hover:scale-[1.02]"
             unoptimized={isUploadsUrl(mainUrl)}
-            onLoad={() => setMainLoaded(true)}
           />
-        </motion.div>
+        )}
 
         <div className="absolute top-4 left-4 bg-blue-600/90 text-white backdrop-blur px-3 py-1.5 rounded-lg text-xs font-bold shadow-lg z-10 tracking-wide flex items-center gap-2">
           <span>{materialDisplay}</span>

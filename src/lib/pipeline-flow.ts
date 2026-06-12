@@ -91,6 +91,7 @@ type PurchaseRef = {
   unit: string | null;
   totalAmount: number | null;
   paidAmount: number | null;
+  acceptedShortfallAmount: number | null;
   paymentStatus: "UNPAID" | "PARTIAL" | "PAID";
   createdAt: Date;
   updatedAt: Date;
@@ -310,8 +311,23 @@ function hasPurchasePaymentProgress(ctx: FlowContext) {
   return (
     !!ctx.purchasePayment ||
     Number(ctx.purchase?.paidAmount || 0) > 0 ||
+    Number(ctx.purchase?.acceptedShortfallAmount || 0) > 0 ||
     Number(ctx.purchaseSummary?.paidAmount || 0) > 0
   );
+}
+
+function isSalesPaymentSettled(ctx: FlowContext) {
+  if (!ctx.settlement) return false;
+  const totalAmount = Math.max(0, Number(ctx.settlement.totalAmount || 0));
+  const effectivePaidAmount = round2(
+    Number(ctx.settlement.paidAmount || 0) + Number(ctx.settlement.acceptedShortfallAmount || 0)
+  );
+  if (totalAmount <= 0) return ctx.settlement.paymentStatus === "PAID";
+  return ctx.settlement.paymentStatus === "PAID" || effectivePaidAmount >= totalAmount;
+}
+
+function isPurchasePaymentSettled(ctx: FlowContext) {
+  return Boolean(ctx.purchaseSummary && ctx.purchaseSummary.paymentStatus === "PAID");
 }
 
 function getPurchasePaymentStatus(paidAmount: number | null, totalAmount: number | null) {
@@ -347,7 +363,11 @@ function buildPurchaseSummary(
   const totalQuantity = purchases.reduce((sum, item) => sum + Number(item.qty || 0), 0);
   const totalWeightTon = purchases.reduce((sum, item) => sum + Number(item.weight || 0), 0);
   const paidAmount = round2(purchases.reduce((sum, item) => sum + Number(item.paidAmount || 0), 0));
-  const unpaidAmount = round2(Math.max(0, totalAmount - paidAmount));
+  const acceptedShortfallAmount = round2(
+    purchases.reduce((sum, item) => sum + Number(item.acceptedShortfallAmount || 0), 0)
+  );
+  const effectivePaidAmount = round2(paidAmount + acceptedShortfallAmount);
+  const unpaidAmount = round2(Math.max(0, totalAmount - effectivePaidAmount));
   return {
     orderCount: purchases.length,
     paymentRecordCount: purchasePayments.length,
@@ -363,7 +383,7 @@ function buildPurchaseSummary(
     quantityUnit: quantityUnits.length === 1 ? quantityUnits[0] : null,
     paidAmount,
     unpaidAmount,
-    paymentStatus: getPurchasePaymentStatus(paidAmount, totalAmount),
+    paymentStatus: getPurchasePaymentStatus(effectivePaidAmount, totalAmount),
     invoiceRequiredOrderCount: invoiceEligiblePurchases.length,
     invoiceRequiredAmount: round2(
       invoiceEligiblePurchases.reduce((sum, item) => sum + Number(item.paidAmount || 0), 0)
@@ -511,12 +531,22 @@ async function getPurchaseRef(userId: number, purchaseId: number): Promise<Purch
           qty,
           weight,
           unit,
-          COALESCE(amount_incl_tax, amount_excl_tax, 0) AS totalAmount,
+          COALESCE(amount_incl_tax, amount_excl_tax, 0) +
+            COALESCE((
+              SELECT SUM(pof.amount)
+              FROM purchase_order_fees pof
+              WHERE pof.purchase_order_id = purchase_orders.id
+            ), 0) AS totalAmount,
           (
             SELECT COALESCE(SUM(CASE WHEN status = 'POSTED' THEN amount ELSE 0 END), 0)
             FROM purchase_payment_records
             WHERE purchase_order_id = purchase_orders.id
           ) AS paidAmount,
+          COALESCE((
+            SELECT SUM(popa.accepted_shortfall_amount)
+            FROM purchase_order_payment_adjustments popa
+            WHERE popa.purchase_order_id = purchase_orders.id
+          ), 0) AS acceptedShortfallAmount,
           created_at AS createdAt,
           updated_at AS updatedAt
         FROM purchase_orders
@@ -539,6 +569,7 @@ async function getPurchaseRef(userId: number, purchaseId: number): Promise<Purch
       unit: string | null;
       totalAmount: string | number | null;
       paidAmount: string | number | null;
+      acceptedShortfallAmount: string | number | null;
       createdAt: Date;
       updatedAt: Date;
     }>;
@@ -558,8 +589,12 @@ async function getPurchaseRef(userId: number, purchaseId: number): Promise<Purch
           unit: row.unit,
           totalAmount: toNumber(row.totalAmount),
           paidAmount: toNumber(row.paidAmount),
+          acceptedShortfallAmount: toNumber(row.acceptedShortfallAmount),
           paymentStatus: getPurchasePaymentStatus(
-            toNumber(row.paidAmount),
+            round2(
+              Number(toNumber(row.paidAmount) || 0) +
+                Number(toNumber(row.acceptedShortfallAmount) || 0)
+            ),
             toNumber(row.totalAmount)
           ),
           createdAt: row.createdAt,
@@ -666,6 +701,7 @@ async function getSettlementRef(
         paymentStatus: true,
         paidAmount: true,
         totalAmount: true,
+        acceptedShortfallAmount: true,
         updatedAt: true,
       },
     });
@@ -848,12 +884,22 @@ async function getContractChainRefs(userId: number, contractId: number) {
                 qty,
                 weight,
                 unit,
-                COALESCE(amount_incl_tax, amount_excl_tax, 0) AS totalAmount,
+                COALESCE(amount_incl_tax, amount_excl_tax, 0) +
+                  COALESCE((
+                    SELECT SUM(pof.amount)
+                    FROM purchase_order_fees pof
+                    WHERE pof.purchase_order_id = purchase_orders.id
+                  ), 0) AS totalAmount,
                 (
                   SELECT COALESCE(SUM(CASE WHEN status = 'POSTED' THEN amount ELSE 0 END), 0)
                   FROM purchase_payment_records
                   WHERE purchase_order_id = purchase_orders.id
                 ) AS paidAmount,
+                COALESCE((
+                  SELECT SUM(popa.accepted_shortfall_amount)
+                  FROM purchase_order_payment_adjustments popa
+                  WHERE popa.purchase_order_id = purchase_orders.id
+                ), 0) AS acceptedShortfallAmount,
                 created_at AS createdAt,
                 updated_at AS updatedAt
               FROM purchase_orders
@@ -899,6 +945,7 @@ async function getContractChainRefs(userId: number, contractId: number) {
         paymentStatus: true,
         paidAmount: true,
         totalAmount: true,
+        acceptedShortfallAmount: true,
         updatedAt: true,
       },
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
@@ -1018,7 +1065,13 @@ async function getContractChainRefs(userId: number, contractId: number) {
       unit: row.unit,
       totalAmount: toNumber(row.totalAmount),
       paidAmount: toNumber(row.paidAmount),
-      paymentStatus: getPurchasePaymentStatus(toNumber(row.paidAmount), toNumber(row.totalAmount)),
+      acceptedShortfallAmount: toNumber(row.acceptedShortfallAmount),
+      paymentStatus: getPurchasePaymentStatus(
+        round2(
+          Number(toNumber(row.paidAmount) || 0) + Number(toNumber(row.acceptedShortfallAmount) || 0)
+        ),
+        toNumber(row.totalAmount)
+      ),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     })),
@@ -1046,7 +1099,7 @@ async function getContractChainRefs(userId: number, contractId: number) {
       paymentStatus: row.paymentStatus,
       paidAmount: toNumber(row.paidAmount),
       totalAmount: toNumber(row.totalAmount),
-      acceptedShortfallAmount: 0,
+      acceptedShortfallAmount: toNumber(row.acceptedShortfallAmount),
       updatedAt: row.updatedAt,
     })),
     payments: payments.map((row) => ({
@@ -1658,7 +1711,7 @@ function buildActualPathKeys(ctx: FlowContext) {
   ) {
     keys.push("payable");
   }
-  if (ctx.purchasePayment) keys.push("purchasePayment");
+  if (hasPurchasePaymentProgress(ctx)) keys.push("purchasePayment");
   if (
     isPurchaseInvoiceRequired(ctx) &&
     Number(ctx.purchaseSummary?.invoiceRequiredAmount || 0) > 0
@@ -1666,9 +1719,9 @@ function buildActualPathKeys(ctx: FlowContext) {
     keys.push("invoice");
   }
   const salesSideReadyForProfit =
-    !!ctx.settlement && (keys.includes("salesInvoice") || !isSalesInvoiceRequired(ctx));
+    isSalesPaymentSettled(ctx) && (keys.includes("salesInvoice") || !isSalesInvoiceRequired(ctx));
   const purchaseSideReadyForProfit =
-    !!ctx.purchase && (keys.includes("invoice") || !isPurchaseInvoiceRequired(ctx));
+    isPurchasePaymentSettled(ctx) && (keys.includes("invoice") || !isPurchaseInvoiceRequired(ctx));
   if (salesSideReadyForProfit && purchaseSideReadyForProfit) {
     keys.push("profit");
   }
@@ -1954,9 +2007,14 @@ function buildNodes(
                   : ctx.contract?.id
                     ? `/favorites/receivables?contractId=${ctx.contract.id}`
                     : null
-                : key === "purchasePayment" && !ctx.purchasePayment?.id && ctx.purchase?.id
-                  ? `/favorites/purchase-payment-records/create?purchaseOrderId=${ctx.purchase.id}`
-                  : routeForStage(key, entityId);
+                : key === "purchasePayment" &&
+                    !ctx.purchasePayment?.id &&
+                    ctx.purchase?.id &&
+                    purchaseSummary?.paymentStatus === "PAID"
+                  ? `/favorites/payables/${ctx.purchase.id}`
+                  : key === "purchasePayment" && !ctx.purchasePayment?.id && ctx.purchase?.id
+                    ? `/favorites/purchase-payment-records/create?purchaseOrderId=${ctx.purchase.id}`
+                    : routeForStage(key, entityId);
       const state = buildNodeState({
         key,
         ctx,

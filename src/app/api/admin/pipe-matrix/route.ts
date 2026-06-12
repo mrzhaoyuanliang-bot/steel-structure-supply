@@ -40,6 +40,12 @@ const PIPE_PRODUCT_TYPES = [
 
 type LooseRecord = Record<string, unknown>;
 
+type LatestPipeSnapshotSummary = {
+  productType: string;
+  factory: string;
+  snapshotJson: Prisma.JsonValue | null;
+};
+
 const asRecord = (value: unknown): LooseRecord | null =>
   value && typeof value === "object" ? (value as LooseRecord) : null;
 
@@ -376,7 +382,19 @@ export async function GET(req: NextRequest) {
           where: {
             productType: { in: PIPE_PRODUCT_TYPES },
           },
-          include: { supplier: true },
+          select: {
+            id: true,
+            productType: true,
+            discountRateOverride: true,
+            profitWithTaxOverride: true,
+            updatedAt: true,
+            supplier: {
+              select: {
+                name: true,
+                warehouseName: true,
+              },
+            },
+          },
           orderBy: { updatedAt: "desc" },
         }),
         prisma.dqzsteelRawPrice.findMany({
@@ -387,19 +405,20 @@ export async function GET(req: NextRequest) {
             productType: true,
             factoryName: true,
             warehouseName: true,
-            rawJson: true,
+            sourceKey: true,
             createdAt: true,
           },
         }),
-        prisma.pipeSnapshot.findMany({
-          where: { productType: { in: PIPE_PRODUCT_TYPES } },
-          orderBy: { createdAt: "desc" },
-          select: {
-            productType: true,
-            factory: true,
-            snapshotJson: true,
-          },
-        }),
+        prisma.$queryRaw<LatestPipeSnapshotSummary[]>(Prisma.sql`
+          SELECT ps.productType, ps.factory, ps.snapshotJson
+          FROM pipe_snapshot ps
+          INNER JOIN (
+            SELECT MAX(id) AS id
+            FROM pipe_snapshot
+            WHERE productType IN (${Prisma.join(PIPE_PRODUCT_TYPES)})
+            GROUP BY productType, factory
+          ) latest ON latest.id = ps.id
+        `),
       ]);
 
       const draftMap = new Map<
@@ -424,7 +443,7 @@ export async function GET(req: NextRequest) {
           batchId: r.batchId,
           productType: r.productType,
           factoryName: r.factoryName,
-          sourceName: resolveSourceName(r.rawJson, r.factoryName),
+          sourceName: r.sourceKey || r.factoryName,
           warehouseName: r.warehouseName,
           createdAt: r.createdAt,
           rowCount: 1,

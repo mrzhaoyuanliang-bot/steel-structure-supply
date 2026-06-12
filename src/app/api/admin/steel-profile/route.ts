@@ -36,6 +36,15 @@ const STEEL_PROFILE_TYPES = [
 
 type LooseRecord = Record<string, unknown>;
 
+type LatestSteelSnapshotSummary = {
+  id: number;
+  profileType: string;
+  factory: string;
+  warehouseName: string | null;
+  snapshotJson: Prisma.JsonValue | null;
+  createdAt: Date;
+};
+
 const asRecord = (value: unknown): LooseRecord | null =>
   value && typeof value === "object" ? (value as LooseRecord) : null;
 
@@ -343,18 +352,17 @@ export async function GET(req: NextRequest) {
 
     // 模式 1: 获取列表
     if (!factory) {
-      const [allSnapshots, rawRows] = await Promise.all([
-        prisma.steelSnapshot.findMany({
-          orderBy: { createdAt: "desc" },
-          select: {
-            id: true,
-            profileType: true,
-            factory: true,
-            warehouseName: true,
-            snapshotJson: true,
-            createdAt: true,
-          },
-        }),
+      const [snapshots, rawRows] = await Promise.all([
+        prisma.$queryRaw<LatestSteelSnapshotSummary[]>(Prisma.sql`
+          SELECT ss.id, ss.profileType, ss.factory, ss.warehouseName, ss.snapshotJson, ss.createdAt
+          FROM steel_snapshot ss
+          INNER JOIN (
+            SELECT MAX(id) AS id
+            FROM steel_snapshot
+            GROUP BY profileType, factory
+          ) latest ON latest.id = ss.id
+          ORDER BY ss.createdAt DESC
+        `),
         prisma.dqzsteelRawPrice.findMany({
           where: { productType: { in: STEEL_PROFILE_TYPES } },
           orderBy: { createdAt: "desc" },
@@ -363,17 +371,15 @@ export async function GET(req: NextRequest) {
             productType: true,
             factoryName: true,
             warehouseName: true,
-            rawJson: true,
+            sourceKey: true,
             createdAt: true,
           },
         }),
       ]);
 
-      const factories = Array.from(
-        new Set(allSnapshots.map((item) => item.factory).filter(Boolean))
-      );
+      const factories = Array.from(new Set(snapshots.map((item) => item.factory).filter(Boolean)));
       const profileTypes = Array.from(
-        new Set(allSnapshots.map((item) => item.profileType).filter(Boolean))
+        new Set(snapshots.map((item) => item.profileType).filter(Boolean))
       );
       const [suppliers, rules] = await Promise.all([
         factories.length
@@ -407,32 +413,6 @@ export async function GET(req: NextRequest) {
         rules.map((item) => [`${item.supplierId}__${item.productType}`, item] as const)
       );
 
-      const latestSnapshotMap = new Map<
-        string,
-        {
-          id: number;
-          profileType: string;
-          factory: string;
-          warehouseName: string | null;
-          sourceName: string | null;
-          createdAt: Date;
-        }
-      >();
-      for (const s of allSnapshots) {
-        const key = `${s.profileType}__${s.factory}`;
-        if (!latestSnapshotMap.has(key)) {
-          latestSnapshotMap.set(key, {
-            id: s.id,
-            profileType: s.profileType,
-            factory: s.factory,
-            warehouseName: s.warehouseName,
-            sourceName: resolveSourceName(s.snapshotJson, s.factory),
-            createdAt: s.createdAt,
-          });
-        }
-      }
-      const snapshots = Array.from(latestSnapshotMap.values());
-
       const draftMap = new Map<
         string,
         {
@@ -456,7 +436,7 @@ export async function GET(req: NextRequest) {
           productType: r.productType,
           factoryName: r.factoryName,
           warehouseName: r.warehouseName,
-          sourceName: resolveSourceName(r.rawJson, r.factoryName),
+          sourceName: r.sourceKey || r.factoryName,
           createdAt: r.createdAt,
           rowCount: 1,
         });
@@ -491,7 +471,7 @@ export async function GET(req: NextRequest) {
           rowCount: null,
           productType: s.profileType,
           factory: s.factory,
-          sourceName: s.sourceName,
+          sourceName: resolveSourceName(s.snapshotJson, s.factory),
           warehouseName: s.warehouseName || supplier?.warehouseName || null,
           discountRate: rule?.discountRateOverride ?? null,
           profitWithTax: rule?.profitWithTaxOverride ?? null,

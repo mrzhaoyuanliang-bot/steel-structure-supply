@@ -1,6 +1,6 @@
 # 开发文档总索引
 
-- 最后更新：2026-06-11
+- 最后更新：2026-06-12
 - 默认读取顺序：`AGENTS.md` -> `INDEX.md` -> 当前功能文档
 - 原则：只在需要时打开单个 `plans/*.md`；研究文档和排障 notes 默认不读
 
@@ -90,6 +90,7 @@
 | 价格矩阵逻辑加固                       | `plans/price-matrix-logic-hardening.md`                     | 已完成                             | 手工复核管类空保存、坐标回显、支重矩阵未命中、型钢选项接口                                                      |
 | 矩阵重量公式收口                       | `plans/matrix-weight-formula-convergence.md`                | 已完成                             | 手工抽查基础价矩阵生成，确认 `weight` 字段仍按原精度展示                                                        |
 | 价格矩阵上下架                         | `plans/price-matrix-publish-toggle.md`                      | 已完成                             | 执行 DDL、生成 Prisma Client 后手工验证下架/上架链路                                                            |
+| 后台矩阵列表加载性能优化               | `plans/admin-matrix-list-performance.md`                    | 已完成                             | 手工打开 `/admin/prices?tab=pipe` 和 `/admin/prices?tab=steel`，确认列表接口耗时下降                            |
 
 ## 已完成功能
 

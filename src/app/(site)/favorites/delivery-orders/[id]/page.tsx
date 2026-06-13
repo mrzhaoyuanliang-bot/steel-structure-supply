@@ -615,26 +615,20 @@ export default function DeliveryOrderDetailPage() {
                         key={item.id}
                         className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
                       >
-                        <div className="flex items-start justify-between gap-3 bg-slate-50 px-4 py-3">
-                          <div className="min-w-0">
+                        <div className="grid grid-cols-2 bg-slate-50">
+                          <div className="min-w-0 px-4 py-3">
                             <div className="break-words text-sm font-bold leading-6 text-slate-900">
                               {index + 1}. {item.productNameSnapshot}
                             </div>
-                            <div className="mt-1 break-words text-xs leading-5 text-slate-500">
-                              规格：{item.specSnapshot || "—"}
-                            </div>
                           </div>
-                          <div className="shrink-0 rounded-xl bg-white px-3 py-2 text-right shadow-sm">
-                            <div className="text-[11px] font-medium text-slate-400">重量</div>
-                            <div className="mt-1 whitespace-nowrap text-base font-black leading-none text-slate-950">
-                              {formatWeightTon(item.lineWeightTon)}
-                            </div>
+                          <div className="min-w-0 break-words px-4 py-3 text-left text-sm font-semibold leading-6 text-slate-500 [overflow-wrap:anywhere]">
+                            规格：{item.specSnapshot || "—"}
                           </div>
                         </div>
 
                         <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 border-t border-slate-100">
                           <div className="px-4 py-3">
-                            <div className="text-[11px] font-medium text-slate-500">发货数量</div>
+                            <div className="text-[11px] text-slate-500">发货数量</div>
                             <div className="mt-2 break-words text-right text-sm font-semibold leading-5 text-slate-950">
                               {formatShipmentLine({
                                 measurementMode: item.measurementMode,
@@ -650,7 +644,7 @@ export default function DeliveryOrderDetailPage() {
                             </div>
                           </div>
                           <div className="px-4 py-3">
-                            <div className="text-[11px] font-medium text-slate-500">明细重量</div>
+                            <div className="text-[11px] text-slate-500">明细重量</div>
                             <div className="mt-2 text-right text-sm font-semibold leading-5 text-slate-950">
                               {formatWeightTon(item.lineWeightTon)}
                             </div>

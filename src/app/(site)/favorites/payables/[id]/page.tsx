@@ -710,43 +710,55 @@ export default function PayableDetailPage() {
                           </div>
                           <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 border-t border-slate-100">
                             <div className="px-4 py-3">
-                              <div className="text-[11px] text-slate-500">单价</div>
-                              <div className="mt-1 text-right text-sm font-semibold text-slate-950">
-                                {item.unitPrice == null ? "—" : formatAmount(item.unitPrice)}
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="shrink-0 text-[11px] text-slate-500">单价</div>
+                                <div className="min-w-0 text-right text-sm font-semibold text-slate-950">
+                                  {item.unitPrice == null ? "—" : formatAmount(item.unitPrice)}
+                                </div>
                               </div>
                             </div>
                             <div className="px-4 py-3">
-                              <div className="text-[11px] text-slate-500">计税方式</div>
-                              <div className="mt-1 text-right text-sm font-semibold text-slate-700">
-                                {itemTaxMeta.shortLabel}
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="shrink-0 text-[11px] text-slate-500">计税方式</div>
+                                <div className="min-w-0 text-right text-sm font-semibold text-slate-700">
+                                  {itemTaxMeta.shortLabel}
+                                </div>
                               </div>
                             </div>
                             <div className="px-4 py-3">
-                              <div className="text-[11px] text-slate-500">留货重量</div>
-                              <div className="mt-1 text-right text-sm font-semibold text-slate-950">
-                                {sourceDisplay.quantity == null
-                                  ? "—"
-                                  : formatSourceQuantityInput(sourceDisplay.quantity, {
-                                      unit: sourceDisplay.unit,
-                                    })}
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="shrink-0 text-[11px] text-slate-500">留货重量</div>
+                                <div className="min-w-0 text-right text-sm font-semibold text-slate-950">
+                                  {sourceDisplay.quantity == null
+                                    ? "—"
+                                    : formatSourceQuantityInput(sourceDisplay.quantity, {
+                                        unit: sourceDisplay.unit,
+                                      })}
+                                </div>
                               </div>
                             </div>
                             <div className="px-4 py-3">
-                              <div className="text-[11px] text-slate-500">过磅重量</div>
-                              <div className="mt-1 text-right text-sm font-semibold text-slate-950">
-                                {formatWeight(item.weight)}
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="shrink-0 text-[11px] text-slate-500">过磅重量</div>
+                                <div className="min-w-0 text-right text-sm font-semibold text-slate-950">
+                                  {formatWeight(item.weight)}
+                                </div>
                               </div>
                             </div>
                             <div className="px-4 py-3">
-                              <div className="text-[11px] text-slate-500">金额</div>
-                              <div className="mt-1 text-right text-sm font-black tracking-tight text-slate-950">
-                                {formatAmount(item.amount)}
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="shrink-0 text-[11px] text-slate-500">金额</div>
+                                <div className="min-w-0 text-right text-sm font-black tracking-tight text-slate-950">
+                                  {formatAmount(item.amount)}
+                                </div>
                               </div>
                             </div>
                             <div className="px-4 py-3">
-                              <div className="text-[11px] text-slate-500">备注</div>
-                              <div className="mt-1 break-words text-right text-sm font-semibold text-slate-700">
-                                {item.remark || "—"}
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="shrink-0 text-[11px] text-slate-500">备注</div>
+                                <div className="min-w-0 break-words text-right text-sm font-semibold text-slate-700">
+                                  {item.remark || "—"}
+                                </div>
                               </div>
                             </div>
                           </div>

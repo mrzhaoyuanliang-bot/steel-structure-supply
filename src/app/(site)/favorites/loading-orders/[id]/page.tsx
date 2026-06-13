@@ -728,42 +728,64 @@ export default function LoadingOrderDetailPage() {
                   </div>
 
                   <div className="mt-4 space-y-3">
-                    {order.items.map((item) => (
-                      <div
-                        key={item.id}
-                        className="rounded-[14px] border border-gray-200 bg-white px-4 py-4"
-                      >
-                        <div className="text-base font-bold text-gray-950">
-                          {item.productNameSnapshot}
-                        </div>
-                        <div className="mt-3 grid grid-cols-2 gap-3">
-                          <div className="rounded-xl bg-gray-50 px-3 py-3">
-                            <div className="text-xs text-gray-500">规格</div>
-                            <div className="mt-1 text-sm font-semibold text-gray-950">
-                              {item.specSnapshot || "—"}
+                    {order.items.map((item, index) => {
+                      const packCountText =
+                        resolveLoadingOrderPackCountText(item) || item.warehouseSnapshot || "—";
+                      const loadingWeightText = buildLoadingOrderWeightText(item) || "—";
+
+                      return (
+                        <article
+                          key={item.id}
+                          className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
+                        >
+                          <div className="grid grid-cols-2 bg-slate-50">
+                            <div className="min-w-0 px-4 py-3">
+                              <div className="break-words text-sm font-bold leading-6 text-slate-900">
+                                {index + 1}. {item.productNameSnapshot || "—"}
+                              </div>
+                            </div>
+                            <div className="min-w-0 break-words px-4 py-3 text-left text-sm font-semibold leading-6 text-slate-500 [overflow-wrap:anywhere]">
+                              规格：{item.specSnapshot || "—"}
                             </div>
                           </div>
-                          <div className="rounded-xl bg-gray-50 px-3 py-3">
-                            <div className="text-xs text-gray-500">件支信息</div>
-                            <div className="mt-1 text-sm font-semibold text-gray-950">
-                              {resolveLoadingOrderPackCountText(item) ||
-                                item.warehouseSnapshot ||
-                                "—"}
+
+                          <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 border-t border-slate-100">
+                            <div className="px-4 py-3">
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="shrink-0 text-[11px] text-slate-500">件支信息</div>
+                                <div className="min-w-0 break-words text-right text-sm font-semibold text-slate-950">
+                                  {packCountText}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="px-4 py-3">
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="shrink-0 text-[11px] text-slate-500">装车数量</div>
+                                <div className="min-w-0 break-words text-right text-sm font-semibold text-slate-950">
+                                  {buildLoadingOrderQuantityText(item)}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="px-4 py-3">
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="shrink-0 text-[11px] text-slate-500">装车重量</div>
+                                <div className="min-w-0 text-right text-sm font-semibold text-slate-950">
+                                  {loadingWeightText}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="px-4 py-3">
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="shrink-0 text-[11px] text-slate-500">来源仓库</div>
+                                <div className="min-w-0 break-words text-right text-sm font-semibold text-slate-700">
+                                  {item.warehouseSnapshot || "—"}
+                                </div>
+                              </div>
                             </div>
                           </div>
-                        </div>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <span className="inline-flex rounded-full bg-red-50 px-3 py-1 text-sm font-semibold text-red-600">
-                            {buildLoadingOrderQuantityText(item)}
-                          </span>
-                          {buildLoadingOrderWeightText(item) ? (
-                            <span className="inline-flex rounded-full bg-gray-900 px-3 py-1 text-sm font-semibold text-white">
-                              {buildLoadingOrderWeightText(item)}
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
-                    ))}
+                        </article>
+                      );
+                    })}
                   </div>
                 </section>
               ) : null}

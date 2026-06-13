@@ -739,118 +739,146 @@ export default function PurchaseOrderDetailPage() {
                     isEditing ? "border-amber-200" : ""
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-3 bg-slate-50 px-4 py-3">
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-slate-900">
+                  <div className="grid grid-cols-2 bg-slate-50">
+                    <div className="min-w-0 px-4 py-3">
+                      <div className="break-words text-sm font-bold leading-6 text-slate-900">
                         {index + 1}. {item.productName || "—"}
                       </div>
-                      <div className="mt-1 text-xs text-slate-500">
-                        规格：{specRelation.purchaseSpec}
-                      </div>
+                    </div>
+                    <div className="min-w-0 break-words px-4 py-3 text-left text-sm font-semibold leading-6 text-slate-500 [overflow-wrap:anywhere]">
+                      <div>规格：{specRelation.purchaseSpec}</div>
                       {specRelation.isConverted ? (
-                        <div className="mt-1 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-500">
+                        <div className="mt-1 inline-flex max-w-full rounded-full bg-slate-100 px-2.5 py-1 text-[11px] leading-4 text-slate-500">
                           合同规格 {specRelation.contractSpec}
                         </div>
                       ) : null}
-                    </div>
-                    <div className="shrink-0 rounded-xl bg-white px-3 py-2 text-right shadow-sm">
-                      <div className="text-[11px] text-slate-400">金额</div>
-                      <div className="mt-1 text-base font-black text-slate-950">
-                        {formatAmount(amount)}元
-                      </div>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 border-t border-slate-100">
                     <label className="block">
-                      <div className="px-4 pt-3 text-[11px] text-slate-500">留货数量</div>
                       {isEditing ? (
-                        <input
-                          value={formatSourceQuantityInput(sourceDisplay.quantity, {
-                            unit: sourceDisplay.unit,
-                          })}
-                          onChange={(e) => handleQuantityInputChange(item.id, e.target.value)}
-                          className="mx-4 mb-3 mt-1 h-10 w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
-                        />
+                        <div className="px-4 py-3">
+                          <div className="mb-1 text-[11px] text-slate-500">留货数量</div>
+                          <input
+                            value={formatSourceQuantityInput(sourceDisplay.quantity, {
+                              unit: sourceDisplay.unit,
+                            })}
+                            onChange={(e) => handleQuantityInputChange(item.id, e.target.value)}
+                            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
+                          />
+                        </div>
                       ) : (
-                        <div className="px-4 pb-3 pt-1 text-right text-sm font-semibold text-slate-500">
-                          {sourceDisplay.quantity == null
-                            ? "—"
-                            : formatSourceQuantityInput(sourceDisplay.quantity, {
-                                unit: sourceDisplay.unit,
-                              })}
+                        <div className="flex items-center justify-between gap-3 px-4 py-3">
+                          <div className="shrink-0 text-[11px] text-slate-500">留货数量</div>
+                          <div className="min-w-0 text-right text-sm font-semibold text-slate-500">
+                            {sourceDisplay.quantity == null
+                              ? "—"
+                              : formatSourceQuantityInput(sourceDisplay.quantity, {
+                                  unit: sourceDisplay.unit,
+                                })}
+                          </div>
                         </div>
                       )}
                     </label>
 
                     <label className="block">
-                      <div className="px-4 pt-3 text-[11px] text-slate-500">重量</div>
                       {isEditing ? (
-                        <input
-                          value={
-                            weightInputMap[item.id] ??
-                            (item.weight == null ? "" : String(item.weight))
-                          }
-                          onChange={(e) => handleWeightInputChange(item.id, e.target.value)}
-                          className="mx-4 mb-3 mt-1 h-10 w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
-                        />
+                        <div className="px-4 py-3">
+                          <div className="mb-1 text-[11px] text-slate-500">重量</div>
+                          <input
+                            value={
+                              weightInputMap[item.id] ??
+                              (item.weight == null ? "" : String(item.weight))
+                            }
+                            onChange={(e) => handleWeightInputChange(item.id, e.target.value)}
+                            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
+                          />
+                        </div>
                       ) : (
-                        <div className="px-4 pb-3 pt-1 text-right text-sm font-semibold text-slate-950">
-                          {formatWeight(item.weight)}
+                        <div className="flex items-center justify-between gap-3 px-4 py-3">
+                          <div className="shrink-0 text-[11px] text-slate-500">重量</div>
+                          <div className="min-w-0 text-right text-sm font-semibold text-slate-950">
+                            {formatWeight(item.weight)}
+                          </div>
                         </div>
                       )}
                     </label>
 
                     <label className="block">
-                      <div className="px-4 pt-3 text-[11px] text-slate-500">单价</div>
                       {isEditing ? (
-                        <input
-                          value={String(item.unitPrice ?? "")}
-                          onChange={(e) =>
-                            handleRowChange(item.id, "unitPrice", Number(e.target.value || 0))
-                          }
-                          className="mx-4 mb-3 mt-1 h-10 w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
-                        />
+                        <div className="px-4 py-3">
+                          <div className="mb-1 text-[11px] text-slate-500">单价</div>
+                          <input
+                            value={String(item.unitPrice ?? "")}
+                            onChange={(e) =>
+                              handleRowChange(item.id, "unitPrice", Number(e.target.value || 0))
+                            }
+                            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm outline-none focus:border-slate-900"
+                          />
+                        </div>
                       ) : (
-                        <div className="px-4 pb-3 pt-1 text-right text-sm font-semibold text-slate-950">
-                          {item.unitPrice == null ? "—" : formatAmount(Number(item.unitPrice))}
+                        <div className="flex items-center justify-between gap-3 px-4 py-3">
+                          <div className="shrink-0 text-[11px] text-slate-500">单价</div>
+                          <div className="min-w-0 text-right text-sm font-semibold text-slate-950">
+                            {item.unitPrice == null ? "—" : formatAmount(Number(item.unitPrice))}
+                          </div>
                         </div>
                       )}
                     </label>
 
                     <label className="block">
-                      <div className="px-4 pt-3 text-[11px] text-slate-500">计税方式</div>
                       {isEditing ? (
-                        <select
-                          value={item.taxMode || "incl_tax"}
-                          onChange={(e) => handleRowChange(item.id, "taxMode", e.target.value)}
-                          className="mx-4 mb-3 mt-1 h-10 w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
-                        >
-                          <option value="incl_tax">含税</option>
-                          <option value="excl_tax">不含税</option>
-                        </select>
+                        <div className="px-4 py-3">
+                          <div className="mb-1 text-[11px] text-slate-500">计税方式</div>
+                          <select
+                            value={item.taxMode || "incl_tax"}
+                            onChange={(e) => handleRowChange(item.id, "taxMode", e.target.value)}
+                            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
+                          >
+                            <option value="incl_tax">含税</option>
+                            <option value="excl_tax">不含税</option>
+                          </select>
+                        </div>
                       ) : (
-                        <div className="px-4 pb-3 pt-1 text-right text-sm font-semibold text-slate-700">
-                          {item.taxMode === "excl_tax" ? "不含税" : "含税"}
+                        <div className="flex items-center justify-between gap-3 px-4 py-3">
+                          <div className="shrink-0 text-[11px] text-slate-500">计税方式</div>
+                          <div className="min-w-0 text-right text-sm font-semibold text-slate-700">
+                            {item.taxMode === "excl_tax" ? "不含税" : "含税"}
+                          </div>
+                        </div>
+                      )}
+                    </label>
+
+                    <div className="px-4 py-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="shrink-0 text-[11px] text-slate-500">金额</div>
+                        <div className="min-w-0 text-right text-sm font-black tracking-tight text-slate-950">
+                          {formatAmount(amount)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <label className="block">
+                      {isEditing ? (
+                        <div className="px-4 py-3">
+                          <div className="mb-1 text-[11px] text-slate-500">备注</div>
+                          <input
+                            value={item.remark || ""}
+                            onChange={(e) => handleRowChange(item.id, "remark", e.target.value)}
+                            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
+                          />
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between gap-3 px-4 py-3">
+                          <div className="shrink-0 text-[11px] text-slate-500">备注</div>
+                          <div className="min-w-0 break-words text-right text-sm font-semibold text-slate-700">
+                            {item.remark || "—"}
+                          </div>
                         </div>
                       )}
                     </label>
                   </div>
-
-                  <label className="block border-t border-slate-100">
-                    <div className="px-4 pt-3 text-[11px] text-slate-500">备注</div>
-                    {isEditing ? (
-                      <input
-                        value={item.remark || ""}
-                        onChange={(e) => handleRowChange(item.id, "remark", e.target.value)}
-                        className="mx-4 mb-3 mt-1 h-10 w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
-                      />
-                    ) : (
-                      <div className="px-4 pb-3 pt-1 text-sm text-slate-600">
-                        {item.remark || "—"}
-                      </div>
-                    )}
-                  </label>
                 </article>
               );
             })}

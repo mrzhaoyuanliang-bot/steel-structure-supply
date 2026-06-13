@@ -1136,21 +1136,25 @@ export default function SettlementOrderEditor({
 
                         <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 border-t border-slate-100">
                           <div className="px-4 py-3">
-                            <div className="text-[11px] text-slate-500">单价</div>
-                            <div className="mt-1 text-right text-sm font-semibold text-slate-950">
-                              {formatSettlementMoney(item.unitPrice)}
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="shrink-0 text-[11px] text-slate-500">单价</div>
+                              <div className="min-w-0 text-right text-sm font-semibold text-slate-950">
+                                {formatSettlementMoney(item.unitPrice)}
+                              </div>
                             </div>
                           </div>
                           <div className="px-4 py-3">
-                            <div className="text-[11px] text-slate-500">计税方式</div>
-                            <div className="mt-1 text-right text-sm font-semibold text-slate-700">
-                              {settlementPriceModeText}
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="shrink-0 text-[11px] text-slate-500">计税方式</div>
+                              <div className="min-w-0 text-right text-sm font-semibold text-slate-700">
+                                {settlementPriceModeText}
+                              </div>
                             </div>
                           </div>
                           <div className="px-4 py-3">
-                            <div className="text-[11px] text-slate-500">结算重量</div>
                             {canEditItemWeights ? (
                               <div>
+                                <div className="mb-1 text-[11px] text-slate-500">结算重量</div>
                                 <input
                                   type="number"
                                   inputMode="decimal"
@@ -1158,7 +1162,7 @@ export default function SettlementOrderEditor({
                                   min="0.001"
                                   value={draftValue}
                                   onChange={(e) => updateItemWeight(item.id, e.target.value)}
-                                  className={`mt-1 h-10 w-full rounded-[12px] border bg-white px-3 text-right text-sm font-semibold outline-none focus:border-gray-900 ${
+                                  className={`h-10 w-full rounded-[12px] border bg-white px-3 text-right text-sm font-semibold outline-none focus:border-gray-900 ${
                                     isWeightInvalid
                                       ? "border-rose-300 text-rose-600"
                                       : "border-slate-200 text-slate-950"
@@ -1171,27 +1175,36 @@ export default function SettlementOrderEditor({
                                 ) : null}
                               </div>
                             ) : (
-                              <div className="mt-1 text-right text-sm font-semibold text-slate-950">
-                                {formatSettlementWeight(item.weight)}
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="shrink-0 text-[11px] text-slate-500">结算重量</div>
+                                <div className="min-w-0 text-right text-sm font-semibold text-slate-950">
+                                  {formatSettlementWeight(item.weight)}
+                                </div>
                               </div>
                             )}
                           </div>
                           <div className="px-4 py-3">
-                            <div className="text-[11px] text-slate-500">发货重量</div>
-                            <div className="mt-1 text-right text-sm font-semibold text-slate-950">
-                              {formatSettlementWeight(item.weight)}
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="shrink-0 text-[11px] text-slate-500">发货重量</div>
+                              <div className="min-w-0 text-right text-sm font-semibold text-slate-950">
+                                {formatSettlementWeight(item.weight)}
+                              </div>
                             </div>
                           </div>
                           <div className="px-4 py-3">
-                            <div className="text-[11px] text-slate-500">金额</div>
-                            <div className="mt-1 text-right text-sm font-black tracking-tight text-slate-950">
-                              {formatSettlementMoney(item.amount)}
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="shrink-0 text-[11px] text-slate-500">金额</div>
+                              <div className="min-w-0 text-right text-sm font-black tracking-tight text-slate-950">
+                                {formatSettlementMoney(item.amount)}
+                              </div>
                             </div>
                           </div>
                           <div className="px-4 py-3">
-                            <div className="text-[11px] text-slate-500">备注</div>
-                            <div className="mt-1 break-words text-right text-sm font-semibold text-slate-700">
-                              {item.remark || "—"}
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="shrink-0 text-[11px] text-slate-500">备注</div>
+                              <div className="min-w-0 break-words text-right text-sm font-semibold text-slate-700">
+                                {item.remark || "—"}
+                              </div>
                             </div>
                           </div>
                         </div>

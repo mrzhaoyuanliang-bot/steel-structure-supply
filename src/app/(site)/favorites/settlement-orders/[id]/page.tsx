@@ -2,12 +2,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, Loader2, MoreHorizontal, Trash2 } from "lucide-react";
+import { ChevronLeft, Loader2, Trash2 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import SettlementOrderEditor from "@/components/favorites/SettlementOrderEditor";
 import DocumentFlowSection from "@/components/pipeline/DocumentFlowSection";
 import { Button } from "@/components/ui/button";
+import { getSettlementStatusLabel, getSettlementStatusTone } from "@/lib/settlement-order-format";
 import type { SettlementOrderDetail } from "@/types/settlement-order";
 
 export default function SettlementOrderDetailPage() {
@@ -17,6 +18,8 @@ export default function SettlementOrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
   const actionLabel = order?.status === "DRAFT" ? "删除草稿" : "反结算";
+  const hasPaymentRecords = Number(order?.paymentSummary?.paymentRecordCount || 0) > 0;
+  const deleteDisabled = !order || deleting || hasPaymentRecords;
 
   useEffect(() => {
     const loadOrder = async () => {
@@ -49,6 +52,10 @@ export default function SettlementOrderDetailPage() {
 
   const handleDelete = async () => {
     if (!order || deleting) return;
+    if (hasPaymentRecords) {
+      toast.error("该结算单已有关联回款记录，不能反结算");
+      return;
+    }
     const isDraft = order.status === "DRAFT";
     const confirmText = isDraft
       ? "确认删除这张草稿结算单吗？删除后不可恢复。"
@@ -104,21 +111,16 @@ export default function SettlementOrderDetailPage() {
             <h1 className="min-w-0 truncate text-center text-xl font-bold tracking-tight text-gray-950">
               结算单详情
             </h1>
-            <div className="flex items-center gap-1.5">
-              <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
-                {order?.status === "DRAFT"
-                  ? "草稿"
-                  : order?.status === "SETTLED"
-                    ? "已结算"
-                    : "待确认"}
-              </span>
-              <button
-                type="button"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-gray-950 active:bg-gray-100"
-                aria-label="更多"
-              >
-                <MoreHorizontal className="h-[18px] w-[18px]" />
-              </button>
+            <div className="flex items-center justify-end">
+              {order ? (
+                <span
+                  className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${getSettlementStatusTone(
+                    order.status
+                  )}`}
+                >
+                  {getSettlementStatusLabel(order.status)}
+                </span>
+              ) : null}
             </div>
           </div>
           <div className="gxt-container px-4 py-6 md:px-8">
@@ -136,7 +138,8 @@ export default function SettlementOrderDetailPage() {
                 <Button
                   variant="outline"
                   onClick={handleDelete}
-                  disabled={!order || deleting}
+                  disabled={deleteDisabled}
+                  title={hasPaymentRecords ? "该结算单已有关联回款记录，不能反结算" : undefined}
                   className="h-9 rounded-full border-red-200 px-4 text-sm font-semibold text-red-600 hover:bg-red-50"
                 >
                   <Trash2 className="mr-1.5 h-4 w-4" />
@@ -164,10 +167,6 @@ export default function SettlementOrderDetailPage() {
                 order={order}
                 onSaved={setOrder}
                 onBackToList={() => router.push("/favorites/settlement-orders")}
-                onReverse={handleDelete}
-                reverseLabel={actionLabel}
-                reverseDisabled={!order || deleting}
-                reverseLoading={deleting}
               />
             </div>
           )}

@@ -637,13 +637,9 @@ export default function PurchaseOrderDetailPage() {
                     ))}
                   </select>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setIsEditing(true)}
-                    className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
-                  >
+                  <span className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700">
                     {formatPurchaseOrderStatus(statusValue)}
-                  </button>
+                  </span>
                 )}
               </div>
             </div>
@@ -704,42 +700,26 @@ export default function PurchaseOrderDetailPage() {
               <div className="text-base font-bold text-slate-950">进货明细表</div>
             </div>
             <div className="hidden flex-wrap gap-2 md:flex">
-              <Button
-                variant="outline"
-                onClick={handleAddBlankRow}
-                className="h-10 rounded-2xl border-slate-200 bg-white px-4 text-xs font-semibold"
-              >
-                <Plus className="mr-1 h-3.5 w-3.5" />
-                添加空白明细
-              </Button>
-              {!isEditing ? (
+              {isEditing ? (
                 <Button
                   variant="outline"
-                  onClick={() => setIsEditing(true)}
+                  onClick={handleAddBlankRow}
                   className="h-10 rounded-2xl border-slate-200 bg-white px-4 text-xs font-semibold"
                 >
-                  <PencilLine className="mr-1 h-3.5 w-3.5" />
-                  编辑明细
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  添加空白明细
                 </Button>
               ) : null}
             </div>
             <div className="hidden w-full grid-cols-2 gap-2 md:hidden">
-              <Button
-                variant="outline"
-                onClick={handleAddBlankRow}
-                className="h-10 rounded-xl border-slate-200 bg-white px-3 text-xs font-semibold"
-              >
-                <Plus className="mr-1 h-3.5 w-3.5" />
-                添加空白明细
-              </Button>
-              {!isEditing ? (
+              {isEditing ? (
                 <Button
                   variant="outline"
-                  onClick={() => setIsEditing(true)}
+                  onClick={handleAddBlankRow}
                   className="h-10 rounded-xl border-slate-200 bg-white px-3 text-xs font-semibold"
                 >
-                  <PencilLine className="mr-1 h-3.5 w-3.5" />
-                  编辑明细
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  添加空白明细
                 </Button>
               ) : (
                 <div />
@@ -1173,15 +1153,11 @@ export default function PurchaseOrderDetailPage() {
           </button>
           <button
             type="button"
-            onClick={isEditing ? handleAddBlankRow : () => setIsEditing(true)}
+            onClick={handleAddBlankRow}
             className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
           >
-            {isEditing ? (
-              <Plus className="h-[22px] w-[22px]" />
-            ) : (
-              <PencilLine className="h-[22px] w-[22px]" />
-            )}
-            <span>{isEditing ? "加明细" : "编辑"}</span>
+            <Plus className="h-[22px] w-[22px]" />
+            <span>加明细</span>
           </button>
           <button
             type="button"

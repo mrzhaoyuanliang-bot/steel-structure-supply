@@ -1,6 +1,6 @@
 # 开发文档总索引
 
-- 最后更新：2026-06-12
+- 最后更新：2026-06-13
 - 默认读取顺序：`AGENTS.md` -> `INDEX.md` -> 当前功能文档
 - 原则：只在需要时打开单个 `plans/*.md`；研究文档和排障 notes 默认不读
 
@@ -8,6 +8,7 @@
 
 | 功能                                   | 文件                                                        | 状态                               | 下一步                                                                                                          |
 | -------------------------------------- | ----------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 手机端明细卡片样式统一                 | `plans/mobile-price-detail-card-style-align.md`             | 已完成                             | 后续新增手机端价格表或优化合同链其他节点时，按该文件“标准样式定义”执行                                          |
 | 后台账单财务逻辑优化                   | `plans/admin-billing-finance-logic-optimization.md`         | 已完成                             | 手工打开客户账单、供应商账单、已付清应付款详情和已付清进货单详情页复核显示                                      |
 | 后台交易看板收款状态优化               | `plans/admin-pipeline-payment-status-optimization.md`       | 已完成                             | 业务确认 `PENDING_CONFIRMATION` 结算单是否计入后台应收汇总                                                      |
 | 登录系统安全与状态统一                 | `plans/auth-login-security-hardening.md`                    | 已完成                             | 手工验证前台登录后首页快照不含税价、后台导入源配置和无效 cookie 拒绝                                            |
@@ -119,7 +120,7 @@
 | 结算单重量继承装车实际重量并允许修改 | `plans/settlement-weight-from-loading-actual.md`  | 2026-04-20 |
 | 进货单合同列表联动                   | `plans/purchase-order-contract-list.md`           | 2026-04-19 |
 | 进货单装车映射口径修复               | `plans/purchase-order-loading-mapping-fix.md`     | 2026-04-20 |
-| 应付款列表与详情样式统一             | `plans/payable-list-and-ui-align.md`              | 2026-04-19 |
+| 应付款列表与详情样式统一             | `plans/payable-list-and-ui-align.md`              | 2026-06-13 |
 | 进货单付款入口与付款单页面统一       | `plans/purchase-payment-entry-ui-align.md`        | 2026-04-19 |
 | 采购链应付汇总与付款状态             | `plans/pipeline-purchase-payment-status.md`       | 2026-04-20 |
 | 采购链应收发票聚合口径               | `plans/pipeline-purchase-invoice-aggregate.md`    | 2026-04-20 |

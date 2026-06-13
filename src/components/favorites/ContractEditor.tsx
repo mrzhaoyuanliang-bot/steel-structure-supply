@@ -2343,60 +2343,93 @@ export default function ContractEditor({
                   return (
                     <article
                       key={`mobile-${item.localId}`}
-                      className="rounded-2xl border border-slate-200 bg-slate-50 p-4"
+                      className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="text-[11px] font-semibold text-slate-400">
-                            No. {index + 1}
+                      <div className="grid grid-cols-2 bg-slate-50">
+                        <div className="min-w-0 px-4 py-3">
+                          <div className="flex min-w-0 items-center gap-2">
+                            {isConfirmed ? (
+                              <div className="min-w-0 flex-1 break-words text-sm font-bold leading-6 text-slate-900 [overflow-wrap:anywhere]">
+                                {index + 1}. {item.productName || "—"}
+                              </div>
+                            ) : (
+                              <input
+                                value={`${index + 1}. ${item.productName}`}
+                                onChange={(e) =>
+                                  updateItem(item.localId, {
+                                    productName: e.target.value.replace(/^\s*\d+\.\s*/, ""),
+                                  })
+                                }
+                                className="min-w-0 flex-1 border-0 bg-transparent px-0 py-0 text-sm font-bold leading-6 text-slate-900 outline-none focus:ring-0"
+                              />
+                            )}
+                            {!isConfirmed ? (
+                              <button
+                                type="button"
+                                onClick={() => removeItem(item.localId)}
+                                title="删除"
+                                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-red-500 active:bg-red-50"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            ) : null}
                           </div>
-                          <input
-                            value={item.productName}
-                            onChange={(e) =>
-                              updateItem(item.localId, { productName: e.target.value })
-                            }
-                            disabled={isConfirmed}
-                            className="mt-1 w-full border-0 bg-transparent px-0 py-0 text-base font-bold text-slate-950 outline-none focus:ring-0 disabled:text-slate-950"
-                          />
                         </div>
-                        <div className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-right">
-                          <div className="text-[11px] text-slate-400">金额</div>
-                          <div className="mt-1 text-base font-black tabular-nums text-slate-950">
-                            {formatContractAmount(amount) || "—"}
+                        {isConfirmed ? (
+                          <div className="min-w-0 break-words px-4 py-3 text-left text-sm font-semibold leading-6 text-slate-500 [overflow-wrap:anywhere]">
+                            规格：
+                            {buildContractSpecDisplay({
+                              spec: item.spec,
+                              thickness: item.thickness,
+                              specDisplay: item.specDisplay,
+                            }) || "—"}
                           </div>
-                        </div>
-                        {!isConfirmed ? (
-                          <button
-                            type="button"
-                            onClick={() => removeItem(item.localId)}
-                            title="删除"
-                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-red-500 active:bg-red-50"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        ) : null}
+                        ) : (
+                          <label className="min-w-0 px-4 py-3">
+                            <input
+                              value={`规格：${buildContractSpecDisplay({
+                                spec: item.spec,
+                                thickness: item.thickness,
+                                specDisplay: item.specDisplay,
+                              })}`}
+                              onChange={(e) =>
+                                updateItem(item.localId, {
+                                  specDisplay: e.target.value.replace(/^\s*规格[:：]\s*/, ""),
+                                })
+                              }
+                              className="w-full border-0 bg-transparent px-0 py-0 text-left text-sm font-semibold leading-6 text-slate-500 outline-none focus:ring-0"
+                            />
+                          </label>
+                        )}
                       </div>
 
-                      <label className="mt-3 block">
-                        <div className="mb-1 text-[11px] text-slate-500">规格</div>
-                        <input
-                          value={buildContractSpecDisplay({
-                            spec: item.spec,
-                            thickness: item.thickness,
-                            specDisplay: item.specDisplay,
-                          })}
-                          onChange={(e) =>
-                            updateItem(item.localId, {
-                              specDisplay: e.target.value,
-                            })
-                          }
-                          disabled={isConfirmed}
-                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 outline-none focus:border-slate-900 disabled:text-slate-900"
-                        />
-                      </label>
+                      <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 border-t border-slate-100">
+                        <label className="block px-4 py-3">
+                          <div className="mb-1 text-[11px] text-slate-500">单价</div>
+                          {mappedPrice != null && mappedPrice > 0 ? (
+                            <div className="mb-1 whitespace-nowrap text-[11px] text-slate-400">
+                              参考 {item.mappedPrice}
+                            </div>
+                          ) : null}
+                          <input
+                            value={item.contractPrice}
+                            onChange={(e) =>
+                              updateItem(item.localId, { contractPrice: e.target.value })
+                            }
+                            disabled={isConfirmed}
+                            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm font-semibold tabular-nums text-slate-900 outline-none focus:border-slate-900 disabled:text-slate-900"
+                          />
+                          <div className="mt-0.5 text-right text-[11px] text-slate-400">元/吨</div>
+                        </label>
 
-                      <div className="mt-3 grid grid-cols-2 gap-2">
-                        <label className="block">
+                        <div className="block px-4 py-3">
+                          <div className="text-[11px] text-slate-500">计价方式</div>
+                          <div className="mt-1 text-right text-sm font-semibold text-slate-700">
+                            元/吨
+                          </div>
+                        </div>
+
+                        <label className="block px-4 py-3">
                           <div className="mb-1 text-[11px] text-slate-500">数量</div>
                           {quantityColumns.useRawTextEditor ? (
                             <textarea
@@ -2435,8 +2468,8 @@ export default function ContractEditor({
                           )}
                         </label>
 
-                        <label className="block">
-                          <div className="mb-1 text-[11px] text-slate-500">重量（吨）</div>
+                        <label className="block px-4 py-3">
+                          <div className="mb-1 text-[11px] text-slate-500">重量</div>
                           <div className="relative">
                             <input
                               value={item.weight}
@@ -2450,30 +2483,23 @@ export default function ContractEditor({
                           </div>
                         </label>
 
-                        <label className="block">
-                          <div className="mb-1 text-[11px] text-slate-500">单价</div>
-                          {mappedPrice != null && mappedPrice > 0 ? (
-                            <div className="mb-1 whitespace-nowrap text-[11px] text-slate-400">
-                              参考 {item.mappedPrice}
-                            </div>
-                          ) : null}
-                          <input
-                            value={item.contractPrice}
-                            onChange={(e) =>
-                              updateItem(item.localId, { contractPrice: e.target.value })
-                            }
-                            disabled={isConfirmed}
-                            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm font-semibold tabular-nums text-slate-900 outline-none focus:border-slate-900 disabled:text-slate-900"
-                          />
-                          <div className="mt-0.5 text-right text-[11px] text-slate-400">元/吨</div>
-                        </label>
-
-                        <div className="block">
-                          <div className="mb-1 text-[11px] text-slate-500">计价方式</div>
-                          <div className="h-10 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-                            元/吨
+                        <div className="block px-4 py-3">
+                          <div className="text-[11px] text-slate-500">金额</div>
+                          <div className="mt-1 text-right text-sm font-black tabular-nums tracking-tight text-slate-950">
+                            {formatContractAmount(amount) || "—"}
                           </div>
                         </div>
+
+                        <label className="block px-4 py-3">
+                          <div className="mb-1 text-[11px] text-slate-500">备注</div>
+                          <input
+                            value={item.remark}
+                            onChange={(e) => updateItem(item.localId, { remark: e.target.value })}
+                            disabled={isConfirmed}
+                            placeholder="—"
+                            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm font-semibold text-slate-700 outline-none focus:border-slate-900 disabled:text-slate-700"
+                          />
+                        </label>
                       </div>
                     </article>
                   );

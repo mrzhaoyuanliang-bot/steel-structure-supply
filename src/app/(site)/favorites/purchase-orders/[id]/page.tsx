@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, CreditCard, Loader2, PencilLine, Plus, Save, Trash2 } from "lucide-react";
+import { ChevronLeft, CreditCard, Loader2, PencilLine, Plus, Save, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
@@ -309,6 +309,8 @@ export default function PurchaseOrderDetailPage() {
     };
   }, [displayItems]);
   const isPurchasePaid = order?.paymentStatus === "PAID" || Number(order?.unpaidAmount || 0) <= 0;
+  const canDeletePurchaseOrder =
+    String(order?.status || "").toUpperCase() === "DRAFT" && !isEditing;
   const paymentRecordsHref = order
     ? `/favorites/purchase-payment-records?purchaseOrderId=${order.id}`
     : "/favorites/purchase-payment-records";
@@ -599,15 +601,17 @@ export default function PurchaseOrderDetailPage() {
               <ChevronLeft className="mr-1.5 h-4 w-4" />
               返回
             </Button>
-            <Button
-              variant="outline"
-              onClick={handleDeletePurchaseOrder}
-              disabled={deleting}
-              className="h-10 rounded-full border-red-200 bg-white px-4 text-sm font-semibold text-red-600 hover:bg-red-50"
-            >
-              <Trash2 className="mr-1.5 h-4 w-4" />
-              {deleting ? "删除中..." : "删除进货单"}
-            </Button>
+            {canDeletePurchaseOrder ? (
+              <Button
+                variant="outline"
+                onClick={handleDeletePurchaseOrder}
+                disabled={deleting}
+                className="h-10 rounded-full border-red-200 bg-white px-4 text-sm font-semibold text-red-600 hover:bg-red-50"
+              >
+                <Trash2 className="mr-1.5 h-4 w-4" />
+                {deleting ? "删除中..." : "删除进货单"}
+              </Button>
+            ) : null}
           </div>
 
           <div className="pt-0 md:pt-5">
@@ -1112,119 +1116,94 @@ export default function PurchaseOrderDetailPage() {
               </div>
             </div>
           </div>
-
-          <div className="mt-5 hidden rounded-2xl border border-slate-200 bg-white px-5 py-5 md:block">
-            <div className="hidden flex-col gap-4 lg:flex-row lg:items-center lg:justify-between md:flex">
-              <div className="text-sm text-slate-500">
-                {isEditing ? "编辑完成后保存修改。" : "单据已保存，如需调整请先进入编辑。"}
-              </div>
-              <div className="flex flex-wrap items-center justify-end gap-3">
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    router.push(
-                      isPurchasePaid
-                        ? paymentRecordsHref
-                        : `/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`
-                    )
-                  }
-                  className="h-11 rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold"
-                >
-                  {isPurchasePaid ? "查看付款单" : "生成付款单"}
-                </Button>
-                {isEditing ? (
-                  <Button
-                    variant="outline"
-                    onClick={handleCancelEdit}
-                    className="h-11 rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold"
-                  >
-                    取消编辑
-                  </Button>
-                ) : (
-                  <Button
-                    variant="outline"
-                    onClick={() => setIsEditing(true)}
-                    className="h-11 rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold"
-                  >
-                    编辑单据
-                  </Button>
-                )}
-                {isEditing ? (
-                  <Button
-                    onClick={() => void handleSave()}
-                    disabled={saving}
-                    className="h-11 rounded-2xl bg-slate-950 px-5 text-sm font-semibold text-white hover:bg-slate-800"
-                  >
-                    {saving ? "保存中..." : "保存修改"}
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          </div>
         </section>
       </div>
       <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[16px] border border-gray-200 bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden">
-        <div className="grid grid-cols-5 items-start gap-1">
-          <button
-            type="button"
-            onClick={() =>
-              router.push(
-                isPurchasePaid
-                  ? paymentRecordsHref
-                  : `/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`
-              )
-            }
-            className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
-          >
-            <CreditCard className="h-[22px] w-[22px]" />
-            <span>{isPurchasePaid ? "付款单" : "付款"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleAddBlankRow}
-            className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
-          >
-            <Plus className="h-[22px] w-[22px]" />
-            <span>加明细</span>
-          </button>
-          <button
-            type="button"
-            onClick={isEditing ? () => void handleSave() : () => setIsEditing(true)}
-            disabled={isEditing && saving}
-            className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
-          >
-            {isEditing ? (
+        {isEditing ? (
+          <div className="grid grid-cols-4 items-start gap-1">
+            <button
+              type="button"
+              onClick={handleAddBlankRow}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+            >
+              <Plus className="h-[22px] w-[22px]" />
+              <span>加明细</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSave()}
+              disabled={saving}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950 disabled:text-gray-400"
+            >
               <Save className="h-[22px] w-[22px]" />
-            ) : (
-              <PencilLine className="h-[22px] w-[22px]" />
-            )}
-            <span>{isEditing ? (saving ? "保存中" : "保存") : "编辑"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
-          >
-            <ChevronLeft className="h-[22px] w-[22px]" />
-            <span>返回</span>
-          </button>
-          <button
-            type="button"
-            onClick={isEditing ? handleCancelEdit : handleDeletePurchaseOrder}
-            disabled={!isEditing && deleting}
-            className={[
-              "flex flex-col items-center gap-1.5 text-xs font-medium disabled:text-red-300",
-              isEditing ? "text-gray-950" : "text-red-600",
-            ].join(" ")}
-          >
-            {isEditing ? (
+              <span>{saving ? "保存中" : "保存"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleCancelEdit}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+            >
+              <X className="h-[22px] w-[22px]" />
+              <span>取消</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+            >
               <ChevronLeft className="h-[22px] w-[22px]" />
-            ) : (
-              <Trash2 className="h-[22px] w-[22px]" />
-            )}
-            <span>{isEditing ? "取消" : deleting ? "删除中" : "删除"}</span>
-          </button>
-        </div>
+              <span>返回</span>
+            </button>
+          </div>
+        ) : (
+          <div
+            className={`grid items-start gap-1 ${
+              canDeletePurchaseOrder ? "grid-cols-4" : "grid-cols-3"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() =>
+                router.push(
+                  isPurchasePaid
+                    ? paymentRecordsHref
+                    : `/favorites/purchase-payment-records/create?purchaseOrderId=${order.id}`
+                )
+              }
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+            >
+              <CreditCard className="h-[22px] w-[22px]" />
+              <span>{isPurchasePaid ? "付款单" : "付款"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsEditing(true)}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+            >
+              <PencilLine className="h-[22px] w-[22px]" />
+              <span>编辑</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="flex flex-col items-center gap-1.5 text-xs font-medium text-gray-950"
+            >
+              <ChevronLeft className="h-[22px] w-[22px]" />
+              <span>返回</span>
+            </button>
+            {canDeletePurchaseOrder ? (
+              <button
+                type="button"
+                onClick={handleDeletePurchaseOrder}
+                disabled={deleting}
+                className="flex flex-col items-center gap-1.5 text-xs font-medium text-red-600 disabled:text-red-300"
+              >
+                <Trash2 className="h-[22px] w-[22px]" />
+                <span>{deleting ? "删除中" : "删除"}</span>
+              </button>
+            ) : null}
+          </div>
+        )}
         <div className="mx-auto mt-3.5 h-1.5 w-32 rounded-full bg-black" />
       </div>
     </main>

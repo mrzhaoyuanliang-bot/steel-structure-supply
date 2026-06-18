@@ -72,7 +72,7 @@
 | 进货确认后点亮应付货款并对齐应付明细表 | `plans/purchase-confirm-payable-and-detail-align.md`        | 已完成                             | 手工验证进货单确认后采购链点亮与应付页明细列口径                                                                |
 | 进货单来源数量改为留货映射             | `plans/purchase-order-source-quantity-from-hold-mapping.md` | 已完成                             | 手工验证带钢/方矩管场景，确认来源数量与合同下一步悬浮窗一致                                                     |
 | 装车转进货详情读取修复                 | `plans/loading-to-purchase-detail-fetch-fix.md`             | 已完成                             | 手工从装车单再次生成进货单，确认详情页不再报“未找到进货单”                                                      |
-| 进货单详情页 UI 重设计                 | `plans/purchase-order-detail-ui-redesign.md`                | 已完成                             | 手工验证桌面端与窄屏下阅读/编辑体验，确认导入、保存和付款入口正常                                               |
+| 进货单详情页 UI 重设计                 | `plans/purchase-order-detail-ui-redesign.md`                | 已完成                             | 手工验证桌面端操作区无重复，手机端查看态/编辑态按钮切换及草稿删除入口正常                                       |
 | 装车单计划装车数量 / 过磅重量重构      | `plans/loading-order-planned-vs-weighed-refactor.md`        | 待开始                             | 明确字段与页面映射表，再按“详情页/编辑页 -> PDF -> 复制文案”顺序改造                                            |
 | 发货单创建页 UI 与收货映射修复         | `plans/delivery-order-create-ui-and-consignee-mapping.md`   | 已完成                             | 手工验证合同直发/装车转发货两条入口，确认创建页映射与 PDF 保持分离                                              |
 | 发货单复制文案重量重复修复             | `plans/delivery-order-copy-text-weight-dup-fix.md`          | 已完成                             | 手工验证重量型明细复制文本，确认只保留一份重量描述                                                              |
@@ -120,7 +120,7 @@
 | 结算单重量继承装车实际重量并允许修改 | `plans/settlement-weight-from-loading-actual.md`  | 2026-04-20 |
 | 进货单合同列表联动                   | `plans/purchase-order-contract-list.md`           | 2026-04-19 |
 | 进货单装车映射口径修复               | `plans/purchase-order-loading-mapping-fix.md`     | 2026-04-20 |
-| 应付款列表与详情样式统一             | `plans/payable-list-and-ui-align.md`              | 2026-06-13 |
+| 应付款列表与详情样式统一             | `plans/payable-list-and-ui-align.md`              | 2026-06-18 |
 | 进货单付款入口与付款单页面统一       | `plans/purchase-payment-entry-ui-align.md`        | 2026-04-19 |
 | 采购链应付汇总与付款状态             | `plans/pipeline-purchase-payment-status.md`       | 2026-04-20 |
 | 采购链应收发票聚合口径               | `plans/pipeline-purchase-invoice-aggregate.md`    | 2026-04-20 |

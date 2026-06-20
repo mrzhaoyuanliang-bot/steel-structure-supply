@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { ChevronDown } from "lucide-react";
 import {
   BASE_PRICE_PRODUCTS,
   PRODUCT_CATALOG,
@@ -17,6 +18,13 @@ import WeightsModeTabs from "@/components/weights/WeightsModeTabs";
 type WeightMode = "base" | "pipe";
 type BaseFormulaGroup = "strip" | "cz";
 type PipeFormulaGroup = "round" | "rect";
+type ConversionSource = "quantity" | "ton" | null;
+
+type ConversionInputs = {
+  quantity: string;
+  ton: string;
+  source: ConversionSource;
+};
 
 const PIPE_PRODUCTS = PRODUCT_CATALOG.filter((item) => item.category === "管材");
 const BASE_PRODUCTS = BASE_PRICE_PRODUCTS;
@@ -47,6 +55,16 @@ function normalizePipeSpec(spec: string) {
 
 function toInputValue(value: number | null | undefined) {
   return value == null ? "" : String(value);
+}
+
+function toPositiveNumber(value: string) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : null;
+}
+
+function formatConversionValue(value: number) {
+  if (!Number.isFinite(value) || value <= 0) return "";
+  return value.toFixed(6).replace(/\.?0+$/, "");
 }
 
 function resolveMode(value: string | null): WeightMode {
@@ -82,12 +100,27 @@ function resolveBaseFormulaGroup(productCode?: string | null): BaseFormulaGroup 
   return code === "c_steel" || code === "z_steel" ? "cz" : "strip";
 }
 
+function normalizeCzModel(model: string) {
+  return safeText(model).replace(/[×xX]/g, "*").replace(/\s+/g, "");
+}
+
 function resolveCzStripWidth(productCode: string, model: string) {
   const item = getCatalogItem(productCode);
   if (!item || !Array.isArray(item.modelList) || !Array.isArray(item.widthList)) return "";
-  const index = item.modelList.findIndex((row) => safeText(row) === safeText(model));
+  const normalizedModel = normalizeCzModel(model);
+  const index = item.modelList.findIndex((row) => normalizeCzModel(row) === normalizedModel);
   if (index < 0) return "";
   return toInputValue(item.widthList[index]);
+}
+
+function resolveCzModel(productCode: string, stripWidth: string) {
+  const item = getCatalogItem(productCode);
+  if (!item || !Array.isArray(item.modelList) || !Array.isArray(item.widthList)) return "";
+  const normalizedWidth = toPositiveNumber(stripWidth);
+  if (normalizedWidth == null) return "";
+  const index = item.widthList.findIndex((row) => Number(row) === normalizedWidth);
+  if (index < 0) return "";
+  return safeText(item.modelList[index]);
 }
 
 function buildInitialInputs(product: ProductCatalogItem, spec: string, len: string) {
@@ -238,6 +271,46 @@ function calculateWeight(
   });
 }
 
+function hasCompleteWeightInputs(
+  mode: WeightMode,
+  baseGroup: BaseFormulaGroup,
+  pipeGroup: PipeFormulaGroup,
+  values: Record<string, string>
+) {
+  if (mode === "base" && baseGroup === "strip") {
+    return (
+      toPositiveNumber(values.width || "") != null &&
+      toPositiveNumber(values.thickness || "") != null
+    );
+  }
+
+  if (mode === "base" && baseGroup === "cz") {
+    return (
+      toPositiveNumber(values.stripWidth || "") != null &&
+      toPositiveNumber(values.thickness || "") != null
+    );
+  }
+
+  if (mode === "pipe" && pipeGroup === "round") {
+    return (
+      toPositiveNumber(values.diameter || "") != null &&
+      toPositiveNumber(values.thickness || "") != null &&
+      toPositiveNumber(values.L || "") != null
+    );
+  }
+
+  if (mode === "pipe" && pipeGroup === "rect") {
+    return (
+      toPositiveNumber(values.A || "") != null &&
+      toPositiveNumber(values.B || "") != null &&
+      toPositiveNumber(values.C || "") != null &&
+      toPositiveNumber(values.L || "") != null
+    );
+  }
+
+  return false;
+}
+
 function formatMetricValue(value: number | null, unit: string) {
   if (value == null || !Number.isFinite(value) || value <= 0) return "---";
   return `${value.toFixed(3)} ${unit}`;
@@ -271,6 +344,11 @@ export default function UniversalWeightCalculator() {
     products[0] || null
   );
   const [inputs, setInputs] = useState<Record<string, string>>({});
+  const [conversionInputs, setConversionInputs] = useState<ConversionInputs>({
+    quantity: "",
+    ton: "",
+    source: null,
+  });
 
   useEffect(() => {
     if (mode !== "base") return;
@@ -286,6 +364,7 @@ export default function UniversalWeightCalculator() {
   useEffect(() => {
     const nextProduct = products.find((item) => item.code === queryCode) || products[0] || null;
     setSelectedProduct(nextProduct);
+    setConversionInputs({ quantity: "", ton: "", source: null });
 
     if (!nextProduct) {
       setInputs({});
@@ -327,10 +406,15 @@ export default function UniversalWeightCalculator() {
     pipeGroupTouched,
   ]);
 
+  const hasCompleteInputs = useMemo(
+    () => hasCompleteWeightInputs(mode, baseGroup, pipeGroup, inputs),
+    [baseGroup, inputs, mode, pipeGroup]
+  );
+
   const result = useMemo(() => {
-    if (!selectedProduct) return null;
+    if (!selectedProduct || !hasCompleteInputs) return null;
     return calculateWeight(selectedProduct, inputs);
-  }, [inputs, selectedProduct]);
+  }, [hasCompleteInputs, inputs, selectedProduct]);
 
   const primaryValue = useMemo(() => {
     if (!result) return null;
@@ -348,6 +432,26 @@ export default function UniversalWeightCalculator() {
     return meterWeight && meterWeight > 0 ? 1000 / meterWeight : null;
   }, [mode, result]);
 
+  const conversionUnitWeight = primaryValue && primaryValue > 0 ? primaryValue : null;
+
+  useEffect(() => {
+    if (!conversionUnitWeight || !conversionInputs.source) return;
+
+    setConversionInputs((prev) => {
+      if (prev.source === "quantity") {
+        const quantity = toPositiveNumber(prev.quantity);
+        const ton =
+          quantity == null ? "" : formatConversionValue((quantity * conversionUnitWeight) / 1000);
+        return ton === prev.ton ? prev : { ...prev, ton };
+      }
+
+      const ton = toPositiveNumber(prev.ton);
+      const quantity =
+        ton == null ? "" : formatConversionValue((ton * 1000) / conversionUnitWeight);
+      return quantity === prev.quantity ? prev : { ...prev, quantity };
+    });
+  }, [conversionInputs.source, conversionUnitWeight]);
+
   const modeTitle = mode === "pipe" ? "管类理论重量计算" : "基础价格类理论重量计算";
   const modeDesc =
     mode === "pipe"
@@ -355,13 +459,41 @@ export default function UniversalWeightCalculator() {
       : "适用于带钢、卷板、C/Z 型钢的业务测算，实时换算米重和一吨出多少米。";
 
   function updateInput(key: string, value: string) {
+    const isThicknessInput = key === "thickness" || key === "C";
+    if (!isThicknessInput) {
+      setConversionInputs({ quantity: "", ton: "", source: null });
+    }
+
     setInputs((prev) => {
       const next = { ...prev, [key]: value };
-      if (selectedProduct?.parseStrategy === "MODEL_THICKNESS" && key === "model") {
-        next.stripWidth = resolveCzStripWidth(selectedProduct.code, value);
+      if (selectedProduct?.parseStrategy === "MODEL_THICKNESS") {
+        if (key === "model") {
+          next.stripWidth = resolveCzStripWidth(selectedProduct.code, value);
+        }
+        if (key === "stripWidth") {
+          next.model = resolveCzModel(selectedProduct.code, value);
+        }
       }
       return next;
     });
+  }
+
+  function updateQuantity(value: string) {
+    const quantity = toPositiveNumber(value);
+    const ton =
+      quantity != null && conversionUnitWeight != null
+        ? formatConversionValue((quantity * conversionUnitWeight) / 1000)
+        : "";
+    setConversionInputs({ quantity: value, ton, source: "quantity" });
+  }
+
+  function updateTon(value: string) {
+    const ton = toPositiveNumber(value);
+    const quantity =
+      ton != null && conversionUnitWeight != null
+        ? formatConversionValue((ton * 1000) / conversionUnitWeight)
+        : "";
+    setConversionInputs({ quantity, ton: value, source: "ton" });
   }
 
   function renderInputFields(product: ProductCatalogItem) {
@@ -486,12 +618,34 @@ export default function UniversalWeightCalculator() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">型号</label>
-              <input
-                value={inputs.model || ""}
-                onChange={(e) => updateInput("model", e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="例如: 160*60*20"
-              />
+              <div className="relative">
+                <input
+                  value={inputs.model || ""}
+                  onChange={(e) => updateInput("model", e.target.value)}
+                  className="w-full px-3 py-2 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="例如: 160*60*20"
+                />
+                <select
+                  aria-label="选择 C/Z 型钢型号"
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) updateInput("model", e.target.value);
+                  }}
+                  className="peer absolute inset-y-0 right-0 z-10 w-12 cursor-pointer opacity-0"
+                >
+                  <option value="" className="text-gray-900">
+                    选择型号
+                  </option>
+                  {(product.modelList || []).map((model) => (
+                    <option key={model} value={model} className="text-gray-900">
+                      {model}
+                    </option>
+                  ))}
+                </select>
+                <span className="pointer-events-none absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-lg border-l border-gray-200 bg-gray-50 text-gray-600 peer-focus:ring-2 peer-focus:ring-blue-500">
+                  <ChevronDown className="h-5 w-5" aria-hidden="true" />
+                </span>
+              </div>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">展开宽 (mm)</label>
@@ -539,6 +693,7 @@ export default function UniversalWeightCalculator() {
                   type="button"
                   onClick={() => {
                     setBaseGroup("strip");
+                    setConversionInputs({ quantity: "", ton: "", source: null });
                     const nextProducts = BASE_PRODUCTS.filter(
                       (item) => resolveBaseFormulaGroup(item.code) === "strip"
                     );
@@ -558,6 +713,7 @@ export default function UniversalWeightCalculator() {
                   type="button"
                   onClick={() => {
                     setBaseGroup("cz");
+                    setConversionInputs({ quantity: "", ton: "", source: null });
                     const nextProducts = BASE_PRODUCTS.filter(
                       (item) => resolveBaseFormulaGroup(item.code) === "cz"
                     );
@@ -591,6 +747,7 @@ export default function UniversalWeightCalculator() {
                   onClick={() => {
                     setPipeGroupTouched(true);
                     setPipeGroup("round");
+                    setConversionInputs({ quantity: "", ton: "", source: null });
                     const nextProducts = PIPE_PRODUCTS.filter(
                       (item) => resolvePipeFormulaGroup(item.code) === "round"
                     );
@@ -611,6 +768,7 @@ export default function UniversalWeightCalculator() {
                   onClick={() => {
                     setPipeGroupTouched(true);
                     setPipeGroup("rect");
+                    setConversionInputs({ quantity: "", ton: "", source: null });
                     const nextProducts = PIPE_PRODUCTS.filter(
                       (item) => resolvePipeFormulaGroup(item.code) === "rect"
                     );
@@ -646,6 +804,7 @@ export default function UniversalWeightCalculator() {
                     onClick={() => {
                       setSelectedProduct(product);
                       setInputs(buildInitialInputs(product, "", ""));
+                      setConversionInputs({ quantity: "", ton: "", source: null });
                     }}
                     className={`p-3 rounded-lg border text-sm font-medium transition-colors ${
                       selectedProduct?.code === product.code
@@ -682,7 +841,7 @@ export default function UniversalWeightCalculator() {
 
             <div className="mb-6">{renderInputFields(selectedProduct)}</div>
 
-            {result ? (
+            {result && conversionUnitWeight ? (
               <div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="bg-blue-50 rounded-lg p-4 border border-blue-100">
@@ -704,6 +863,35 @@ export default function UniversalWeightCalculator() {
                           : `${tonOutput.toFixed(2)} 米`
                         : "---"}
                     </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      {mode === "pipe" ? "支数" : "米数"}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step={mode === "pipe" ? "1" : "any"}
+                      value={conversionInputs.quantity}
+                      onChange={(event) => updateQuantity(event.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      placeholder={mode === "pipe" ? "输入支数" : "输入米数"}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">吨数</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={conversionInputs.ton}
+                      onChange={(event) => updateTon(event.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      placeholder="输入吨数"
+                    />
                   </div>
                 </div>
 

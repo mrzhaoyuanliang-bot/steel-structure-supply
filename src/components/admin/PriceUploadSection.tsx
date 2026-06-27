@@ -143,12 +143,15 @@ export default function PriceUploadSection() {
       const pipeItems: UploadDraftItem[] =
         pipeData?.ok && Array.isArray(pipeData.list)
           ? pipeData.list
-              .filter((item: Record<string, unknown>) => item.mode === "draft" && item.batchId)
+              .filter(
+                (item: Record<string, unknown>) =>
+                  item.mode === "draft" && item.batchId && item.importSource === "excel_raw"
+              )
               .map((item: Record<string, unknown>) => ({
                 batchId: String(item.batchId || ""),
                 status: "待审核",
                 productLabel: resolveProductLabel(String(item.productType || "")),
-                sourceName: String(item.sourceName || item.factory || ""),
+                sourceName: String(item.factory || ""),
                 warehouseName: String(item.warehouseName || ""),
                 totalCount: Number(item.rowCount || 0),
                 warningCount: 0,
@@ -160,12 +163,15 @@ export default function PriceUploadSection() {
       const profileItems: UploadDraftItem[] =
         profileData?.ok && Array.isArray(profileData.list)
           ? profileData.list
-              .filter((item: Record<string, unknown>) => item.mode === "draft" && item.batchId)
+              .filter(
+                (item: Record<string, unknown>) =>
+                  item.mode === "draft" && item.batchId && item.importSource === "excel_raw"
+              )
               .map((item: Record<string, unknown>) => ({
                 batchId: String(item.batchId || ""),
                 status: "待审核",
                 productLabel: resolveProductLabel(String(item.productType || "")),
-                sourceName: String(item.sourceName || item.factory || ""),
+                sourceName: String(item.factory || ""),
                 warehouseName: String(item.warehouseName || ""),
                 totalCount: Number(item.rowCount || 0),
                 warningCount: 0,
@@ -481,7 +487,7 @@ export default function PriceUploadSection() {
 
         <div className="mt-5 border-t border-gray-100 pt-4">
           <div className="mb-3 flex items-center justify-between">
-            <h4 className="text-xs font-bold text-gray-700">厂家价格表待审核</h4>
+            <h4 className="text-xs font-bold text-gray-700">价格表上传待审核</h4>
             <button
               type="button"
               onClick={fetchUploadDrafts}
@@ -496,7 +502,7 @@ export default function PriceUploadSection() {
           <div className="space-y-3">
             {orderedDraftItems.length === 0 ? (
               <div className="rounded-lg border border-dashed border-gray-200 bg-gray-50 py-8 text-center text-xs text-gray-400">
-                暂无厂家上传价格表
+                暂无上传待审核价格表
               </div>
             ) : (
               orderedDraftItems.map((item) => (

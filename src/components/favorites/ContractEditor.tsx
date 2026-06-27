@@ -855,7 +855,9 @@ export default function ContractEditor({
   const [customerName, setCustomerName] = useState(initialOrder?.customerName || "");
   const [customerPhone, setCustomerPhone] = useState(initialOrder?.customerPhone || "");
   const [signDate, setSignDate] = useState(
-    initialOrder?.signDate ? String(initialOrder.signDate).slice(0, 10) : ""
+    initialOrder?.signDate
+      ? String(initialOrder.signDate).slice(0, 10)
+      : nowBusinessIsoString().slice(0, 10)
   );
   const [signPlace, setSignPlace] = useState(initialOrder?.signPlace || "天津");
   const [deliveryPlace, setDeliveryPlace] = useState(

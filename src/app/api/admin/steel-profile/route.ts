@@ -421,10 +421,20 @@ export async function GET(req: NextRequest) {
           factoryName: string;
           warehouseName: string | null;
           sourceName: string | null;
+          importSource: string | null;
           createdAt: Date;
           rowCount: number;
         }
       >();
+      const draftBatchIds = Array.from(new Set(rawRows.map((row) => row.batchId).filter(Boolean)));
+      const importLogs = draftBatchIds.length
+        ? await prisma.importBatchLog.findMany({
+            where: { batchId: { in: draftBatchIds } },
+            select: { batchId: true, source: true },
+          })
+        : [];
+      const importSourceMap = new Map(importLogs.map((row) => [row.batchId, row.source]));
+
       for (const r of rawRows) {
         const hit = draftMap.get(r.batchId);
         if (hit) {
@@ -436,7 +446,8 @@ export async function GET(req: NextRequest) {
           productType: r.productType,
           factoryName: r.factoryName,
           warehouseName: r.warehouseName,
-          sourceName: r.sourceKey || r.factoryName,
+          sourceName: null,
+          importSource: importSourceMap.get(r.batchId) || null,
           createdAt: r.createdAt,
           rowCount: 1,
         });
@@ -451,6 +462,7 @@ export async function GET(req: NextRequest) {
           productType: d.productType,
           factory: d.factoryName,
           sourceName: d.sourceName,
+          importSource: d.importSource,
           warehouseName: d.warehouseName,
           updatedAt: d.createdAt,
           rowCount: d.rowCount,

@@ -64,7 +64,7 @@ function toPositiveNumber(value: string) {
 
 function formatConversionValue(value: number) {
   if (!Number.isFinite(value) || value <= 0) return "";
-  return value.toFixed(6).replace(/\.?0+$/, "");
+  return value.toFixed(2);
 }
 
 function resolveMode(value: string | null): WeightMode {
@@ -874,7 +874,7 @@ export default function UniversalWeightCalculator() {
                     <input
                       type="number"
                       min="0"
-                      step={mode === "pipe" ? "1" : "any"}
+                      step="0.01"
                       value={conversionInputs.quantity}
                       onChange={(event) => updateQuantity(event.target.value)}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"

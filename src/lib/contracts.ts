@@ -1208,7 +1208,7 @@ export async function createContract(userId: number, payload: CreateContractPayl
       sourceFavoriteListId,
       toNullableString(payload.customerName),
       toNullableString(payload.customerPhone),
-      toDateOrNull(payload.signDate),
+      toDateOrNull(payload.signDate) || now,
       toNullableString(payload.signPlace),
       toNullableString(payload.deliveryPlace),
       toNullableString(payload.sellerName),
@@ -1383,7 +1383,7 @@ export async function updateContract(
         : toNullableString(payload.customerPhone),
       payload.signDate === undefined
         ? toDateOrNull(existing.signDate)
-        : toDateOrNull(payload.signDate),
+        : toDateOrNull(payload.signDate) || toDateOrNull(nowSql),
       payload.signPlace === undefined ? existing.signPlace : toNullableString(payload.signPlace),
       payload.deliveryPlace === undefined
         ? existing.deliveryPlace

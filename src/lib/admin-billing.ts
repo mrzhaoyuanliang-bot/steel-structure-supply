@@ -323,7 +323,15 @@ async function getPurchaseRows(userIds: number[]) {
       ) payment_rows ON payment_rows.purchase_order_id = po.id
       LEFT JOIN purchase_order_payment_adjustments poa ON poa.purchase_order_id = po.id
       WHERE po.user_id IN (${inClause})
-        AND po.status IN ('CONFIRMED', 'COMPLETED')
+        AND (
+          po.status IN ('CONFIRMED', 'COMPLETED')
+          OR (
+            po.contract_id IS NOT NULL
+            AND co.status = 'CONFIRMED'
+            AND po.status <> 'CANCELLED'
+            AND COALESCE(po.amount_incl_tax, po.amount_excl_tax, 0) > 0
+          )
+        )
       ORDER BY po.updated_at DESC, po.id DESC
     `
   )) as PurchaseOrderRow[];

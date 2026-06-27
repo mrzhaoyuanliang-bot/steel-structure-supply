@@ -802,11 +802,13 @@ export async function getDeliveryTransportProfile(
   params: {
     truckPlate?: string | null;
     driverPhone?: string | null;
+    driverName?: string | null;
     excludeDeliveryOrderId?: number | null;
   }
 ): Promise<DeliveryTransportProfile | null> {
   const truckPlate = toNullableString(params.truckPlate);
   const driverPhone = toNullableString(params.driverPhone);
+  const driverName = toNullableString(params.driverName);
   const excludeDeliveryOrderId =
     params.excludeDeliveryOrderId != null &&
     Number.isInteger(Number(params.excludeDeliveryOrderId)) &&
@@ -814,7 +816,7 @@ export async function getDeliveryTransportProfile(
       ? Number(params.excludeDeliveryOrderId)
       : null;
 
-  if (!truckPlate && !driverPhone) return null;
+  if (!truckPlate && !driverPhone && !driverName) return null;
 
   const rows = (await prisma.$queryRawUnsafe(
     `
@@ -829,6 +831,7 @@ export async function getDeliveryTransportProfile(
         AND (
           (? IS NOT NULL AND truck_plate = ?)
           OR (? IS NOT NULL AND driver_phone = ?)
+          OR (? IS NOT NULL AND driver_name = ?)
         )
       ORDER BY updated_at DESC, id DESC
       LIMIT 1
@@ -839,7 +842,9 @@ export async function getDeliveryTransportProfile(
     truckPlate,
     truckPlate,
     driverPhone,
-    driverPhone
+    driverPhone,
+    driverName,
+    driverName
   )) as Array<{
     truckPlate: string | null;
     driverPhone: string | null;

@@ -67,6 +67,16 @@ const resolveSourceName = (input: unknown, fallback: string | null = null) => {
   return toStringSafe(fallback).trim() || null;
 };
 
+const resolveDraftSourceName = (input: unknown) => {
+  const row = asRecord(input);
+  return (
+    toStringSafe(row?.sourceConfigName).trim() ||
+    toStringSafe(row?.sourceName).trim() ||
+    toStringSafe(row?.source).trim() ||
+    null
+  );
+};
+
 function extractMaterial(input: unknown): string | null {
   const text = toStringSafe(input).trim();
   if (!text) return null;
@@ -372,6 +382,7 @@ export async function GET(req: NextRequest) {
             factoryName: true,
             warehouseName: true,
             sourceKey: true,
+            rawJson: true,
             createdAt: true,
           },
         }),
@@ -446,7 +457,7 @@ export async function GET(req: NextRequest) {
           productType: r.productType,
           factoryName: r.factoryName,
           warehouseName: r.warehouseName,
-          sourceName: null,
+          sourceName: resolveDraftSourceName(r.rawJson),
           importSource: importSourceMap.get(r.batchId) || null,
           createdAt: r.createdAt,
           rowCount: 1,

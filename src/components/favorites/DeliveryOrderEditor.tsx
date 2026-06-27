@@ -118,10 +118,12 @@ export default function DeliveryOrderEditor({
 
     const nextTruckPlate = normalizeLookupText(truckPlate);
     const nextDriverPhone = normalizeLookupText(driverPhone);
+    const nextDriverName = normalizeLookupText(driverName);
     const initialTruckPlate = normalizeLookupText(order.truckPlate);
     const initialDriverPhone = normalizeLookupText(order.driverPhone);
+    const initialDriverName = normalizeLookupText(order.driverName);
 
-    let source: "truckPlate" | "driverPhone" | null = null;
+    let source: "truckPlate" | "driverPhone" | "driverName" | null = null;
     let sourceValue = "";
     if (nextTruckPlate && nextTruckPlate !== initialTruckPlate) {
       source = "truckPlate";
@@ -129,12 +131,18 @@ export default function DeliveryOrderEditor({
     } else if (nextDriverPhone && nextDriverPhone !== initialDriverPhone) {
       source = "driverPhone";
       sourceValue = nextDriverPhone;
-    } else if (nextTruckPlate && !nextDriverPhone) {
+    } else if (nextDriverName && nextDriverName !== initialDriverName) {
+      source = "driverName";
+      sourceValue = nextDriverName;
+    } else if (nextTruckPlate && (!nextDriverPhone || !nextDriverName)) {
       source = "truckPlate";
       sourceValue = nextTruckPlate;
-    } else if (nextDriverPhone && !nextTruckPlate) {
+    } else if (nextDriverPhone && (!nextTruckPlate || !nextDriverName)) {
       source = "driverPhone";
       sourceValue = nextDriverPhone;
+    } else if (nextDriverName && (!nextTruckPlate || !nextDriverPhone)) {
+      source = "driverName";
+      sourceValue = nextDriverName;
     }
 
     if (!source || !sourceValue) return;
@@ -159,7 +167,7 @@ export default function DeliveryOrderEditor({
         if (!profile) return;
 
         if (
-          source === "truckPlate" &&
+          source !== "driverPhone" &&
           profile.driverPhone &&
           (!normalizeLookupText(driverPhone) ||
             normalizeLookupText(driverPhone) === initialDriverPhone)
@@ -167,7 +175,7 @@ export default function DeliveryOrderEditor({
           setDriverPhone(profile.driverPhone);
         }
         if (
-          source === "driverPhone" &&
+          source !== "truckPlate" &&
           profile.truckPlate &&
           (!normalizeLookupText(truckPlate) ||
             normalizeLookupText(truckPlate) === initialTruckPlate)
@@ -175,9 +183,10 @@ export default function DeliveryOrderEditor({
           setTruckPlate(profile.truckPlate);
         }
         if (
+          source !== "driverName" &&
           profile.driverName &&
           (!normalizeLookupText(driverName) ||
-            normalizeLookupText(driverName) === normalizeLookupText(order.driverName))
+            normalizeLookupText(driverName) === initialDriverName)
         ) {
           setDriverName(profile.driverName);
         }

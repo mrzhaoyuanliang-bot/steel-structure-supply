@@ -19,6 +19,7 @@ import {
   type MeasurementMode,
 } from "@/lib/measurement-mode";
 import type { ContractDetail } from "@/types/contract";
+import type { DeliveryTransportProfile } from "@/types/delivery-order";
 import type { LoadingOrderDetail } from "@/types/loading-order";
 
 const DEFAULT_SHIPPER_NAME = "天津市钢信通";
@@ -201,6 +202,10 @@ function resolveMappedShipperName(contract?: ContractDetail | null) {
   return String(contract?.sellerName || "").trim() || DEFAULT_SHIPPER_NAME;
 }
 
+function normalizeLookupText(value: string | null | undefined) {
+  return String(value || "").trim();
+}
+
 export default function CreateDeliveryOrderPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -215,6 +220,7 @@ export default function CreateDeliveryOrderPage() {
   const [driverName, setDriverName] = useState("");
   const [driverPhone, setDriverPhone] = useState("");
   const [truckPlate, setTruckPlate] = useState("");
+  const [transportLookupKey, setTransportLookupKey] = useState("");
   const [remark, setRemark] = useState("以实际过磅重量为准");
   const [items, setItems] = useState<DraftItem[]>([]);
 
@@ -341,6 +347,67 @@ export default function CreateDeliveryOrderPage() {
 
     void loadSourceOrders();
   }, [contractId, loadingOrderIds, selectedItemIds]);
+
+  useEffect(() => {
+    if (loading) return;
+
+    const nextTruckPlate = normalizeLookupText(truckPlate);
+    const nextDriverPhone = normalizeLookupText(driverPhone);
+    const nextDriverName = normalizeLookupText(driverName);
+
+    let source: "truckPlate" | "driverPhone" | "driverName" | null = null;
+    let sourceValue = "";
+    if (nextTruckPlate && (!nextDriverPhone || !nextDriverName)) {
+      source = "truckPlate";
+      sourceValue = nextTruckPlate;
+    } else if (nextDriverPhone && (!nextTruckPlate || !nextDriverName)) {
+      source = "driverPhone";
+      sourceValue = nextDriverPhone;
+    } else if (nextDriverName && (!nextTruckPlate || !nextDriverPhone)) {
+      source = "driverName";
+      sourceValue = nextDriverName;
+    }
+
+    if (!source || !sourceValue) return;
+
+    const nextLookupKey = `${source}:${sourceValue}`;
+    if (transportLookupKey === nextLookupKey) return;
+
+    let alive = true;
+    const run = async () => {
+      try {
+        const query = new URLSearchParams();
+        query.set(source, sourceValue);
+        const res = await fetch(`/api/delivery-orders/transport-profile?${query.toString()}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const json = await res.json().catch(() => ({}));
+        const profile =
+          json?.ok && json?.profile ? (json.profile as DeliveryTransportProfile) : null;
+        if (!alive) return;
+        setTransportLookupKey(nextLookupKey);
+        if (!profile) return;
+
+        if (source !== "truckPlate" && profile.truckPlate && !normalizeLookupText(truckPlate)) {
+          setTruckPlate(profile.truckPlate);
+        }
+        if (source !== "driverPhone" && profile.driverPhone && !normalizeLookupText(driverPhone)) {
+          setDriverPhone(profile.driverPhone);
+        }
+        if (source !== "driverName" && profile.driverName && !normalizeLookupText(driverName)) {
+          setDriverName(profile.driverName);
+        }
+      } catch {
+        if (alive) setTransportLookupKey(nextLookupKey);
+      }
+    };
+
+    void run();
+    return () => {
+      alive = false;
+    };
+  }, [driverName, driverPhone, loading, transportLookupKey, truckPlate]);
 
   const updateItem = (id: string, patch: Partial<DraftItem>) => {
     setItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));

@@ -21,6 +21,7 @@ interface SavedConfigItem {
   productType: string;
   factory: string;
   sourceName?: string | null;
+  importSource?: string | null;
   warehouseName: string | null;
   discountRate: number | null;
   profitWithTax: number | null;
@@ -249,11 +250,11 @@ const PipeMatrixList = forwardRef((props: Props, ref) => {
                     {resolveProductLabel(item.productType)}
                   </span>
                   <span className="bg-blue-50 text-blue-700 text-xs px-2.5 py-1 rounded-full border border-blue-100">
-                    {item.factory}
+                    厂家：{item.factory}
                   </span>
                   {item.sourceName && item.sourceName !== item.factory && (
                     <span className="bg-slate-50 text-slate-600 text-xs px-2.5 py-1 rounded-full border border-slate-200">
-                      来源：{item.sourceName}
+                      采集：{item.sourceName}
                     </span>
                   )}
                   {item.mode === "draft" && (
@@ -313,9 +314,7 @@ const PipeMatrixList = forwardRef((props: Props, ref) => {
                     ) : (
                       <EyeOff className="w-4 h-4" />
                     )}
-                    <span className="text-sm">
-                      {item.isPublished === false ? "上架" : "下架"}
-                    </span>
+                    <span className="text-sm">{item.isPublished === false ? "上架" : "下架"}</span>
                   </button>
                 )}
 

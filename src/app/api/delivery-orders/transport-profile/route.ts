@@ -32,6 +32,7 @@ export async function GET(req: NextRequest) {
     const profile = await getDeliveryTransportProfile(user.id, {
       truckPlate: req.nextUrl.searchParams.get("truckPlate"),
       driverPhone: req.nextUrl.searchParams.get("driverPhone"),
+      driverName: req.nextUrl.searchParams.get("driverName"),
       excludeDeliveryOrderId: parsePositiveInt(req.nextUrl.searchParams.get("excludeId")),
     });
 

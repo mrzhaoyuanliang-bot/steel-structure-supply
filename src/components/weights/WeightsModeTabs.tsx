@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 type Props = {
-  active: "base" | "pipe" | "profile";
+  active: "base" | "pipe" | "profile" | "section";
 };
 
 export default function WeightsModeTabs({ active }: Props) {
@@ -30,9 +30,9 @@ export default function WeightsModeTabs({ active }: Props) {
         管类
       </Link>
       <Link
-        href="/weights/weight-steel-section"
+        href="/weights/universal?mode=section"
         className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
-          active === "profile"
+          active === "profile" || active === "section"
             ? "border-blue-500 bg-blue-50 text-blue-700"
             : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
         }`}

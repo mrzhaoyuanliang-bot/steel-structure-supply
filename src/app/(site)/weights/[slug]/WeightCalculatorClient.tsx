@@ -1,7 +1,7 @@
 // src/app/(site)/weights/[slug]/WeightCalculatorClient.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getProductLabel, resolveProductCode } from "@/lib/productCatalog";
 import { type WeightResult, resolveSteelWeight } from "@/lib/steelWeight";
@@ -22,6 +22,15 @@ interface WeightConfig {
 type Props = {
   slug: string;
   configJson: WeightConfig;
+  renderAfterSectionCalculator?: ReactNode;
+  deferSectionWeightTable?: boolean;
+  onAddStat?: (item: {
+    productName: string;
+    spec: string;
+    meterCount?: number | null;
+    pieceCount?: number | null;
+    weightTon: number;
+  }) => void;
 };
 
 type SectionTab = "angle" | "channel" | "i" | "h";
@@ -37,6 +46,11 @@ type SectionConfig = {
   productType: string;
   defaultLengthMeter: number;
   placeholder: string;
+};
+
+type SectionProductOption = {
+  label: string;
+  productType: string;
 };
 
 type ConversionInputs = {
@@ -71,6 +85,39 @@ const SECTION_CONFIG: Record<SectionTab, SectionConfig> = {
     placeholder: "选择 H 型钢型号",
   },
 };
+
+const SECTION_PRODUCT_OPTIONS: Partial<Record<SectionTab, SectionProductOption[]>> = {
+  angle: [
+    { label: "角钢", productType: "angle_steel" },
+    { label: "镀锌角钢", productType: "angle_steel_gi" },
+  ],
+  channel: [
+    { label: "槽钢", productType: "u_steel" },
+    { label: "镀锌槽钢", productType: "u_steel_gi" },
+  ],
+  i: [
+    { label: "工字钢", productType: "i_beam" },
+    { label: "镀锌工字钢", productType: "i_beam_gi" },
+  ],
+};
+
+function getSectionOptions(tab: SectionTab): SectionProductOption[] {
+  return SECTION_PRODUCT_OPTIONS[tab] || [SECTION_CONFIG[tab]];
+}
+
+function getSectionProductType(tab: SectionTab, productType?: string | null) {
+  const options = getSectionOptions(tab);
+  return options.some((option) => option.productType === productType)
+    ? String(productType)
+    : SECTION_CONFIG[tab].productType;
+}
+
+function getSectionProductLabel(tab: SectionTab, productType: string) {
+  return (
+    getSectionOptions(tab).find((option) => option.productType === productType)?.label ||
+    SECTION_CONFIG[tab].label
+  );
+}
 
 function toNum(v: unknown, fallback = 0) {
   const n = Number(v);
@@ -121,7 +168,13 @@ function buildFixedSectionRows(tab: SectionTab): SectionDisplayRow[] {
   }));
 }
 
-export default function WeightCalculatorClient({ slug, configJson }: Props) {
+export default function WeightCalculatorClient({
+  slug,
+  configJson,
+  renderAfterSectionCalculator,
+  deferSectionWeightTable = false,
+  onAddStat,
+}: Props) {
   const searchParams = useSearchParams();
   const type = String(configJson?.type || "").trim();
   const isSection = type === "section_table";
@@ -147,6 +200,9 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
   const [q, setQ] = useState("");
   const [sectionProductType, setSectionProductType] = useState("");
   const [sectionTab, setSectionTab] = useState<SectionTab>("angle");
+  const [sectionSelectedProductType, setSectionSelectedProductType] = useState(
+    SECTION_CONFIG.angle.productType
+  );
   const [sectionSpec, setSectionSpec] = useState("");
   const [sectionLength, setSectionLength] = useState("6");
   const [sectionConversionInputs, setSectionConversionInputs] = useState<ConversionInputs>({
@@ -243,7 +299,10 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
             : queryKind === "h" || queryProductType === "h_steel" || queryProductType === "h_beam"
               ? "h"
               : "angle";
+      const productType = getSectionProductType(tab, queryProductType);
       setSectionTab(tab);
+      setSectionProductType(productType);
+      setSectionSelectedProductType(productType);
       setSectionSpec(querySpec);
       setSectionLength(queryLen || String(SECTION_CONFIG[tab].defaultLengthMeter));
     }
@@ -311,7 +370,7 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
         setLoading(true);
         const sp = new URLSearchParams();
         sp.set("q", keyword);
-        if (queryKind) sp.set("kind", queryKind);
+        sp.set("kind", sectionTab);
         if (sectionProductType) sp.set("productType", sectionProductType);
         const resp = await fetch(`/api/public/weights/section-lookup?${sp.toString()}`, {
           cache: "no-store",
@@ -326,7 +385,7 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
     }, 300);
 
     return () => clearTimeout(t);
-  }, [isSection, q, queryKind, sectionProductType]);
+  }, [isSection, q, sectionProductType, sectionTab]);
 
   useEffect(() => {
     if (!isSection) return;
@@ -379,11 +438,11 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
   const sectionResult = useMemo<WeightResult | null>(() => {
     if (!isSection || !sectionSpec.trim()) return null;
     return resolveSteelWeight({
-      productType: SECTION_CONFIG[sectionTab].productType,
+      productType: sectionSelectedProductType,
       spec: sectionSpec,
       lengthMeter: toPositiveNumber(sectionLength) ?? SECTION_CONFIG[sectionTab].defaultLengthMeter,
     });
-  }, [isSection, sectionLength, sectionSpec, sectionTab]);
+  }, [isSection, sectionLength, sectionSelectedProductType, sectionSpec, sectionTab]);
 
   const sectionPieceWeight = sectionResult?.kgPerPiece ?? null;
   const sectionTonOutput =
@@ -408,6 +467,19 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
 
   function switchSectionTab(nextTab: SectionTab) {
     setSectionTab(nextTab);
+    const productType = getSectionProductType(nextTab);
+    setSectionProductType(productType);
+    setSectionSelectedProductType(productType);
+    setSectionSpec("");
+    setSectionLength(String(SECTION_CONFIG[nextTab].defaultLengthMeter));
+    setSectionConversionInputs({ quantity: "", ton: "", source: null });
+  }
+
+  function updateSectionProduct(nextTab: SectionTab, productType: string) {
+    const nextProductType = getSectionProductType(nextTab, productType);
+    setSectionTab(nextTab);
+    setSectionProductType(nextProductType);
+    setSectionSelectedProductType(nextProductType);
     setSectionSpec("");
     setSectionLength(String(SECTION_CONFIG[nextTab].defaultLengthMeter));
     setSectionConversionInputs({ quantity: "", ton: "", source: null });
@@ -441,6 +513,25 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
     setSectionConversionInputs({ quantity, ton: value, source: "ton" });
   }
 
+  function addSectionStat() {
+    if (!onAddStat || !sectionPieceWeight || !sectionSpec) return;
+
+    const pieceCount = toPositiveNumber(sectionConversionInputs.quantity);
+    const weightTon =
+      toPositiveNumber(sectionConversionInputs.ton) ??
+      (pieceCount != null ? (pieceCount * sectionPieceWeight) / 1000 : null);
+
+    if (pieceCount == null || weightTon == null || weightTon <= 0) return;
+
+    onAddStat({
+      productName: getSectionProductLabel(sectionTab, sectionSelectedProductType),
+      spec: sectionSpec,
+      meterCount: null,
+      pieceCount,
+      weightTon,
+    });
+  }
+
   const headerHint = useMemo(() => {
     if (!type) return "此页面缺少 configJson.type（请检查 weight_formula_page.configJson）";
     if (type === "strip") return "带钢/卷板：输入宽度(mm) 与 厚度(mm)，输出米重 kg/m";
@@ -461,39 +552,71 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
       {isSection ? (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => switchSectionTab("angle")}
-              className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
+            <select
+              value={
+                sectionTab === "angle"
+                  ? sectionSelectedProductType
+                  : SECTION_CONFIG.angle.productType
+              }
+              onFocus={() => {
+                if (sectionTab !== "angle") switchSectionTab("angle");
+              }}
+              onChange={(event) => updateSectionProduct("angle", event.target.value)}
+              className={`px-4 py-2 rounded-xl border text-sm font-bold transition outline-none ${
                 sectionTab === "angle"
                   ? "border-blue-500 bg-blue-50 text-blue-700"
                   : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
               }`}
+              aria-label="选择角钢品种"
             >
-              角钢
-            </button>
-            <button
-              type="button"
-              onClick={() => switchSectionTab("channel")}
-              className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
+              {getSectionOptions("angle").map((option) => (
+                <option key={option.productType} value={option.productType}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={
+                sectionTab === "channel"
+                  ? sectionSelectedProductType
+                  : SECTION_CONFIG.channel.productType
+              }
+              onFocus={() => {
+                if (sectionTab !== "channel") switchSectionTab("channel");
+              }}
+              onChange={(event) => updateSectionProduct("channel", event.target.value)}
+              className={`px-4 py-2 rounded-xl border text-sm font-bold transition outline-none ${
                 sectionTab === "channel"
                   ? "border-blue-500 bg-blue-50 text-blue-700"
                   : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
               }`}
+              aria-label="选择槽钢品种"
             >
-              槽钢
-            </button>
-            <button
-              type="button"
-              onClick={() => switchSectionTab("i")}
-              className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
+              {getSectionOptions("channel").map((option) => (
+                <option key={option.productType} value={option.productType}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={sectionTab === "i" ? sectionSelectedProductType : SECTION_CONFIG.i.productType}
+              onFocus={() => {
+                if (sectionTab !== "i") switchSectionTab("i");
+              }}
+              onChange={(event) => updateSectionProduct("i", event.target.value)}
+              className={`px-4 py-2 rounded-xl border text-sm font-bold transition outline-none ${
                 sectionTab === "i"
                   ? "border-blue-500 bg-blue-50 text-blue-700"
                   : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
               }`}
+              aria-label="选择工字钢品种"
             >
-              工字钢
-            </button>
+              {getSectionOptions("i").map((option) => (
+                <option key={option.productType} value={option.productType}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               onClick={() => switchSectionTab("h")}
@@ -510,13 +633,17 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
           <div className="rounded-xl border border-gray-100 bg-white px-4 py-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <FieldLabel title={`${SECTION_CONFIG[sectionTab].label}型号`} />
+                <FieldLabel
+                  title={`${getSectionProductLabel(sectionTab, sectionSelectedProductType)}型号`}
+                />
                 <select
                   value={sectionSpec}
                   onChange={(event) => updateSectionSpec(event.target.value)}
                   className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-300"
                 >
-                  <option value="">{SECTION_CONFIG[sectionTab].placeholder}</option>
+                  <option value="">
+                    选择{getSectionProductLabel(sectionTab, sectionSelectedProductType)}型号
+                  </option>
                   {sectionTableRows.map((row) => (
                     <option key={row.spec} value={row.spec}>
                       {row.spec}
@@ -585,6 +712,19 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
                   </div>
                 </div>
 
+                {onAddStat ? (
+                  <div className="mt-4 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={addSectionStat}
+                      disabled={!sectionConversionInputs.quantity || !sectionPieceWeight}
+                      className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+                    >
+                      加入统计
+                    </button>
+                  </div>
+                ) : null}
+
                 <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-gray-500">
                   {sectionResult.kgPerMeter != null ? (
                     <span>米重：{sectionResult.kgPerMeter.toFixed(3)} kg/m</span>
@@ -604,6 +744,8 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
               </div>
             )}
           </div>
+
+          {deferSectionWeightTable ? renderAfterSectionCalculator : null}
 
           <div className="rounded-xl border border-gray-100 bg-slate-50/40 p-3">
             <div className="mb-3 text-sm text-gray-600">
@@ -678,6 +820,8 @@ export default function WeightCalculatorClient({ slug, configJson }: Props) {
                 : "数据来源：已固化的型钢规格重量表；页面切换标签时不再请求 `/api/public/matrix`。"}
             </div>
           </div>
+
+          {!deferSectionWeightTable ? renderAfterSectionCalculator : null}
 
           <div className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-4">
             <FieldLabel title="辅助查询（可选）" tip="例如：10#、12.6#、50*50*5、200*200*8*12" />

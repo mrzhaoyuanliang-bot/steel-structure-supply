@@ -145,7 +145,7 @@ function getWeightFlow(code: string): "base" | "pipe" | "profile" | "other" {
  * ✅ 生成重量计算内链：
  * - 基础价格类：/weights/universal?mode=base&code=...&spec=...
  * - 管类：/weights/universal?mode=pipe&code=...&spec=...&len=...
- * - 型钢类：/weights/weight-steel-section?productType=...&q=...
+ * - 型钢类：/weights/universal?mode=section&productType=...&q=...
  */
 export function buildWeightHref(input: BuildWeightHrefInput) {
   const rawCode = safeStr(input.productCode || input.productType);
@@ -189,12 +189,12 @@ export function buildWeightHref(input: BuildWeightHrefInput) {
 
   if (flow === "profile") {
     const normalizedProfileSpec = normalizeProfileSpec(spec);
-    const profileQs = [`productType=${encodeQ(code)}`];
+    const profileQs = ["mode=section", `productType=${encodeQ(code)}`];
     if (normalizedProfileSpec) profileQs.push(`q=${encodeQ(normalizedProfileSpec)}`);
 
     const kind = pickProfileKind(code);
     if (kind) profileQs.push(`kind=${encodeQ(kind)}`);
-    return `/weights/weight-steel-section?${profileQs.join("&")}`;
+    return `/weights/universal?${profileQs.join("&")}`;
   }
 
   return `/weights/universal?${qs.join("&")}`;

@@ -16,7 +16,7 @@ import WeightsHelpSection from "@/components/weights/WeightsHelpSection";
 import WeightsModeTabs from "@/components/weights/WeightsModeTabs";
 
 type WeightMode = "base" | "pipe";
-type BaseFormulaGroup = "strip" | "cz";
+type BaseFormulaGroup = "strip" | "cz" | "bar";
 type PipeFormulaGroup = "round" | "rect";
 type ConversionSource = "quantity" | "ton" | null;
 
@@ -27,7 +27,12 @@ type ConversionInputs = {
 };
 
 const PIPE_PRODUCTS = PRODUCT_CATALOG.filter((item) => item.category === "管材");
-const BASE_PRODUCTS = BASE_PRICE_PRODUCTS;
+const BAR_PRODUCTS = PRODUCT_CATALOG.filter((item) =>
+  ["flat_bar", "flat_hot_steel", "flat_gi_steel", "round_steel", "round_gi_steel"].includes(
+    item.code
+  )
+);
+const BASE_PRODUCTS = [...BASE_PRICE_PRODUCTS, ...BAR_PRODUCTS];
 
 function safeText(v: unknown) {
   return String(v ?? "").trim();
@@ -97,6 +102,15 @@ function isRoundPipeCode(productCode?: string | null) {
 
 function resolveBaseFormulaGroup(productCode?: string | null): BaseFormulaGroup {
   const code = safeText(productCode);
+  if (
+    code === "flat_bar" ||
+    code === "flat_hot_steel" ||
+    code === "flat_gi_steel" ||
+    code === "round_steel" ||
+    code === "round_gi_steel"
+  ) {
+    return "bar";
+  }
   return code === "c_steel" || code === "z_steel" ? "cz" : "strip";
 }
 
@@ -154,10 +168,14 @@ function buildInitialInputs(product: ProductCatalogItem, spec: string, len: stri
       break;
     }
     default:
+      if (product.code === "round_steel" || product.code === "round_gi_steel") {
+        nextInputs.diameter = toInputValue(numbers[0]);
+      }
       break;
   }
 
   if (!nextInputs.L && product.category === "管材") nextInputs.L = "6";
+  if (!nextInputs.L && resolveBaseFormulaGroup(product.code) === "bar") nextInputs.L = "6";
   return nextInputs;
 }
 
@@ -219,6 +237,7 @@ function getPipeFormStrategy(group: PipeFormulaGroup) {
 }
 
 function getBaseFormStrategy(group: BaseFormulaGroup) {
+  if (group === "bar") return "BAR";
   return group === "cz" ? "MODEL_THICKNESS" : "WT";
 }
 
@@ -244,6 +263,18 @@ function calculateWeight(
         lengthMeter,
       });
     }
+  }
+
+  if (product.code === "round_steel" || product.code === "round_gi_steel") {
+    return resolveSteelWeight({
+      productType: product.code,
+      spec: values.diameter || undefined,
+      dimensions: {
+        diameterMm: Number(values.diameter || 0) || null,
+        outerDiameterMm: Number(values.diameter || 0) || null,
+      },
+      lengthMeter,
+    });
   }
 
   return resolveSteelWeight({
@@ -288,6 +319,19 @@ function hasCompleteWeightInputs(
     return (
       toPositiveNumber(values.stripWidth || "") != null &&
       toPositiveNumber(values.thickness || "") != null
+    );
+  }
+
+  if (mode === "base" && baseGroup === "bar") {
+    if (values.diameter != null) {
+      return (
+        toPositiveNumber(values.diameter || "") != null && toPositiveNumber(values.L || "") != null
+      );
+    }
+    return (
+      toPositiveNumber(values.width || "") != null &&
+      toPositiveNumber(values.thickness || "") != null &&
+      toPositiveNumber(values.L || "") != null
     );
   }
 
@@ -336,7 +380,7 @@ export default function UniversalWeightCalculator() {
     if (mode === "base") {
       return BASE_PRODUCTS.filter((item) => resolveBaseFormulaGroup(item.code) === baseGroup);
     }
-    if (mode !== "pipe") return BASE_PRICE_PRODUCTS;
+    if (mode !== "pipe") return BASE_PRODUCTS;
     return PIPE_PRODUCTS.filter((item) => resolvePipeFormulaGroup(item.code) === pipeGroup);
   }, [baseGroup, mode, pipeGroup]);
 
@@ -416,21 +460,23 @@ export default function UniversalWeightCalculator() {
     return calculateWeight(selectedProduct, inputs);
   }, [hasCompleteInputs, inputs, selectedProduct]);
 
+  const usesPieceOutput = mode === "pipe" || (mode === "base" && baseGroup === "bar");
+
   const primaryValue = useMemo(() => {
     if (!result) return null;
-    if (mode === "pipe") return result.kgPerPiece ?? null;
+    if (usesPieceOutput) return result.kgPerPiece ?? null;
     return result.kgPerMeter ?? null;
-  }, [mode, result]);
+  }, [result, usesPieceOutput]);
 
   const tonOutput = useMemo(() => {
     if (!result) return null;
-    if (mode === "pipe") {
+    if (usesPieceOutput) {
       const pieceWeight = result.kgPerPiece ?? null;
       return pieceWeight && pieceWeight > 0 ? 1000 / pieceWeight : null;
     }
     const meterWeight = result.kgPerMeter ?? null;
     return meterWeight && meterWeight > 0 ? 1000 / meterWeight : null;
-  }, [mode, result]);
+  }, [result, usesPieceOutput]);
 
   const conversionUnitWeight = primaryValue && primaryValue > 0 ? primaryValue : null;
 
@@ -456,7 +502,7 @@ export default function UniversalWeightCalculator() {
   const modeDesc =
     mode === "pipe"
       ? "面向钢材销售与采购场景，按当前规格与长度实时换算支重和一吨出多少支。"
-      : "适用于带钢、卷板、C/Z 型钢的业务测算，实时换算米重和一吨出多少米。";
+      : "适用于带钢、卷板、C/Z 型钢、扁钢、圆钢的业务测算，实时换算米重、支重和吨数。";
 
   function updateInput(key: string, value: string) {
     const isThicknessInput = key === "thickness" || key === "C";
@@ -505,6 +551,113 @@ export default function UniversalWeightCalculator() {
           : product.parseStrategy;
 
     switch (strategy) {
+      case "BAR":
+        if (product.code === "round_steel" || product.code === "round_gi_steel") {
+          return (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">品种</label>
+                <select
+                  value={selectedProduct?.code || ""}
+                  onChange={(e) => {
+                    const nextProduct =
+                      BAR_PRODUCTS.find((item) => item.code === e.target.value) || null;
+                    setSelectedProduct(nextProduct);
+                    setInputs(nextProduct ? buildInitialInputs(nextProduct, "", "6") : {});
+                    setConversionInputs({ quantity: "", ton: "", source: null });
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  {BAR_PRODUCTS.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">直径 (mm)</label>
+                <input
+                  type="number"
+                  value={inputs.diameter || ""}
+                  onChange={(e) => updateInput("diameter", e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="例如: 16"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  长度 (m) <span className="text-xs text-gray-400 font-normal">默认 6</span>
+                </label>
+                <input
+                  type="number"
+                  value={inputs.L || ""}
+                  onChange={(e) => updateInput("L", e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="6"
+                />
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">品种</label>
+              <select
+                value={selectedProduct?.code || ""}
+                onChange={(e) => {
+                  const nextProduct =
+                    BAR_PRODUCTS.find((item) => item.code === e.target.value) || null;
+                  setSelectedProduct(nextProduct);
+                  setInputs(nextProduct ? buildInitialInputs(nextProduct, "", "6") : {});
+                  setConversionInputs({ quantity: "", ton: "", source: null });
+                }}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              >
+                {BAR_PRODUCTS.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">宽度 (mm)</label>
+              <input
+                type="number"
+                value={inputs.width || ""}
+                onChange={(e) => updateInput("width", e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="例如: 40"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">厚度 (mm)</label>
+              <input
+                type="number"
+                value={inputs.thickness || ""}
+                onChange={(e) => updateInput("thickness", e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="例如: 4"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                长度 (m) <span className="text-xs text-gray-400 font-normal">默认 6</span>
+              </label>
+              <input
+                type="number"
+                value={inputs.L || ""}
+                onChange={(e) => updateInput("L", e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="6"
+              />
+            </div>
+          </div>
+        );
+
       case "WT":
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -729,12 +882,31 @@ export default function UniversalWeightCalculator() {
                 >
                   C/Z 型钢
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBaseGroup("bar");
+                    setConversionInputs({ quantity: "", ton: "", source: null });
+                    const nextProduct = BAR_PRODUCTS[0] || null;
+                    setSelectedProduct(nextProduct);
+                    setInputs(nextProduct ? buildInitialInputs(nextProduct, "", "6") : {});
+                  }}
+                  className={`px-4 py-2 rounded-xl border text-sm font-bold transition ${
+                    baseGroup === "bar"
+                      ? "border-blue-500 bg-blue-50 text-blue-700"
+                      : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+                  }`}
+                >
+                  扁钢/圆钢
+                </button>
               </div>
 
               <p className="mt-3 text-sm text-gray-500">
                 {baseGroup === "strip"
                   ? "带钢类适用于热轧带钢、镀锌带钢、镀锌卷板、彩涂卷等宽厚计算场景。"
-                  : "C/Z 型钢支持型号辅助带出展开宽，也支持直接输入展开宽和厚度计算。"}
+                  : baseGroup === "cz"
+                    ? "C/Z 型钢支持型号辅助带出展开宽，也支持直接输入展开宽和厚度计算。"
+                    : "扁钢按宽度和厚度计算，圆钢按直径计算，统一放在基础计算入口。"}
               </p>
             </div>
           ) : null}
@@ -831,7 +1003,9 @@ export default function UniversalWeightCalculator() {
                 <p className="text-sm text-gray-500 mt-1">
                   {mode === "pipe"
                     ? "适合销售报价、采购核算时快速确认单支重量和吨出支数。"
-                    : "适合带钢、卷板、C/Z 型钢快速确认米重和吨出米数。"}
+                    : baseGroup === "bar"
+                      ? "适合扁钢、圆钢快速确认支重和吨出支数。"
+                      : "适合带钢、卷板、C/Z 型钢快速确认米重和吨出米数。"}
                 </p>
               </div>
               <span className="text-xs px-3 py-1 rounded-full bg-slate-50 border border-slate-100 text-gray-600 font-semibold">
@@ -846,19 +1020,19 @@ export default function UniversalWeightCalculator() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="bg-blue-50 rounded-lg p-4 border border-blue-100">
                     <div className="text-sm text-blue-600 font-medium mb-1">
-                      {mode === "pipe" ? "支重" : "米重"}
+                      {usesPieceOutput ? "支重" : "米重"}
                     </div>
                     <div className="text-2xl font-bold text-blue-900">
-                      {formatMetricValue(primaryValue, mode === "pipe" ? "kg/支" : "kg/m")}
+                      {formatMetricValue(primaryValue, usesPieceOutput ? "kg/支" : "kg/m")}
                     </div>
                   </div>
                   <div className="bg-green-50 rounded-lg p-4 border border-green-100">
                     <div className="text-sm text-green-600 font-medium mb-1">
-                      {mode === "pipe" ? "一吨出多少支" : "一吨出多少米"}
+                      {usesPieceOutput ? "一吨出多少支" : "一吨出多少米"}
                     </div>
                     <div className="text-2xl font-bold text-green-900">
                       {tonOutput != null && Number.isFinite(tonOutput) && tonOutput > 0
-                        ? mode === "pipe"
+                        ? usesPieceOutput
                           ? `${tonOutput.toFixed(2)} 支`
                           : `${tonOutput.toFixed(2)} 米`
                         : "---"}
@@ -869,7 +1043,7 @@ export default function UniversalWeightCalculator() {
                 <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      {mode === "pipe" ? "支数" : "米数"}
+                      {usesPieceOutput ? "支数" : "米数"}
                     </label>
                     <input
                       type="number"
@@ -878,7 +1052,7 @@ export default function UniversalWeightCalculator() {
                       value={conversionInputs.quantity}
                       onChange={(event) => updateQuantity(event.target.value)}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                      placeholder={mode === "pipe" ? "输入支数" : "输入米数"}
+                      placeholder={usesPieceOutput ? "输入支数" : "输入米数"}
                     />
                   </div>
                   <div>
@@ -896,10 +1070,10 @@ export default function UniversalWeightCalculator() {
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-gray-500">
-                  {mode === "pipe" && result.kgPerMeter != null ? (
+                  {usesPieceOutput && result.kgPerMeter != null ? (
                     <span>米重：{result.kgPerMeter.toFixed(3)} kg/m</span>
                   ) : null}
-                  {mode === "pipe" && result.defaultLengthMeter ? (
+                  {usesPieceOutput && result.defaultLengthMeter ? (
                     <span>按 {result.defaultLengthMeter} 米长度换算支重</span>
                   ) : null}
                   <span>来源：{result.source}</span>

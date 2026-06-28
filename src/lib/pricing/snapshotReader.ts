@@ -183,25 +183,16 @@ export async function readUnifiedSnapshotRows(
     });
 
   if (isBaseSource) {
-    const list = await prisma.productbaseprice.findMany({
-      where: { productType: productCode },
-      orderBy: { updatedAt: "desc" },
-      take: o.takeRaw,
-      select: {
-        id: true,
-        factory: true,
-        warehouseName: true,
-        latitude: true,
-        longitude: true,
-        updatedAt: true,
-        specJson: true,
-
-        // ✅ 新增：来源字段（你将在 product_base_price 表里补齐）
-        sourceType: true,
-        sourceKey: true,
-        sourceName: true,
-      },
-    });
+    const list = await prisma.$queryRaw<LooseRecord[]>`
+      SELECT
+        id, factory, warehouseName, latitude, longitude, updatedAt, specJson,
+        sourceType, sourceKey, sourceName
+      FROM product_base_price
+      WHERE productType = ${productCode}
+        AND is_published = 1
+      ORDER BY updatedAt DESC
+      LIMIT ${o.takeRaw}
+    `;
 
     const rows = list.flatMap((r) =>
       normalizeBaseMatrixRows(productCode, r as unknown, { dropInvalidPrice: o.dropInvalidPrice })

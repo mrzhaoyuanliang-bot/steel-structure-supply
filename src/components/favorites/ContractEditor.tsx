@@ -1450,6 +1450,8 @@ export default function ContractEditor({
     return {
       id: order?.id || 0,
       contractNo: order?.contractNo || "未保存",
+      version: order?.version || 1,
+      managementCustomerId: order?.managementCustomerId || null,
       sourceType:
         order?.sourceType || (sourceMode === "FAVORITE_LIST" ? "FAVORITE_LIST" : "MANUAL"),
       sourceFavoriteListId:

@@ -41,6 +41,15 @@ function normalizePipeSpec(input: string) {
     .replace(/\s+/g, "");
 }
 
+function normalizeProfileSpec(input: string) {
+  return String(input || "")
+    .trim()
+    .replace(/[＃]/g, "#")
+    .replace(/[×xX]/g, "*")
+    .replace(/#\*/g, "#")
+    .replace(/\s+/g, "");
+}
+
 function parsePipeNumbers(input: string) {
   return (normalizePipeSpec(input).match(/\d+(?:\.\d+)?/g) || [])
     .map(Number)
@@ -94,6 +103,16 @@ function isRoundPipeCode(code: string) {
   );
 }
 
+function isBarSteelCode(code: string) {
+  return (
+    code === "flat_bar" ||
+    code === "flat_hot_steel" ||
+    code === "flat_gi_steel" ||
+    code === "round_steel" ||
+    code === "round_gi_steel"
+  );
+}
+
 function pickProfileKind(code: string) {
   if (code === "angle_steel" || code === "angle_steel_gi") return "angle";
   if (
@@ -113,6 +132,7 @@ function pickProfileKind(code: string) {
 
 function getWeightFlow(code: string): "base" | "pipe" | "profile" | "other" {
   if (!code) return "other";
+  if (isBarSteelCode(code)) return "base";
   if (isBasePriceProduct(code)) return "base";
 
   const item = getCatalogItem(code);
@@ -168,8 +188,9 @@ export function buildWeightHref(input: BuildWeightHrefInput) {
   }
 
   if (flow === "profile") {
+    const normalizedProfileSpec = normalizeProfileSpec(spec);
     const profileQs = [`productType=${encodeQ(code)}`];
-    if (spec) profileQs.push(`q=${encodeQ(spec)}`);
+    if (normalizedProfileSpec) profileQs.push(`q=${encodeQ(normalizedProfileSpec)}`);
 
     const kind = pickProfileKind(code);
     if (kind) profileQs.push(`kind=${encodeQ(kind)}`);

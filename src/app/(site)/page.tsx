@@ -3,7 +3,7 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import HomeClient from "@/app/HomeClient";
-import { getDB } from "@/lib/db";
+import { getDB, isRecoverableMysqlPoolError, resetDBPool } from "@/lib/db";
 import { BASE_PRICE_PRODUCTS, PRODUCT_CATALOG } from "@/lib/productCatalog";
 import { loadHomeInitialData } from "@/lib/homeInitialData";
 
@@ -38,7 +38,14 @@ async function safeQuery(db: DbLike, sql: string, params: unknown[] = []) {
   try {
     const [rows] = await db.query(sql, params);
     return (rows || []) as AnyRow[];
-  } catch {
+  } catch (error) {
+    if (isRecoverableMysqlPoolError(error)) {
+      try {
+        const freshDb = (await resetDBPool()) as DbLike;
+        const [rows] = await freshDb.query(sql, params);
+        return (rows || []) as AnyRow[];
+      } catch {}
+    }
     return [] as AnyRow[];
   }
 }

@@ -1,5 +1,6 @@
 // src/app/api/public/spec-options/route.ts
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -56,17 +57,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "productType required" }, { status: 400 });
     }
 
-    const rows: unknown[] = await prisma.productbaseprice.findMany({
-      where: { productType },
-      orderBy: { updatedAt: "desc" },
-      take: 500,
-      select: {
-        id: true,
-        productType: true,
-        updatedAt: true,
-        specJson: true,
-      },
-    });
+    const rows: unknown[] = await prisma.$queryRaw<LooseRecord[]>(Prisma.sql`
+      SELECT id, productType, updatedAt, specJson
+      FROM product_base_price
+      WHERE productType = ${productType}
+        AND is_published = 1
+      ORDER BY updatedAt DESC
+      LIMIT 500
+    `);
 
     // widthKey -> Set(thickness)
     const map = new Map<string, Set<string>>();

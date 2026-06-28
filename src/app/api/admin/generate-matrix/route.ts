@@ -547,8 +547,30 @@ export async function POST(req: Request) {
       console.error("❌ 同步 spec_index 失败：", e instanceof Error ? e.message : e);
     }
 
-    await rebuildFlatPricesForProduct(productTypeStr);
-    await rebuildMarketBaseSnapshotsForDate([productTypeStr], makeCurrentDaySnapshotAt());
+    const syncWarnings: string[] = [];
+    let flatPriceRows = 0;
+    let marketSnapshotRows = 0;
+
+    try {
+      const flatResult = await rebuildFlatPricesForProduct(productTypeStr);
+      flatPriceRows = flatResult.count;
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "未知错误";
+      console.error("❌ 矩阵生成后同步扁平表失败：", message);
+      syncWarnings.push(`扁平表同步失败：${message}`);
+    }
+
+    try {
+      const snapshotResult = await rebuildMarketBaseSnapshotsForDate(
+        [productTypeStr],
+        makeCurrentDaySnapshotAt()
+      );
+      marketSnapshotRows = snapshotResult.count;
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "未知错误";
+      console.error("❌ 矩阵生成后同步行情快照失败：", message);
+      syncWarnings.push(`行情快照同步失败：${message}`);
+    }
 
     setTimeout(() => {
       void publishNewsFromBasket({
@@ -565,6 +587,9 @@ export async function POST(req: Request) {
       basePriceId: basePriceIdNum,
       productType: productTypeStr,
       specIndexUpserts,
+      flatPriceRows,
+      marketSnapshotRows,
+      syncWarnings,
       msg: "✅ 矩阵生成成功（specJson=calculatedRows as any+meta）+ spec_index 已同步",
     });
   } catch (err) {

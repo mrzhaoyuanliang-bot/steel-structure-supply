@@ -95,6 +95,7 @@ export type BillingInvoiceRecord = {
 
 export type CustomerBillContract = {
   contractId: number;
+  ownerUserId: number;
   contractNo: string;
   receivableAmount: number;
   paidAmount: number;
@@ -124,6 +125,7 @@ export type CustomerBillSummary = {
 
 export type SupplierBillPurchase = {
   purchaseOrderId: number;
+  ownerUserId: number;
   contractId: number | null;
   contractNo: string | null;
   purchaseNo: string;
@@ -152,12 +154,24 @@ export type SupplierBillSummary = {
 
 export type CustomerBillingReport = {
   stats: BillingOverviewStat[];
+  summary: BillingRawSummary;
   customers: CustomerBillSummary[];
 };
 
 export type SupplierBillingReport = {
   stats: BillingOverviewStat[];
+  summary: BillingRawSummary;
   suppliers: SupplierBillSummary[];
+};
+
+export type BillingRawSummary = {
+  netProfit: number;
+  salesInvoiceRequiredAmount: number;
+  salesInvoiceIssuedAmount: number;
+  salesInvoiceGapAmount: number;
+  purchaseInvoiceRequiredAmount: number;
+  purchaseInvoiceReceivedAmount: number;
+  purchaseInvoiceGapAmount: number;
 };
 
 type ContractProfit = {
@@ -213,6 +227,55 @@ function toneForAmount(value: number): BillingOverviewStat["tone"] {
   if (value > 0.0001) return "emerald";
   if (value < -0.0001) return "danger";
   return "neutral";
+}
+
+const EMPTY_RAW_SUMMARY: BillingRawSummary = {
+  netProfit: 0,
+  salesInvoiceRequiredAmount: 0,
+  salesInvoiceIssuedAmount: 0,
+  salesInvoiceGapAmount: 0,
+  purchaseInvoiceRequiredAmount: 0,
+  purchaseInvoiceReceivedAmount: 0,
+  purchaseInvoiceGapAmount: 0,
+};
+
+function buildRawSummary(base: Awaited<ReturnType<typeof loadBillingBase>>): BillingRawSummary {
+  const salesInvoiceRequiredAmount = round2(
+    base.salesRows.reduce((sum, row) => {
+      if (row.priceMode !== "INCLUDED") return sum;
+      return sum + toNumber(row.totalAmount);
+    }, 0)
+  );
+  const salesInvoiceIssuedAmount = round2(
+    base.salesInvoiceRows.reduce((sum, row) => sum + toNumber(row.amount), 0)
+  );
+  const purchaseInvoiceRequiredAmount = round2(
+    base.purchaseRows.reduce((sum, row) => sum + getPurchaseInvoiceRequiredAmount(row), 0)
+  );
+  const purchaseInvoiceReceivedAmount = round2(
+    base.purchaseInvoiceRows.length > 0
+      ? base.purchaseInvoiceRows.reduce((sum, row) => sum + toNumber(row.amount), 0)
+      : base.purchaseRows.reduce((sum, row) => {
+          if (!isPurchaseInvoiceRequired(row)) return sum;
+          return sum + toNumber(row.invoiceReceivedAmount);
+        }, 0)
+  );
+
+  return {
+    netProfit: base.totalProfit,
+    salesInvoiceRequiredAmount,
+    salesInvoiceIssuedAmount,
+    salesInvoiceGapAmount: Math.max(
+      0,
+      round2(salesInvoiceRequiredAmount - salesInvoiceIssuedAmount)
+    ),
+    purchaseInvoiceRequiredAmount,
+    purchaseInvoiceReceivedAmount,
+    purchaseInvoiceGapAmount: Math.max(
+      0,
+      round2(purchaseInvoiceRequiredAmount - purchaseInvoiceReceivedAmount)
+    ),
+  };
 }
 
 function isMissingInvoiceTable(error: unknown) {
@@ -662,17 +725,48 @@ async function loadBillingBase(userIds: number[]) {
 export async function getAdminBillingOverview(userIds?: number[]) {
   const effectiveUserIds = userIds?.length ? userIds : await getAuthorizedSalesUserIds();
   if (effectiveUserIds.length === 0) {
-    return { stats: EMPTY_STATS, totalProfit: 0 };
+    return {
+      stats: EMPTY_STATS,
+      totalProfit: 0,
+      salesInvoiceRequiredAmount: 0,
+      salesInvoiceIssuedAmount: 0,
+      purchaseInvoiceRequiredAmount: 0,
+      purchaseInvoiceReceivedAmount: 0,
+    };
   }
   const base = await loadBillingBase(effectiveUserIds);
-  return { stats: base.stats, totalProfit: base.totalProfit };
+  return {
+    stats: base.stats,
+    totalProfit: base.totalProfit,
+    salesInvoiceRequiredAmount: base.salesRows.reduce((sum, row) => {
+      if (row.priceMode !== "INCLUDED") return sum;
+      return sum + toNumber(row.totalAmount);
+    }, 0),
+    salesInvoiceIssuedAmount: base.salesInvoiceRows.reduce(
+      (sum, row) => sum + toNumber(row.amount),
+      0
+    ),
+    purchaseInvoiceRequiredAmount: base.purchaseRows.reduce(
+      (sum, row) => sum + getPurchaseInvoiceRequiredAmount(row),
+      0
+    ),
+    purchaseInvoiceReceivedAmount:
+      base.purchaseInvoiceRows.length > 0
+        ? base.purchaseInvoiceRows.reduce((sum, row) => sum + toNumber(row.amount), 0)
+        : base.purchaseRows.reduce((sum, row) => {
+            if (!isPurchaseInvoiceRequired(row)) return sum;
+            return sum + toNumber(row.invoiceReceivedAmount);
+          }, 0),
+  };
 }
 
-export async function getCustomerBillingReport(): Promise<CustomerBillingReport> {
-  const userIds = await getAuthorizedSalesUserIds();
-  if (userIds.length === 0) return { stats: EMPTY_STATS, customers: [] };
+export async function getCustomerBillingReport(userIds?: number[]): Promise<CustomerBillingReport> {
+  const effectiveUserIds = userIds === undefined ? await getAuthorizedSalesUserIds() : userIds;
+  if (effectiveUserIds.length === 0) {
+    return { stats: EMPTY_STATS, summary: EMPTY_RAW_SUMMARY, customers: [] };
+  }
 
-  const base = await loadBillingBase(userIds);
+  const base = await loadBillingBase(effectiveUserIds);
   const salesByContract = new Map<number, SalesSettlementRow[]>();
   base.salesRows.forEach((row) => {
     if (!row.contractId) return;
@@ -711,6 +805,7 @@ export async function getCustomerBillingReport(): Promise<CustomerBillingReport>
     const profit = base.profitMap.get(contract.id);
     const detail: CustomerBillContract = {
       contractId: contract.id,
+      ownerUserId: contract.userId,
       contractNo: contract.contractNo,
       receivableAmount,
       paidAmount,
@@ -791,14 +886,16 @@ export async function getCustomerBillingReport(): Promise<CustomerBillingReport>
   const customers = Array.from(customerMap.values()).sort(
     (a, b) => b.unpaidAmount - a.unpaidAmount
   );
-  return { stats: base.stats, customers };
+  return { stats: base.stats, summary: buildRawSummary(base), customers };
 }
 
-export async function getSupplierBillingReport(): Promise<SupplierBillingReport> {
-  const userIds = await getAuthorizedSalesUserIds();
-  if (userIds.length === 0) return { stats: EMPTY_STATS, suppliers: [] };
+export async function getSupplierBillingReport(userIds?: number[]): Promise<SupplierBillingReport> {
+  const effectiveUserIds = userIds === undefined ? await getAuthorizedSalesUserIds() : userIds;
+  if (effectiveUserIds.length === 0) {
+    return { stats: EMPTY_STATS, summary: EMPTY_RAW_SUMMARY, suppliers: [] };
+  }
 
-  const base = await loadBillingBase(userIds);
+  const base = await loadBillingBase(effectiveUserIds);
   const supplierMap = new Map<string, SupplierBillSummary>();
 
   base.purchaseRows.forEach((row) => {
@@ -815,6 +912,7 @@ export async function getSupplierBillingReport(): Promise<SupplierBillingReport>
       : 0;
     const detail: SupplierBillPurchase = {
       purchaseOrderId: row.id,
+      ownerUserId: row.userId,
       contractId: row.contractId,
       contractNo: row.contractNo,
       purchaseNo: row.purchaseNo,
@@ -887,5 +985,5 @@ export async function getSupplierBillingReport(): Promise<SupplierBillingReport>
   const suppliers = Array.from(supplierMap.values()).sort(
     (a, b) => b.unpaidAmount - a.unpaidAmount
   );
-  return { stats: base.stats, suppliers };
+  return { stats: base.stats, summary: buildRawSummary(base), suppliers };
 }

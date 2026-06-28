@@ -2266,13 +2266,25 @@ export async function resolvePipelineFlow(
   };
 }
 
-export async function getPipelineBoardData(viewerUserId: number) {
-  const normalizedViewerId = Number(viewerUserId);
-  const isViewerScoped = Number.isInteger(normalizedViewerId) && normalizedViewerId > 0;
+export async function getPipelineBoardData(viewerUserIdOrUserIds: number | number[]) {
+  const explicitUserIds = Array.isArray(viewerUserIdOrUserIds)
+    ? Array.from(
+        new Set(
+          viewerUserIdOrUserIds
+            .map((value) => Number(value))
+            .filter((value) => Number.isInteger(value) && value > 0)
+        )
+      )
+    : null;
+  const normalizedViewerId = Number(viewerUserIdOrUserIds);
+  const isViewerScoped =
+    !explicitUserIds && Number.isInteger(normalizedViewerId) && normalizedViewerId > 0;
 
-  const authorizedUserIds = isViewerScoped
-    ? [normalizedViewerId]
-    : Array.from(
+  const authorizedUserIds = explicitUserIds
+    ? explicitUserIds
+    : isViewerScoped
+      ? [normalizedViewerId]
+      : Array.from(
         new Set(
           (
             await prisma.userFeaturePermission.findMany({
@@ -2315,6 +2327,22 @@ export async function getPipelineBoardData(viewerUserId: number) {
       waitingReceivableOrders: [],
       contractList: [],
       authorizedAccountCount: 0,
+      rawSummary: {
+        receivableAmount: 0,
+        paidAmount: 0,
+        shortfallAmount: 0,
+        unpaidAmount: 0,
+        overdueAmount: 0,
+      },
+      rawInvoiceSummary: {
+        netProfit: 0,
+        salesInvoiceRequiredAmount: 0,
+        salesInvoiceIssuedAmount: 0,
+        salesInvoiceGapAmount: 0,
+        purchaseInvoiceRequiredAmount: 0,
+        purchaseInvoiceReceivedAmount: 0,
+        purchaseInvoiceGapAmount: 0,
+      },
     };
   }
 
@@ -2526,6 +2554,7 @@ export async function getPipelineBoardData(viewerUserId: number) {
         return {
           id: `contract-${contract.id}`,
           contractId: contract.id,
+          ownerWebsiteUserId: contract.userId,
           customerName: contract.customerName || contract.buyerName || "未命名客户",
           contractNo: contract.contractNo,
           ownerPhone: contract.user.phone || null,
@@ -2554,6 +2583,7 @@ export async function getPipelineBoardData(viewerUserId: number) {
     contractId: number;
     customerName: string;
     contractNo: string;
+    ownerWebsiteUserId: number;
     ownerPhone: string | null;
     totalReceivableAmount: number;
     paidAmount: number;
@@ -2630,6 +2660,7 @@ export async function getPipelineBoardData(viewerUserId: number) {
         return {
           id: `contract-list-${contract.id}`,
           contractId: contract.id,
+          ownerWebsiteUserId: contract.userId,
           contractNo: contract.contractNo,
           customerName: contract.customerName || contract.buyerName || "未命名客户",
           ownerPhone: contract.user.phone || null,
@@ -2648,5 +2679,28 @@ export async function getPipelineBoardData(viewerUserId: number) {
       })
     ),
     authorizedAccountCount: authorizedUserIds.length,
+    rawSummary: {
+      receivableAmount: totalReceivableAmount,
+      paidAmount: totalPaidAmount,
+      shortfallAmount: totalShortfallAmount,
+      unpaidAmount: totalUnpaidAmount,
+      overdueAmount: 0,
+    },
+    rawInvoiceSummary: {
+      netProfit: billingOverview.totalProfit,
+      salesInvoiceRequiredAmount: billingOverview.salesInvoiceRequiredAmount,
+      salesInvoiceIssuedAmount: billingOverview.salesInvoiceIssuedAmount,
+      salesInvoiceGapAmount: Math.max(
+        0,
+        billingOverview.salesInvoiceRequiredAmount - billingOverview.salesInvoiceIssuedAmount
+      ),
+      purchaseInvoiceRequiredAmount: billingOverview.purchaseInvoiceRequiredAmount,
+      purchaseInvoiceReceivedAmount: billingOverview.purchaseInvoiceReceivedAmount,
+      purchaseInvoiceGapAmount: Math.max(
+        0,
+        billingOverview.purchaseInvoiceRequiredAmount -
+          billingOverview.purchaseInvoiceReceivedAmount
+      ),
+    },
   };
 }

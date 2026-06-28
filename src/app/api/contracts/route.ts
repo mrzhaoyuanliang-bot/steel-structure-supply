@@ -2,6 +2,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
+import { WebsiteContractWriteBlockedError } from "@/lib/contract-write-access";
 import { createContract, listContractsByUser } from "@/lib/contracts";
 import { userHasFeaturePermission } from "@/lib/user-feature-permissions";
 import type { CreateContractPayload } from "@/types/contract";
@@ -87,6 +88,13 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     const message = error instanceof Error ? error.message : "创建合同失败";
     console.error("创建合同失败:", error);
-    return NextResponse.json({ ok: false, msg: message }, { status: 400 });
+    return NextResponse.json(
+      {
+        ok: false,
+        msg: message,
+        code: error instanceof WebsiteContractWriteBlockedError ? error.code : "INVALID_REQUEST",
+      },
+      { status: error instanceof WebsiteContractWriteBlockedError ? error.status : 400 }
+    );
   }
 }

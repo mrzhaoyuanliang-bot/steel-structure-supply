@@ -38,6 +38,27 @@ function makeCurrentDaySnapshotAt() {
   return new Date(`${y}-${m}-${d}T18:00:00`);
 }
 
+async function setBasePricePublishState(id: number, isPublished: boolean) {
+  const rows = await prisma.$queryRaw<Array<{ productType: string }>>`
+    SELECT productType
+    FROM product_base_price
+    WHERE id = ${id}
+    LIMIT 1
+  `;
+  const productType = toStr(rows?.[0]?.productType);
+  if (!productType) throw new Error("未找到基础价记录");
+
+  await prisma.$executeRaw`
+    UPDATE product_base_price
+    SET is_published = ${isPublished ? 1 : 0}, updatedAt = NOW()
+    WHERE id = ${id}
+  `;
+
+  await rebuildFlatPricesForProduct(productType);
+  await rebuildMarketBaseSnapshotsForDate([productType], makeCurrentDaySnapshotAt());
+  return { productType };
+}
+
 function noStoreJson(data: unknown, init?: number | ResponseInit) {
   const res = NextResponse.json(data, init as ResponseInit);
   res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
@@ -147,6 +168,12 @@ export async function PATCH(req: NextRequest) {
 
     const body = await req.json();
 
+    if (body && Object.prototype.hasOwnProperty.call(body, "isPublished")) {
+      const isPublished = Boolean(body.isPublished);
+      await setBasePricePublishState(id, isPublished);
+      return noStoreJson({ ok: true, basePriceId: id, isPublished, message: "发布状态已更新" });
+    }
+
     const factory = body.factory !== undefined ? toStr(body.factory) : undefined;
     const basePrice = body.basePrice !== undefined ? toNum(body.basePrice, NaN) : undefined;
 
@@ -245,25 +272,34 @@ export async function GET(req: NextRequest) {
 
     // 单条：需要的时候可以返回 specJson
     if (idStr && Number.isFinite(id) && id > 0) {
-      const item = await prisma.productbaseprice.findUnique({
-        where: { id },
-        select: {
-          id: true,
-          productType: true,
-          factory: true,
-          basePrice: true,
-          includeTax: true,
-          discountRate: true,
-          warehouseName: true,
-          latitude: true,
-          longitude: true,
-          profitWithTax: true,
-          profitWithoutTax: true,
-          updatedAt: true,
-          specJson: true,
-          specGeneratedAt: true,
-        },
-      });
+      const rows = await prisma.$queryRaw<
+        Array<{
+          id: number;
+          productType: string;
+          factory: string | null;
+          basePrice: number;
+          includeTax: boolean | number;
+          discountRate: number;
+          warehouseName: string | null;
+          latitude: number | null;
+          longitude: number | null;
+          profitWithTax: number | null;
+          profitWithoutTax: number | null;
+          updatedAt: Date;
+          specJson: unknown;
+          specGeneratedAt: Date | null;
+          isPublished: boolean | number;
+        }>
+      >`
+        SELECT
+          id, productType, factory, basePrice, includeTax, discountRate,
+          warehouseName, latitude, longitude, profitWithTax, profitWithoutTax,
+          updatedAt, specJson, specGeneratedAt, is_published AS isPublished
+        FROM product_base_price
+        WHERE id = ${id}
+        LIMIT 1
+      `;
+      const item = rows?.[0] || null;
 
       if (!item) return noStoreJson({ ok: false, error: "not found" }, { status: 404 });
 
@@ -284,31 +320,65 @@ export async function GET(req: NextRequest) {
           updated_at: item.updatedAt,
           spec_JSON: (item.specJson as unknown as JSON) || null,
           spec_generated_at: item.specGeneratedAt || null,
+          isPublished: item.isPublished === true || Number(item.isPublished) === 1,
         },
       });
     }
 
     const take = Math.min(Math.max(toNum(searchParams.get("take"), 200), 1), 500);
 
-    const items = await prisma.productbaseprice.findMany({
-      where: productType ? { productType } : undefined,
-      orderBy: { id: "desc" },
-      take,
-      select: {
-        id: true,
-        productType: true,
-        factory: true,
-        basePrice: true,
-        includeTax: true,
-        discountRate: true,
-        warehouseName: true,
-        latitude: true,
-        longitude: true,
-        profitWithTax: true,
-        profitWithoutTax: true,
-        updatedAt: true,
-      },
-    });
+    const items = productType
+      ? await prisma.$queryRaw<
+          Array<{
+            id: number;
+            productType: string;
+            factory: string | null;
+            basePrice: number;
+            includeTax: boolean | number;
+            discountRate: number;
+            warehouseName: string | null;
+            latitude: number | null;
+            longitude: number | null;
+            profitWithTax: number | null;
+            profitWithoutTax: number | null;
+            updatedAt: Date;
+            isPublished: boolean | number;
+          }>
+        >`
+          SELECT
+            id, productType, factory, basePrice, includeTax, discountRate,
+            warehouseName, latitude, longitude, profitWithTax, profitWithoutTax,
+            updatedAt, is_published AS isPublished
+          FROM product_base_price
+          WHERE productType = ${productType}
+          ORDER BY id DESC
+          LIMIT ${take}
+        `
+      : await prisma.$queryRaw<
+          Array<{
+            id: number;
+            productType: string;
+            factory: string | null;
+            basePrice: number;
+            includeTax: boolean | number;
+            discountRate: number;
+            warehouseName: string | null;
+            latitude: number | null;
+            longitude: number | null;
+            profitWithTax: number | null;
+            profitWithoutTax: number | null;
+            updatedAt: Date;
+            isPublished: boolean | number;
+          }>
+        >`
+          SELECT
+            id, productType, factory, basePrice, includeTax, discountRate,
+            warehouseName, latitude, longitude, profitWithTax, profitWithoutTax,
+            updatedAt, is_published AS isPublished
+          FROM product_base_price
+          ORDER BY id DESC
+          LIMIT ${take}
+        `;
 
     const formattedItems = items.map((item) => ({
       id: item.id,
@@ -323,6 +393,7 @@ export async function GET(req: NextRequest) {
       profit_with_tax: item.profitWithTax || 0,
       profit_without_tax: item.profitWithoutTax || 0,
       updated_at: item.updatedAt,
+      isPublished: item.isPublished === true || Number(item.isPublished) === 1,
     }));
 
     return noStoreJson({ ok: true, items: formattedItems });

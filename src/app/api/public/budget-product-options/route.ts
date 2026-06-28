@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getParseStrategy, resolveProductCode } from "@/lib/productCatalog";
 import {
@@ -284,14 +285,14 @@ export async function GET(req: NextRequest) {
       ["strip_hot", "strip_galvanized", "coil_galvanized", "coil_color"].includes(productType);
 
     if (isBasePriceWidthProduct || isCOrZSteel) {
-      const rows = await prisma.productbaseprice.findMany({
-        where: { productType },
-        orderBy: { updatedAt: "desc" },
-        take: 5000,
-        select: {
-          specJson: true,
-        },
-      });
+      const rows = await prisma.$queryRaw<Array<{ specJson: unknown }>>(Prisma.sql`
+        SELECT specJson
+        FROM product_base_price
+        WHERE productType = ${productType}
+          AND is_published = 1
+        ORDER BY updatedAt DESC
+        LIMIT 5000
+      `);
 
       const specMetaBySpec = new Map<string, BudgetPublishedSpecMeta>();
       const materialSet = new Set<string>();

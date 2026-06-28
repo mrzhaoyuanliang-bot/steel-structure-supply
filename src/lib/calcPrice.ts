@@ -19,7 +19,8 @@ export async function calcFinalPrice({
      ------------------------- */
   const baseRow = (await prisma.$queryRawUnsafe(
     `SELECT base_price, tax_included FROM product_base_price 
-     WHERE product_type = ? 
+     WHERE product_type = ?
+       AND is_published = 1
      ORDER BY updated_at DESC LIMIT 1`,
     product_type
   )) as Array<Record<string, unknown>>;

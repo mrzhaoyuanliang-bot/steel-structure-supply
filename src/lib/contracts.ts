@@ -7,6 +7,7 @@ import {
   toBusinessIsoString,
   toShanghaiSqlDateTime,
 } from "@/lib/date";
+import { assertWebsiteContractWriteAllowed } from "@/lib/contract-write-access";
 import { findFavoriteListById } from "@/lib/favorite-lists";
 import { prisma } from "@/lib/prisma";
 import type {
@@ -31,6 +32,8 @@ type SqlDateValue = Date | string;
 type ContractOrderSqlRow = {
   id: number;
   contractNo: string;
+  version: number;
+  managementCustomerId: string | null;
   userId: number;
   sourceType: string | null;
   sourceFavoriteListId: number | null;
@@ -232,7 +235,7 @@ function parseTonQuantityText(value?: string | null) {
   return matched ? toPositiveNumber(matched[1]) : null;
 }
 
-function normalizeItems(items: ContractItemInput[]) {
+export function normalizeContractItems(items: ContractItemInput[]) {
   return items
     .map((item, index) => {
       const productName = String(item.productName || "").trim();
@@ -285,7 +288,9 @@ function normalizeItems(items: ContractItemInput[]) {
   }>;
 }
 
-function summarizeItems(items: Array<{ weight: number | null; amount: number | null }>) {
+export function summarizeContractItems(
+  items: Array<{ weight: number | null; amount: number | null }>
+) {
   const totalWeightRaw = items.reduce((sum, item) => sum + (item.weight || 0), 0);
   const totalAmountRaw = items.reduce((sum, item) => sum + (item.amount || 0), 0);
   return {
@@ -294,7 +299,7 @@ function summarizeItems(items: Array<{ weight: number | null; amount: number | n
   };
 }
 
-async function upsertContractCustomerProfile(
+export async function upsertContractCustomerProfile(
   tx: Pick<typeof prisma, "$queryRawUnsafe" | "$executeRawUnsafe">,
   userId: number,
   payload: {
@@ -470,6 +475,8 @@ function mapOrderRow(row: ContractOrderSqlRow): ContractListRow {
   return {
     id: Number(row.id),
     contractNo: String(row.contractNo || "").trim(),
+    version: Number(row.version || 1),
+    managementCustomerId: toNullableString(row.managementCustomerId),
     sourceType: toNullableString(row.sourceType) as ContractListRow["sourceType"],
     sourceFavoriteListId:
       row.sourceFavoriteListId == null ? null : Number(row.sourceFavoriteListId),
@@ -1001,6 +1008,8 @@ export async function listContractsByUser(
       SELECT
         id,
         contract_no AS contractNo,
+        version,
+        management_customer_id AS managementCustomerId,
         user_id AS userId,
         source_type AS sourceType,
         source_favorite_list_id AS sourceFavoriteListId,
@@ -1042,6 +1051,134 @@ export async function listContractsByUser(
   };
 }
 
+export type InternalContractListRow = ContractListRow & {
+  ownerUserId: number;
+};
+
+export async function listContractsForInternal(
+  userIds: number[],
+  params: {
+    page?: number | null;
+    pageSize?: number | null;
+    keyword?: string | null;
+    status?: string | null;
+    sourceType?: string | null;
+    updatedAfter?: Date | null;
+  }
+): Promise<{
+  items: InternalContractListRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}> {
+  const normalizedUserIds = Array.from(
+    new Set(
+      userIds.map((value) => Number(value)).filter((value) => Number.isInteger(value) && value > 0)
+    )
+  );
+  const page = Math.max(1, Number(params.page || 1));
+  const pageSize = Math.min(100, Math.max(1, Number(params.pageSize || 20)));
+  const offset = (page - 1) * pageSize;
+
+  if (normalizedUserIds.length === 0) {
+    return { items: [], total: 0, page, pageSize };
+  }
+
+  const keyword = toNullableString(params.keyword);
+  const status = params.status === "CONFIRMED" || params.status === "DRAFT" ? params.status : null;
+  const sourceType =
+    params.sourceType === "FAVORITE_LIST" ||
+    params.sourceType === "MANUAL" ||
+    params.sourceType === "MIXED"
+      ? params.sourceType
+      : null;
+  const placeholders = normalizedUserIds.map(() => "?").join(",");
+  const where: string[] = [`user_id IN (${placeholders})`];
+  const values: Array<string | number | Date> = [...normalizedUserIds];
+
+  if (keyword) {
+    where.push("(contract_no LIKE ? OR customer_name LIKE ? OR buyer_name LIKE ?)");
+    values.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
+  }
+  if (status) {
+    where.push("status = ?");
+    values.push(status);
+  }
+  if (sourceType) {
+    where.push("source_type = ?");
+    values.push(sourceType);
+  }
+  if (params.updatedAfter instanceof Date && !Number.isNaN(params.updatedAfter.getTime())) {
+    where.push("updated_at > ?");
+    values.push(params.updatedAfter);
+  }
+
+  const whereSql = where.join(" AND ");
+  const countRows = (await prisma.$queryRawUnsafe(
+    `SELECT COUNT(*) AS total FROM contract_orders WHERE ${whereSql}`,
+    ...values
+  )) as Array<{ total: bigint | number }>;
+
+  const rows = (await prisma.$queryRawUnsafe(
+    `
+      SELECT
+        id,
+        contract_no AS contractNo,
+        version,
+        management_customer_id AS managementCustomerId,
+        user_id AS userId,
+        source_type AS sourceType,
+        source_favorite_list_id AS sourceFavoriteListId,
+        customer_name AS customerName,
+        customer_phone AS customerPhone,
+        sign_date AS signDate,
+        sign_place AS signPlace,
+        delivery_place AS deliveryPlace,
+        seller_name AS sellerName,
+        buyer_name AS buyerName,
+        contact_person AS contactPerson,
+        contact_phone AS contactPhone,
+        price_mode AS priceMode,
+        tax_rate AS taxRate,
+        payment_mode AS paymentMode,
+        is_price_locked AS isPriceLocked,
+        status,
+        total_weight AS totalWeight,
+        total_amount AS totalAmount,
+        remark,
+        terms_extra AS termsExtra,
+        created_at AS createdAt,
+        updated_at AS updatedAt
+      FROM contract_orders
+      WHERE ${whereSql}
+      ORDER BY updated_at DESC, id DESC
+      LIMIT ? OFFSET ?
+    `,
+    ...values,
+    pageSize,
+    offset
+  )) as ContractOrderSqlRow[];
+
+  return {
+    items: rows.map((row) => ({
+      ...mapOrderRow(row),
+      ownerUserId: Number(row.userId),
+    })),
+    total: Number(countRows[0]?.total || 0),
+    page,
+    pageSize,
+  };
+}
+
+export async function getContractOwnerUserId(contractId: number) {
+  const row = await prisma.contractOrder.findUnique({
+    where: { id: contractId },
+    select: { userId: true },
+  });
+  const userId = Number(row?.userId || 0);
+  return Number.isInteger(userId) && userId > 0 ? userId : null;
+}
+
 export async function getContractDetailById(
   userId: number,
   contractId: number
@@ -1051,6 +1188,8 @@ export async function getContractDetailById(
       SELECT
         id,
         contract_no AS contractNo,
+        version,
+        management_customer_id AS managementCustomerId,
         user_id AS userId,
         source_type AS sourceType,
         source_favorite_list_id AS sourceFavoriteListId,
@@ -1159,19 +1298,20 @@ export async function createContract(userId: number, payload: CreateContractPayl
     : null;
   await assertFavoriteListOwnedByUser(userId, sourceFavoriteListId);
 
-  const items = normalizeItems(payload.items || []);
+  const items = normalizeContractItems(payload.items || []);
   if (!items.length) {
     throw new Error("合同明细不能为空");
   }
 
   const nextStatus = normalizeStatus(payload.status);
   const isPriceLocked = payload.isPriceLocked === true || nextStatus === "CONFIRMED";
-  const summary = summarizeItems(items);
+  const summary = summarizeContractItems(items);
   const now = new Date();
   const nowSql = toShanghaiSqlDateTime(now);
 
   let createdId: number | null = null;
   await prisma.$transaction(async (tx) => {
+    await assertWebsiteContractWriteAllowed(tx, userId);
     const contractNo = await generateContractNo(tx, now);
     await tx.$executeRawUnsafe(
       `
@@ -1330,22 +1470,23 @@ export async function updateContract(
     amount: item.amount,
     remark: item.remark,
     sortOrder: item.sortOrder,
-  })) as ReturnType<typeof normalizeItems>;
+  })) as ReturnType<typeof normalizeContractItems>;
 
   if (payload.items) {
     if (existing.isPriceLocked) {
       throw new Error("已确认合同不允许修改价格或明细");
     }
-    items = normalizeItems(payload.items);
+    items = normalizeContractItems(payload.items);
     if (!items.length) {
       throw new Error("合同明细不能为空");
     }
   }
 
-  const summary = summarizeItems(items);
+  const summary = summarizeContractItems(items);
   const nowSql = toShanghaiSqlDateTime();
 
   await prisma.$transaction(async (tx) => {
+    await assertWebsiteContractWriteAllowed(tx, userId);
     await tx.$executeRawUnsafe(
       `
         UPDATE contract_orders
@@ -1575,6 +1716,7 @@ export async function deleteContract(userId: number, contractId: number) {
   }
 
   await prisma.$transaction(async (tx) => {
+    await assertWebsiteContractWriteAllowed(tx, userId);
     await tx.$executeRawUnsafe(
       `DELETE FROM contract_items WHERE contract_order_id = ?`,
       contractId

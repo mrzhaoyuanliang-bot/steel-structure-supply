@@ -2,7 +2,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Save, RefreshCw, X, MapPin, Pencil, Navigation, LayoutGrid } from "lucide-react";
+import {
+  Save,
+  RefreshCw,
+  X,
+  MapPin,
+  Pencil,
+  Navigation,
+  LayoutGrid,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import MapPicker from "@/components/common/MapPicker";
 import { formatDateTimeInShanghai } from "@/lib/date";
@@ -20,6 +30,16 @@ type BasePriceItem = {
   latitude?: number | null;
   longitude?: number | null;
   updatedAt?: string | null;
+  isPublished: boolean;
+};
+
+type GenerateMatrixResponse = {
+  ok?: boolean;
+  count?: number;
+  error?: string;
+  message?: string;
+  msg?: string;
+  syncWarnings?: string[];
 };
 
 function pick<T = unknown>(obj: unknown, keys: string[], fallback: T): T {
@@ -39,6 +59,11 @@ function toStr(v: unknown) {
   return (v ?? "").toString().trim();
 }
 
+function toBoolPublished(v: unknown) {
+  if (v === false || v === 0 || v === "0" || v === "false") return false;
+  return true;
+}
+
 function normalizeRow(r: unknown): BasePriceItem {
   return {
     id: toNumberSafe(pick(r, ["id"], 0), 0),
@@ -51,6 +76,7 @@ function normalizeRow(r: unknown): BasePriceItem {
     latitude: pick(r, ["latitude"], null),
     longitude: pick(r, ["longitude"], null),
     updatedAt: pick(r, ["updatedAt", "updated_at"], null),
+    isPublished: toBoolPublished(pick(r, ["isPublished", "is_published"], true)),
   };
 }
 
@@ -331,7 +357,7 @@ export default function BasePriceManager({
         }),
       });
 
-      const dataGenerate = await resGenerate.json();
+      const dataGenerate = (await resGenerate.json()) as GenerateMatrixResponse;
 
       if (!resGenerate.ok || !dataGenerate?.ok) {
         setMsg(
@@ -345,6 +371,12 @@ export default function BasePriceManager({
       setSuccessMsg(`🎉 规格矩阵已生成（共 ${dataGenerate.count} 条）`);
       setTimeout(() => setSuccessMsg(null), 3000);
       if (onMatrixGenerated) onMatrixGenerated(dataGenerate.count);
+
+      if (dataGenerate.syncWarnings?.length) {
+        setMsg(
+          `⚠️ 基础价和规格矩阵已保存，但同步扁平表/行情快照失败。请网络恢复后手动同步：${dataGenerate.syncWarnings.join("；")}`
+        );
+      }
 
       setEditingId(null);
 
@@ -373,6 +405,34 @@ export default function BasePriceManager({
     } catch (e) {
       console.error(e);
       setMsg("❌ 删除失败：网络异常");
+    }
+  }
+
+  async function handleTogglePublish(item: BasePriceItem) {
+    const nextPublished = !item.isPublished;
+    const actionText = nextPublished ? "上架" : "下架";
+    if (!window.confirm(`确定${actionText}这条基础价格？`)) return;
+
+    try {
+      const res = await fetch(`/api/admin/base-prices?id=${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isPublished: nextPublished }),
+      });
+      const data = await res.json().catch(() => null);
+
+      if (data?.ok) {
+        setList((prev) =>
+          prev.map((row) => (row.id === item.id ? { ...row, isPublished: nextPublished } : row))
+        );
+        toast.success(`已${actionText}`);
+        await fetchFlatStatus(item.productType);
+      } else {
+        setMsg(`❌ ${actionText}失败：${data?.error || data?.message || "未知错误"}`);
+      }
+    } catch (e) {
+      console.error(e);
+      setMsg(`❌ ${actionText}失败：网络异常`);
     }
   }
 
@@ -651,7 +711,13 @@ export default function BasePriceManager({
         </div>
 
         {msg && (
-          <p className="text-xs text-red-600 mt-2 text-center bg-red-50 py-1 rounded">{msg}</p>
+          <p
+            className={`text-xs mt-2 text-center py-1 rounded ${
+              msg.startsWith("⚠️") ? "text-amber-700 bg-amber-50" : "text-red-600 bg-red-50"
+            }`}
+          >
+            {msg}
+          </p>
         )}
       </div>
 
@@ -666,7 +732,11 @@ export default function BasePriceManager({
             list.map((item) => (
               <div
                 key={item.id}
-                className="group border border-gray-200 rounded-lg p-3 bg-white hover:border-blue-300 hover:shadow-sm transition-all"
+                className={`group border rounded-lg p-3 bg-white hover:shadow-sm transition-all ${
+                  item.isPublished
+                    ? "border-gray-200 hover:border-blue-300"
+                    : "border-gray-200 bg-gray-50 opacity-75"
+                }`}
               >
                 <div className="flex justify-between items-start mb-2">
                   <div>
@@ -676,6 +746,15 @@ export default function BasePriceManager({
                       </span>
                       <span className="bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded text-[10px] border border-blue-100">
                         {item.factory}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] border ${
+                          item.isPublished
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+                            : "bg-gray-100 text-gray-500 border-gray-200"
+                        }`}
+                      >
+                        {item.isPublished ? "上架中" : "已下架"}
                       </span>
                     </div>
                   </div>
@@ -699,6 +778,22 @@ export default function BasePriceManager({
                       title="修改"
                     >
                       <Pencil className="w-3.5 h-3.5" />
+                    </button>
+
+                    <button
+                      onClick={() => handleTogglePublish(item)}
+                      className={`p-1.5 rounded-md ${
+                        item.isPublished
+                          ? "hover:bg-amber-50 text-amber-600"
+                          : "hover:bg-emerald-50 text-emerald-600"
+                      }`}
+                      title={item.isPublished ? "下架" : "上架"}
+                    >
+                      {item.isPublished ? (
+                        <EyeOff className="w-3.5 h-3.5" />
+                      ) : (
+                        <Eye className="w-3.5 h-3.5" />
+                      )}
                     </button>
 
                     <button

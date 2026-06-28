@@ -1,14 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import {
+  angleSteelRows,
+  channelSteelRows,
+  hBeamRows,
+  iBeamRows,
+} from "@/lib/weights/steelSectionFixedTables";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type SnapshotRow = {
-  spec?: unknown;
-  weightPerMeter?: unknown;
-  weightPerPiece?: unknown;
-  weight?: unknown;
+type SectionDbRow = {
+  spec: string;
+  kgPerM: unknown;
+};
+
+type SectionDisplayRow = {
+  spec: string;
+  weightPerPieceKg: number | null;
 };
 
 function toText(v: unknown) {
@@ -40,63 +49,84 @@ function sortBySpec(a: { spec: string }, b: { spec: string }) {
   return a.spec.localeCompare(b.spec, "zh-CN", { numeric: true, sensitivity: "base" });
 }
 
-async function readLatestSnapshotRows(profileType: string) {
-  const latest = await prisma.steelSnapshot.findFirst({
-    where: { profileType },
-    orderBy: { createdAt: "desc" },
-    select: { snapshotJson: true },
-  });
-
-  const snapshotJson = latest?.snapshotJson as { rows?: SnapshotRow[] } | SnapshotRow[] | null;
-  if (Array.isArray(snapshotJson)) return snapshotJson;
-  if (snapshotJson && Array.isArray(snapshotJson.rows)) return snapshotJson.rows;
-  return [];
+function getDefaultLength(kind: string) {
+  return kind === "h" ? 12 : 6;
 }
 
-function getSectionTypes(kind: string) {
-  if (kind === "angle") return ["angle_steel", "angle_steel_gi"];
-  if (kind === "channel") return ["u_steel", "u_steel_gi", "channel_gi_steel"];
-  if (kind === "i") return ["i_beam", "i_beam_gi", "i_steel", "i_steel_gi"];
-  if (kind === "h") return ["h_steel", "h_beam"];
-  return [];
+function buildFallbackRows(kind: string) {
+  const source =
+    kind === "angle"
+      ? angleSteelRows
+      : kind === "channel"
+        ? channelSteelRows
+        : kind === "i"
+          ? iBeamRows
+          : kind === "h"
+            ? hBeamRows
+            : [];
+
+  return source
+    .map((row) => ({
+      spec: normalizeSectionSpec(row.spec),
+      weightPerPieceKg: toNum(row.weightPerPiece),
+    }))
+    .filter((row) => row.spec && row.weightPerPieceKg != null && row.weightPerPieceKg > 0)
+    .sort(sortBySpec);
+}
+
+function mergeRows(primaryRows: SectionDisplayRow[], fallbackRows: SectionDisplayRow[]) {
+  const merged = new Map<string, SectionDisplayRow>();
+
+  for (const row of fallbackRows) {
+    if (!row.spec || row.weightPerPieceKg == null || row.weightPerPieceKg <= 0) continue;
+    merged.set(row.spec, row);
+  }
+
+  for (const row of primaryRows) {
+    if (!row.spec || row.weightPerPieceKg == null || row.weightPerPieceKg <= 0) continue;
+    merged.set(row.spec, row);
+  }
+
+  return Array.from(merged.values()).sort(sortBySpec);
 }
 
 export async function GET(req: NextRequest) {
   try {
     const kind = toText(req.nextUrl.searchParams.get("kind"));
-    const profileTypes = getSectionTypes(kind);
-    if (!profileTypes.length) {
+    if (!["angle", "channel", "i", "h"].includes(kind)) {
       return NextResponse.json({ ok: true, rows: [] });
     }
 
-    const snapshots = await Promise.all(
-      profileTypes.map((profileType) => readLatestSnapshotRows(profileType))
-    );
-    const merged = snapshots.flat();
-    const deduped = new Map<string, { spec: string; weightPerPieceKg: number | null }>();
+    const dbRows = await prisma.$queryRaw<SectionDbRow[]>`
+      SELECT spec, kgPerM
+      FROM section_weight_row
+      WHERE kind = ${kind}
+        AND kgPerM > 0
+      ORDER BY spec ASC
+    `;
 
-    for (const row of merged) {
-      const rawSpec = normalizeSectionSpec(toText(row?.spec));
-      if (!rawSpec) continue;
+    const length = getDefaultLength(kind);
+    const rows = (Array.isArray(dbRows) ? dbRows : [])
+      .map((row) => {
+        const spec = normalizeSectionSpec(toText(row.spec));
+        const kgPerM = toNum(row.kgPerM);
+        return {
+          spec,
+          weightPerPieceKg:
+            kgPerM != null && kgPerM > 0 ? Number((kgPerM * length).toFixed(3)) : null,
+        };
+      })
+      .filter((row) => row.spec && row.weightPerPieceKg != null && row.weightPerPieceKg > 0)
+      .sort(sortBySpec);
 
-      const weight =
-        toNum(row?.weightPerPiece) ?? toNum(row?.weightPerMeter) ?? toNum(row?.weight) ?? null;
+    const fallbackRows = buildFallbackRows(kind);
+    const mergedRows = mergeRows(rows, fallbackRows);
 
-      if (!deduped.has(rawSpec)) {
-        deduped.set(rawSpec, {
-          spec: rawSpec,
-          weightPerPieceKg: weight != null && weight > 0 ? weight : null,
-        });
-      } else if (weight != null && weight > 0) {
-        const existing = deduped.get(rawSpec);
-        if (existing && (existing.weightPerPieceKg == null || existing.weightPerPieceKg <= 0)) {
-          deduped.set(rawSpec, { spec: rawSpec, weightPerPieceKg: weight });
-        }
-      }
-    }
-
-    const rows = Array.from(deduped.values()).sort(sortBySpec);
-    return NextResponse.json({ ok: true, rows });
+    return NextResponse.json({
+      ok: true,
+      rows: mergedRows,
+      source: rows.length ? "database+fallback" : "fallback",
+    });
   } catch {
     return NextResponse.json({ ok: false, msg: "section table load failed" }, { status: 500 });
   }

@@ -9,6 +9,11 @@ type LooseRecord = Record<string, unknown>;
 const asRecord = (value: unknown): LooseRecord | null =>
   value && typeof value === "object" ? (value as LooseRecord) : null;
 
+function toNumber(value: unknown, fallback = 0) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 /**
  * 规格解析：从 “2.5×355 / 2.5x355 / 2.5*355” 里提取厚度和宽度
  */
@@ -142,10 +147,15 @@ export async function POST(req: Request) {
     }
 
     // 3）找对应 product_base_price 记录（最新一条）
-    const base = await prisma.productbaseprice.findFirst({
-      where: { productType },
-      orderBy: { updatedAt: "desc" },
-    });
+    const baseRows = await prisma.$queryRaw<LooseRecord[]>`
+      SELECT *
+      FROM product_base_price
+      WHERE productType = ${productType}
+        AND is_published = 1
+      ORDER BY updatedAt DESC
+      LIMIT 1
+    `;
+    const base = baseRows?.[0] || null;
 
     if (!base) {
       return NextResponse.json({
@@ -160,8 +170,10 @@ export async function POST(req: Request) {
     });
 
     const profitRuleRecord = asRecord(profitRule);
-    const profitWithTax = profitRuleRecord?.profitWithTax ? base.profitWithTax || 0 : 0;
-    const profitWithoutTax = profitRuleRecord?.profitWithoutTax ? base.profitWithoutTax || 0 : 0;
+    const profitWithTax = profitRuleRecord?.profitWithTax ? toNumber(base.profitWithTax, 0) : 0;
+    const profitWithoutTax = profitRuleRecord?.profitWithoutTax
+      ? toNumber(base.profitWithoutTax, 0)
+      : 0;
 
     // 5）规格解析（用于后续规则扩展，目前仅记录展示）
     const { thickness, width } = extractSpec(question);
@@ -172,7 +184,7 @@ export async function POST(req: Request) {
     const lossRate = 0.0033; // 损耗 / 杂费（你以后可以做成配置）
 
     // 7）先算基准的含税 / 不含税进货成本
-    const basePrice = base.basePrice;
+    const basePrice = toNumber(base.basePrice, 0);
     let costTaxIncluded: number;
     let costNet: number;
 

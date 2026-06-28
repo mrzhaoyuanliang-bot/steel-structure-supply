@@ -362,11 +362,11 @@ model uploadlog {
 }
 
 model User {
-  id                       Int                       @id @default(autoincrement())
-  phone                    String?                   @unique
-  role                     String                    @default("user")
-  createdAt                DateTime                  @default(now())
-  updatedAt                DateTime                  @updatedAt
+  id                       Int                         @id @default(autoincrement())
+  phone                    String?                     @unique
+  role                     String                      @default("user")
+  createdAt                DateTime                    @default(now())
+  updatedAt                DateTime                    @updatedAt
   favoriteDrafts           FavoriteQuantityDraft[]
   favoriteLists            FavoriteList[]
   holdOrders               HoldOrder[]
@@ -379,6 +379,10 @@ model User {
   permissions              UserFeaturePermission[]
   salesInvoiceRecords      SalesInvoiceRecord[]
   purchaseInvoiceRecords   PurchaseInvoiceRecord[]
+  contractWriteControl     ContractWriteControl?
+  contractWriteAudits      ContractWriteControlAudit[]
+  contractCommands         ContractCommand[]
+  contractChangeAudits     ContractChangeAudit[]
 }
 
 model FavoriteQuantityDraft {
@@ -932,31 +936,38 @@ model SettlementFee {
 }
 
 model ContractOrder {
-  id                   Int       @id @default(autoincrement())
-  contractNo           String    @map("contract_no") @db.VarChar(50)
-  userId               Int       @map("user_id")
-  sourceType           String?   @map("source_type") @db.VarChar(20)
-  sourceFavoriteListId Int?      @map("source_favorite_list_id")
-  customerName         String?   @map("customer_name") @db.VarChar(100)
-  customerPhone        String?   @map("customer_phone") @db.VarChar(50)
-  signDate             DateTime? @map("sign_date")
-  signPlace            String?   @map("sign_place") @db.VarChar(100)
-  deliveryPlace        String?   @map("delivery_place") @db.VarChar(100)
-  sellerName           String?   @map("seller_name") @db.VarChar(100)
-  buyerName            String?   @map("buyer_name") @db.VarChar(100)
-  contactPerson        String?   @map("contact_person") @db.VarChar(50)
-  contactPhone         String?   @map("contact_phone") @db.VarChar(50)
-  priceMode            String?   @map("price_mode") @db.VarChar(20)
-  taxRate              Decimal?  @map("tax_rate") @db.Decimal(6, 4)
-  paymentMode          String?   @map("payment_mode") @db.VarChar(100)
-  isPriceLocked        Boolean   @default(false) @map("is_price_locked")
-  status               String    @default("DRAFT") @db.VarChar(20)
-  totalWeight          Decimal?  @map("total_weight") @db.Decimal(12, 3)
-  totalAmount          Decimal?  @map("total_amount") @db.Decimal(12, 2)
-  remark               String?   @db.VarChar(255)
-  termsExtra           String?   @map("terms_extra") @db.Text
-  createdAt            DateTime  @default(now()) @map("created_at")
-  updatedAt            DateTime  @updatedAt @map("updated_at")
+  id                     Int       @id @default(autoincrement())
+  contractNo             String    @map("contract_no") @db.VarChar(50)
+  userId                 Int       @map("user_id")
+  sourceType             String?   @map("source_type") @db.VarChar(20)
+  sourceFavoriteListId   Int?      @map("source_favorite_list_id")
+  customerName           String?   @map("customer_name") @db.VarChar(100)
+  customerPhone          String?   @map("customer_phone") @db.VarChar(50)
+  signDate               DateTime? @map("sign_date")
+  signPlace              String?   @map("sign_place") @db.VarChar(100)
+  deliveryPlace          String?   @map("delivery_place") @db.VarChar(100)
+  sellerName             String?   @map("seller_name") @db.VarChar(100)
+  buyerName              String?   @map("buyer_name") @db.VarChar(100)
+  contactPerson          String?   @map("contact_person") @db.VarChar(50)
+  contactPhone           String?   @map("contact_phone") @db.VarChar(50)
+  priceMode              String?   @map("price_mode") @db.VarChar(20)
+  taxRate                Decimal?  @map("tax_rate") @db.Decimal(6, 4)
+  paymentMode            String?   @map("payment_mode") @db.VarChar(100)
+  isPriceLocked          Boolean   @default(false) @map("is_price_locked")
+  status                 String    @default("DRAFT") @db.VarChar(20)
+  totalWeight            Decimal?  @map("total_weight") @db.Decimal(12, 3)
+  totalAmount            Decimal?  @map("total_amount") @db.Decimal(12, 2)
+  remark                 String?   @db.VarChar(255)
+  termsExtra             String?   @map("terms_extra") @db.Text
+  version                Int       @default(1)
+  managementCustomerId   String?   @map("management_customer_id") @db.VarChar(191)
+  managementEmployeeId   String?   @map("management_employee_id") @db.VarChar(191)
+  sourceListNameSnapshot String?   @map("source_list_name_snapshot") @db.VarChar(191)
+  sourceSnapshotJson     Json?     @map("source_snapshot_json")
+  confirmedAt            DateTime? @map("confirmed_at") @db.DateTime(3)
+  confirmedByEmployeeId  String?   @map("confirmed_by_employee_id") @db.VarChar(191)
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
 
   user                   User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   items                  ContractItem[]
@@ -964,12 +975,109 @@ model ContractOrder {
   closure                ContractClosure?
   salesInvoiceRecords    SalesInvoiceRecord[]
   purchaseInvoiceRecords PurchaseInvoiceRecord[]
+  commands               ContractCommand[]
+  changeAudits           ContractChangeAudit[]
 
   @@unique([contractNo], map: "uq_contract_orders_no")
   @@index([userId, createdAt], map: "idx_contract_orders_user_created")
   @@index([sourceFavoriteListId], map: "idx_contract_orders_favorite_list")
   @@index([status], map: "idx_contract_orders_status")
+  @@index([managementCustomerId], map: "idx_contract_orders_management_customer")
+  @@index([managementEmployeeId, createdAt], map: "idx_contract_orders_management_employee")
   @@map("contract_orders")
+}
+
+model ContractWriteControl {
+  websiteUserId       Int      @id @map("website_user_id")
+  writeOwner          String   @default("WEBSITE") @map("write_owner") @db.VarChar(20)
+  version             Int      @default(1)
+  reason              String?  @db.VarChar(255)
+  changedByEmployeeId String?  @map("changed_by_employee_id") @db.VarChar(191)
+  createdAt           DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  websiteUser User @relation(fields: [websiteUserId], references: [id], onDelete: Restrict)
+
+  @@index([writeOwner, updatedAt], map: "idx_contract_write_controls_owner_updated")
+  @@map("contract_write_controls")
+}
+
+model ContractWriteControlAudit {
+  id                  BigInt   @id @default(autoincrement())
+  websiteUserId       Int      @map("website_user_id")
+  previousWriteOwner  String   @map("previous_write_owner") @db.VarChar(20)
+  nextWriteOwner      String   @map("next_write_owner") @db.VarChar(20)
+  previousVersion     Int      @map("previous_version")
+  nextVersion         Int      @map("next_version")
+  changedByEmployeeId String   @map("changed_by_employee_id") @db.VarChar(191)
+  reason              String?  @db.VarChar(255)
+  createdAt           DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  websiteUser User @relation(fields: [websiteUserId], references: [id], onDelete: Restrict)
+
+  @@index([websiteUserId, createdAt], map: "idx_contract_write_control_audits_user_created")
+  @@index([changedByEmployeeId, createdAt], map: "idx_contract_write_control_audits_employee_created")
+  @@map("contract_write_control_audits")
+}
+
+model ContractCommand {
+  id              BigInt    @id @default(autoincrement())
+  operationId     String    @unique(map: "uq_contract_commands_operation") @map("operation_id") @db.VarChar(64)
+  requestId       String    @map("request_id") @db.VarChar(64)
+  commandType     String    @map("command_type") @db.VarChar(30)
+  requestHash     String    @map("request_hash") @db.Char(64)
+  status          String    @db.VarChar(20)
+  websiteUserId   Int       @map("website_user_id")
+  employeeId      String    @map("employee_id") @db.VarChar(191)
+  contractOrderId Int?      @map("contract_order_id")
+  expectedVersion Int?      @map("expected_version")
+  resultVersion   Int?      @map("result_version")
+  responseJson    Json?     @map("response_json")
+  errorCode       String?   @map("error_code") @db.VarChar(50)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  completedAt     DateTime? @map("completed_at") @db.DateTime(3)
+
+  websiteUser   User                  @relation(fields: [websiteUserId], references: [id], onDelete: Restrict)
+  contractOrder ContractOrder?        @relation(fields: [contractOrderId], references: [id], onDelete: SetNull)
+  changeAudits  ContractChangeAudit[]
+
+  @@index([websiteUserId, createdAt], map: "idx_contract_commands_user_created")
+  @@index([contractOrderId, createdAt], map: "idx_contract_commands_contract_created")
+  @@index([status, createdAt], map: "idx_contract_commands_status_created")
+  @@map("contract_commands")
+}
+
+model ContractChangeAudit {
+  id                BigInt   @id @default(autoincrement())
+  contractOrderId   Int?     @map("contract_order_id")
+  contractNo        String   @map("contract_no") @db.VarChar(50)
+  websiteUserId     Int      @map("website_user_id")
+  commandId         BigInt?  @map("command_id")
+  commandType       String   @map("command_type") @db.VarChar(30)
+  contractVersion   Int      @map("contract_version")
+  employeeId        String   @map("employee_id") @db.VarChar(191)
+  beforeJson        Json?    @map("before_json")
+  afterJson         Json?    @map("after_json")
+  changedFieldsJson Json?    @map("changed_fields_json")
+  createdAt         DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  contractOrder ContractOrder?   @relation(fields: [contractOrderId], references: [id], onDelete: SetNull)
+  websiteUser   User             @relation(fields: [websiteUserId], references: [id], onDelete: Restrict)
+  command       ContractCommand? @relation(fields: [commandId], references: [id], onDelete: SetNull)
+
+  @@index([contractOrderId, createdAt], map: "idx_contract_change_audits_contract_created")
+  @@index([websiteUserId, createdAt], map: "idx_contract_change_audits_user_created")
+  @@index([commandId], map: "idx_contract_change_audits_command")
+  @@index([employeeId, createdAt], map: "idx_contract_change_audits_employee_created")
+  @@map("contract_change_audits")
+}
+
+model ContractDailySequence {
+  businessDate DateTime @id @map("business_date") @db.Date
+  lastSequence Int      @map("last_sequence")
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("contract_daily_sequences")
 }
 
 model ContractProfitFee {
@@ -1180,6 +1288,7 @@ model productbaseprice {
   discountRate     Float    @default(0.08)
   profitWithTax    Float?   @default(0)
   profitWithoutTax Float?   @default(0)
+  isPublished      Boolean  @default(true) @map("is_published")
 
   warehouseName String? @db.VarChar(100)
   latitude      Float?
@@ -1191,6 +1300,7 @@ model productbaseprice {
   @@index([updatedAt], map: "idx_product_base_price_updatedAt")
   @@index([productType], map: "idx_product_base_price_type")
   @@index([sourceKey], map: "idx_product_base_price_source")
+  @@index([isPublished, productType], map: "idx_product_base_price_published_type")
   @@map("product_base_price")
 }
 

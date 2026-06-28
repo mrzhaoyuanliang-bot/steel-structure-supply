@@ -10,6 +10,8 @@ export type ContractPaymentStatus = "UNPAID" | "DEPOSIT_RECEIVED" | "PARTIAL" | 
 export type ContractListRow = {
   id: number;
   contractNo: string;
+  version: number;
+  managementCustomerId: string | null;
   sourceType: ContractSourceType | null;
   sourceFavoriteListId: number | null;
   customerName: string | null;

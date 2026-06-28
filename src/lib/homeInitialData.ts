@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getDB } from "@/lib/db";
+import { getDB, isRecoverableMysqlPoolError, resetDBPool } from "@/lib/db";
 import { BASE_PRICE_PRODUCTS, PRODUCT_CATALOG } from "@/lib/productCatalog";
 import { normalizeBaseMatrixRows } from "@/lib/pricing/unifiedSnapshot";
 import { parseSpecWT } from "@/lib/pricing/unifiedSnapshot";
@@ -29,7 +29,14 @@ async function safeQuery(db: DbLike, sql: string, params: unknown[] = []) {
   try {
     const [rows] = await db.query(sql, params);
     return (rows || []) as AnyRow[];
-  } catch {
+  } catch (error) {
+    if (isRecoverableMysqlPoolError(error)) {
+      try {
+        const freshDb = (await resetDBPool()) as DbLike;
+        const [rows] = await freshDb.query(sql, params);
+        return (rows || []) as AnyRow[];
+      } catch {}
+    }
     return [] as AnyRow[];
   }
 }
@@ -65,6 +72,7 @@ async function loadBasePriceFallbackRows(
       sourceName
     FROM product_base_price
     WHERE productType = ?
+      AND is_published = 1
       AND specJson IS NOT NULL
     ORDER BY updatedAt DESC, id DESC
     LIMIT 3

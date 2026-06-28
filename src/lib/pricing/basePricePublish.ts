@@ -135,25 +135,15 @@ export async function rebuildFlatPricesForProduct(productType: string): Promise<
   const normalizedProductType = toStr(productType);
   if (!normalizedProductType) return { count: 0 };
 
-  const basePrices = await prisma.productbaseprice.findMany({
-    where: { productType: normalizedProductType },
-    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-    select: {
-      id: true,
-      productType: true,
-      factory: true,
-      basePrice: true,
-      includeTax: true,
-      warehouseName: true,
-      latitude: true,
-      longitude: true,
-      updatedAt: true,
-      specJson: true,
-      sourceType: true,
-      sourceKey: true,
-      sourceName: true,
-    },
-  });
+  const basePrices = await prisma.$queryRaw<BasePriceRecord[]>`
+    SELECT
+      id, productType, factory, basePrice, includeTax, warehouseName,
+      latitude, longitude, updatedAt, specJson, sourceType, sourceKey, sourceName
+    FROM product_base_price
+    WHERE productType = ${normalizedProductType}
+      AND is_published = 1
+    ORDER BY updatedAt DESC, id DESC
+  `;
 
   const deduped = new Map<string, ReturnType<typeof mapFlatRow>>();
   for (const base of basePrices as BasePriceRecord[]) {
@@ -239,19 +229,24 @@ export async function rebuildMarketBaseSnapshotsForDate(
   );
   if (!normalizedTypes.length) return { count: 0 };
 
-  const basePrices = await prisma.productbaseprice.findMany({
-    where: { productType: { in: normalizedTypes } },
-    select: {
-      id: true,
-      productType: true,
-      factory: true,
-      basePrice: true,
-      sourceType: true,
-      sourceKey: true,
-      sourceName: true,
-      warehouseName: true,
-    },
-  });
+  const basePrices = await prisma.$queryRaw<
+    Array<{
+      id: number;
+      productType: string;
+      factory: string | null;
+      basePrice: number;
+      sourceType: string | null;
+      sourceKey: string | null;
+      sourceName: string | null;
+      warehouseName: string | null;
+    }>
+  >(Prisma.sql`
+    SELECT
+      id, productType, factory, basePrice, sourceType, sourceKey, sourceName, warehouseName
+    FROM product_base_price
+    WHERE productType IN (${Prisma.join(normalizedTypes.map((item) => Prisma.sql`${item}`))})
+      AND is_published = 1
+  `);
 
   const rowsMap = new Map<string, MarketSnapshotRow>();
   for (const base of basePrices) {

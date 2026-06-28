@@ -2,6 +2,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { headers } from "next/headers";
 import { calculateDistance, estimateFreightPerTon } from "@/lib/logistics";
 import { getSpecVariants } from "@/utils/spec-helper";
@@ -393,18 +394,14 @@ export async function getSmartPrice(
   // 3) 基础价格类（带钢等）
   // ------------------------------
   if (!isProfile && !isPipe) {
-    const bases = await prisma.productbaseprice.findMany({
-      where: { productType },
-      select: {
-        basePrice: true,
-        factory: true,
-        warehouseName: true,
-        latitude: true,
-        longitude: true,
-        specJson: true,
-      },
-      take: 80,
-    });
+    const bases = await prisma.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`
+      SELECT basePrice, factory, warehouseName, latitude, longitude, specJson
+      FROM product_base_price
+      WHERE productType = ${productType}
+        AND is_published = 1
+      ORDER BY updatedAt DESC
+      LIMIT 80
+    `);
 
     for (const wh of bases) {
       const whRow = asRecord(wh);

@@ -207,32 +207,39 @@ function findCatalogEntryBySpec<T extends { aliases?: string[] }>(
 function calcRangeCatalogWeight(
   spec: string,
   catalog: Record<string, WeightRangeCatalogEntry>,
+  inputLengthMeter: number | null | undefined,
   defaultLengthMeter: number
 ): WeightResult | null {
   const normalized = normalizeSpec(spec);
   if (!normalized) return null;
 
   const rangeWeight = getSteelHashRangeWeight(normalized);
+  const hit = findCatalogEntryBySpec(catalog, normalized);
+
   if (rangeWeight != null) {
+    const sourceLength = hit?.value.defaultLengthMeter || defaultLengthMeter;
+    const length = resolveLength(inputLengthMeter, sourceLength);
+    const kgPerMeter = rangeWeight / sourceLength;
     return {
-      kgPerMeter: round(rangeWeight / defaultLengthMeter, 3),
-      kgPerPiece: round(rangeWeight, 3),
-      defaultLengthMeter,
-      displayValue: round(rangeWeight, 3),
+      kgPerMeter: round(kgPerMeter, 3),
+      kgPerPiece: round(kgPerMeter * length, 3),
+      defaultLengthMeter: length,
+      displayValue: round(kgPerMeter * length, 3),
       displayUnit: "kg/pcs",
       source: "catalog",
     };
   }
 
-  const hit = findCatalogEntryBySpec(catalog, normalized);
   if (!hit) return null;
   const avgKgPerPiece = (hit.value.minKgPerPiece + hit.value.maxKgPerPiece) / 2;
-  const length = hit.value.defaultLengthMeter || defaultLengthMeter;
+  const sourceLength = hit.value.defaultLengthMeter || defaultLengthMeter;
+  const length = resolveLength(inputLengthMeter, sourceLength);
+  const kgPerMeter = avgKgPerPiece / sourceLength;
   return {
-    kgPerMeter: round(avgKgPerPiece / length, 3),
-    kgPerPiece: round(avgKgPerPiece, 3),
+    kgPerMeter: round(kgPerMeter, 3),
+    kgPerPiece: round(kgPerMeter * length, 3),
     defaultLengthMeter: length,
-    displayValue: round(avgKgPerPiece, 3),
+    displayValue: round(kgPerMeter * length, 3),
     displayUnit: "kg/pcs",
     source: "catalog",
   };
@@ -246,7 +253,7 @@ function calcMeterCatalogWeight(
 ): WeightResult {
   const hit = findCatalogEntryBySpec(catalog, spec);
   if (!hit) return buildPendingResult(pendingNote, defaultLengthMeter);
-  const length = hit.value.defaultLengthMeter || defaultLengthMeter;
+  const length = resolveLength(defaultLengthMeter, hit.value.defaultLengthMeter || defaultLengthMeter);
   return {
     kgPerMeter: round(hit.value.kgPerMeter, 3),
     kgPerPiece: round(hit.value.kgPerMeter * length, 3),
@@ -429,7 +436,12 @@ export function calcRoundBarWeight(input: {
 }): WeightResult | null {
   const kgPerMeter = calcRoundBarKgPerMeter(input.diameterMm);
   if (kgPerMeter == null) return null;
-  return buildFormulaResult({ kgPerMeter, displayUnit: "kg/m", source: "formula" });
+  return buildFormulaResult({
+    kgPerMeter,
+    defaultLengthMeter: resolveLength(input.lengthMeter, DEFAULT_LENGTH_METER.flatBar),
+    displayUnit: "kg/pcs",
+    source: "formula",
+  });
 }
 
 export function calcRoundPipeWeight(input: {
@@ -479,7 +491,8 @@ export function calcAngleWeight(spec: string, lengthMeter?: number | null): Weig
   return calcRangeCatalogWeight(
     spec,
     ANGLE_WEIGHT_CATALOG,
-    resolveLength(lengthMeter, DEFAULT_LENGTH_METER.angle)
+    lengthMeter,
+    DEFAULT_LENGTH_METER.angle
   );
 }
 
@@ -487,7 +500,8 @@ export function calcChannelWeight(spec: string, lengthMeter?: number | null): We
   return calcRangeCatalogWeight(
     spec,
     CHANNEL_WEIGHT_CATALOG,
-    resolveLength(lengthMeter, DEFAULT_LENGTH_METER.channel)
+    lengthMeter,
+    DEFAULT_LENGTH_METER.channel
   );
 }
 
@@ -495,7 +509,8 @@ export function calcIBeamWeight(spec: string, lengthMeter?: number | null): Weig
   return calcRangeCatalogWeight(
     spec,
     I_BEAM_WEIGHT_CATALOG,
-    resolveLength(lengthMeter, DEFAULT_LENGTH_METER.iBeam)
+    lengthMeter,
+    DEFAULT_LENGTH_METER.iBeam
   );
 }
 

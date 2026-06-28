@@ -68,11 +68,43 @@ function createPool(): Pool {
   return pool;
 }
 
-const pool: Pool = globalThis.__mysqlPool ?? createPool();
+let pool: Pool = globalThis.__mysqlPool ?? createPool();
 
 // ✅ dev 模式要缓存到 global，避免热更新重复创建 pool
 if (process.env.NODE_ENV !== "production") {
   globalThis.__mysqlPool = pool;
+}
+
+export function isRecoverableMysqlPoolError(error: unknown) {
+  const code =
+    typeof error === "object" && error !== null && "code" in error
+      ? String((error as { code?: unknown }).code || "")
+      : "";
+  const message = error instanceof Error ? error.message : String(error || "");
+  const target = `${code} ${message}`;
+
+  return /got packets out of order|packets out of order|PROTOCOL_|ECONNRESET|EPIPE|ETIMEDOUT/i.test(
+    target
+  );
+}
+
+export async function resetDBPool() {
+  const oldPool = pool;
+  pool = createPool();
+
+  if (process.env.NODE_ENV !== "production") {
+    globalThis.__mysqlPool = pool;
+  }
+
+  try {
+    await oldPool.end();
+  } catch (error) {
+    if (!isRecoverableMysqlPoolError(error)) {
+      console.warn("MySQL pool close failed:", error);
+    }
+  }
+
+  return pool;
 }
 
 // 兼容你现有代码：getDB() 返回一个带 query/execute 的对象

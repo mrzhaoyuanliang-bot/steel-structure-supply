@@ -1,5 +1,6 @@
 // src/app/api/home/snapshots/route.ts
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { toBusinessIsoString } from "@/lib/date";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
 import { prisma } from "@/lib/prisma";
@@ -103,18 +104,14 @@ export async function GET(req: Request) {
     const cat = catRaw === "all" ? "all" : baseTypes.includes(catRaw) ? catRaw : "strip_hot";
     const targetTypes = cat === "all" ? baseTypes : [cat];
 
-    const baseRows = await prisma.productbaseprice.findMany({
-      where: { productType: { in: targetTypes } },
-      orderBy: [{ updatedAt: "desc" }],
-      select: {
-        productType: true,
-        factory: true,
-        updatedAt: true,
-        specGeneratedAt: true,
-        specJson: true,
-      },
-      take: cat === "all" ? targetTypes.length * 8 : 20,
-    });
+    const baseRows = await prisma.$queryRaw<LooseRecord[]>(Prisma.sql`
+      SELECT productType, factory, updatedAt, specGeneratedAt, specJson
+      FROM product_base_price
+      WHERE productType IN (${Prisma.join(targetTypes.map((item) => Prisma.sql`${item}`))})
+        AND is_published = 1
+      ORDER BY updatedAt DESC
+      LIMIT ${cat === "all" ? targetTypes.length * 8 : 20}
+    `);
 
     const latestByType = new Map<string, unknown>();
     for (const r of baseRows) {

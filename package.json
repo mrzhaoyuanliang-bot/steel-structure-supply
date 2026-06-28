@@ -38,6 +38,8 @@
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:debug": "playwright test --debug",
     "test:e2e:install": "playwright install",
+    "test:internal-management": "tsx --test scripts/tests/internal-management-auth.node-test.ts",
+    "test:contract-commands": "tsx scripts/tests/contract-command-rehearsal.ts",
     "type-check": "tsc --noEmit",
     "format:check": "prettier --check .",
     "check-quality": "./scripts/check-quality.sh",

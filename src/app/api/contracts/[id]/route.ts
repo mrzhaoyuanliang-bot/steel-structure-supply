@@ -2,6 +2,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
+import { WebsiteContractWriteBlockedError } from "@/lib/contract-write-access";
 import {
   closeContract,
   deleteContract,
@@ -85,7 +86,14 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
   } catch (error) {
     const message = error instanceof Error ? error.message : "更新合同失败";
     console.error("更新合同失败:", error);
-    return NextResponse.json({ ok: false, msg: message }, { status: 400 });
+    return NextResponse.json(
+      {
+        ok: false,
+        msg: message,
+        code: error instanceof WebsiteContractWriteBlockedError ? error.code : "INVALID_REQUEST",
+      },
+      { status: error instanceof WebsiteContractWriteBlockedError ? error.status : 400 }
+    );
   }
 }
 
@@ -152,6 +160,13 @@ export async function DELETE(_req: NextRequest, context: { params: Promise<{ id:
   } catch (error) {
     const message = error instanceof Error ? error.message : "删除合同失败";
     console.error("删除合同失败:", error);
-    return NextResponse.json({ ok: false, msg: message }, { status: 400 });
+    return NextResponse.json(
+      {
+        ok: false,
+        msg: message,
+        code: error instanceof WebsiteContractWriteBlockedError ? error.code : "INVALID_REQUEST",
+      },
+      { status: error instanceof WebsiteContractWriteBlockedError ? error.status : 400 }
+    );
   }
 }

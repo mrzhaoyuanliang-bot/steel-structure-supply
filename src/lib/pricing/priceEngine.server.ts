@@ -3,6 +3,7 @@
 // 这是纯 Server Engine，会被 API / Server Actions 共同调用
 
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { filterPublishedSnapshots } from "@/lib/pricing/publishState";
 import { calculateDistance, estimateFreightPerTon } from "@/lib/logistics";
 import { getSpecVariants } from "@/utils/spec-helper";
@@ -174,10 +175,23 @@ export async function getSmartRecommendation(
   });
 
   // 3️⃣ 带钢基础价矩阵
-  const basePrices = await prisma.productbaseprice.findMany({
-    where: { productType },
-    orderBy: { updatedAt: "desc" },
-  });
+  const basePrices = await prisma.$queryRaw<
+    Array<{
+      basePrice: number;
+      factory: string | null;
+      warehouseName: string | null;
+      latitude: number | null;
+      longitude: number | null;
+      updatedAt: Date;
+      specJson: unknown;
+    }>
+  >(Prisma.sql`
+    SELECT *
+    FROM product_base_price
+    WHERE productType = ${productType}
+      AND is_published = 1
+    ORDER BY updatedAt DESC
+  `);
 
   basePrices.forEach((bp) => {
     const specs = Array.isArray(bp.specJson) ? bp.specJson : [];

@@ -17,7 +17,7 @@ export default function WeightsModeTabs({ active }: Props) {
             : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
         }`}
       >
-        基础价格类
+        带钢｜C/Z型钢｜扁钢｜圆钢
       </Link>
       <Link
         href="/weights/universal?mode=pipe"
@@ -37,7 +37,7 @@ export default function WeightsModeTabs({ active }: Props) {
             : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
         }`}
       >
-        型钢理论重量表
+        型钢类
       </Link>
     </div>
   );

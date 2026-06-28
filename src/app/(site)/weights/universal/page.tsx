@@ -576,12 +576,7 @@ export default function UniversalWeightCalculator() {
     });
   }, [conversionInputs.source, conversionUnitWeight]);
 
-  const modeTitle =
-    mode === "section"
-      ? "型钢理论重量表"
-      : mode === "pipe"
-        ? "管类理论重量计算"
-        : "基础价格类理论重量计算";
+  const modeTitle = "钢材理论重量计算";
   const modeDesc =
     mode === "section"
       ? "适合角钢、槽钢、工字钢、H 型钢等业务场景快速查询理论重量。"

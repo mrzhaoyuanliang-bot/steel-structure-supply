@@ -17,7 +17,7 @@ export default function WeightsModeTabs({ active }: Props) {
             : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
         }`}
       >
-        带钢｜C/Z型钢｜扁钢｜圆钢
+        板带/型材
       </Link>
       <Link
         href="/weights/universal?mode=pipe"
@@ -27,7 +27,7 @@ export default function WeightsModeTabs({ active }: Props) {
             : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
         }`}
       >
-        管类
+        管材
       </Link>
       <Link
         href="/weights/universal?mode=section"
@@ -37,7 +37,7 @@ export default function WeightsModeTabs({ active }: Props) {
             : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
         }`}
       >
-        型钢类
+        型钢
       </Link>
     </div>
   );

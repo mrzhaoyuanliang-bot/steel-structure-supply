@@ -760,6 +760,24 @@ export default function PurchaseOrderDetailPage() {
                   </div>
 
                   <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 border-t border-slate-100">
+                    {isEditing ? (
+                      <label className="col-span-2 block">
+                        <div className="px-4 py-3">
+                          <div className="mb-1 text-[11px] text-slate-500">规格型号</div>
+                          <input
+                            value={item.spec || ""}
+                            onChange={(e) => handleRowChange(item.id, "spec", e.target.value)}
+                            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
+                          />
+                          {specRelation.isConverted ? (
+                            <div className="mt-1 text-[11px] leading-4 text-slate-500">
+                              合同规格：{specRelation.contractSpec}
+                            </div>
+                          ) : null}
+                        </div>
+                      </label>
+                    ) : null}
+
                     <label className="block">
                       {isEditing ? (
                         <div className="px-4 py-3">

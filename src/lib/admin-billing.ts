@@ -139,6 +139,7 @@ export type SupplierBillPurchase = {
 };
 
 export type SupplierBillSummary = {
+  billingKey: string;
   supplierName: string;
   ownerUserId: number | null;
   purchaseCount: number;
@@ -207,8 +208,16 @@ function getName(value: string | null | undefined, fallback: string) {
   return text || fallback;
 }
 
+function getSupplierBillingKey(ownerUserId: number | null | undefined, supplierName: string) {
+  return `${Number(ownerUserId || 0)}::${supplierName}`;
+}
+
 function formatDateTime(value: Date) {
-  return value.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
+  const pad = (num: number) => String(num).padStart(2, "0");
+  return [
+    `${value.getUTCFullYear()}/${value.getUTCMonth() + 1}/${value.getUTCDate()}`,
+    `${pad(value.getUTCHours())}:${pad(value.getUTCMinutes())}:${pad(value.getUTCSeconds())}`,
+  ].join(" ");
 }
 
 function formatDateInput(value: Date | null) {
@@ -666,9 +675,10 @@ async function loadBillingBase(userIds: number[]) {
       : null;
     const supplierName = getName(row.supplierName || purchase?.supplierName, "");
     if (!supplierName) return;
+    const supplierKey = getSupplierBillingKey(row.userId || purchase?.userId, supplierName);
     purchaseInvoiceBySupplier.set(
-      supplierName,
-      round2((purchaseInvoiceBySupplier.get(supplierName) || 0) + toNumber(row.amount))
+      supplierKey,
+      round2((purchaseInvoiceBySupplier.get(supplierKey) || 0) + toNumber(row.amount))
     );
   });
 
@@ -900,6 +910,7 @@ export async function getSupplierBillingReport(userIds?: number[]): Promise<Supp
 
   base.purchaseRows.forEach((row) => {
     const supplierName = getName(row.supplierName, "未命名供应商");
+    const billingKey = getSupplierBillingKey(row.userId, supplierName);
     const payableAmount = getPurchasePayable(row);
     const paidAmount = round2(toNumber(row.paidAmount));
     const unpaidAmount = Math.max(
@@ -928,7 +939,8 @@ export async function getSupplierBillingReport(userIds?: number[]): Promise<Supp
       updatedAt: formatDateTime(row.updatedAt),
     };
 
-    const summary = supplierMap.get(supplierName) || {
+    const summary = supplierMap.get(billingKey) || {
+      billingKey,
       supplierName,
       ownerUserId: row.userId,
       purchaseCount: 0,
@@ -959,12 +971,13 @@ export async function getSupplierBillingReport(userIds?: number[]): Promise<Supp
     if (!summary.ownerUserId) {
       summary.ownerUserId = row.userId;
     }
-    supplierMap.set(supplierName, summary);
+    supplierMap.set(billingKey, summary);
   });
 
   supplierMap.forEach((summary) => {
+    const billingKey = getSupplierBillingKey(summary.ownerUserId, summary.supplierName);
     summary.purchaseInvoiceReceivedAmount = round2(
-      base.purchaseInvoiceBySupplier.get(summary.supplierName) ||
+      base.purchaseInvoiceBySupplier.get(billingKey) ||
         summary.purchaseInvoiceReceivedAmount
     );
     summary.purchaseInvoiceUnreceivedAmount = Math.max(
@@ -977,7 +990,10 @@ export async function getSupplierBillingReport(userIds?: number[]): Promise<Supp
           ? base.purchaseRows.find((item) => Number(item.id) === Number(row.purchaseOrderId))
           : null;
         const supplierName = getName(row.supplierName || purchase?.supplierName, "");
-        return supplierName === summary.supplierName;
+        return (
+          supplierName === summary.supplierName &&
+          getSupplierBillingKey(row.userId || purchase?.userId, supplierName) === billingKey
+        );
       })
       .map(toBillingInvoiceRecord);
   });

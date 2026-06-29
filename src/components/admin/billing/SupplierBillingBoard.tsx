@@ -35,9 +35,9 @@ export default function SupplierBillingBoard({ stats, suppliers }: SupplierBilli
     null
   );
 
-  function toggleSupplier(supplierName: string) {
+  function toggleSupplier(billingKey: string) {
     setVisibleInvoiceRecordsSupplier(null);
-    setExpandedSupplier((current) => (current === supplierName ? null : supplierName));
+    setExpandedSupplier((current) => (current === billingKey ? null : billingKey));
   }
 
   const filteredSuppliers = useMemo(() => {
@@ -145,9 +145,9 @@ export default function SupplierBillingBoard({ stats, suppliers }: SupplierBilli
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filteredSuppliers.map((supplier) => {
-                const expanded = expandedSupplier === supplier.supplierName;
+                const expanded = expandedSupplier === supplier.billingKey;
                 return (
-                  <Fragment key={supplier.supplierName}>
+                  <Fragment key={supplier.billingKey}>
                     <tr className="align-top text-gray-700">
                       <td className="px-5 py-4">
                         <div className="font-semibold text-gray-900">{supplier.supplierName}</div>
@@ -179,7 +179,7 @@ export default function SupplierBillingBoard({ stats, suppliers }: SupplierBilli
                       <td className="px-5 py-4">
                         <button
                           type="button"
-                          onClick={() => toggleSupplier(supplier.supplierName)}
+                          onClick={() => toggleSupplier(supplier.billingKey)}
                           className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
                         >
                           {expanded ? "收起明细" : "展开明细"}
@@ -196,13 +196,13 @@ export default function SupplierBillingBoard({ stats, suppliers }: SupplierBilli
                               )}
                               onOpenChange={(nextOpen) =>
                                 setVisibleInvoiceRecordsSupplier(
-                                  nextOpen ? supplier.supplierName : null
+                                  nextOpen ? supplier.billingKey : null
                                 )
                               }
                               supplierName={supplier.supplierName}
                               ownerUserId={supplier.ownerUserId}
                             />
-                            {visibleInvoiceRecordsSupplier === supplier.supplierName ? (
+                            {visibleInvoiceRecordsSupplier === supplier.billingKey ? (
                               <InvoiceRecordList
                                 records={supplier.invoiceRecords}
                                 endpoint="/api/admin/billing/purchase-invoices"

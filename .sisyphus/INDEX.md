@@ -15,6 +15,7 @@
 | DQZ 矩阵列表厂家标识                   | `plans/dqz-matrix-list-factory-label.md`                    | 已完成                             | 手工打开管类/型钢矩阵页，确认 DQZ 草稿显示“厂家：宝升/宝生”等厂家名                                             |
 | 发货司机信息自动带出                   | `plans/delivery-driver-profile-autofill.md`                 | 已完成                             | 手工验证创建页和编辑页车号/姓名/电话互相带出                                                                    |
 | 价格采集、合同账单与重量显示修复       | `plans/price-contract-billing-weight-fixes.md`              | 已完成                             | 手工复核 DQZ 草稿列表、供应商账单、合同签订日期和重量页换算显示                                                 |
+| 供应商收票显示与进货单手机编辑修复     | `plans/supplier-invoice-and-mobile-purchase-edit-fix.md`    | 已完成                             | 发布后手工复核收票保存后记录立即显示，并在手机端修改进货单规格保存                                              |
 | 经营管理系统接入与合同链迁出           | `plans/management-system-integration.md`                    | 灰度切换工具完成，待选择测试账号   | 指定测试账号后执行冻结、迁移、命令和回退验收                                                                    |
 | 重量页数量与吨数联动换算               | `plans/weight-quantity-tonnage-conversion.md`               | 已完成                             | 发布前用手机端宽度抽查输入框布局和数字键盘体验                                                                  |
 | 手机端明细卡片样式统一                 | `plans/mobile-price-detail-card-style-align.md`             | 已完成                             | 后续新增手机端价格表或优化合同链其他节点时，按该文件“新版标准样式定义”执行                                      |

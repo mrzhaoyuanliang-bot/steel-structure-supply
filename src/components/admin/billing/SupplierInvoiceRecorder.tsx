@@ -85,7 +85,8 @@ export default function SupplierInvoiceRecorder({
       setAmount("");
       setInvoiceDate("");
       setRemark("");
-      updateOpen(false);
+      setOpen(false);
+      onOpenChange?.(true);
       router.refresh();
     } catch (error) {
       console.error("登记收票请求失败:", error);

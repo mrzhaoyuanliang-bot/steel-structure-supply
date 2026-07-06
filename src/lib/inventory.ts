@@ -13,6 +13,14 @@ import type {
 } from "@/types/inventory";
 
 type SqlDateValue = Date | string;
+type SqlExecutor = {
+  $queryRawUnsafe: (query: string, ...values: unknown[]) => Promise<unknown>;
+  $executeRawUnsafe: (query: string, ...values: unknown[]) => Promise<unknown>;
+};
+type SqlQueryExecutor = Pick<SqlExecutor, "$queryRawUnsafe">;
+type InventoryWriteOptions = {
+  executor?: SqlExecutor;
+};
 
 type InventorySqlRow = {
   id: number;
@@ -113,9 +121,14 @@ function round3(value: number) {
   return Math.round(value * 1000) / 1000;
 }
 
-async function writeInventoryActionLog(userId: number, action: string, detail: string) {
+async function writeInventoryActionLog(
+  userId: number,
+  action: string,
+  detail: string,
+  executor: SqlExecutor = prisma
+) {
   try {
-    await prisma.$executeRawUnsafe(
+    await executor.$executeRawUnsafe(
       `
         INSERT INTO operationlog (admin, action, detail, createdAt)
         VALUES (?, ?, ?, NOW())
@@ -195,9 +208,11 @@ function mapLoadingOrderRef(row: InventoryLoadingOrderSqlRow): InventoryLoadingO
 async function loadConversionRows(params: {
   field: "from_inventory_id" | "to_inventory_id";
   inventoryId: number;
+  executor?: SqlQueryExecutor;
 }) {
   try {
-    const rows = (await prisma.$queryRawUnsafe(
+    const executor = params.executor ?? prisma;
+    const rows = (await executor.$queryRawUnsafe(
       `
         SELECT
           id,
@@ -224,10 +239,11 @@ async function loadConversionRows(params: {
 
 async function loadLoadingOrderRefsByInventory(
   userId: number,
-  inventoryId: number
+  inventoryId: number,
+  executor: SqlQueryExecutor = prisma
 ): Promise<InventoryLoadingOrderRef[]> {
   try {
-    const rows = (await prisma.$queryRawUnsafe(
+    const rows = (await executor.$queryRawUnsafe(
       `
         SELECT
           lo.id,
@@ -263,9 +279,13 @@ async function loadLoadingOrderRefsByInventory(
   }
 }
 
-async function loadPurchaseOrderIdByInventory(userId: number, inventoryId: number) {
+async function loadPurchaseOrderIdByInventory(
+  userId: number,
+  inventoryId: number,
+  executor: SqlQueryExecutor = prisma
+) {
   try {
-    const rows = (await prisma.$queryRawUnsafe(
+    const rows = (await executor.$queryRawUnsafe(
       `
         SELECT po.id
         FROM purchase_orders po
@@ -404,11 +424,12 @@ export async function listInventoriesByContractId(userId: number, contractId?: n
 
 export async function getInventoryById(
   userId: number,
-  inventoryId: number
+  inventoryId: number,
+  executor: SqlQueryExecutor = prisma
 ): Promise<InventoryDetail | null> {
   try {
     const hasSupplierColumn = await hasHoldOrderSupplierColumn();
-    const rows = (await prisma.$queryRawUnsafe(
+    const rows = (await executor.$queryRawUnsafe(
       `
         SELECT
           i.id,
@@ -456,10 +477,18 @@ export async function getInventoryById(
       buyerNameSnapshot: toNullableString(row.buyerNameSnapshot),
       holdFactoryName: toNullableString(row.holdFactoryName),
       supplierNameSnapshot: toNullableString(row.supplierNameSnapshot),
-      purchaseOrderId: await loadPurchaseOrderIdByInventory(userId, inventoryId),
-      conversionsFrom: await loadConversionRows({ field: "from_inventory_id", inventoryId }),
-      conversionsTo: await loadConversionRows({ field: "to_inventory_id", inventoryId }),
-      loadingOrders: await loadLoadingOrderRefsByInventory(userId, inventoryId),
+      purchaseOrderId: await loadPurchaseOrderIdByInventory(userId, inventoryId, executor),
+      conversionsFrom: await loadConversionRows({
+        field: "from_inventory_id",
+        inventoryId,
+        executor,
+      }),
+      conversionsTo: await loadConversionRows({
+        field: "to_inventory_id",
+        inventoryId,
+        executor,
+      }),
+      loadingOrders: await loadLoadingOrderRefsByInventory(userId, inventoryId, executor),
     };
   } catch (error) {
     if (!isMissingColumnOrTable(error)) throw error;
@@ -467,13 +496,18 @@ export async function getInventoryById(
   }
 }
 
-export async function createInventoryFromHoldOrder(userId: number, holdOrderId: number) {
-  const holdOrder = await getHoldOrderDetailById(userId, holdOrderId);
+export async function createInventoryFromHoldOrder(
+  userId: number,
+  holdOrderId: number,
+  options: InventoryWriteOptions = {}
+) {
+  const executor = options.executor ?? prisma;
+  const holdOrder = await getHoldOrderDetailById(userId, holdOrderId, executor);
   if (!holdOrder) {
     throw new Error("留货单不存在");
   }
 
-  const result = await prisma.$transaction(async (tx) => {
+  const runCreate = async (tx: SqlExecutor) => {
     const ids: number[] = [];
     let mergedCount = 0;
     for (const item of holdOrder.items) {
@@ -678,7 +712,8 @@ export async function createInventoryFromHoldOrder(userId: number, holdOrderId: 
         await writeInventoryActionLog(
           userId,
           "inventory_supplement_merge",
-          `留货单#${holdOrder.id} 明细#${item.id} 补差库存并入库存#${matched.id}，商品：${item.productNameSnapshot}，规格：${currentSpec || "—"}，数量增加 ${normalized.quantity}${unit}`
+          `留货单#${holdOrder.id} 明细#${item.id} 补差库存并入库存#${matched.id}，商品：${item.productNameSnapshot}，规格：${currentSpec || "—"}，数量增加 ${normalized.quantity}${unit}`,
+          tx
         );
         continue;
       }
@@ -741,14 +776,18 @@ export async function createInventoryFromHoldOrder(userId: number, holdOrderId: 
       inventoryIds: Array.from(new Set(ids.filter((id) => id > 0))),
       mergedCount,
     };
-  });
+  };
+
+  const result = options.executor
+    ? await runCreate(options.executor)
+    : await prisma.$transaction(runCreate);
 
   const createdIds = result.inventoryIds;
   if (!createdIds.length) {
     throw new Error("留货单没有可建立库存的数量");
   }
 
-  const inventory = await getInventoryById(userId, createdIds[0]);
+  const inventory = await getInventoryById(userId, createdIds[0], executor);
   if (!inventory) {
     throw new Error("库存建立失败");
   }
@@ -768,9 +807,11 @@ export async function listInventoriesByHoldOrder(userId: number, holdOrderId: nu
 export async function updateInventory(
   userId: number,
   inventoryId: number,
-  payload: InventoryUpdatePayload
+  payload: InventoryUpdatePayload,
+  options: InventoryWriteOptions = {}
 ) {
-  const existing = await getInventoryById(userId, inventoryId);
+  const executor = options.executor ?? prisma;
+  const existing = await getInventoryById(userId, inventoryId, executor);
   if (!existing) throw new Error("库存不存在");
 
   const nextSpec =
@@ -791,7 +832,7 @@ export async function updateInventory(
   const nextPieceCount =
     existing.unit === "支" ? Math.max(0, Math.round(nextQuantity)) : existing.pieceCount;
 
-  await prisma.$executeRawUnsafe(
+  await executor.$executeRawUnsafe(
     `
       UPDATE inventories
       SET current_spec = ?, available_quantity = ?, quantity = ?, weight = ?, piece_count = ?, updated_at = NOW()
@@ -806,15 +847,20 @@ export async function updateInventory(
     userId
   );
 
-  return getInventoryById(userId, inventoryId);
+  return getInventoryById(userId, inventoryId, executor);
 }
 
-export async function deleteInventory(userId: number, inventoryId: number) {
-  const existing = await getInventoryById(userId, inventoryId);
+export async function deleteInventory(
+  userId: number,
+  inventoryId: number,
+  options: InventoryWriteOptions = {}
+) {
+  const executor = options.executor ?? prisma;
+  const existing = await getInventoryById(userId, inventoryId, executor);
   if (!existing) throw new Error("库存不存在");
 
   const [conversionRows, loadingRows, purchaseRows] = await Promise.all([
-    prisma.$queryRawUnsafe(
+    executor.$queryRawUnsafe(
       `
         SELECT COUNT(*) AS total
         FROM inventory_conversions
@@ -823,7 +869,7 @@ export async function deleteInventory(userId: number, inventoryId: number) {
       inventoryId,
       inventoryId
     ) as Promise<Array<{ total: bigint | number }>>,
-    prisma.$queryRawUnsafe(
+    executor.$queryRawUnsafe(
       `
         SELECT COUNT(*) AS total
         FROM loading_order_items
@@ -831,7 +877,7 @@ export async function deleteInventory(userId: number, inventoryId: number) {
       `,
       inventoryId
     ) as Promise<Array<{ total: bigint | number }>>,
-    prisma.$queryRawUnsafe(
+    executor.$queryRawUnsafe(
       `
         SELECT COUNT(*) AS total
         FROM purchase_orders po
@@ -855,13 +901,19 @@ export async function deleteInventory(userId: number, inventoryId: number) {
     throw new Error("该库存已生成进货单，请先处理进货单后再撤销入库");
   }
 
-  await prisma.$transaction(async (tx) => {
+  const runDelete = async (tx: SqlExecutor) => {
     await tx.$executeRawUnsafe(
       `DELETE FROM inventories WHERE id = ? AND user_id = ?`,
       inventoryId,
       userId
     );
-  });
+  };
+
+  if (options.executor) {
+    await runDelete(options.executor);
+  } else {
+    await prisma.$transaction(runDelete);
+  }
 
   return { ok: true };
 }
@@ -869,13 +921,15 @@ export async function deleteInventory(userId: number, inventoryId: number) {
 export async function revertInventoryConversion(
   userId: number,
   inventoryId: number,
-  conversionId: number
+  conversionId: number,
+  options: InventoryWriteOptions = {}
 ) {
+  const executor = options.executor ?? prisma;
   if (!Number.isInteger(conversionId) || conversionId <= 0) {
     throw new Error("转换记录 ID 无效");
   }
 
-  const rows = (await prisma.$queryRawUnsafe(
+  const rows = (await executor.$queryRawUnsafe(
     `
       SELECT
         id,
@@ -902,8 +956,8 @@ export async function revertInventoryConversion(
   }
 
   const [source, target] = await Promise.all([
-    getInventoryById(userId, Number(conversion.fromInventoryId)),
-    getInventoryById(userId, Number(conversion.toInventoryId)),
+    getInventoryById(userId, Number(conversion.fromInventoryId), executor),
+    getInventoryById(userId, Number(conversion.toInventoryId), executor),
   ]);
 
   if (!source || !target) {
@@ -912,7 +966,7 @@ export async function revertInventoryConversion(
 
   const targetInventoryId = target.id;
   const [loadingRows, purchaseRows, nestedConversionRows] = await Promise.all([
-    prisma.$queryRawUnsafe(
+    executor.$queryRawUnsafe(
       `
         SELECT COUNT(*) AS total
         FROM loading_order_items
@@ -920,7 +974,7 @@ export async function revertInventoryConversion(
       `,
       targetInventoryId
     ) as Promise<Array<{ total: bigint | number }>>,
-    prisma.$queryRawUnsafe(
+    executor.$queryRawUnsafe(
       `
         SELECT COUNT(*) AS total
         FROM purchase_orders po
@@ -932,7 +986,7 @@ export async function revertInventoryConversion(
       targetInventoryId,
       targetInventoryId
     ) as Promise<Array<{ total: bigint | number }>>,
-    prisma.$queryRawUnsafe(
+    executor.$queryRawUnsafe(
       `
         SELECT COUNT(*) AS total
         FROM inventory_conversions
@@ -964,7 +1018,7 @@ export async function revertInventoryConversion(
     throw new Error("目标库存可用数量不足，不能撤销该规格转换");
   }
 
-  await prisma.$transaction(async (tx) => {
+  const runRevert = async (tx: SqlExecutor) => {
     const sourceQuantity = round3(source.quantity + convertQuantity);
     const sourceAvailableQuantity = round3(
       (source.availableQuantity ?? source.quantity) + convertQuantity
@@ -1055,12 +1109,23 @@ export async function revertInventoryConversion(
       `,
       conversionId
     );
-  });
+  };
 
-  return getInventoryById(userId, inventoryId);
+  if (options.executor) {
+    await runRevert(options.executor);
+  } else {
+    await prisma.$transaction(runRevert);
+  }
+
+  return getInventoryById(userId, inventoryId, executor);
 }
 
-export async function convertInventory(userId: number, payload: InventoryConvertPayload) {
+export async function convertInventory(
+  userId: number,
+  payload: InventoryConvertPayload,
+  options: InventoryWriteOptions = {}
+) {
+  const executor = options.executor ?? prisma;
   const inventoryId = Number(payload.inventoryId);
   const convertQuantity = round3(Number(payload.convertQuantity || 0));
   const lossQuantity = round3(Number(payload.lossQuantity || 0));
@@ -1079,7 +1144,7 @@ export async function convertInventory(userId: number, payload: InventoryConvert
     throw new Error("损耗数量不能小于 0");
   }
 
-  const existing = await getInventoryById(userId, inventoryId);
+  const existing = await getInventoryById(userId, inventoryId, executor);
   if (!existing) {
     throw new Error("库存不存在");
   }
@@ -1091,7 +1156,7 @@ export async function convertInventory(userId: number, payload: InventoryConvert
     throw new Error("转换后库存必须大于 0");
   }
 
-  const result = await prisma.$transaction(async (tx) => {
+  const runConvert = async (tx: SqlExecutor) => {
     const sourceRemainingQuantity = round3(existing.quantity - convertQuantity);
     const sourceRemainingWeight =
       existing.weight == null ? null : round3(Math.max(0, existing.weight - convertQuantity));
@@ -1289,9 +1354,13 @@ export async function convertInventory(userId: number, payload: InventoryConvert
     );
 
     return toInventoryId;
-  });
+  };
 
-  const inventory = await getInventoryById(userId, result);
+  const result = options.executor
+    ? await runConvert(options.executor)
+    : await prisma.$transaction(runConvert);
+
+  const inventory = await getInventoryById(userId, result, executor);
   if (!inventory) {
     throw new Error("型号转换失败");
   }

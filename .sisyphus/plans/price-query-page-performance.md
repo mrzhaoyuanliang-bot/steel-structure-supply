@@ -1,6 +1,6 @@
 # 钢材智能查询页性能优化
 
-- 状态：`查询入口收口完成，待手动 DDL、历史同步与线上验收`
+- 状态：`已完成`
 - 日期：`2026-06-10`
 
 ## 目标
@@ -54,13 +54,13 @@
 - `/api/public/board-price` 改为使用公共查询服务，详情页最佳价优先从 `product_price_flat` 命中。
 - `/api/public/product-price` 改为使用公共查询服务，保留旧返回结构和宽松宽度/厚度匹配。
 - `/api/public/price-search` 的候选列表改为 flat 优先；没有 flat 数据时仍回退 snapshot，保留多候选 ambiguous 行为。
+- 生产库已确认 `product_price_flat` 存在 `pack`、`weightPerMeter`、`weightPerPiece`、`pieceLengthM` 4 个字段。
+- 用户已执行 `npx prisma generate`。
+- 用户已确认历史同步与手工验收完成。
 
 ## 下一步
 
-- 手动执行 DDL 后运行 `npx prisma generate` 并重启服务。
-- 对当前已有管类/型钢数据逐个调用 `/api/admin/flat-price/sync`，把快照解析结果写入 `product_price_flat`。
-- 发布后用浏览器 Network 抽查 `/prices` 首屏请求数量和管类/型钢类矩阵接口耗时。
-- 抽查详情页 `/api/public/board-price`、旧 `/api/public/product-price`、智能查价 `/api/public/price-search`，确认和价格查询页同规格同仓库价格一致。
+- 已完成，无下一步。
 - 后续如继续提速，再为 `product_price_flat` 增加规范化搜索字段和组合索引，把更多过滤、排序、分页下推到数据库。
 
 ```sql

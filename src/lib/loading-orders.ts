@@ -13,6 +13,7 @@ import {
 import { splitUnifiedKey } from "@/lib/pricing/unifiedSnapshot";
 import { getBestQuoteMapByKeys } from "@/lib/pricing/snapshotReader";
 import { resolveSteelWeight } from "@/lib/steelWeight";
+import type { Prisma } from "@prisma/client";
 import type {
   LoadingOrderDetail,
   LoadingOrderItemDetail,
@@ -135,6 +136,20 @@ type HoldReservedQuantityRow = {
   reservedCase: string | number | null;
   reservedPiece: number | null;
 };
+
+type LoadingOrderExecutor = Pick<typeof prisma, "$queryRawUnsafe" | "$executeRawUnsafe">;
+
+type LoadingOrderMutationOptions = {
+  executor?: Prisma.TransactionClient;
+};
+
+async function runLoadingOrderTransaction<T>(
+  options: LoadingOrderMutationOptions | undefined,
+  callback: (tx: Prisma.TransactionClient) => Promise<T>
+) {
+  if (options?.executor) return callback(options.executor);
+  return prisma.$transaction(callback);
+}
 
 class SupplementHoldRequiredError extends Error {
   code = "NEED_SUPPLEMENT_HOLD" as const;
@@ -529,7 +544,8 @@ async function applyInventoryAdjustment(
 async function loadReservedQuantityMapByKeys(
   userId: number,
   contractOrderId: number,
-  itemKeys: string[]
+  itemKeys: string[],
+  executor: LoadingOrderExecutor = prisma
 ) {
   const uniqueKeys = Array.from(
     new Set(itemKeys.map((item) => String(item || "").trim()).filter(Boolean))
@@ -538,7 +554,7 @@ async function loadReservedQuantityMapByKeys(
     return new Map<string, HoldReservedQuantityRow>();
   }
 
-  const rows = (await prisma.$queryRawUnsafe(
+  const rows = (await executor.$queryRawUnsafe(
     `
       SELECT
         hoi.\`key\` AS itemKey,
@@ -565,7 +581,8 @@ async function buildSupplementHoldRequirement(
   userId: number,
   loadingOrderId: number,
   existing: LoadingOrderDetail,
-  nextItems: LoadingOrderItemDetail[]
+  nextItems: LoadingOrderItemDetail[],
+  executor: LoadingOrderExecutor = prisma
 ) {
   if (!existing.contractOrderId) return null;
 
@@ -573,7 +590,8 @@ async function buildSupplementHoldRequirement(
   const reservedMap = await loadReservedQuantityMapByKeys(
     userId,
     existing.contractOrderId,
-    itemKeys
+    itemKeys,
+    executor
   );
 
   for (const item of nextItems) {
@@ -950,7 +968,11 @@ async function buildInitialLoadingItemsFromContract(userId: number, contractOrde
   return { contract, items };
 }
 
-async function loadInventoryLoadingSources(userId: number, inventoryIds: number[]) {
+async function loadInventoryLoadingSources(
+  userId: number,
+  inventoryIds: number[],
+  executor: LoadingOrderExecutor = prisma
+) {
   const uniqueIds = Array.from(
     new Set(inventoryIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))
   );
@@ -958,7 +980,7 @@ async function loadInventoryLoadingSources(userId: number, inventoryIds: number[
     throw new Error("请先选择库存");
   }
 
-  const rows = (await prisma.$queryRawUnsafe(
+  const rows = (await executor.$queryRawUnsafe(
     `
       SELECT
         i.id,
@@ -1000,8 +1022,12 @@ async function loadInventoryLoadingSources(userId: number, inventoryIds: number[
   return rows;
 }
 
-async function buildInitialLoadingItemsFromInventories(userId: number, inventoryIds: number[]) {
-  const rows = await loadInventoryLoadingSources(userId, inventoryIds);
+async function buildInitialLoadingItemsFromInventories(
+  userId: number,
+  inventoryIds: number[],
+  executor: LoadingOrderExecutor = prisma
+) {
+  const rows = await loadInventoryLoadingSources(userId, inventoryIds, executor);
   const quoteMap = await getBestQuoteMapByKeys(
     rows.map((row) => String(row.sourceItemKey || "")).filter(Boolean),
     { canSeeNet: true }
@@ -1028,7 +1054,7 @@ async function buildInitialLoadingItemsFromInventories(userId: number, inventory
             specSnapshot: row.currentSpec || row.originalSpec,
           });
     const quote = quoteMap[String(row.sourceItemKey || "")];
-    const dbPack = await findPackCountPerUnitByProductAndSpec(prisma, {
+    const dbPack = await findPackCountPerUnitByProductAndSpec(executor, {
       productName: row.productName,
       productType: row.productCategory,
       specSnapshot: row.currentSpec || row.originalSpec,
@@ -1150,8 +1176,12 @@ function recalculateExistingItems(
   });
 }
 
-export async function getLoadingOrderDetailById(userId: number, loadingOrderId: number) {
-  const orderRows = (await prisma.$queryRawUnsafe(
+export async function getLoadingOrderDetailById(
+  userId: number,
+  loadingOrderId: number,
+  executor: LoadingOrderExecutor = prisma
+) {
+  const orderRows = (await executor.$queryRawUnsafe(
     `
       SELECT
         id, userId, holdOrderId, listId, listNameSnapshot,
@@ -1193,7 +1223,7 @@ export async function getLoadingOrderDetailById(userId: number, loadingOrderId: 
       ) linkedPurchase ON linkedPurchase.sourceInventoryId = loi.source_inventory_id
     `
     : "";
-  const itemRows = (await prisma.$queryRawUnsafe(
+  const itemRows = (await executor.$queryRawUnsafe(
     `
       SELECT
         loi.id,
@@ -1242,7 +1272,7 @@ export async function getLoadingOrderDetailById(userId: number, loadingOrderId: 
   const items = await Promise.all(
     baseItems.map(async (item) => {
       const quote = quoteMap[String(item.sourceItemKey || item.key || "")];
-      const dbPack = await findPackCountPerUnitByProductAndSpec(prisma, {
+      const dbPack = await findPackCountPerUnitByProductAndSpec(executor, {
         productName: item.productNameSnapshot,
         productType: item.productType,
         specSnapshot: item.specSnapshot,
@@ -1265,7 +1295,8 @@ export async function getLoadingOrderDetailById(userId: number, loadingOrderId: 
       ? await loadReservedQuantityMapByKeys(
           userId,
           baseOrder.contractOrderId,
-          items.map((item) => item.sourceItemKey || item.key)
+          items.map((item) => item.sourceItemKey || item.key),
+          executor
         )
       : new Map<string, HoldReservedQuantityRow>();
   const itemsWithReserved = items.map((item) => {
@@ -1498,15 +1529,23 @@ export async function createOrGetLoadingOrderFromContract(userId: number, contra
   return getLoadingOrderDetailById(userId, loadingOrderId);
 }
 
-export async function createLoadingOrderFromInventoryIds(userId: number, inventoryIds: number[]) {
-  const { header, items } = await buildInitialLoadingItemsFromInventories(userId, inventoryIds);
+export async function createLoadingOrderFromInventoryIds(
+  userId: number,
+  inventoryIds: number[],
+  options?: LoadingOrderMutationOptions
+) {
+  const { header, items } = await buildInitialLoadingItemsFromInventories(
+    userId,
+    inventoryIds,
+    options?.executor
+  );
   if (!items.length) {
     throw new Error("未找到可装车的库存明细");
   }
 
   const totals = calculateLoadingOrderTotals(items);
 
-  const loadingOrderId = await prisma.$transaction(async (tx) => {
+  const loadingOrderId = await runLoadingOrderTransaction(options, async (tx) => {
     const inventoryMap = await loadInventoryAdjustmentsMap(
       tx,
       userId,
@@ -1597,15 +1636,16 @@ export async function createLoadingOrderFromInventoryIds(userId: number, invento
     return createdId;
   });
 
-  return getLoadingOrderDetailById(userId, loadingOrderId);
+  return getLoadingOrderDetailById(userId, loadingOrderId, options?.executor);
 }
 
 export async function updateLoadingOrder(
   userId: number,
   loadingOrderId: number,
-  payload: LoadingOrderUpdatePayload
+  payload: LoadingOrderUpdatePayload,
+  options?: LoadingOrderMutationOptions
 ) {
-  const existing = await getLoadingOrderDetailById(userId, loadingOrderId);
+  const existing = await getLoadingOrderDetailById(userId, loadingOrderId, options?.executor);
   if (!existing) {
     throw new Error("装车单不存在");
   }
@@ -1623,13 +1663,14 @@ export async function updateLoadingOrder(
     userId,
     loadingOrderId,
     existing,
-    nextItems
+    nextItems,
+    options?.executor
   );
   if (supplementRequirement) {
     throw supplementRequirement;
   }
 
-  await prisma.$transaction(async (tx) => {
+  await runLoadingOrderTransaction(options, async (tx) => {
     const sourceInventoryIds = existing.items
       .map((item) => Number(item.sourceInventoryId || 0))
       .filter((id) => id > 0);
@@ -1713,17 +1754,21 @@ export async function updateLoadingOrder(
     }
   });
 
-  return getLoadingOrderDetailById(userId, loadingOrderId);
+  return getLoadingOrderDetailById(userId, loadingOrderId, options?.executor);
 }
 
-export async function deleteLoadingOrder(userId: number, loadingOrderId: number) {
-  const existing = await getLoadingOrderDetailById(userId, loadingOrderId);
+export async function deleteLoadingOrder(
+  userId: number,
+  loadingOrderId: number,
+  options?: LoadingOrderMutationOptions
+) {
+  const existing = await getLoadingOrderDetailById(userId, loadingOrderId, options?.executor);
   if (!existing) {
     throw new Error("装车单不存在");
   }
 
   try {
-    await prisma.$transaction(async (tx) => {
+    await runLoadingOrderTransaction(options, async (tx) => {
       const sourceInventoryIds = existing.items
         .map((item) => Number(item.sourceInventoryId || 0))
         .filter((id) => id > 0);

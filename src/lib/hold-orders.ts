@@ -19,7 +19,11 @@ import type {
 type SqlDateValue = Date | string;
 type SqlExecutor = {
   $queryRawUnsafe: (query: string, ...values: unknown[]) => Promise<unknown>;
-  $executeRawUnsafe?: (query: string, ...values: unknown[]) => Promise<unknown>;
+  $executeRawUnsafe: (query: string, ...values: unknown[]) => Promise<unknown>;
+};
+type SqlQueryExecutor = Pick<SqlExecutor, "$queryRawUnsafe">;
+type HoldOrderWriteOptions = {
+  executor?: SqlExecutor;
 };
 
 type HoldOrderSqlRow = {
@@ -98,9 +102,14 @@ function appendActionReason(baseRemark: string | null | undefined, label: string
   return current ? `${current}\n${note}` : note;
 }
 
-async function writeHoldOrderActionLog(userId: number, action: string, detail: string) {
+async function writeHoldOrderActionLog(
+  userId: number,
+  action: string,
+  detail: string,
+  executor: SqlExecutor = prisma
+) {
   try {
-    await prisma.$executeRawUnsafe(
+    await executor.$executeRawUnsafe(
       `
         INSERT INTO operationlog (admin, action, detail, createdAt)
         VALUES (?, ?, ?, NOW())
@@ -233,7 +242,7 @@ function translateHoldOrderDeleteError(error: unknown) {
 let holdOrderSupplierColumnExistsCache: boolean | null = null;
 let holdOrderStatusColumnExistsCache: boolean | null = null;
 
-async function hasHoldOrderSupplierColumn(executor: SqlExecutor = prisma) {
+async function hasHoldOrderSupplierColumn(executor: SqlQueryExecutor = prisma) {
   if (holdOrderSupplierColumnExistsCache != null) {
     return holdOrderSupplierColumnExistsCache;
   }
@@ -250,7 +259,7 @@ async function hasHoldOrderSupplierColumn(executor: SqlExecutor = prisma) {
   return holdOrderSupplierColumnExistsCache;
 }
 
-async function hasHoldOrderStatusColumn(executor: SqlExecutor = prisma) {
+async function hasHoldOrderStatusColumn(executor: SqlQueryExecutor = prisma) {
   if (holdOrderStatusColumnExistsCache != null) {
     return holdOrderStatusColumnExistsCache;
   }
@@ -375,8 +384,12 @@ function normalizeUpdateItems(items: NonNullable<HoldOrderUpdatePayload["items"]
     );
 }
 
-async function getContractMatchById(userId: number, contractOrderId: number) {
-  const rows = (await prisma.$queryRawUnsafe(
+async function getContractMatchById(
+  userId: number,
+  contractOrderId: number,
+  executor: SqlQueryExecutor = prisma
+) {
+  const rows = (await executor.$queryRawUnsafe(
     `
       SELECT
         id,
@@ -437,9 +450,13 @@ export async function listHeldItemKeysByContract(userId: number, contractOrderId
   return rows.map((row) => String(row.itemKey || "").trim()).filter(Boolean);
 }
 
-export async function listHeldItemUsageByContract(userId: number, contractOrderId: number) {
-  const hasStatusColumn = await hasHoldOrderStatusColumn();
-  const rows = (await prisma.$queryRawUnsafe(
+export async function listHeldItemUsageByContract(
+  userId: number,
+  contractOrderId: number,
+  executor: SqlQueryExecutor = prisma
+) {
+  const hasStatusColumn = await hasHoldOrderStatusColumn(executor);
+  const rows = (await executor.$queryRawUnsafe(
     `
       SELECT
         hoi.\`key\` AS itemKey,
@@ -571,10 +588,14 @@ export async function listHoldOrdersByUser(
   return rows.map(mapOrderRow);
 }
 
-export async function getHoldOrderDetailById(userId: number, holdOrderId: number) {
-  const hasSupplierColumn = await hasHoldOrderSupplierColumn();
-  const hasStatusColumn = await hasHoldOrderStatusColumn();
-  const orderRows = (await prisma.$queryRawUnsafe(
+export async function getHoldOrderDetailById(
+  userId: number,
+  holdOrderId: number,
+  executor: SqlQueryExecutor = prisma
+) {
+  const hasSupplierColumn = await hasHoldOrderSupplierColumn(executor);
+  const hasStatusColumn = await hasHoldOrderStatusColumn(executor);
+  const orderRows = (await executor.$queryRawUnsafe(
     `
       SELECT
         id,
@@ -603,7 +624,7 @@ export async function getHoldOrderDetailById(userId: number, holdOrderId: number
   const orderRow = orderRows[0];
   if (!orderRow) return null;
 
-  const itemRows = (await prisma.$queryRawUnsafe(
+  const itemRows = (await executor.$queryRawUnsafe(
     `
       SELECT
         id, holdOrderId, productId, \`key\`, productNameSnapshot,
@@ -627,7 +648,12 @@ export async function getHoldOrderDetailById(userId: number, holdOrderId: number
   } satisfies HoldOrderDetail;
 }
 
-export async function createHoldOrder(userId: number, payload: HoldOrderCreatePayload) {
+export async function createHoldOrder(
+  userId: number,
+  payload: HoldOrderCreatePayload,
+  options: HoldOrderWriteOptions = {}
+) {
+  const executor = options.executor ?? prisma;
   const isSupplement = payload.isSupplement === true;
   const listId =
     payload.listId != null && Number.isInteger(Number(payload.listId)) && Number(payload.listId) > 0
@@ -644,7 +670,7 @@ export async function createHoldOrder(userId: number, payload: HoldOrderCreatePa
     throw new Error("留货地点不能为空");
   }
 
-  const contract = await getContractMatchById(userId, contractOrderId);
+  const contract = await getContractMatchById(userId, contractOrderId, executor);
   if (!contract) {
     throw new Error("合同不存在");
   }
@@ -694,7 +720,7 @@ export async function createHoldOrder(userId: number, payload: HoldOrderCreatePa
     throw new Error("合同不存在");
   }
 
-  const heldUsage = await listHeldItemUsageByContract(userId, contractOrderId);
+  const heldUsage = await listHeldItemUsageByContract(userId, contractOrderId, executor);
   const heldUsageMap = new Map(heldUsage.map((item) => [item.key, item] as const));
   const contractItemMap = new Map(
     contractDetail.items.map((item) => {
@@ -749,7 +775,7 @@ export async function createHoldOrder(userId: number, payload: HoldOrderCreatePa
     }
   }
 
-  const holdOrderId = await prisma.$transaction(async (tx) => {
+  const runCreate = async (tx: SqlExecutor) => {
     const hasSupplierColumn = await hasHoldOrderSupplierColumn(tx);
     if (hasSupplierColumn) {
       await tx.$executeRawUnsafe(
@@ -844,25 +870,32 @@ export async function createHoldOrder(userId: number, payload: HoldOrderCreatePa
     }
 
     return createdId;
-  });
+  };
+
+  const holdOrderId = options.executor
+    ? await runCreate(options.executor)
+    : await prisma.$transaction(runCreate);
 
   if (isSupplement || String(payload.remark || "").includes("补齐库存")) {
     await writeHoldOrderActionLog(
       userId,
       "hold_order_supplement_create",
-      `留货单#${holdOrderId} 作为补差留货单创建，合同#${contractOrderId}，来源留货单#${Number(payload.sourceHoldOrderId || 0) || "—"}，备注：${toNullableString(payload.remark) || "—"}`
+      `留货单#${holdOrderId} 作为补差留货单创建，合同#${contractOrderId}，来源留货单#${Number(payload.sourceHoldOrderId || 0) || "—"}，备注：${toNullableString(payload.remark) || "—"}`,
+      executor
     );
   }
 
-  return getHoldOrderDetailById(userId, holdOrderId);
+  return getHoldOrderDetailById(userId, holdOrderId, executor);
 }
 
 export async function updateHoldOrder(
   userId: number,
   holdOrderId: number,
-  payload: HoldOrderUpdatePayload
+  payload: HoldOrderUpdatePayload,
+  options: HoldOrderWriteOptions = {}
 ) {
-  const existing = await getHoldOrderDetailById(userId, holdOrderId);
+  const executor = options.executor ?? prisma;
+  const existing = await getHoldOrderDetailById(userId, holdOrderId, executor);
   if (!existing) {
     throw new Error("留货单不存在");
   }
@@ -895,7 +928,7 @@ export async function updateHoldOrder(
       ? existing.supplierNameSnapshot
       : toNullableString(payload.supplierNameSnapshot);
   if (nextContractOrderId != null) {
-    const contract = await getContractMatchById(userId, nextContractOrderId);
+    const contract = await getContractMatchById(userId, nextContractOrderId, executor);
     if (!contract) {
       throw new Error("合同不存在");
     }
@@ -917,7 +950,7 @@ export async function updateHoldOrder(
     buyerNameSnapshot = null;
   }
 
-  await prisma.$transaction(async (tx) => {
+  const runUpdate = async (tx: SqlExecutor) => {
     const hasSupplierColumn = await hasHoldOrderSupplierColumn(tx);
     if (hasSupplierColumn) {
       await tx.$executeRawUnsafe(
@@ -1063,19 +1096,45 @@ export async function updateHoldOrder(
         userId
       );
     }
-  });
+  };
 
-  return getHoldOrderDetailById(userId, holdOrderId);
+  if (options.executor) {
+    await runUpdate(options.executor);
+  } else {
+    await prisma.$transaction(runUpdate);
+  }
+
+  return getHoldOrderDetailById(userId, holdOrderId, executor);
 }
 
-export async function deleteHoldOrder(userId: number, holdOrderId: number) {
-  const existing = await getHoldOrderDetailById(userId, holdOrderId);
+export async function deleteHoldOrder(
+  userId: number,
+  holdOrderId: number,
+  options: HoldOrderWriteOptions = {}
+) {
+  const executor = options.executor ?? prisma;
+  const existing = await getHoldOrderDetailById(userId, holdOrderId, executor);
   if (!existing) {
     throw new Error("留货单不存在");
   }
 
+  const deliveryRefRows = (await executor.$queryRawUnsafe(
+    `
+      SELECT COUNT(*) AS total
+      FROM loading_orders lo
+      INNER JOIN delivery_order_loading_orders dolo ON dolo.loading_order_id = lo.id
+      WHERE lo.holdOrderId = ?
+        AND lo.userId = ?
+    `,
+    holdOrderId,
+    userId
+  )) as Array<{ total: bigint | number }>;
+  if (Number(deliveryRefRows[0]?.total || 0) > 0) {
+    throw new Error("该留货清单下的装车单已被发货单引用，请先删除相关发货单后再删除留货清单");
+  }
+
   try {
-    await prisma.$executeRawUnsafe(
+    await executor.$executeRawUnsafe(
       `
         DELETE FROM hold_orders
         WHERE id = ?
@@ -1095,8 +1154,14 @@ export async function deleteHoldOrder(userId: number, holdOrderId: number) {
   return { id: holdOrderId };
 }
 
-export async function voidHoldOrder(userId: number, holdOrderId: number, reason?: string | null) {
-  const existing = await getHoldOrderDetailById(userId, holdOrderId);
+export async function voidHoldOrder(
+  userId: number,
+  holdOrderId: number,
+  reason?: string | null,
+  options: HoldOrderWriteOptions = {}
+) {
+  const executor = options.executor ?? prisma;
+  const existing = await getHoldOrderDetailById(userId, holdOrderId, executor);
   if (!existing) {
     throw new Error("留货单不存在");
   }
@@ -1108,7 +1173,7 @@ export async function voidHoldOrder(userId: number, holdOrderId: number, reason?
     throw new Error("作废原因不能为空");
   }
 
-  const hasStatusColumn = await hasHoldOrderStatusColumn();
+  const hasStatusColumn = await hasHoldOrderStatusColumn(executor);
   if (!hasStatusColumn) {
     throw new Error("数据库尚未增加留货单状态字段，请先执行本次提供的 SQL");
   }
@@ -1116,7 +1181,7 @@ export async function voidHoldOrder(userId: number, holdOrderId: number, reason?
   const nextRemark = appendActionReason(existing.remark, "作废原因", actionReason);
 
   try {
-    await prisma.$executeRawUnsafe(
+    await executor.$executeRawUnsafe(
       `
         UPDATE hold_orders
         SET status = 'VOID',
@@ -1137,7 +1202,7 @@ export async function voidHoldOrder(userId: number, holdOrderId: number, reason?
     throw error;
   }
 
-  const updated = await getHoldOrderDetailById(userId, holdOrderId);
+  const updated = await getHoldOrderDetailById(userId, holdOrderId, executor);
   if (!updated) {
     throw new Error("留货单作废失败");
   }

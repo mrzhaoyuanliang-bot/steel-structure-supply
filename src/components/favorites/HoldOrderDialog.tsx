@@ -160,7 +160,14 @@ function parseContractItemDraft(input: {
     }
     const totalPieceMatch = text.match(/共\s*(\d+)\s*支/);
     const pieceMatch = text.match(/([\d.]+)\s*支(?!\s*\/\s*件)/);
-    return { tons: "", meters: "", pieces: totalPieceMatch?.[1] || pieceMatch?.[1] || "" };
+    const resolvedPieces = totalPieceMatch?.[1] || pieceMatch?.[1] || "";
+    if (resolvedPieces) {
+      return { tons: "", meters: "", pieces: resolvedPieces };
+    }
+    if (Number.isFinite(weightValue) && weightValue > 0) {
+      return { tons: String(weightValue), meters: "", pieces: "" };
+    }
+    return { tons: "", meters: "", pieces: "" };
   }
 
   if (Number.isFinite(weightValue) && weightValue > 0) {

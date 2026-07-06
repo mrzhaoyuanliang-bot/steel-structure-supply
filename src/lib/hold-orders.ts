@@ -196,16 +196,17 @@ function parseContractItemQuantity(input: {
   if (mode === "PIECE") {
     const totalPieceMatch = text.match(/共\s*(\d+)\s*支/);
     const pieceMatch = text.match(/([\d.]+)\s*支(?!\s*\/\s*件)/);
+    const parsedPiece =
+      quantityPiece ??
+      (totalPieceMatch
+        ? toNullableInt(totalPieceMatch[1])
+        : pieceMatch
+          ? toNullableInt(pieceMatch[1])
+          : null);
     return {
-      quantityTon: null,
+      quantityTon: parsedPiece == null ? weight : null,
       quantityCase: null,
-      quantityPiece:
-        quantityPiece ??
-        (totalPieceMatch
-          ? toNullableInt(totalPieceMatch[1])
-          : pieceMatch
-            ? toNullableInt(pieceMatch[1])
-            : null),
+      quantityPiece: parsedPiece,
     };
   }
 
@@ -486,6 +487,7 @@ export async function createOrGetHoldOrderFromContract(userId: number, contractO
         productName: item.productName,
         key: resolveContractItemKey(item),
         quantityText: item.quantityText,
+        quantityPiece: item.quantityPiece,
         weight: item.weight,
       });
 

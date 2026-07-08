@@ -14,11 +14,11 @@ const config: Config = {
   moduleFileExtensions: ["ts", "tsx", "js", "jsx"],
 
   // Test file match pattern
-  testMatch: ["**/__tests__/**/*.(ts|tsx|js)", "**/*.(test|spec).(ts|tsx|js)"],
+  testMatch: ["<rootDir>/src/**/*.test.(ts|tsx|js)", "<rootDir>/src/**/*.spec.(ts|tsx|js)"],
 
   // An array of regexp pattern strings that are matched against all module paths before those paths are to the 'module name' mapper.
   moduleNameMapper: {
-    "^@/(.*)$": "<rootDir>/$1",
+    "^@/(.*)$": "<rootDir>/src/$1",
   },
 
   // An array of directory names to be searched recursively up from the requiring module's location.

@@ -1,6 +1,6 @@
 # 开发文档总索引
 
-- 最后更新：2026-07-02
+- 最后更新：2026-07-08
 - 默认读取顺序：`AGENTS.md` -> `INDEX.md` -> 当前功能文档
 - 原则：只在需要时打开单个 `plans/*.md`；研究文档和排障 notes 默认不读
 
@@ -8,6 +8,8 @@
 
 | 功能                                   | 文件                                                        | 状态                   | 下一步                                                                                                |
 | -------------------------------------- | ----------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| 外贸独立站协作看板                     | `AGENT_WORKBOARD.md`                                        | 开发中                 | OpenCode 读取当前任务 001：首页外贸化，完成后填写执行结果并等待 Codex 验收                            |
+| 外贸独立站改造                         | `plans/foreign-trade-site.md`                               | 开发中                 | 按协作看板推进首页、产品中心、产品详情、RFQ、About/Projects 和 SEO 收口                               |
 | MySQL 连接池失序告警恢复               | `plans/mysql-packet-warning-recovery.md`                    | 已完成                 | 重启 dev server 后刷新首页，确认 console 不再出现 `got packets out of order`                          |
 | 基础价格类软下架                       | `plans/base-price-publish-toggle.md`                        | 已完成                 | 已完成验收，后续如发现前台读取异常再单独排查                                                          |
 | 重量计算统一统计工具                   | `plans/weight-unified-stat-tool.md`                         | 已完成                 | 已完成验收，后续新增重量统计入口继续走统一重量模块                                                    |
@@ -18,7 +20,7 @@
 | 供应商收票显示与进货单手机编辑修复     | `plans/supplier-invoice-and-mobile-purchase-edit-fix.md`    | 已完成                 | 发布后手工复核收票保存后记录立即显示，并在手机端修改进货单规格保存                                    |
 | 经营管理系统接入与合同链迁出           | `plans/management-system-integration.md`                    | 已完成                 | 灰度验收已完成，后续如继续迁移履约/财务链路需另起任务                                                 |
 | 经营系统合同全链路迁移                 | `plans/management-contract-chain-full-migration.md`         | 多线程开发中           | T5 装车命令已合入主工作区并复验通过；下一步执行合同 33 库存 75 最小装车生产灰度                       |
-| 经营系统库存装车写入预研               | `plans/management-inventory-loading-write-prestudy.md`      | 已完成，T4/T5 承接中   | T5 主工作区复验通过；生产灰度仅允许库存来源装车，不开放合同/留货直装                                 |
+| 经营系统库存装车写入预研               | `plans/management-inventory-loading-write-prestudy.md`      | 已完成，T4/T5 承接中   | T5 主工作区复验通过；生产灰度仅允许库存来源装车，不开放合同/留货直装                                  |
 | 重量页数量与吨数联动换算               | `plans/weight-quantity-tonnage-conversion.md`               | 已完成                 | 发布前用手机端宽度抽查输入框布局和数字键盘体验                                                        |
 | 手机端明细卡片样式统一                 | `plans/mobile-price-detail-card-style-align.md`             | 已完成                 | 后续新增手机端价格表或优化合同链其他节点时，按该文件“新版标准样式定义”执行                            |
 | 后台账单财务逻辑优化                   | `plans/admin-billing-finance-logic-optimization.md`         | 已完成                 | 手工打开客户账单、供应商账单、已付清应付款详情和已付清进货单详情页复核显示                            |
@@ -149,10 +151,11 @@
 
 ## 研究与背景
 
-| 类型     | 文件                                    | 说明                     |
-| -------- | --------------------------------------- | ------------------------ |
-| 业务背景 | `business-model.md`                     | 长期稳定背景，可按需读取 |
-| 研究文档 | `plans/personal-jarvis-architecture.md` | 研究材料，默认续开发不读 |
+| 类型     | 文件                                    | 说明                                  |
+| -------- | --------------------------------------- | ------------------------------------- |
+| 业务背景 | `business-model.md`                     | 长期稳定背景，可按需读取              |
+| 研究文档 | `plans/personal-jarvis-architecture.md` | 研究材料，默认续开发不读              |
+| 排障记录 | `plans/github-push-proxy-notes.md`      | GitHub 推送失败时优先检查终端代理配置 |
 
 ## 模板
 

@@ -60,8 +60,15 @@ export default function AdminSidebar({ onNavigate }: { onNavigate?: () => void }
     }
 
     load();
+    const timer = window.setInterval(load, 60_000);
+    const refresh = () => load();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("gxt:contact-count-refresh", refresh);
     return () => {
       alive = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("gxt:contact-count-refresh", refresh);
     };
   }, []);
 

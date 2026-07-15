@@ -99,7 +99,7 @@ export async function generateMetadata({ params }: NewsDetailProps): Promise<Met
     description: truncateText(description, 160),
     keywords: keywordText,
     alternates: { canonical: canonicalPath },
-    robots: { index: true, follow: true },
+    robots: { index: false, follow: false },
     openGraph: {
       type: "article",
       url: new URL(canonicalPath, baseUrl).toString(),

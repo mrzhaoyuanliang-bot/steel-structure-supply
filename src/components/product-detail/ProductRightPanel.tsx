@@ -134,7 +134,7 @@ export default function ProductRightPanel(props: {
         ? `/standards/${encodeURIComponent(stdTextRaw)}`
         : "";
 
-  const stdTooltip = stdTitle || stdTextRaw || stdCodeRaw || "点击查看执行标准说明";
+  const stdTooltip = stdTitle || stdTextRaw || stdCodeRaw || "Click to view standard details";
 
   const weight = useMemo(() => {
     return getWeightDisplayForCard({
@@ -168,8 +168,8 @@ export default function ProductRightPanel(props: {
             </h1>
             <span className="bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full text-xs font-bold border border-emerald-100 shrink-0 flex items-center gap-1.5 shadow-sm mt-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              现货
-            </span>
+               In Stock
+             </span>
           </div>
         </div>
 
@@ -189,7 +189,7 @@ export default function ProductRightPanel(props: {
 
           <div className="relative z-10 space-y-2">
             <div className="flex items-center gap-2">
-              <span className="text-gray-500 text-xs font-medium">今日指导价</span>
+              <span className="text-gray-500 text-xs font-medium">Today&apos;s Reference</span>
               <span className="text-[10px] text-orange-600 bg-orange-50 border border-orange-100 px-1.5 py-0.5 rounded font-bold uppercase">
                 Real-time
               </span>
@@ -208,26 +208,26 @@ export default function ProductRightPanel(props: {
                   {formatCNY(priceState.taxIncluded)}
                 </span>
               ) : (
-                <span className="text-2xl font-bold text-gray-700 leading-none py-2">一单一议</span>
+                <span className="text-2xl font-bold text-gray-700 leading-none py-2">Negotiable</span>
               )}
 
               <span className="text-gray-500 text-xs font-medium mb-1">
-                /{priceState.unit || "吨"}
+                /{priceState.unit || "ton"}
               </span>
 
               {!priceState.loading && (
                 <>
                   {canSeeNet && netPrice != null ? (
                     <span className="text-[11px] text-gray-600 bg-white/70 border border-gray-200 px-3 py-1 rounded-full shadow-sm">
-                      不含税 {formatCNY(netPrice)}
-                    </span>
+                       Tax excl. {formatCNY(netPrice)}
+                     </span>
                   ) : isAuthed === false ? (
                     <button
                       onClick={onLoginClick}
                       className="text-[11px] text-gray-500 bg-white/70 border border-gray-200 px-3 py-1 rounded-full hover:border-blue-200 hover:text-blue-600 transition shadow-sm"
                     >
-                      登录看不含税
-                    </button>
+                       Login to see excl. tax
+                     </button>
                   ) : null}
                 </>
               )}
@@ -235,14 +235,14 @@ export default function ProductRightPanel(props: {
 
             <div className="flex justify-between items-end border-t border-slate-200/60 pt-3 mt-1">
               <div className="text-xs text-gray-600">
-                型号：
+                Model:
                 <span className="font-semibold text-gray-900 bg-gray-100 px-1 py-0.5 rounded">
                   {modelText}
                 </span>
               </div>
 
               <span className="text-[10px] text-red-600 bg-red-50 border border-red-100 px-1.5 py-0.5 rounded-full flex items-center gap-1 font-bold">
-                <CheckCircle2 size={9} /> 含13%专票
+                <CheckCircle2 size={9} /> VAT 13% incl.
               </span>
             </div>
           </div>
@@ -254,11 +254,11 @@ export default function ProductRightPanel(props: {
           <div className="px-4 py-3 hover:bg-white transition-colors border-b border-gray-100">
             <Link href={weightHref} className="flex items-center justify-between gap-3 group">
               <span className="text-gray-900 font-semibold truncate">
-                <Label>理论重量：</Label>
+                <Label>Theo. weight:</Label>
                 <span>{weightText}</span>
               </span>
               <span className="shrink-0 text-xs font-bold text-blue-700 group-hover:underline">
-                去计算 →
+                 Calculate →
               </span>
             </Link>
           </div>
@@ -266,7 +266,7 @@ export default function ProductRightPanel(props: {
           {/* 材质牌号 */}
           <div className="px-4 py-3 hover:bg-white transition-colors border-b border-gray-100">
             <span className="text-gray-900 font-semibold">
-              <Label>材质牌号：</Label>
+              <Label>Material grade:</Label>
               <span>{materialText || "—"}</span>
             </span>
           </div>
@@ -281,7 +281,7 @@ export default function ProductRightPanel(props: {
                   title={stdTooltip}
                 >
                   <span className="text-gray-900 font-semibold truncate">
-                    <Label>执行标准：</Label>
+                    <Label>Standard:</Label>
                     <span>{stdDisplay}</span>
                   </span>
                   <span className="shrink-0 text-gray-400 font-bold">›</span>
@@ -289,7 +289,7 @@ export default function ProductRightPanel(props: {
               ) : (
                 <div className="flex items-center justify-between gap-3" title={stdTooltip}>
                   <span className="text-gray-900 font-semibold truncate">
-                    <Label>执行标准：</Label>
+                    <Label>Standard:</Label>
                     <span>{stdDisplay}</span>
                   </span>
                   <span className="shrink-0 text-gray-300 font-bold">›</span>
@@ -297,7 +297,7 @@ export default function ProductRightPanel(props: {
               )
             ) : (
               <span className="text-gray-900 font-semibold">
-                <Label>执行标准：</Label>
+                <Label>Standard:</Label>
                 <span>—</span>
               </span>
             )}
@@ -306,7 +306,7 @@ export default function ProductRightPanel(props: {
           {/* 仓库/产地 */}
           <div className="px-4 py-3 hover:bg-white transition-colors">
             <span className="text-gray-900 font-semibold">
-              <Label>仓库/产地：</Label>
+              <Label>Warehouse/Origin:</Label>
               <span>{warehouseText || "—"}</span>
             </span>
           </div>
@@ -317,8 +317,8 @@ export default function ProductRightPanel(props: {
       <div className="grid grid-cols-4 gap-2 pt-4 border-t border-gray-100 mt-4">
         <div className="col-span-1 flex items-center justify-center rounded-xl border border-gray-200 bg-white shadow-sm">
           <WarehouseMapButton
-            title="仓库位置 / 导航"
-            warehouseName={warehouseText || "仓库"}
+            title="Warehouse / Navigate"
+            warehouseName={warehouseText || "Warehouse"}
             warehouseLat={warehouseLat}
             warehouseLng={warehouseLng}
             userLat={userLat}
@@ -330,7 +330,7 @@ export default function ProductRightPanel(props: {
           onClick={onCallClick}
           className="col-span-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl py-2.5 font-bold shadow-md shadow-amber-100 hover:shadow-lg transition-all active:scale-[0.98] flex flex-col items-center justify-center leading-none gap-0.5"
         >
-          <span className="text-sm">电话咨询</span>
+          <span className="text-sm">Call</span>
           <span className="text-[10px] opacity-90 font-mono tracking-wide scale-90">
             {phoneDisplay}
           </span>
@@ -341,7 +341,7 @@ export default function ProductRightPanel(props: {
           className="col-span-1 flex flex-col items-center justify-center bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 rounded-xl py-2 transition active:scale-[0.98] group"
         >
           <Share2 size={18} className="group-hover:scale-110 transition-transform mb-0.5" />
-          <span className="text-[10px] font-medium">微信</span>
+          <span className="text-[10px] font-medium">WeChat</span>
         </button>
       </div>
     </div>

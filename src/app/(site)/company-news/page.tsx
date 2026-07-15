@@ -1,7 +1,15 @@
 // src/app/(site)/company-news/page.tsx
+import type { Metadata } from "next";
 import { formatDateInShanghai } from "@/lib/date";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default async function CompanyNewsList() {
   const newsList = await prisma.news.findMany({

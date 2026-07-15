@@ -20,6 +20,7 @@ type FavoritePriceSnapshot = Record<
 
 const PWA_FAVORITE_ALERT_INTERVAL_MS = 60 * 1000;
 const FAVORITE_UNREAD_PRICE_KEY = "gxt:favorite-price-unread:v1";
+const PUBLIC_ACCOUNT_FEATURES_ENABLED = false;
 
 type BadgingNavigator = Navigator & {
   setAppBadge?: (contents?: number) => Promise<void>;
@@ -136,13 +137,13 @@ export default function Navbar() {
   const router = useRouter();
   const { settings } = useSiteSettings();
 
-  const companyName = settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
-  const companyNameEn =
+  const companyName =
     settings?.company_name_en ||
     settings?.site_name_en ||
-    "Tianjin Steel Xintong Trading Co., Ltd.";
-  const logoSrc =
-    settings?.logo_url === "/logo.png" ? "/logo.webp" : settings?.logo_url || "/logo.webp";
+    settings?.company_name ||
+    settings?.site_name ||
+    "GXT Steel Hub";
+  const logoSrc = "/logo.webp";
   const [resolvedLogoSrc, setResolvedLogoSrc] = useState(logoSrc);
 
   useEffect(() => {
@@ -198,6 +199,10 @@ export default function Navbar() {
      2. WebSocket 推送：价格更新提醒
   ============================================================ */
   useEffect(() => {
+    if (!PUBLIC_ACCOUNT_FEATURES_ENABLED) {
+      setIsStandalone(false);
+      return;
+    }
     setIsStandalone(isStandalonePwa());
     const media = window.matchMedia?.("(display-mode: standalone)");
     const syncStandalone = () => setIsStandalone(isStandalonePwa());
@@ -217,6 +222,11 @@ export default function Navbar() {
        - window focus / visibility / 自定义事件 都会检查
   ============================================================ */
   const checkLogin = useCallback(async () => {
+    if (!PUBLIC_ACCOUNT_FEATURES_ENABLED) {
+      setAuthUserId("");
+      setIsLogin(false);
+      return;
+    }
     try {
       const res = await fetch("/api/auth/me", {
         credentials: "include",
@@ -317,6 +327,7 @@ export default function Navbar() {
   }, [markFavoriteUpdatesRead, pathname]);
 
   useEffect(() => {
+    if (!PUBLIC_ACCOUNT_FEATURES_ENABLED) return;
     if (isLogin !== true || !authUserId) return;
     if (pathname === "/favorites" || pathname?.startsWith("/favorites/")) return;
 
@@ -379,13 +390,11 @@ export default function Navbar() {
      5. 顶部导航菜单
   ============================================================ */
   const links = [
-    { href: "/", label: "首页" },
-    { href: "/products", label: "产品中心" },
-    { href: "/projects", label: "项目与加工" }, // ✅ 新增：项目页入口
-    { href: "/prices", label: "价格查询" },
-    { href: "/news", label: "行业新闻" },
-    { href: "/favorites", label: "我的收藏" },
-    { href: "/contact", label: "联系我们" },
+    { href: "/", label: "Home" },
+    { href: "/products", label: "Products" },
+    { href: "/projects", label: "Projects" },
+    ...(PUBLIC_ACCOUNT_FEATURES_ENABLED ? [{ href: "/favorites", label: "Saved Quotes" }] : []),
+    { href: "/contact", label: "Contact / RFQ" },
   ];
 
   // ✅ 支持 /xxx 与 /xxx/* 都算激活（例如 /projects/xxx）
@@ -407,7 +416,7 @@ export default function Navbar() {
           <span className="flex h-10 w-10 shrink-0 items-center justify-center [backface-visibility:hidden] [transform:translateZ(0)]">
             <Image
               src={resolvedLogoSrc}
-              alt="钢信通 Logo"
+              alt={`${companyName} logo`}
               width={40}
               height={40}
               priority
@@ -424,7 +433,7 @@ export default function Navbar() {
           </span>
           <div className="flex flex-col leading-tight">
             <span className="font-bold text-lg text-gray-900">{companyName}</span>
-            <span className="text-xs text-gray-500">{companyNameEn}</span>
+            <span className="text-xs text-gray-500">Steel Supply & Fabrication</span>
           </div>
         </Link>
 
@@ -477,9 +486,9 @@ export default function Navbar() {
           })}
 
           {/* 登录状态按钮区 */}
-          {isLogin === null ? (
+          {!PUBLIC_ACCOUNT_FEATURES_ENABLED ? null : isLogin === null ? (
             <div className="h-[36px] px-6 flex items-center justify-center text-gray-400 text-sm">
-              加载中...
+              Loading...
             </div>
           ) : isLogin ? (
             <div className="flex items-center gap-2">
@@ -504,7 +513,7 @@ export default function Navbar() {
                     />
                   </svg>
                 </div>
-                我的中心
+                Account
               </Link>
             </div>
           ) : (
@@ -513,7 +522,7 @@ export default function Navbar() {
               prefetch={false}
               className="flex items-center justify-center h-[36px] border border-yellow-400 text-yellow-600 px-4 rounded-md font-medium hover:bg-yellow-400 hover:text-black transition"
             >
-              登录
+              Sign In
             </Link>
           )}
         </div>
@@ -522,7 +531,7 @@ export default function Navbar() {
         <button
           className="md:hidden rounded p-2 text-gray-700 hover:text-yellow-500"
           onClick={() => setMenuOpen(!menuOpen)}
-          aria-label={menuOpen ? "关闭菜单" : "打开菜单"}
+          aria-label={menuOpen ? "Close menu" : "Open menu"}
         >
           {menuOpen ? (
             <X size={24} />
@@ -587,7 +596,7 @@ export default function Navbar() {
               );
             })}
 
-            {isLogin ? (
+            {!PUBLIC_ACCOUNT_FEATURES_ENABLED ? null : isLogin ? (
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <button
                   onClick={() => {
@@ -596,7 +605,7 @@ export default function Navbar() {
                   }}
                   className="w-full py-2 rounded-md font-medium transition bg-green-500 text-white hover:bg-green-600"
                 >
-                  我的中心
+                  Account
                 </button>
               </div>
             ) : (
@@ -604,7 +613,7 @@ export default function Navbar() {
                 onClick={() => router.push("/login")}
                 className="mt-2 w-full py-2 rounded-md font-medium transition bg-yellow-400 text-black hover:bg-yellow-300"
               >
-                登录
+                Sign In
               </button>
             )}
           </div>

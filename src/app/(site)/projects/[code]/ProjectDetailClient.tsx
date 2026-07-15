@@ -11,8 +11,10 @@ import { useSiteSettings } from "@/hooks/useSiteSettings";
 import { MessageCircle } from "lucide-react";
 import PhoneSelectModal from "@/components/site/PhoneSelectModal";
 import WechatQrModal from "@/components/site/WechatQrModal";
+import { getProjectDisplay, FALLBACK_PROJECT_CONTENT } from "@/data/projectDisplayData";
 
 interface ProjectDetailClientProps {
+  code: string;
   project: {
     id: number;
     title: string;
@@ -24,13 +26,19 @@ interface ProjectDetailClientProps {
   };
 }
 
-export default function ProjectDetailClient({ project }: ProjectDetailClientProps) {
+export default function ProjectDetailClient({ code, project }: ProjectDetailClientProps) {
   const [showQR, setShowQR] = useState(false);
   const [showPhone, setShowPhone] = useState(false);
   const [galleryLimit, setGalleryLimit] = useState(6); // 首屏显示6张图片
   const { settings } = useSiteSettings();
 
-  const companyName = settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
+  // Display-layer English mapping; never render raw Chinese DB contentMd
+  const display = getProjectDisplay(code);
+  const displayTitle = display?.title ?? project.title;
+  const displaySummary = display?.summary ?? project.summary;
+  const displayContent = display?.content ?? (project.contentMd ? FALLBACK_PROJECT_CONTENT : undefined);
+
+  const companyName = settings?.company_name || settings?.site_name || "Gangxintong Steel";
   const wechatQrUrls = settings?.wechat_qrcode_urls?.length
     ? settings.wechat_qrcode_urls
     : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
@@ -50,16 +58,16 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8 sm:py-10">
-      <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">{project.title}</h1>
+      <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">{displayTitle}</h1>
       <p className="mt-3 text-gray-600 leading-relaxed">
-        {project.summary || "按需给方案、给交期、给报价。"}
+        {displaySummary || "Custom steel fabrication solutions tailored to your specifications, delivery timeline, and budget."}
       </p>
 
       {project.heroImage ? (
         <div className="mt-6 relative aspect-[16/9] rounded-3xl overflow-hidden border border-gray-200 bg-gray-50">
           <Image
             src={project.heroImage}
-            alt={project.title}
+            alt={displayTitle}
             fill
             className="object-cover"
             priority
@@ -71,7 +79,7 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
       {/* 图库展示 */}
       {galleryImages.length > 0 && (
         <div className="mt-8">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">案例图片</h2>
+          <h2 className="text-xl font-semibold text-gray-900 mb-4">Project Gallery</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
             {galleryImages.slice(0, galleryLimit).map((imgUrl, index) => (
               <div
@@ -86,7 +94,7 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
                 >
                   <Image
                     src={imgUrl}
-                    alt={`${project.title} - 案例${index + 1}`}
+                    alt={`${displayTitle} — Gallery ${index + 1}`}
                     fill
                     className="object-cover group-hover:scale-105 transition-transform duration-300"
                     loading="lazy"
@@ -106,7 +114,7 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
                 onClick={() => setGalleryLimit((prev) => Math.min(prev + 6, galleryImages.length))}
                 className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
               >
-                查看更多图片 ({galleryImages.length - galleryLimit} 张剩余)
+                Load More ({galleryImages.length - galleryLimit} remaining)
               </button>
             </div>
           )}
@@ -115,8 +123,8 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
 
       {/* Markdown 内容渲染 */}
       <div className="mt-8 rounded-2xl border border-gray-200 bg-white p-6">
-        <div className="text-sm font-extrabold text-gray-900 mb-4">项目详情</div>
-        {project.contentMd ? (
+        <div className="text-sm font-extrabold text-gray-900 mb-4">Project Details</div>
+        {displayContent ? (
           <div className="prose prose-sm sm:prose-base max-w-none prose-headings:text-gray-900 prose-p:text-gray-700 prose-li:text-gray-700 prose-strong:text-gray-900 prose-a:text-blue-600 hover:prose-a:text-blue-800 prose-blockquote:border-l-gray-300 prose-blockquote:bg-gray-50 prose-blockquote:p-4 prose-blockquote:rounded-lg">
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
@@ -185,20 +193,20 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
                 },
               }}
             >
-              {project.contentMd}
+              {displayContent}
             </ReactMarkdown>
           </div>
         ) : (
-          <div className="text-gray-500 text-sm">（暂无内容）</div>
+          <div className="text-gray-500 text-sm">Content coming soon</div>
         )}
       </div>
 
       {/* CTA 成交入口 - 使用联系页面的逻辑 */}
       <div className="mt-8 rounded-2xl border border-gray-200 bg-gradient-to-r from-blue-50 to-indigo-50 p-6">
-        <div className="text-lg font-bold text-gray-900 mb-2">获取方案与报价</div>
+        <div className="text-lg font-bold text-gray-900 mb-2">Get a Quote</div>
         <div className="text-gray-700 mb-6">
-          直接把<span className="font-semibold text-gray-900">规格 / 数量 / 交期</span>
-          发给我们，我们给你<span className="font-semibold text-blue-600">方案与报价</span>。
+          Send us your <span className="font-semibold text-gray-900">specs, quantity &amp; delivery target</span>,
+          and we&rsquo;ll prepare a <span className="font-semibold text-blue-600">tailored solution &amp; quote</span>.
         </div>
         <div className="flex flex-col sm:flex-row gap-4">
           <button
@@ -206,7 +214,7 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
             className="inline-flex items-center justify-center px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors duration-200 shadow-sm hover:shadow-md"
           >
             <MessageCircle className="w-5 h-5 mr-2" />
-            微信咨询
+            WeChat Inquiry
           </button>
           <button
             onClick={() => {
@@ -217,7 +225,7 @@ export default function ProjectDetailClient({ project }: ProjectDetailClientProp
             <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
               <path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z" />
             </svg>
-            电话联系
+            Call Us
           </button>
         </div>
       </div>

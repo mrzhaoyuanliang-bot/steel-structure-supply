@@ -16,7 +16,7 @@ interface SpecPickerSheetProps {
 export default function SpecPickerSheet({
   open,
   onClose,
-  title = "选择规格",
+  title = "Select Spec",
   options,
   value,
   onChange,
@@ -108,14 +108,14 @@ export default function SpecPickerSheet({
             onClick={handleCancel}
             className="flex-1 h-12 rounded-2xl border border-gray-200 bg-white text-gray-700 font-bold text-sm hover:border-blue-200 hover:text-blue-700 transition active:scale-[0.99]"
           >
-            取消
+            Cancel
           </button>
           <button
             type="button"
             onClick={handleComplete}
             className="flex-1 h-12 rounded-2xl bg-blue-600 text-white font-bold text-sm active:scale-[0.99] transition"
           >
-            完成
+            Done
           </button>
         </div>
       </div>

@@ -66,7 +66,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: truncateText(description, 160),
     keywords: String(news.keywords || "钢信通，公司新闻，钢材行情").trim(),
     alternates: { canonical: canonicalPath },
-    robots: { index: true, follow: true },
+    robots: { index: false, follow: false },
     openGraph: {
       type: "article",
       url: new URL(canonicalPath, baseUrl).toString(),

@@ -8,11 +8,11 @@ export default function ProductBreadcrumb({ productName }: { productName: string
   return (
     <nav className="flex items-center text-sm text-gray-500 mb-6 overflow-hidden whitespace-nowrap">
       <Link href="/" className="hover:text-blue-600 transition-colors">
-        首页
+        Home
       </Link>
       <ChevronRight size={14} className="mx-1 text-gray-400" />
       <Link href="/products" className="hover:text-blue-600 transition-colors">
-        产品中心
+        Products
       </Link>
       <ChevronRight size={14} className="mx-1 text-gray-400" />
       <span className="text-gray-900 font-medium truncate">{productName}</span>

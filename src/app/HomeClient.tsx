@@ -11,7 +11,6 @@ import {
   ArrowRight,
   ClipboardList,
   Factory,
-  Heart,
   Lock,
   ArrowUpDown,
   ChevronRight,
@@ -25,14 +24,17 @@ import {
 import useViewTimeTracker from "@/hooks/useViewTimeTracker";
 import useProductClick from "@/hooks/useProductClick";
 
-import TypingTagline from "@/components/TypingTagline";
 import HeroDataCabin from "@/components/home/HeroDataCabin";
-import { BASE_PRICE_PRODUCTS, getProductBrowseCategories } from "@/lib/productCatalog";
+import {
+  BASE_PRICE_PRODUCTS,
+  getProductBrowseCategories,
+  getCategoryEnglishLabel,
+} from "@/lib/productCatalog";
+import { getProjectDisplay } from "@/data/projectDisplayData";
 
 // ✅ 新右侧栏：价格涨跌 + 指数（通用组件）
 import type { PriceDeltaGroup } from "@/components/market/PriceDeltaPanel";
 import type { SxtIndexData } from "@/components/market/SxtIndexPanel";
-import { formatDateInShanghai } from "@/lib/date";
 import { renderPriceSpecWithThickness } from "@/lib/priceSpecDisplay";
 
 /* ============================================================
@@ -50,7 +52,6 @@ const resolveUrl = (u?: string | null) => {
 };
 
 type BannerRow = { image_url: string; title?: string; link_url?: string };
-type NewsItem = { id: number | null; title: string; date: string | null; desc: string };
 type HeroCategoryPill = { key: string; label: string };
 type SiteSettings = {
   company_name?: string | null;
@@ -250,7 +251,7 @@ const AboutSkeleton = () => (
       animate={{ opacity: [0.3, 0.6, 0.3], scale: [0.98, 1.02, 0.98] }}
       transition={{ repeat: Infinity, duration: 2.8, ease: "easeInOut" }}
     >
-      钢信通
+      GXT Steel Hub
     </motion.h3>
   </motion.div>
 );
@@ -260,132 +261,11 @@ const AboutLazy = dynamic(() => import("@/components/About"), {
     <div className="flex flex-col items-center justify-center w-full">
       <AboutSkeleton />
       <p className="mt-3 text-gray-400 text-sm animate-pulse select-none">
-        正在加载公司简介模块，请稍候...
+        Loading company profile...
       </p>
     </div>
   ),
 });
-
-function NewsSectionLazy() {
-  const [news, setNews] = useState<NewsItem[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && !loaded) {
-          fetch("/api/public/news?limit=6", { cache: "no-store" })
-            .then((res) => res.json())
-            .then((data) => {
-              const rows = Array.isArray(data?.data) ? data.data : [];
-              const mapped: NewsItem[] = rows.map((raw) => {
-                const item = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-                return {
-                  id: typeof item.id === "number" ? item.id : null,
-                  title: String(item.title || "未命名新闻"),
-                  date: item.createdAt
-                    ? String(item.createdAt)
-                    : item.date
-                      ? String(item.date)
-                      : null,
-                  desc: String(item.description || item.content || ""),
-                };
-              });
-              setNews(mapped);
-            })
-            .catch(() => setNews([]))
-            .finally(() => setLoaded(true));
-        }
-      },
-      { rootMargin: "480px 0px 480px 0px", threshold: 0.01 }
-    );
-
-    io.observe(el);
-    return () => io.disconnect();
-  }, [loaded]);
-
-  return (
-    <motion.div
-      ref={ref}
-      initial={{ opacity: 0, y: 40 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      transition={{ duration: 1.0 }}
-      viewport={{ once: true }}
-    >
-      <section className="bg-gray-50 py-14">
-        <div className="gxt-container">
-          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-yellow-200 bg-yellow-50 px-3 py-1 text-xs font-extrabold text-yellow-700">
-                钢铁资讯
-              </div>
-              <h2 className="mt-3 text-2xl font-extrabold tracking-normal text-gray-950 md:text-3xl">
-                最新动态
-              </h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500 md:text-base">
-                关注行情、政策和项目信息，辅助采购节奏与库存判断。
-              </p>
-            </div>
-            <Link
-              href="/news"
-              prefetch={false}
-              className="inline-flex w-fit items-center gap-1 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-extrabold text-gray-950 shadow-sm transition hover:border-yellow-200 hover:bg-yellow-50"
-            >
-              查看全部资讯
-              <ChevronRight className="h-4 w-4" />
-            </Link>
-          </div>
-
-          <div className="mt-8 grid gap-5 md:grid-cols-3">
-            {!loaded ? (
-              Array.from({ length: 3 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="h-[210px] animate-pulse rounded-2xl border border-gray-200 bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100"
-                />
-              ))
-            ) : news.length > 0 ? (
-              news.slice(0, 3).map((item, idx) => (
-                <Link
-                  key={idx}
-                  href={item?.id ? `/news/${item.id}` : "/news"}
-                  prefetch={false}
-                  className="group flex min-h-[210px] flex-col rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-yellow-200 hover:shadow-md"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="rounded-full bg-gray-950 px-2.5 py-1 text-xs font-extrabold text-yellow-300">
-                      资讯
-                    </span>
-                    <span className="text-xs font-bold text-gray-400">
-                      {item.date ? formatDateInShanghai(item.date) : "—"}
-                    </span>
-                  </div>
-                  <h3 className="mt-4 line-clamp-2 text-base font-extrabold text-gray-950 transition group-hover:text-gray-800">
-                    {item.title}
-                  </h3>
-                  <p className="mt-3 line-clamp-3 flex-1 text-sm leading-6 text-gray-500">
-                    {item.desc || "暂无摘要"}
-                  </p>
-                  <span className="mt-5 inline-flex items-center gap-1 text-sm font-extrabold text-gray-950">
-                    阅读更多 <ArrowRight size={14} />
-                  </span>
-                </Link>
-              ))
-            ) : (
-              <div className="col-span-full rounded-2xl border border-gray-200 bg-white px-5 py-10 text-center text-sm font-bold text-gray-500">
-                暂无最新资讯
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-    </motion.div>
-  );
-}
 
 /* ============================================================
 行情快照 Tabs 定义
@@ -443,7 +323,7 @@ function formatTimeCN(iso?: string | null) {
   const sameDay =
     current.year === target.year && current.month === target.month && current.day === target.day;
 
-  if (sameDay) return `今天 ${time}`;
+  if (sameDay) return `Today ${time}`;
   return `${target.year}/${target.month}/${target.day} ${time}`;
 }
 
@@ -534,53 +414,42 @@ const UI = {
   SectionY: "py-14",
 };
 
-const DOCUMENT_PREVIEW_SLIDES = [
-  {
-    title: "钢材报价单",
-    tag: "报价确认",
-    image: "/home-doc-previews/quote-list-redacted.png",
-  },
-  {
-    title: "钢材销售合同",
-    tag: "签订合同",
-    image: "/home-doc-previews/contract-redacted.png",
-  },
-];
-
 const PURCHASE_STEPS = [
   {
-    title: "查价选规格",
-    desc: "进入主营报价，按宽度、厚度、材质快速筛选。",
+    title: "Browse & Select",
+    desc: "Browse our catalog and filter by size, thickness, and grade.",
     icon: Search,
-    href: "/prices",
-    action: "查看报价",
+    href: "/products",
+    action: "View Products",
   },
   {
-    title: "收藏报价",
-    desc: "把常用规格加入收藏，登录后查看不含税价。",
-    icon: Heart,
-    href: "/favorites",
-    action: "查看收藏",
+    title: "Get a Quote",
+    desc: "Send your product specifications and quantity for a tailored quotation.",
+    icon: ClipboardList,
+    href: "/contact",
+    action: "Request Quote",
   },
   {
-    title: "确认库存",
-    desc: "联系客服确认仓库、数量、交期和当天可发量。",
+    title: "Confirm & Order",
+    desc: "Our team confirms availability, shipping, and delivery timeline.",
     icon: Factory,
     href: "/contact",
-    action: "联系客服",
+    action: "Contact Us",
   },
   {
-    title: "出单发货",
-    desc: "确认后生成报价单与合同，安排后续发货。",
+    title: "Delivery Coordination",
+    desc: "Packing, documentation, and delivery requirements are confirmed per inquiry.",
     icon: Truck,
-    href: "/favorites",
-    action: "查看流程",
+    href: "/contact",
+    action: "Learn More",
   },
 ];
 
 /* ============================================================
 首页主组件
 ============================================================ */
+const EXPORT_INQUIRY_ONLY = true;
+
 export default function HomeClient({
   settings,
   banners = [],
@@ -605,7 +474,7 @@ export default function HomeClient({
 
   // ✅ 默认选中第一个主营品类（已去掉“全部”）
   const [snapshotTab, setSnapshotTab] = useState<SnapshotTab>(
-    SNAPSHOT_TABS[0] || { key: "", label: "主营" }
+    SNAPSHOT_TABS[0] || { key: "", label: "Products" }
   );
 
   // ✅ 左侧快照：只留一个“升/降序”按钮（默认降序）
@@ -628,6 +497,11 @@ export default function HomeClient({
   }, [projects]);
 
   useEffect(() => {
+    if (EXPORT_INQUIRY_ONLY) {
+      setResolvedPriceRows([]);
+      setHomeDataLoading(false);
+      return;
+    }
     if (hasInitialHomeData) {
       setHomeDataLoading(false);
       return;
@@ -660,6 +534,7 @@ export default function HomeClient({
   }, [hasInitialHomeData]);
 
   useEffect(() => {
+    if (EXPORT_INQUIRY_ONLY) return;
     const scheduleIdle =
       typeof window !== "undefined" && "requestIdleCallback" in window
         ? window.requestIdleCallback
@@ -675,6 +550,7 @@ export default function HomeClient({
   }, []);
 
   useEffect(() => {
+    if (EXPORT_INQUIRY_ONLY) return;
     let alive = true;
 
     fetch("/api/market/right-sidebar", { cache: "no-store" })
@@ -686,7 +562,7 @@ export default function HomeClient({
 
         if (!data?.ok) {
           setRightState({
-            note: typeof data?.error === "string" ? data.error : "右侧栏接口返回异常",
+            note: typeof data?.error === "string" ? data.error : "Market data API error",
           });
           return;
         }
@@ -766,7 +642,7 @@ export default function HomeClient({
             : null;
         const indexData: SxtIndexData | undefined = idxRaw
           ? {
-              title: "钢信通指数（基准=1000）",
+              title: "Steel Index (Base=1000)",
               startDate: String(idxRaw.baseDay || idxRaw.baseDate || "—"),
               value: safeNum(idxRaw.point, 1000),
               changePct: safeNum(idxRaw.today, 0),
@@ -800,7 +676,7 @@ export default function HomeClient({
       })
       .catch(() => {
         if (!alive) return;
-        setRightState({ note: "右侧栏接口请求失败" });
+        setRightState({ note: "Failed to load market data" });
       });
 
     return () => {
@@ -817,7 +693,7 @@ export default function HomeClient({
     id: number,
     name: string,
     href: string,
-    spec: string = "标准规格",
+    spec: string = "Standard Spec",
     source: string
   ) => {
     const pid = Number(id) || pickProductIdFromHref(href) || 0;
@@ -832,13 +708,10 @@ export default function HomeClient({
     router.push(href);
   };
 
-  const bannerTitle: string =
-    settings?.banner_title ||
-    settings?.bannerTitle ||
-    settings?.company_name ||
-    settings?.site_name ||
-    "天津市钢信通商贸有限公司";
-  const bannerSubtitle: string = settings?.banner_subtitle || settings?.bannerSubtitle || "";
+  // Homepage foreign trade: hardcoded English hero, not Chinese DB settings
+  const bannerTitle: string = "Steel Structure & Steel Supply Solutions";
+  const bannerSubtitle: string =
+    "Steel products, fabrication support, and specification-based quotations for export-oriented inquiries.";
 
   // ✅ H1 规则：统一 5 层级；长标题轻微收敛
   const h1Class = useMemo(() => {
@@ -885,6 +758,7 @@ export default function HomeClient({
   }, [resolvedPriceRows, snapshotTab]);
 
   useEffect(() => {
+    if (EXPORT_INQUIRY_ONLY) return;
     const code = String(snapshotTab?.key || "").trim();
     if (!code || homeDataLoading) return;
     if (fetchedSnapshotTypesRef.current.has(code)) return;
@@ -1010,9 +884,9 @@ export default function HomeClient({
   }, [filteredSnapshotRows, resolvedPriceRows, snapshotTab]);
 
   const snapshotUpdatedText = useMemo(() => {
-    if (!latestSnapshotUpdatedAt) return "— 更新";
+    if (!latestSnapshotUpdatedAt) return "Updated: —";
     const parts = getShanghaiDateParts(latestSnapshotUpdatedAt);
-    return `${parts.year}/${parts.month}/${parts.day} 更新`;
+    return `Updated: ${parts.year}/${parts.month}/${parts.day}`;
   }, [latestSnapshotUpdatedAt]);
 
   const finalPriceUpdatedAt = rightState.priceUpdatedAt || "—";
@@ -1031,42 +905,49 @@ export default function HomeClient({
     0
   );
   const purchaseDecisionTitle = hasTodayPriceMoves
-    ? "今天建议先核价再锁单"
+    ? "Market Update: Verify Before Ordering"
     : hasPriceWatchBasket
-      ? "今天适合按需询价"
-      : "先查看主营报价";
+      ? "Prices Available — Inquire Now"
+      : "Browse Our Product Range";
   const purchaseDecisionDesc = hasTodayPriceMoves
-    ? "仓库价有变，先核规格与可发量。"
+    ? "Price changes detected — please confirm specs and availability."
     : hasPriceWatchBasket
-      ? "报价稳定，先确认规格与可发量。"
-      : "先按主营报价沟通采购需求。";
+      ? "Prices stable — ready for your inquiry."
+      : "Check our main product categories to start.";
   const decisionMetrics = [
     {
-      label: "报价状态",
-      value: hasTodayPriceMoves ? "有异动" : hasPriceWatchBasket ? "稳定" : "待接入",
+      label: "Pricing",
+      value: hasTodayPriceMoves ? "Updated" : hasPriceWatchBasket ? "Stable" : "Available",
     },
-    { label: "库存确认", value: "需复核" },
-    { label: "成交建议", value: hasTodayPriceMoves ? "先核价" : "按需锁价" },
+    { label: "Stock Status", value: "On Request" },
+    { label: "Recommendation", value: hasTodayPriceMoves ? "Verify First" : "Inquiry Ready" },
   ];
   const decisionSignals = [
     {
-      title: hasPriceWatchBasket ? "主报价可参考" : "主报价优先",
-      desc: "左侧报价表为当前主营报价入口。",
+      title: hasPriceWatchBasket ? "Current Prices Available" : "Check Our Products",
+      desc: "Browse our latest steel product prices and specifications.",
     },
     {
-      title: hasTodayPriceMoves ? `${marketMoveCount} 个仓库价有变化` : "仓库报价无明显异动",
-      desc: hasTodayPriceMoves ? "成交前建议逐项核对。" : "今天可按常规询价节奏推进。",
+      title: hasTodayPriceMoves
+        ? `${marketMoveCount} items updated today`
+        : "Prices are stable today",
+      desc: hasTodayPriceMoves
+        ? "Review latest prices before ordering."
+        : "Prices stable — proceed with your inquiry anytime.",
     },
     {
-      title: "成交前确认库存",
-      desc: "大批量或指定仓库，以客服实时确认为准。",
+      title: "Delivery Terms on Request",
+      desc: "Confirm packing, documentation, and destination details with your inquiry.",
     },
   ];
   const heroPills = useMemo<HeroCategoryPill[]>(
     () =>
       getProductBrowseCategories()
         .filter((entry) => entry.group !== "全部")
-        .map((entry) => ({ key: entry.group, label: entry.group })),
+        .map((entry) => ({
+          key: entry.group,
+          label: getCategoryEnglishLabel(entry.group),
+        })),
     []
   );
 
@@ -1087,7 +968,7 @@ export default function HomeClient({
 
   return (
     <main className="min-h-screen bg-white overflow-hidden">
-      {/* ========================= 1) Hero 首屏 ========================= */}
+      {/* ========================= 1) Hero Section ========================= */}
       <section className="relative w-full min-h-[500px] md:h-[72vh] lg:h-[76vh] overflow-hidden bg-slate-950">
         <div className="absolute inset-0">
           <Image
@@ -1118,46 +999,36 @@ export default function HomeClient({
           <div className="flex justify-center md:justify-start">
             <div className="inline-flex items-center gap-2 rounded-full bg-black/30 border border-white/20 px-3 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-[12px] text-white/95 backdrop-blur-md w-fit">
               <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              今日价格已更新 · 支持对公结算/专票
+              Steel Supply · Fabrication · Quote on Request
             </div>
           </div>
 
-          <div className="mt-4 md:mt-5 grid lg:grid-cols-[1.42fr_0.58fr] gap-8 items-start lg:items-end">
+          <div className="mt-4 grid items-start gap-8 md:mt-5 xl:grid-cols-[minmax(0,1fr)_560px] xl:items-end">
             <div className="max-w-[740px] flex flex-col items-center md:items-start text-center md:text-left">
               <h1 className={`${h1Class} text-white drop-shadow-[0_4px_10px_rgba(0,0,0,0.55)]`}>
                 {bannerTitle}
               </h1>
 
               {bannerSubtitle ? (
-                <div className="mt-3 max-w-[46rem]">
-                  <p className="sm:hidden text-[16px] text-white/85 font-medium">
-                    {bannerSubtitle}
-                  </p>
-                  <div className="hidden sm:block">
-                    <TypingTagline
-                      phrases={[bannerSubtitle]}
-                      typingSpeed={86}
-                      pause={1400}
-                      className="text-[18px] text-white/85 font-medium justify-center md:justify-start"
-                    />
-                  </div>
-                </div>
+                <p className="mt-3 max-w-[46rem] text-[16px] font-medium leading-7 text-white/85 sm:text-[18px]">
+                  {bannerSubtitle}
+                </p>
               ) : null}
 
               <div className="mt-6 grid grid-cols-2 gap-3 w-full max-w-[420px] sm:flex sm:w-auto sm:max-w-none sm:flex-row sm:gap-4">
-                <Link href="/prices" prefetch={false} className="w-full">
-                  <button
-                    className={`w-full px-4 py-3 ${UI.PrimaryBtn} text-sm sm:text-base flex items-center justify-center gap-2`}
-                  >
-                    立即查价 <ArrowRight size={16} className="hidden sm:block" />
-                  </button>
+                <Link
+                  href="/products"
+                  prefetch={false}
+                  className={`flex w-full items-center justify-center gap-2 px-4 py-3 text-sm sm:text-base ${UI.PrimaryBtn}`}
+                >
+                  Our Products <ArrowRight size={16} className="hidden sm:block" />
                 </Link>
-                <Link href="/products" prefetch={false} className="w-full">
-                  <button
-                    className={`w-full px-4 py-3 ${UI.SecondaryBtn} text-sm sm:text-base flex items-center justify-center gap-2 whitespace-nowrap`}
-                  >
-                    浏览产品 <ArrowRight size={16} className="hidden sm:block" />
-                  </button>
+                <Link
+                  href="/contact"
+                  prefetch={false}
+                  className={`flex w-full items-center justify-center gap-2 whitespace-nowrap px-4 py-3 text-sm sm:text-base ${UI.SecondaryBtn}`}
+                >
+                  Get a Quote <ArrowRight size={16} className="hidden sm:block" />
                 </Link>
               </div>
 
@@ -1167,7 +1038,7 @@ export default function HomeClient({
                     <button
                       key={p.key}
                       onClick={() => router.push(`/products?category=${encodeURIComponent(p.key)}`)}
-                      className={`shrink-0 px-3 py-1.5 ${UI.Pill} ${UI.PillText}`}
+                      className={`min-h-11 shrink-0 px-3 py-1.5 ${UI.Pill} ${UI.PillText}`}
                     >
                       {p.label}
                     </button>
@@ -1179,7 +1050,7 @@ export default function HomeClient({
                     <button
                       key={p.key}
                       onClick={() => router.push(`/products?category=${encodeURIComponent(p.key)}`)}
-                      className={`shrink-0 px-3 py-1.5 ${UI.Pill} ${UI.PillText}`}
+                      className={`min-h-11 shrink-0 px-3 py-1.5 ${UI.Pill} ${UI.PillText}`}
                     >
                       {p.label}
                     </button>
@@ -1188,31 +1059,31 @@ export default function HomeClient({
               </div>
             </div>
 
-            {/* ✅ 右侧数据舱：只改首屏右侧视觉，保留真实页面入口 */}
-            <div className="relative hidden h-[288px] w-full max-w-[560px] justify-self-end lg:block lg:mt-[20px] xl:mt-[26px]">
-              <HeroDataCabin className="absolute right-0 top-0 w-[min(560px,42vw)] origin-top-right scale-90" />
+            {/* ✅ 右侧数据舱：空间充足时展示，保留真实页面入口 */}
+            <div className="relative hidden h-[320px] w-full min-w-0 max-w-[560px] justify-self-end xl:block xl:mt-[26px]">
+              <HeroDataCabin className="absolute right-0 top-0 w-full" />
             </div>
           </div>
         </div>
       </section>
 
-      {/* ========================= ✅ 4步询价采购路径 ========================= */}
+      {/* ========================= ✅ How to Order ========================= */}
       <section className={`bg-white ${UI.SectionY}`}>
         <div className="gxt-container">
           <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-yellow-200 bg-yellow-50 px-3 py-1 text-xs font-extrabold text-yellow-700">
-                采购路径
+                How to Order
               </div>
               <h2 className="mt-3 text-2xl font-extrabold tracking-normal text-gray-950 md:text-3xl">
-                4步完成询价采购
+                4 Simple Steps to Get Your Steel
               </h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500 md:text-base">
-                从查价到出单只保留关键动作，先确认规格和可发量，再推进报价单、合同与发货。
+                From product selection to quotation and delivery coordination.
               </p>
             </div>
             <div className="hidden rounded-full border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-500 shadow-sm md:block">
-              查价选规格 → 收藏报价 → 确认库存 → 出单发货
+              Browse → Inquire → Confirm → Ship
             </div>
           </div>
 
@@ -1246,65 +1117,50 @@ export default function HomeClient({
               })}
             </div>
 
-            <aside className="rounded-2xl border border-gray-200 bg-[linear-gradient(135deg,#0f172a,#111827_54%,#1f2937)] p-5 text-white shadow-[0_22px_60px_rgba(15,23,42,0.22)]">
+            <aside className="flex h-full flex-col rounded-2xl border border-gray-200 bg-[linear-gradient(135deg,#0f172a,#111827_54%,#1f2937)] p-5 text-white shadow-[0_22px_60px_rgba(15,23,42,0.22)]">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold text-yellow-200">报价单 + 合同</div>
-                  <h3 className="mt-1 text-xl font-black">确认后快速出单</h3>
+                  <div className="text-xs font-bold text-yellow-200">Quotation & Ordering</div>
+                  <h3 className="mt-1 text-xl font-black">Fast & Reliable Service</h3>
                 </div>
                 <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/10 text-yellow-200">
                   <ClipboardList className="h-5 w-5" />
                 </span>
               </div>
 
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                {DOCUMENT_PREVIEW_SLIDES.map((slide) => (
-                  <div
-                    key={slide.title}
-                    className="relative aspect-[3/4] overflow-hidden rounded-xl border border-white/12 bg-white shadow-[0_18px_38px_rgba(0,0,0,0.22)]"
-                  >
-                    <Image
-                      src={slide.image}
-                      alt={slide.title}
-                      fill
-                      className="object-cover object-top"
-                      sizes="(max-width: 768px) 42vw, 14vw"
-                    />
-                    <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-white via-white/90 to-transparent px-3 py-2">
-                      <div className="truncate text-xs font-black text-gray-800">{slide.title}</div>
-                      <div className="mt-1 w-fit rounded-full bg-yellow-50 px-2 py-0.5 text-[10px] font-black text-yellow-700">
-                        {slide.tag}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
               <div className="mt-5 space-y-3 text-sm text-white/78">
                 <div className="flex gap-2">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-                  <span>收藏清单可生成报价单，便于对账和内部确认。</span>
+                  <span>Professional quotations with detailed specifications.</span>
                 </div>
                 <div className="flex gap-2">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-                  <span>库存、交期和发货安排以客服实时确认为准。</span>
+                  <span>Packing and documentation requirements confirmed with each quotation.</span>
+                </div>
+                <div className="flex gap-2">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+                  <span>Material grade, dimensions, and quantity reviewed before pricing.</span>
+                </div>
+                <div className="flex gap-2">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+                  <span>Lead time and delivery terms confirmed before order placement.</span>
                 </div>
               </div>
 
-              <div className="mt-5 grid grid-cols-2 gap-3">
+              <div className="mt-auto grid grid-cols-2 gap-3 pt-5">
                 <Link
-                  href="/prices"
+                  href="/products"
                   prefetch={false}
                   className="inline-flex items-center justify-center rounded-full bg-yellow-400 px-4 py-3 text-sm font-extrabold text-gray-950 transition hover:bg-yellow-300"
                 >
-                  先查价
+                  Browse Products
                 </Link>
                 <Link
                   href="/contact"
                   prefetch={false}
                   className="inline-flex items-center justify-center rounded-full border border-white/18 bg-white/8 px-4 py-3 text-sm font-extrabold text-white transition hover:bg-white/14"
                 >
-                  确认库存
+                  Contact Us
                 </Link>
               </div>
             </aside>
@@ -1312,34 +1168,37 @@ export default function HomeClient({
         </div>
       </section>
 
-      {/* ========================= 2) 行情快照（核心） ========================= */}
-      <section id="price-snapshot" className="bg-gray-50 py-14">
-        <div className="gxt-container">
-          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-yellow-200 bg-yellow-50 px-3 py-1 text-xs font-extrabold text-yellow-700">
-                行情快照
+      {/* Legacy domestic price snapshot remains in code but is not rendered by this export site. */}
+      {!EXPORT_INQUIRY_ONLY ? (
+        <section id="price-snapshot" className="bg-gray-50 py-14">
+          <div className="gxt-container">
+            <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+              <div>
+                <div className="inline-flex items-center gap-2 rounded-full border border-yellow-200 bg-yellow-50 px-3 py-1 text-xs font-extrabold text-yellow-700">
+                  Product Pricing
+                </div>
+                <h2 className="mt-3 text-2xl font-extrabold tracking-normal text-gray-950 md:text-3xl">
+                  Steel Product Prices
+                </h2>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500 md:text-base">
+                  Real-time prices for our main product lines — specs, grades, and quotes available.
+                </p>
               </div>
-              <h2 className="mt-3 text-2xl font-extrabold tracking-normal text-gray-950 md:text-3xl">
-                主营报价看板
-              </h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500 md:text-base">
-                主营产品实时快照，先看价格与规格，再确认库存、仓库和交期。
-              </p>
+              <div className="rounded-full border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-500 shadow-sm">
+                {snapshotUpdatedText}
+              </div>
             </div>
-            <div className="rounded-full border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-500 shadow-sm">
-              {snapshotUpdatedText}
-            </div>
-          </div>
 
-          <div className="mt-8 grid gap-5 lg:grid-cols-[1.35fr_0.65fr] lg:items-stretch">
-            {/* ===================== 左侧：快照 ===================== */}
-            <div className="flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm lg:h-[680px]">
-              <div className="shrink-0 border-b border-gray-100 bg-white px-4 py-4 sm:px-5">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
-                    {(SNAPSHOT_TABS.length ? SNAPSHOT_TABS : [{ key: "", label: "主营" }]).map(
-                      (t) => (
+            <div className="mt-8 grid gap-5 lg:grid-cols-[1.35fr_0.65fr] lg:items-stretch">
+              {/* ===================== 左侧：快照 ===================== */}
+              <div className="flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm lg:h-[680px]">
+                <div className="shrink-0 border-b border-gray-100 bg-white px-4 py-4 sm:px-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
+                      {(SNAPSHOT_TABS.length
+                        ? SNAPSHOT_TABS
+                        : [{ key: "", label: "Products" }]
+                      ).map((t) => (
                         <button
                           key={t.key || "main"}
                           onClick={() => setSnapshotTab(t)}
@@ -1351,361 +1210,365 @@ export default function HomeClient({
                         >
                           {t.label}
                         </button>
-                      )
+                      ))}
+                    </div>
+
+                    <div className="flex items-center justify-between sm:justify-end gap-2">
+                      <button
+                        onClick={() => setSnapshotDir((d) => (d === "asc" ? "desc" : "asc"))}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border text-[12px] sm:text-sm font-semibold bg-gray-950 text-white border-gray-950 hover:bg-gray-800 transition"
+                        title="Sort by: width → thickness → price"
+                      >
+                        <ArrowUpDown size={16} />
+                        {snapshotDir === "asc" ? "Asc" : "Desc"}
+                      </button>
+
+                      <div className="whitespace-nowrap text-xs font-bold text-gray-400">
+                        {snapshotUpdatedText}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex-1 min-h-0">
+                  {/* Mobile list */}
+                  <div className="block md:hidden">
+                    {snapshotRowsLoading && snapshotRowsView.length === 0 ? (
+                      <div className="space-y-3 bg-gray-50/70 p-3">
+                        {Array.from({ length: 4 }).map((_, i) => (
+                          <div
+                            key={`snapshot-skeleton-${i}`}
+                            className="h-[122px] rounded-2xl border border-gray-100 bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100 animate-pulse"
+                          />
+                        ))}
+                      </div>
+                    ) : snapshotRowsView.length === 0 ? (
+                      <div className="py-16 text-center text-gray-400">No data available</div>
+                    ) : (
+                      <div className="p-3 space-y-3">
+                        {snapshotRowsView.map((item, idx) => {
+                          const derivedId =
+                            Number(item.productId) || pickProductIdFromHref(item.href) || 0;
+                          const { tax, net, spec } = normalizeRow(item);
+
+                          const fb = parseSpecFallback(spec);
+                          const width = item.width != null ? String(item.width) : fb.width;
+                          const material =
+                            item.material != null ? String(item.material) : fb.material;
+                          const thickness =
+                            item.thickness != null ? String(item.thickness) : fb.thickness;
+
+                          const specForFavoriteKey = renderSpecPretty(width, thickness, spec);
+                          const specPretty = renderPriceSpecWithThickness({
+                            productType: item.productType || snapshotTab?.key,
+                            spec: specForFavoriteKey,
+                            thickness,
+                          });
+
+                          // ✅ 修复：首页收藏 key 必须可靠（兼容不同字段名 + 强制兜底）
+                          const keyValue = String(
+                            item.key || item.k || item.favoriteKey || item.favorite_key || ""
+                          ).trim();
+
+                          const favoriteKey =
+                            keyValue ||
+                            [
+                              String(item.productType || ""),
+                              String(specForFavoriteKey || spec || ""),
+                              String(thickness || ""),
+                              String(material || ""),
+                            ]
+                              .map((x) => String(x || "").trim())
+                              .filter(Boolean)
+                              .join("|");
+
+                          return (
+                            <div
+                              key={`${item.productType || "row"}-${derivedId || idx}-${idx}-${favoriteKey || "nokey"}-m`}
+                              className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition active:scale-[0.99]"
+                              onClick={() =>
+                                handleTrackAndGo(
+                                  derivedId,
+                                  item.productName,
+                                  item.href,
+                                  specPretty,
+                                  "home_snapshot_list"
+                                )
+                              }
+                            >
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <div className="text-sm font-extrabold text-gray-900 truncate">
+                                    {item.productName || "—"}
+                                  </div>
+                                  <div className="mt-2 flex flex-wrap gap-2">
+                                    <span className="inline-flex items-center bg-gray-950 text-yellow-300 px-2.5 py-1 rounded-full text-xs font-bold">
+                                      {specPretty || "—"}
+                                    </span>
+                                    <span className="inline-flex items-center bg-gray-50 text-gray-700 px-2.5 py-1 rounded-full text-xs font-bold border border-gray-200">
+                                      {material ? String(material).toUpperCase() : "—"}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="text-right shrink-0">
+                                  <div className="text-[11px] text-gray-500">Price</div>
+                                  <div className="text-lg font-extrabold text-red-600 tabular-nums">
+                                    {formatPriceDisplay(tax)}
+                                  </div>
+                                  <div className="mt-1 text-[11px] text-gray-600 tabular-nums">
+                                    Ex-tax:
+                                    {!authReady ? (
+                                      <span className="text-gray-400">—</span>
+                                    ) : isLoggedIn ? (
+                                      net === null || net === undefined ? (
+                                        <span className="text-gray-400">—</span>
+                                      ) : (
+                                        formatPriceDisplay(net)
+                                      )
+                                    ) : (
+                                      "Login"
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="mt-3 flex items-center gap-1 text-sm font-extrabold text-gray-950">
+                                View Details <ChevronRight size={16} />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-2">
-                    <button
-                      onClick={() => setSnapshotDir((d) => (d === "asc" ? "desc" : "asc"))}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border text-[12px] sm:text-sm font-semibold bg-gray-950 text-white border-gray-950 hover:bg-gray-800 transition"
-                      title="按规格排序：宽度→厚度→价格（升/降切换）"
-                    >
-                      <ArrowUpDown size={16} />
-                      {snapshotDir === "asc" ? "升序" : "降序"}
-                    </button>
-
-                    <div className="whitespace-nowrap text-xs font-bold text-gray-400">
-                      {snapshotUpdatedText}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex-1 min-h-0">
-                {/* Mobile list */}
-                <div className="block md:hidden">
-                  {snapshotRowsLoading && snapshotRowsView.length === 0 ? (
-                    <div className="space-y-3 bg-gray-50/70 p-3">
-                      {Array.from({ length: 4 }).map((_, i) => (
-                        <div
-                          key={`snapshot-skeleton-${i}`}
-                          className="h-[122px] rounded-2xl border border-gray-100 bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100 animate-pulse"
-                        />
-                      ))}
-                    </div>
-                  ) : snapshotRowsView.length === 0 ? (
-                    <div className="py-16 text-center text-gray-400">暂无报价</div>
-                  ) : (
-                    <div className="p-3 space-y-3">
-                      {snapshotRowsView.map((item, idx) => {
-                        const derivedId =
-                          Number(item.productId) || pickProductIdFromHref(item.href) || 0;
-                        const { tax, net, spec } = normalizeRow(item);
-
-                        const fb = parseSpecFallback(spec);
-                        const width = item.width != null ? String(item.width) : fb.width;
-                        const material =
-                          item.material != null ? String(item.material) : fb.material;
-                        const thickness =
-                          item.thickness != null ? String(item.thickness) : fb.thickness;
-
-                        const specForFavoriteKey = renderSpecPretty(width, thickness, spec);
-                        const specPretty = renderPriceSpecWithThickness({
-                          productType: item.productType || snapshotTab?.key,
-                          spec: specForFavoriteKey,
-                          thickness,
-                        });
-
-                        // ✅ 修复：首页收藏 key 必须可靠（兼容不同字段名 + 强制兜底）
-                        const keyValue = String(
-                          item.key || item.k || item.favoriteKey || item.favorite_key || ""
-                        ).trim();
-
-                        const favoriteKey =
-                          keyValue ||
-                          [
-                            String(item.productType || ""),
-                            String(specForFavoriteKey || spec || ""),
-                            String(thickness || ""),
-                            String(material || ""),
-                          ]
-                            .map((x) => String(x || "").trim())
-                            .filter(Boolean)
-                            .join("|");
-
-                        return (
-                          <div
-                            key={`${item.productType || "row"}-${derivedId || idx}-${idx}-${favoriteKey || "nokey"}-m`}
-                            className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition active:scale-[0.99]"
-                            onClick={() =>
-                              handleTrackAndGo(
-                                derivedId,
-                                item.productName,
-                                item.href,
-                                specPretty,
-                                "home_snapshot_list"
-                              )
-                            }
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <div className="text-sm font-extrabold text-gray-900 truncate">
-                                  {item.productName || "—"}
-                                </div>
-                                <div className="mt-2 flex flex-wrap gap-2">
-                                  <span className="inline-flex items-center bg-gray-950 text-yellow-300 px-2.5 py-1 rounded-full text-xs font-bold">
-                                    {specPretty || "—"}
-                                  </span>
-                                  <span className="inline-flex items-center bg-gray-50 text-gray-700 px-2.5 py-1 rounded-full text-xs font-bold border border-gray-200">
-                                    {material ? String(material).toUpperCase() : "—"}
-                                  </span>
-                                </div>
-                              </div>
-
-                              <div className="text-right shrink-0">
-                                <div className="text-[11px] text-gray-500">含税</div>
-                                <div className="text-lg font-extrabold text-red-600 tabular-nums">
-                                  {formatPriceDisplay(tax)}
-                                </div>
-                                <div className="mt-1 text-[11px] text-gray-600 tabular-nums">
-                                  不含税：
-                                  {!authReady ? (
-                                    <span className="text-gray-400">—</span>
-                                  ) : isLoggedIn ? (
-                                    net === null || net === undefined ? (
-                                      <span className="text-gray-400">—</span>
-                                    ) : (
-                                      formatPriceDisplay(net)
-                                    )
-                                  ) : (
-                                    "登录"
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="mt-3 flex items-center gap-1 text-sm font-extrabold text-gray-950">
-                              查看详情 <ChevronRight size={16} />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Desktop table */}
-                <div className="hidden md:flex flex-col h-full min-h-0">
-                  <div className="overflow-y-auto flex-1 min-h-0 bg-white">
-                    <table className="min-w-full text-sm text-center">
-                      <thead className="sticky top-0 z-10 border-b border-gray-200 bg-gray-950 text-yellow-200">
-                        <tr>
-                          <th className="py-3 px-4 font-extrabold">规格</th>
-                          <th className="py-3 px-4 font-extrabold">材质</th>
-                          <th className="py-3 px-4 font-extrabold">含税</th>
-                          <th className="py-3 px-4 font-extrabold">不含税</th>
-                        </tr>
-                      </thead>
-
-                      <tbody className="divide-y divide-gray-100">
-                        {snapshotRowsView.length === 0 ? (
+                  {/* Desktop table */}
+                  <div className="hidden md:flex flex-col h-full min-h-0">
+                    <div className="overflow-y-auto flex-1 min-h-0 bg-white">
+                      <table className="min-w-full text-sm text-center">
+                        <thead className="sticky top-0 z-10 border-b border-gray-200 bg-gray-950 text-yellow-200">
                           <tr>
-                            <td colSpan={4} className="py-16 text-gray-400">
-                              {snapshotRowsLoading ? "加载中..." : "暂无报价"}
-                            </td>
+                            <th className="py-3 px-4 font-extrabold">Spec</th>
+                            <th className="py-3 px-4 font-extrabold">Grade</th>
+                            <th className="py-3 px-4 font-extrabold">Price (inc.)</th>
+                            <th className="py-3 px-4 font-extrabold">Price (ex.)</th>
                           </tr>
-                        ) : (
-                          snapshotRowsView.map((item, idx) => {
-                            const derivedId =
-                              Number(item.productId) || pickProductIdFromHref(item.href) || 0;
-                            const { tax, net, spec } = normalizeRow(item);
+                        </thead>
 
-                            const fb = parseSpecFallback(spec);
-                            const width = item.width != null ? String(item.width) : fb.width;
-                            const material =
-                              item.material != null ? String(item.material) : fb.material;
-                            const thickness =
-                              item.thickness != null ? String(item.thickness) : fb.thickness;
+                        <tbody className="divide-y divide-gray-100">
+                          {snapshotRowsView.length === 0 ? (
+                            <tr>
+                              <td colSpan={4} className="py-16 text-gray-400">
+                                {snapshotRowsLoading ? "Loading..." : "No data available"}
+                              </td>
+                            </tr>
+                          ) : (
+                            snapshotRowsView.map((item, idx) => {
+                              const derivedId =
+                                Number(item.productId) || pickProductIdFromHref(item.href) || 0;
+                              const { tax, net, spec } = normalizeRow(item);
 
-                            const specForFavoriteKey = renderSpecPretty(width, thickness, spec);
-                            const specPretty = renderPriceSpecWithThickness({
-                              productType: item.productType || snapshotTab?.key,
-                              spec: specForFavoriteKey,
-                              thickness,
-                            });
+                              const fb = parseSpecFallback(spec);
+                              const width = item.width != null ? String(item.width) : fb.width;
+                              const material =
+                                item.material != null ? String(item.material) : fb.material;
+                              const thickness =
+                                item.thickness != null ? String(item.thickness) : fb.thickness;
 
-                            // ✅ 修复：首页收藏 key 必须可靠（兼容不同字段名 + 强制兜底）
-                            const keyValue = String(
-                              item.key || item.k || item.favoriteKey || item.favorite_key || ""
-                            ).trim();
+                              const specForFavoriteKey = renderSpecPretty(width, thickness, spec);
+                              const specPretty = renderPriceSpecWithThickness({
+                                productType: item.productType || snapshotTab?.key,
+                                spec: specForFavoriteKey,
+                                thickness,
+                              });
 
-                            const favoriteKey =
-                              keyValue ||
-                              [
-                                String(item.productType || ""),
-                                String(specForFavoriteKey || spec || ""),
-                                String(thickness || ""),
-                                String(material || ""),
-                              ]
-                                .map((x) => String(x || "").trim())
-                                .filter(Boolean)
-                                .join("|");
+                              // ✅ 修复：首页收藏 key 必须可靠（兼容不同字段名 + 强制兜底）
+                              const keyValue = String(
+                                item.key || item.k || item.favoriteKey || item.favorite_key || ""
+                              ).trim();
 
-                            return (
-                              <tr
-                                key={`${item.productType || "row"}-${derivedId || idx}-${idx}-${favoriteKey || "nokey"}`}
-                                onClick={() =>
-                                  handleTrackAndGo(
-                                    derivedId,
-                                    item.productName,
-                                    item.href,
-                                    specPretty,
-                                    "home_snapshot_table"
-                                  )
-                                }
-                                className="cursor-pointer transition hover:bg-yellow-50/80"
-                              >
-                                <td className="py-3 px-4 text-gray-900 font-semibold">
-                                  {specPretty || "—"}
-                                </td>
+                              const favoriteKey =
+                                keyValue ||
+                                [
+                                  String(item.productType || ""),
+                                  String(specForFavoriteKey || spec || ""),
+                                  String(thickness || ""),
+                                  String(material || ""),
+                                ]
+                                  .map((x) => String(x || "").trim())
+                                  .filter(Boolean)
+                                  .join("|");
 
-                                <td className="py-3 px-4 text-gray-600">
-                                  {material ? String(material).toUpperCase() : "—"}
-                                </td>
-
-                                <td className="py-3 px-4 text-red-600 font-bold">
-                                  {formatPriceDisplay(tax)} 元/吨
-                                </td>
-
-                                <td className="py-3 px-4 text-gray-600">
-                                  {!authReady ? (
-                                    <span className="text-gray-400">—</span>
-                                  ) : isLoggedIn ? (
-                                    net === null || net === undefined ? (
-                                      <span className="text-gray-400">—</span>
-                                    ) : (
-                                      `${formatPriceDisplay(net)} 元/吨`
+                              return (
+                                <tr
+                                  key={`${item.productType || "row"}-${derivedId || idx}-${idx}-${favoriteKey || "nokey"}`}
+                                  onClick={() =>
+                                    handleTrackAndGo(
+                                      derivedId,
+                                      item.productName,
+                                      item.href,
+                                      specPretty,
+                                      "home_snapshot_table"
                                     )
-                                  ) : (
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        goLoginWithNext(getCurrentPathWithQuery());
-                                      }}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] bg-gray-950 border border-gray-950 text-yellow-200 hover:bg-gray-800"
-                                    >
-                                      <Lock size={12} />
-                                      登录查看
-                                    </button>
-                                  )}
-                                </td>
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
+                                  }
+                                  className="cursor-pointer transition hover:bg-yellow-50/80"
+                                >
+                                  <td className="py-3 px-4 text-gray-900 font-semibold">
+                                    {specPretty || "—"}
+                                  </td>
 
-              {/* ✅ 底部：固定 10 条 + “查看更多” */}
-              <div className="shrink-0 flex items-center justify-between gap-3 border-t border-gray-100 bg-white px-4 py-3 sm:px-5">
-                <div className="text-xs font-bold text-gray-400">仅展示前 {SNAPSHOT_LIMIT} 条</div>
-                <div className="flex items-center gap-4">
-                  <button
-                    onClick={() => router.push(moreHref)}
-                    className="inline-flex items-center gap-1 rounded-full bg-gray-950 px-3 py-1.5 text-sm font-extrabold text-white transition hover:bg-gray-800"
-                    title="查看更多报价"
-                  >
-                    查看更多 <ChevronRight size={16} />
-                  </button>
-                </div>
-              </div>
-            </div>
+                                  <td className="py-3 px-4 text-gray-600">
+                                    {material ? String(material).toUpperCase() : "—"}
+                                  </td>
 
-            {/* ===================== 右侧：市场判断 ===================== */}
-            <aside className="flex flex-col rounded-2xl border border-gray-900 bg-[linear-gradient(135deg,#0f172a,#111827_58%,#1f2937)] text-white shadow-[0_22px_60px_rgba(15,23,42,0.18)] lg:h-[680px] lg:overflow-hidden">
-              <div className="flex flex-1 flex-col p-4 sm:p-5 lg:min-h-0">
-                <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-5 shadow-sm">
-                  <div className="inline-flex rounded-full border border-yellow-300/25 bg-yellow-300/10 px-3 py-1 text-xs font-extrabold text-yellow-200">
-                    今日采购建议
-                  </div>
-                  <div className="mt-4 text-[22px] font-black leading-snug text-white sm:text-2xl">
-                    {purchaseDecisionTitle}
-                  </div>
-                  <div
-                    className="mt-3 truncate text-sm font-medium leading-6 text-white/62"
-                    title={purchaseDecisionDesc}
-                  >
-                    {purchaseDecisionDesc}
-                  </div>
-                  <div className="mt-4 border-t border-white/10 pt-3 text-xs font-semibold text-white/42">
-                    数据时间
-                    <span className="ml-2 tabular-nums text-yellow-100">{finalPriceUpdatedAt}</span>
-                  </div>
-                </div>
+                                  <td className="py-3 px-4 text-red-600 font-bold">
+                                    ¥{formatPriceDisplay(tax)}/t
+                                  </td>
 
-                <div className="mt-4 grid grid-cols-3 gap-3">
-                  {decisionMetrics.map((item) => (
-                    <div
-                      key={item.label}
-                      className="rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-3"
-                    >
-                      <div className="text-[11px] font-bold text-white/40">{item.label}</div>
-                      <div className="mt-2 truncate text-base font-extrabold text-white">
-                        {item.value}
-                      </div>
+                                  <td className="py-3 px-4 text-gray-600">
+                                    {!authReady ? (
+                                      <span className="text-gray-400">—</span>
+                                    ) : isLoggedIn ? (
+                                      net === null || net === undefined ? (
+                                        <span className="text-gray-400">—</span>
+                                      ) : (
+                                        `¥${formatPriceDisplay(net)}/t`
+                                      )
+                                    ) : (
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          goLoginWithNext(getCurrentPathWithQuery());
+                                        }}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] bg-gray-950 border border-gray-950 text-yellow-200 hover:bg-gray-800"
+                                      >
+                                        <Lock size={12} />
+                                        Login
+                                      </button>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
                     </div>
-                  ))}
+                  </div>
                 </div>
 
-                <div className="mt-5 min-h-0 flex-1 overflow-y-auto pr-1">
-                  <div className="mb-3 text-sm font-extrabold text-white">采购信号</div>
-                  <div className="space-y-3">
-                    {decisionSignals.map((item) => (
+                {/* ✅ 底部：固定 10 条 + “查看更多” */}
+                <div className="shrink-0 flex items-center justify-between gap-3 border-t border-gray-100 bg-white px-4 py-3 sm:px-5">
+                  <div className="text-xs font-bold text-gray-400">
+                    Showing top {SNAPSHOT_LIMIT} entries
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <button
+                      onClick={() => router.push(moreHref)}
+                      className="inline-flex items-center gap-1 rounded-full bg-gray-950 px-3 py-1.5 text-sm font-extrabold text-white transition hover:bg-gray-800"
+                      title="View all prices"
+                    >
+                      View All <ChevronRight size={16} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* ===================== Right sidebar: Market ===================== */}
+              <aside className="flex flex-col rounded-2xl border border-gray-900 bg-[linear-gradient(135deg,#0f172a,#111827_58%,#1f2937)] text-white shadow-[0_22px_60px_rgba(15,23,42,0.18)] lg:h-[680px] lg:overflow-hidden">
+                <div className="flex flex-1 flex-col p-4 sm:p-5 lg:min-h-0">
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-5 shadow-sm">
+                    <div className="inline-flex rounded-full border border-yellow-300/25 bg-yellow-300/10 px-3 py-1 text-xs font-extrabold text-yellow-200">
+                      Market Insight
+                    </div>
+                    <div className="mt-4 text-[22px] font-black leading-snug text-white sm:text-2xl">
+                      {purchaseDecisionTitle}
+                    </div>
+                    <div
+                      className="mt-3 truncate text-sm font-medium leading-6 text-white/62"
+                      title={purchaseDecisionDesc}
+                    >
+                      {purchaseDecisionDesc}
+                    </div>
+                    <div className="mt-4 border-t border-white/10 pt-3 text-xs font-semibold text-white/42">
+                      Updated
+                      <span className="ml-2 tabular-nums text-yellow-100">
+                        {finalPriceUpdatedAt}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-3 gap-3">
+                    {decisionMetrics.map((item) => (
                       <div
-                        key={item.title}
-                        className="flex gap-3 rounded-2xl border border-white/10 bg-white/[0.055] px-4 py-3"
+                        key={item.label}
+                        className="rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-3"
                       >
-                        <span className="mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-300/10 text-emerald-300">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-sm font-extrabold text-white">{item.title}</div>
-                          <div className="mt-1 text-xs leading-5 text-white/55">{item.desc}</div>
+                        <div className="text-[11px] font-bold text-white/40">{item.label}</div>
+                        <div className="mt-2 truncate text-base font-extrabold text-white">
+                          {item.value}
                         </div>
                       </div>
                     ))}
                   </div>
-                </div>
 
-                <div className="mt-4 grid shrink-0 grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => router.push(moreHref)}
-                    className="inline-flex items-center justify-center rounded-full bg-yellow-400 px-4 py-3 text-sm font-extrabold text-gray-950 transition hover:bg-yellow-300"
-                  >
-                    查看报价
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => router.push("/contact")}
-                    className="inline-flex items-center justify-center rounded-full border border-white/18 bg-white/8 px-4 py-3 text-sm font-extrabold text-white transition hover:bg-white/14"
-                  >
-                    确认库存
-                  </button>
+                  <div className="mt-5 min-h-0 flex-1 overflow-y-auto pr-1">
+                    <div className="mb-3 text-sm font-extrabold text-white">Market Signals</div>
+                    <div className="space-y-3">
+                      {decisionSignals.map((item) => (
+                        <div
+                          key={item.title}
+                          className="flex gap-3 rounded-2xl border border-white/10 bg-white/[0.055] px-4 py-3"
+                        >
+                          <span className="mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-300/10 text-emerald-300">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-sm font-extrabold text-white">{item.title}</div>
+                            <div className="mt-1 text-xs leading-5 text-white/55">{item.desc}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-4 grid shrink-0 grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => router.push(moreHref)}
+                      className="inline-flex items-center justify-center rounded-full bg-yellow-400 px-4 py-3 text-sm font-extrabold text-gray-950 transition hover:bg-yellow-300"
+                    >
+                      View Prices
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => router.push("/contact")}
+                      className="inline-flex items-center justify-center rounded-full border border-white/18 bg-white/8 px-4 py-3 text-sm font-extrabold text-white transition hover:bg-white/14"
+                    >
+                      Contact Us
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </aside>
+              </aside>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
-      {/* ========================= 3) 热门项目 · 加工与定制 ========================= */}
-      <section className="bg-white py-14">
+      {/* ========================= 3) Featured Projects ========================= */}
+      <section className="bg-white py-14" data-scroll-top-avoid>
         <div className="gxt-container">
           <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-yellow-200 bg-yellow-50 px-3 py-1 text-xs font-extrabold text-yellow-700">
-                加工与定制
+                Fabrication & Projects
               </div>
               <h2 className="mt-3 text-2xl font-extrabold tracking-normal text-gray-950 md:text-3xl">
-                热门项目案例
+                Featured Projects
               </h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500 md:text-base">
-                真实项目和加工能力展示，按图定制、规格确认和发货安排可继续沟通。
+                Real project cases showcasing our fabrication capabilities — custom orders welcome.
               </p>
             </div>
             <Link
@@ -1713,7 +1576,7 @@ export default function HomeClient({
               prefetch={false}
               className="inline-flex w-fit items-center gap-1 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-extrabold text-gray-950 shadow-sm transition hover:border-yellow-200 hover:bg-yellow-50"
             >
-              查看全部项目
+              View All Projects
               <ChevronRight className="h-4 w-4" />
             </Link>
           </div>
@@ -1728,6 +1591,11 @@ export default function HomeClient({
                 ))
               : (resolvedProjects || []).slice(0, 4).map((project) => {
                   if (!project) return null;
+                  const projectDisplay = getProjectDisplay(project.code || "");
+                  const projectTitle = projectDisplay?.title ?? "Custom Steel Fabrication Project";
+                  const projectSummary =
+                    projectDisplay?.summary ??
+                    "Custom steel fabrication based on customer drawings and specifications.";
                   return (
                     <article
                       key={project.id || project.code}
@@ -1738,7 +1606,7 @@ export default function HomeClient({
                           <>
                             <Image
                               src={project.mainImageUrl}
-                              alt={project.name || "项目图片"}
+                              alt={projectTitle}
                               fill
                               className="object-cover transition-transform duration-500 group-hover:scale-105"
                               loading="lazy"
@@ -1755,18 +1623,18 @@ export default function HomeClient({
 
                         <div className="absolute top-4 left-4">
                           <span className="rounded-full border border-yellow-300/25 bg-yellow-300/15 px-3 py-1 text-xs font-extrabold text-yellow-100 shadow-md backdrop-blur">
-                            加工定制
+                            Custom Fabrication
                           </span>
                         </div>
                       </div>
 
                       <div className="p-5 sm:p-6">
                         <h3 className="mb-3 text-lg font-extrabold text-gray-950 transition group-hover:text-gray-800">
-                          {project.name || "加工项目"}
+                          {projectTitle}
                         </h3>
 
                         <p className="mb-5 line-clamp-2 text-sm leading-6 text-gray-500">
-                          {project.summary || "专业定制加工服务"}
+                          {projectSummary}
                         </p>
 
                         <div className="flex items-center justify-between">
@@ -1776,15 +1644,15 @@ export default function HomeClient({
                               `/projects/${encodeURIComponent(String(project.code || ""))}`
                             }
                             prefetch={false}
-                            className="inline-flex items-center gap-1 rounded-full bg-gray-950 px-3 py-1.5 text-sm font-extrabold text-white transition hover:bg-gray-800"
+                            className="inline-flex min-h-11 items-center gap-1 rounded-full bg-gray-950 px-3 py-1.5 text-sm font-extrabold text-white transition hover:bg-gray-800"
                           >
-                            了解详情
+                            Learn More
                             <ChevronRight className="h-4 w-4" />
                           </Link>
 
                           <div className="flex items-center gap-1 rounded-full bg-yellow-50 px-2.5 py-1 text-xs font-bold text-yellow-700">
                             <CheckCircle2 className="h-3 w-3" />
-                            <span>可定制</span>
+                            <span>Customizable</span>
                           </div>
                         </div>
                       </div>
@@ -1795,10 +1663,7 @@ export default function HomeClient({
         </div>
       </section>
 
-      {/* ========================= 4) 新闻 ========================= */}
-      <NewsSectionLazy />
-
-      {/* ========================= 5) 关于我们 ========================= */}
+      {/* ========================= 4) About Us ========================= */}
       <div className="pb-16">
         <AboutLazy />
       </div>

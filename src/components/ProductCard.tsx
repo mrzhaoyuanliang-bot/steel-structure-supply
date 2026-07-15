@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import useProductClick from "@/hooks/useProductClick";
 import { MapPin } from "lucide-react";
 import { getProductImageUrl } from "@/utils/image-utils";
+import { getProductEnglishName } from "@/lib/productCatalog";
 
 interface ProductCardProps {
   product: {
@@ -39,8 +40,6 @@ export default function ProductCard({ product }: ProductCardProps) {
     });
   };
 
-  const hasPrice =
-    product.price !== null && product.price !== undefined && Number(product.price) > 0;
   const imageSrc = getProductImageUrl(product);
 
   return (
@@ -55,7 +54,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={imageSrc}
-            alt={product.name}
+            alt={getProductEnglishName(product.name)}
             className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             loading="lazy"
           />
@@ -63,29 +62,20 @@ export default function ProductCard({ product }: ProductCardProps) {
           {product.distance ? (
             <div className="absolute top-2 left-2 bg-black/60 text-white text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1 backdrop-blur-sm z-10">
               <MapPin className="w-3 h-3" />
-              <span>距您 {product.distance}km</span>
+               <span>{product.distance}km away</span>
             </div>
           ) : null}
         </div>
 
         {/* 内容区域保持原产品中心口径：产品名 + 发布规格 + 报价入口 */}
         <div className="p-2.5">
-          <h3 className="text-gray-900 font-bold text-sm truncate">{product.name}</h3>
-          <p className="text-xs text-gray-500 mt-0.5 truncate">{product.spec || "多规格可选"}</p>
+          <h3 className="text-gray-900 font-bold text-sm truncate">{getProductEnglishName(product.name)}</h3>
+          <p className="text-xs text-gray-500 mt-0.5 truncate">{product.spec || "Multi-spec available"}</p>
 
           <div className="mt-2 flex items-end justify-between gap-2">
-            <div>
-              {hasPrice ? (
-                <div className="flex items-baseline gap-1">
-                  <span className="text-xs text-red-600 font-medium">¥</span>
-                  <span className="text-lg font-bold text-red-600">{product.price}</span>
-                </div>
-              ) : (
-                <span className="text-xs text-blue-600 bg-blue-50 px-2 py-1 rounded">
-                  查看实时报价
-                </span>
-              )}
-            </div>
+            <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-1 rounded">
+              Price on Request
+            </span>
           </div>
         </div>
       </Link>

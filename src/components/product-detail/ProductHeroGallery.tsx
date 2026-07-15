@@ -71,7 +71,7 @@ export default function ProductHeroGallery({
             >
               <Image
                 src={thumbUrl}
-                alt={`${productName} 缩略图`}
+                alt={`${productName} thumbnail`}
                 fill
                 priority={false}
                 sizes="(max-width: 768px) 100vw, 66vw"

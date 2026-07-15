@@ -10,7 +10,7 @@ export default function ProductDetailHeader() {
         <FileText size={20} />
       </div>
       <div>
-        <h3 className="text-base font-bold text-gray-900">产品详情与技术参数</h3>
+        <h3 className="text-base font-bold text-gray-900">Product Details & Specifications</h3>
       </div>
     </div>
   );

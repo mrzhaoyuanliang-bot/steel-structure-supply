@@ -8,49 +8,37 @@ import ProductsClient from "./ProductsClient";
 export const dynamic = "force-dynamic";
 
 function getSiteBaseUrl() {
-  const raw = process.env.NEXT_PUBLIC_BASE_URL || "https://www.gangxintong.com";
-  try {
-    return new URL(raw);
-  } catch {
-    return new URL("https://www.gangxintong.com");
-  }
+  return new URL("https://mysteelhub.com");
 }
 
-/* ============================================================
-🚀 核心 SEO 优化：generateMetadata (完整保留您的扩充词库)
-============================================================ */
 export async function generateMetadata(): Promise<Metadata> {
-  const companyName = "天津市钢信通商贸有限公司";
+  const companyName = "GXT Steel Hub";
 
-  // 核心地域：覆盖华北主要钢材市场
-  const geo = ["天津", "静海", "大邱庄", "河北", "唐山", "沧州", "胜芳", "霸州"];
+  const categories = [
+    "steel sheet", "steel pipe", "square tube", "galvanized pipe",
+    "angle steel", "channel steel", "H-beam", "strip steel",
+  ];
 
-  // 精准品类：涵盖目前主营的所有产品
-  const categories = ["带钢", "热镀锌带钢", "方管", "镀锌方管", "矩形管", "型钢", "角钢", "槽钢"];
-
-  // 商业意图词：抓取有直接采购意向的客户
-  const intents = ["今日价格", "最新报价", "厂家", "现货规格表", "含税价", "今日行情"];
+  const qualifiers = ["supplier", "quote", "specifications", "steel products"];
 
   const autoKeywords: string[] = [];
-  geo.forEach((g) => {
-    categories.forEach((c) => {
-      intents.slice(0, 3).forEach((i) => {
-        autoKeywords.push(`${g}${c}${i}`);
-      });
+  categories.forEach((c) => {
+    qualifiers.forEach((q) => {
+      autoKeywords.push(`${c} ${q}`);
     });
   });
 
   const baseUrl = getSiteBaseUrl();
 
-  const title = `钢材产品中心_带钢/管材/型钢现货报价列表 - ${companyName}`;
+  const title = `Steel Products Center | Steel Sheets, Pipes & Profile Steel - ${companyName}`;
   const description =
-    "钢信通为您提供最新的带钢、方管、镀锌管及各类型钢现货规格表与实时行情。支持厂家直发，提供含税/不含税报价，规格齐全。";
+    `Browse ${companyName}'s complete range of steel products including steel sheets, pipes, square tubes, galvanized pipes, angle steel, channel steel, H-beams, and strip steel. Request a quote with your specs and quantities for a tailored response.`;
 
   return {
     metadataBase: baseUrl,
     title,
     description,
-    keywords: `钢材型号,${companyName},钢材报价,${autoKeywords.slice(0, 60).join(",")}`,
+    keywords: autoKeywords.slice(0, 60).join(", "),
     alternates: { canonical: "/products" },
     robots: { index: true, follow: true },
     openGraph: {
@@ -58,7 +46,12 @@ export async function generateMetadata(): Promise<Metadata> {
       url: `${baseUrl.toString().replace(/\/$/, "")}/products`,
       title,
       description,
-      siteName: "Steel Xintong",
+      siteName: "GXT Steel Hub",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
     },
   };
 }
@@ -89,6 +82,7 @@ export default async function ProductsPage() {
   // 只做序列化，避免 Client Component 报错
   const products = productsRaw.map((p) => ({
     ...p,
+    price: null,
     createdAt: p.createdAt?.toISOString?.() || String(p.createdAt || ""),
     updatedAt: p.updatedAt?.toISOString?.() || String(p.updatedAt || ""),
   }));

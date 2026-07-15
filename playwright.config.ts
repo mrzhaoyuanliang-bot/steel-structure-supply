@@ -79,15 +79,6 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
   },
 
-  // 全局设置文件
-  globalSetup: "./e2e/global-setup.ts",
-  globalTeardown: "./e2e/global-teardown.ts",
-
   // 输出目录
   outputDir: "e2e-results",
-
-  // 环境变量
-  env: {
-    NODE_ENV: "test",
-  },
 });

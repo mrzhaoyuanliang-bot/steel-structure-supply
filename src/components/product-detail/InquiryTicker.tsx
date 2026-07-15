@@ -5,60 +5,60 @@ import { TrendingDown } from "lucide-react";
 
 const DEFAULT_INQUIRY_LIST = [
   {
-    area: "北京",
-    name: "刘经理",
-    action: "锁价",
-    product: "热轧带钢",
-    amount: "32吨",
-    time: "2分钟前",
+    area: "Beijing",
+    name: "Mr. Liu",
+    action: "Locked",
+    product: "Hot Rolled Strip",
+    amount: "32 tons",
+    time: "2 min ago",
   },
   {
-    area: "河北",
-    name: "王总",
-    action: "咨询",
-    product: "镀锌方管",
-    amount: "整车",
-    time: "5分钟前",
+    area: "Hebei",
+    name: "Mr. Wang",
+    action: "Inquiry",
+    product: "Galvanized Square Pipe",
+    amount: "FTL",
+    time: "5 min ago",
   },
   {
-    area: "山东",
-    name: "张经理",
-    action: "下单",
-    product: "角钢",
-    amount: "15吨",
-    time: "8分钟前",
+    area: "Shandong",
+    name: "Mr. Zhang",
+    action: "Order",
+    product: "Angle Steel",
+    amount: "15 tons",
+    time: "8 min ago",
   },
   {
-    area: "天津",
-    name: "赵厂长",
-    action: "锁价",
-    product: "Q235B带钢",
-    amount: "60吨",
-    time: "12分钟前",
+    area: "Tianjin",
+    name: "Mr. Zhao",
+    action: "Locked",
+    product: "Q235B Strip",
+    amount: "60 tons",
+    time: "12 min ago",
   },
   {
-    area: "山西",
-    name: "李总",
-    action: "咨询",
-    product: "方矩管",
-    amount: "多规格",
-    time: "15分钟前",
+    area: "Shanxi",
+    name: "Mr. Li",
+    action: "Inquiry",
+    product: "Square Pipe",
+    amount: "Multi-spec",
+    time: "15 min ago",
   },
   {
-    area: "内蒙",
-    name: "孙经理",
-    action: "下单",
-    product: "槽钢",
-    amount: "28吨",
-    time: "20分钟前",
+    area: "Inner Mongolia",
+    name: "Mr. Sun",
+    action: "Order",
+    product: "Channel Steel",
+    amount: "28 tons",
+    time: "20 min ago",
   },
   {
-    area: "北京",
-    name: "周工",
-    action: "咨询",
-    product: "镀锌管",
-    amount: "工程单",
-    time: "25分钟前",
+    area: "Beijing",
+    name: "Mr. Zhou",
+    action: "Inquiry",
+    product: "Galvanized Pipe",
+    amount: "Project",
+    time: "25 min ago",
   },
 ];
 
@@ -80,7 +80,7 @@ export default function InquiryTicker({
     <div className="flex-1 flex flex-col min-h-0 bg-white border-t border-gray-100 relative">
       <div className="relative z-10 bg-orange-50/90 backdrop-blur-sm px-4 py-3 border-b border-orange-100 flex justify-between items-center">
         <h4 className="font-bold text-orange-900 text-xs flex items-center gap-2">
-          <TrendingDown size={16} className="text-orange-500" /> 实时询盘动态
+          <TrendingDown size={16} className="text-orange-500" /> Live Inquiries
         </h4>
         <div className="flex items-center gap-1.5 bg-white/80 px-2 py-0.5 rounded-full border border-orange-100 shadow-sm">
           <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
@@ -105,7 +105,7 @@ export default function InquiryTicker({
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span
-                  className={`font-bold ${item.action === "下单" ? "text-red-500" : "text-blue-500"}`}
+                  className={`font-bold ${item.action === "Order" ? "text-red-500" : "text-blue-500"}`}
                 >
                   {item.action}
                 </span>

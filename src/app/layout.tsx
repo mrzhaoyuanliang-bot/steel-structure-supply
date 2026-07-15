@@ -4,29 +4,35 @@ import type { Metadata, Viewport } from "next";
 import ClientLayout from "./client-layout";
 
 export const metadata: Metadata = {
-  title: "天津市钢信通商贸有限公司 | 钢材信息与报价平台",
+  title: "GXT Steel Hub | Steel Products & Fabrication Supply",
   description:
-    "天津市钢信通商贸有限公司，提供方管、带钢、角钢、槽钢、镀锌带钢等产品实时报价与信息查询服务。",
-  keywords: ["钢材报价", "带钢价格", "方管价格", "天津钢信通", "镀锌带钢"],
+    "Steel structure and steel products supplier offering steel fabrication, steel building solutions, steel sheets, pipes, and profile steel. Send us your specs for a tailored quote.",
+  keywords: [
+    "steel structure",
+    "steel building",
+    "steel fabrication",
+    "steel products supplier",
+    "China steel supplier",
+  ],
   manifest: "/manifest.json",
   icons: {
     icon: "/logo.png",
-    apple: "/icons/icon-192.png",
+    apple: "/icons/gxt-icon-192-v1.png",
   },
-  other: {
-    "baidu-site-verification": "codeva-715sRmaRv2",
-  },
+  verification: process.env.GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.GOOGLE_SITE_VERIFICATION }
+    : undefined,
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#15803d",
+  themeColor: "#111827",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="zh-CN" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen bg-gray-50 overflow-x-hidden antialiased relative">
         <ClientLayout>{children}</ClientLayout>
       </body>

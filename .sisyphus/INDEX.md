@@ -1,6 +1,6 @@
 # 开发文档总索引
 
-- 最后更新：2026-07-08
+- 最后更新：2026-07-15
 - 默认读取顺序：`AGENTS.md` -> `INDEX.md` -> 当前功能文档
 - 原则：只在需要时打开单个 `plans/*.md`；研究文档和排障 notes 默认不读
 
@@ -8,8 +8,14 @@
 
 | 功能                                   | 文件                                                        | 状态                   | 下一步                                                                                                |
 | -------------------------------------- | ----------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------- |
-| 外贸独立站协作看板                     | `AGENT_WORKBOARD.md`                                        | 开发中                 | OpenCode 读取当前任务 001：首页外贸化，完成后填写执行结果并等待 Codex 验收                            |
-| 外贸独立站改造                         | `plans/foreign-trade-site.md`                               | 开发中                 | 按协作看板推进首页、产品中心、产品详情、RFQ、About/Projects 和 SEO 收口                               |
+| 外贸 Footer 备案信息移除               | `plans/foreign-trade-footer-icp-removal.md`                 | 已完成                 | 香港服务器部署后再次确认 Footer 和域名解析符合预期                                                    |
+| 外贸公开新闻软关闭                     | `plans/foreign-trade-news-soft-disable.md`                  | 已完成                 | 发布后在 Google Search Console 检查旧新闻 URL 逐步退出索引                                            |
+| 外贸首页 UI 审查修复                   | `plans/foreign-trade-home-ui-audit-fixes.md`                | 已完成                 | 发布前在真机 Safari 和 Chrome 抽查首页首屏与询价服务卡片                                              |
+| 外贸独立站协作看板                     | `AGENT_WORKBOARD.md`                                        | 第二阶段待外部配置     | 任务 012 已通过；配置 SMTP 和 Google 验证后做真实验收，服务器购买后执行任务 013                        |
+| 外贸独立站改造                         | `plans/foreign-trade-site.md`                               | 上线准备基本完成       | Privacy、错误页、E2E 和域名已完成；剩余 SMTP、Google 验证与香港服务器部署                              |
+| 外贸公开账号入口软关闭与 PWA 缓存修复  | `plans/public-account-pwa-cache.md`                         | 已完成                 | 已安装旧 PWA 时卸载并清理站点数据后重新安装，确认操作系统图标刷新                                     |
+| 外贸询盘接收闭环                       | `plans/rfq-inquiry-reliability.md`                          | 数据库升级完成         | 配置 Gmail SMTP，再提交完整 RFQ 验收邮件、计数、详情与附件                                             |
+| 外贸上线前信任与质量                   | `plans/foreign-trade-launch-readiness.md`                   | 已完成，待外部配置     | 配置 SMTP、Google 验证；香港服务器准备后执行部署验收                                                   |
 | MySQL 连接池失序告警恢复               | `plans/mysql-packet-warning-recovery.md`                    | 已完成                 | 重启 dev server 后刷新首页，确认 console 不再出现 `got packets out of order`                          |
 | 基础价格类软下架                       | `plans/base-price-publish-toggle.md`                        | 已完成                 | 已完成验收，后续如发现前台读取异常再单独排查                                                          |
 | 重量计算统一统计工具                   | `plans/weight-unified-stat-tool.md`                         | 已完成                 | 已完成验收，后续新增重量统计入口继续走统一重量模块                                                    |

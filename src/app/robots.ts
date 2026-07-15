@@ -6,8 +6,24 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/admin/", "/api/", "/favorites", "/login", "/me"],
+      disallow: [
+        "/admin/",
+        "/api/",
+        "/favorites",
+        "/login",
+        "/me",
+        "/prices",
+        "/price-reports",
+        "/market",
+        "/news",
+        "/company-news",
+        "/standards",
+        "/weights",
+        "/steel/",
+        "/budget",
+      ],
     },
-    sitemap: "https://gangxintong.com/sitemap.xml",
+    sitemap: "https://mysteelhub.com/sitemap.xml",
+    host: "https://mysteelhub.com",
   };
 }

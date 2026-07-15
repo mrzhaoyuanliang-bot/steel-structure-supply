@@ -1651,7 +1651,7 @@ model behavior_daily_stats {
 model ContactRequest {
   id        Int      @id @default(autoincrement())
   phone     String
-  message   String?
+  message   String?  @db.Text
   imageUrl  String?
   status    String   @default("pending") // pending | resolved
   createdAt DateTime @default(now())

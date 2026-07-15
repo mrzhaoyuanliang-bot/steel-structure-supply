@@ -7,14 +7,14 @@
 self.addEventListener("install", (event) => {
   console.log("⚙️ [Service Worker] 已安装。");
   event.waitUntil(
-    caches.open("sxt-cache-v2").then((cache) => {
+    caches.open("gxt-cache-v3").then((cache) => {
       return cache.addAll([
         "/",
         "/index.html",
         "/manifest.json",
         "/logo.png",
-        "/icons/icon-192.png",
-        "/icons/icon-512.png",
+        "/icons/gxt-icon-192-v1.png",
+        "/icons/gxt-icon-512-v1.png",
       ]);
     })
   );
@@ -27,7 +27,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
-        cacheNames.filter((name) => name !== "sxt-cache-v2").map((name) => caches.delete(name))
+        cacheNames.filter((name) => name !== "gxt-cache-v3").map((name) => caches.delete(name))
       );
     })
   );
@@ -56,7 +56,7 @@ self.addEventListener("fetch", (event) => {
         fetch(event.request)
           .then((res) => {
             const resClone = res.clone();
-            caches.open("sxt-cache-v2").then((cache) => {
+            caches.open("gxt-cache-v3").then((cache) => {
               cache.put(event.request, resClone);
             });
             return res;

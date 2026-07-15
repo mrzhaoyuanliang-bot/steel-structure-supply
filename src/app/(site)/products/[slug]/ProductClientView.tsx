@@ -15,6 +15,7 @@ import {
   getParseStrategy,
   resolveProductCode,
   shouldShowPriceTableWeight,
+  getProductEnglishName,
 } from "@/lib/productCatalog";
 import {
   parseSpecAB_C,
@@ -173,6 +174,7 @@ interface ApiQuoteOptionsResponse {
   ok: boolean;
   fields?: QuoteField[];
   specThicknessPairs?: QuoteSpecThicknessPair[];
+  materialPairs?: QuoteSpecMaterialPair[];
   specMaterialPairs?: QuoteSpecMaterialPair[];
   message?: string;
 }
@@ -469,10 +471,10 @@ async function apiPublicBestPrice(payload: {
     });
     const json = (await res.json().catch(() => null)) as ApiBestPriceResponse | null;
     if (!json?.ok)
-      return { ok: false, data: null, error: json?.error || json?.message || "未命中" };
+      return { ok: false, data: null, error: json?.error || json?.message || "No match" };
     return { ok: true, data: (json.data as UnifiedPriceRow) || null };
   } catch (e: unknown) {
-    return { ok: false, data: null, error: getErrorMessage(e) || "请求失败" };
+    return { ok: false, data: null, error: getErrorMessage(e) || "Request failed" };
   }
 }
 
@@ -514,7 +516,7 @@ async function apiPublicMatrixList(payload: {
         ok: false,
         rows: [] as UnifiedPriceRow[],
         total: 0,
-        error: json?.error || json?.msg || "查询失败",
+        error: json?.error || json?.msg || "Query failed",
       };
     }
     return {
@@ -530,7 +532,7 @@ async function apiPublicMatrixList(payload: {
       ok: false,
       rows: [] as UnifiedPriceRow[],
       total: 0,
-      error: isAbortError ? "查询超时，请重试" : getErrorMessage(e) || "请求失败",
+      error: isAbortError ? "Query timeout, please retry" : getErrorMessage(e) || "Request failed",
       canSeeNet: false,
     };
   } finally {
@@ -556,10 +558,10 @@ async function apiToggleFavorite(payload: {
       cache: "no-store",
     });
     const json = (await res.json().catch(() => null)) as ApiToggleFavoriteResponse | null;
-    if (!json?.ok) return { ok: false, error: json?.error || "收藏失败" };
+    if (!json?.ok) return { ok: false, error: json?.error || "Favorite failed" };
     return { ok: true, favorited: json.favorited };
   } catch (e: unknown) {
-    return { ok: false, error: getErrorMessage(e) || "请求失败" };
+    return { ok: false, error: getErrorMessage(e) || "Request failed" };
   }
 }
 
@@ -615,13 +617,13 @@ async function apiQuoteOptions(code: string): Promise<{
         fields: [] as QuoteField[],
         pairs: [] as QuoteSpecThicknessPair[],
         materialPairs: [] as QuoteSpecMaterialPair[],
-        error: json?.message || "获取失败",
+        error: json?.message || "Failed to load options",
       };
     return {
       ok: true,
       fields: (json.fields || []) as QuoteField[],
       pairs: (json.specThicknessPairs || []) as QuoteSpecThicknessPair[],
-      materialPairs: (json.specMaterialPairs || []) as QuoteSpecMaterialPair[],
+      materialPairs: (json.specMaterialPairs || json.materialPairs || []) as QuoteSpecMaterialPair[],
     };
   } catch (e: unknown) {
     return {
@@ -629,7 +631,7 @@ async function apiQuoteOptions(code: string): Promise<{
       fields: [] as QuoteField[],
       pairs: [] as QuoteSpecThicknessPair[],
       materialPairs: [] as QuoteSpecMaterialPair[],
-      error: getErrorMessage(e) || "请求失败",
+      error: getErrorMessage(e) || "Request failed",
     };
   }
 }
@@ -1102,6 +1104,10 @@ export default function ProductClientView({
     : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
   const phoneList = settings?.phone_list?.length ? settings.phone_list : ["15620702717"];
 
+  const productEnglishName = useMemo(
+    () => getProductEnglishName(product.name) || product.name,
+    [product.name]
+  );
   const currentProductType = resolveProductType(product);
   const parseStrategy = ((getParseStrategy(currentProductType) as ParseStrategy) ||
     "WT") as ParseStrategy;
@@ -1182,7 +1188,7 @@ export default function ProductClientView({
     selectedMaterial || initialSmartPrice?.material || product.material || "Q235/Q355";
   const modelText = useMemo(() => {
     if (manualSpecOverride && selectedSpec) return selectedSpec;
-    return originalSpec || selectedSpec || "多规格可选";
+    return originalSpec || selectedSpec || "Multiple specs available";
   }, [manualSpecOverride, originalSpec, selectedSpec]);
 
   const productPrice = product.price;
@@ -1709,7 +1715,7 @@ export default function ProductClientView({
       const isProbeFirstPage = reset && next === 1 && !strOrEmpty(finalQ || "");
 
       if (!res.ok) {
-        setListErr(res.error || "查询失败");
+        setListErr(res.error || "Query failed");
 
         if (isProbeFirstPage) {
           setHasPriceData(false);
@@ -1901,7 +1907,7 @@ export default function ProductClientView({
           productId: product.id,
           productName: product.name,
           specification: row.spec || product.spec || "",
-          detail: "收藏成功",
+          detail: "Favorited",
         }).catch(() => {});
       }
     },
@@ -1920,7 +1926,7 @@ export default function ProductClientView({
     () => (priceState.warehouseName || product.origin || "天津").trim(),
     [priceState.warehouseName, product.origin]
   );
-  const seoSpec = useMemo(() => (modelText || "").trim() || "多规格", [modelText]);
+  const seoSpec = useMemo(() => (modelText || "").trim() || "Multiple Specs", [modelText]);
   const seoMaterial = useMemo(
     () => (materialDisplay || "").trim() || "Q235/Q355",
     [materialDisplay]
@@ -1945,15 +1951,15 @@ export default function ProductClientView({
           : `${CANONICAL}${mainImage}`
         : `${CANONICAL}/images/default-product.webp`;
 
-    const name = `${product.name} ${seoMaterial} ${seoSpec}`;
+    const name = `${productEnglishName} ${seoMaterial} ${seoSpec}`;
     const desc = [
-      `${sellerName}现货供应${product.name}，仓库/货源：${seoWarehouse}。`,
-      `常用规格：${seoSpec}，材质：${seoMaterial}，执行标准：${product.standard || "GB/T 国标"}。`,
+      `${sellerName} supplies ${productEnglishName}, warehouse/source: ${seoWarehouse}.`,
+      `Common spec: ${seoSpec}, material: ${seoMaterial}, standard: ${product.standard || "GB/T"}.`,
       seoOfferPrice
-        ? `今日含税参考价：¥${formatCNY(seoOfferPrice)}/${priceState.unit || "吨"}（以实际订单为准）。`
-        : `支持按规格快速询价，含税报价随行情实时更新。`,
-      `产品ID：${product.id}，更新时间：${seoUpdated || currentDate || ""}。`,
-      `关键词：天津大邱庄钢材、${product.name}价格、含税报价、现货供应、工程用钢。`,
+        ? `Today's reference price: ¥${formatCNY(seoOfferPrice)}/${priceState.unit || "ton"} (subject to actual order).`
+        : `Quick inquiry by spec supported. Tax-inclusive quotes update in real-time.`,
+      `Product ID: ${product.id}, updated: ${seoUpdated || currentDate || ""}.`,
+      `Keywords: steel supplier, ${productEnglishName}, steel price, factory direct, construction steel.`,
     ]
       .filter(Boolean)
       .join(" ");
@@ -1990,9 +1996,9 @@ export default function ProductClientView({
   }, [
     companyName,
     product.id,
-    product.name,
     product.slug,
     product.standard,
+    productEnglishName,
     seoWarehouse,
     seoSpec,
     seoMaterial,
@@ -2149,12 +2155,12 @@ export default function ProductClientView({
     <div className="bg-[#f8f9fa] min-h-screen font-sans">
       <div className="max-w-7xl mx-auto px-4 py-6 lg:py-8 relative">
         {/* ✅ 拆：面包屑 */}
-        <ProductBreadcrumb productName={product.name} />
+        <ProductBreadcrumb productName={productEnglishName} />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 mb-10 items-stretch">
           {/* Left */}
           <ProductHeroGallery
-            productName={product.name}
+            productName={productEnglishName}
             materialDisplay={materialDisplay}
             gallery={gallery}
             activeIndex={activeIndex}
@@ -2166,7 +2172,7 @@ export default function ProductClientView({
           <div className="lg:col-span-5 flex flex-col h-full">
             <ProductRightPanel
               productId={product.id}
-              productName={product.name}
+              productName={productEnglishName}
               productType={currentProductType} // ✅ 新增：产品词典 code
               currentDate={currentDate}
               modelText={modelText}
@@ -2319,12 +2325,12 @@ export default function ProductClientView({
         <div className="mt-2 mb-3 rounded-2xl border border-gray-200 bg-white px-4 py-4 sm:px-5 sm:py-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="text-sm sm:text-base font-extrabold text-gray-900">采购流程建议</div>
+              <div className="text-sm sm:text-base font-extrabold text-gray-900">Procurement Process</div>
               <div className="mt-2 hidden sm:block text-sm font-semibold text-gray-800">
-                收藏规格 → 查看更新 → 确认库存 → 签订合同 → 装车发货
+                Save specs → Check updates → Confirm stock → Sign contract → Dispatch
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:hidden">
-                {["① 收藏规格", "② 查看更新", "③ 确认库存", "④ 签订合同", "⑤ 装车发货"].map(
+                {["① Save specs", "② Check updates", "③ Confirm stock", "④ Sign contract", "⑤ Dispatch"].map(
                   (step) => (
                     <span
                       key={step}
@@ -2336,7 +2342,7 @@ export default function ProductClientView({
                 )}
               </div>
               <div className="mt-1 text-xs text-gray-500">
-                钢材价格当日可能有波动，联系销售经理确认。
+                Steel prices may fluctuate daily. Contact our sales team to confirm.
               </div>
             </div>
 
@@ -2346,14 +2352,14 @@ export default function ProductClientView({
                 onClick={() => router.push("/favorites")}
                 className="inline-flex flex-1 sm:flex-none items-center justify-center rounded-full bg-gray-900 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-gray-800 transition"
               >
-                去收藏
+                Favorites
               </button>
               <button
                 type="button"
                 onClick={() => router.push("/contact")}
                 className="inline-flex flex-1 sm:flex-none items-center justify-center rounded-full border border-gray-200 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-gray-800 hover:bg-gray-50 transition"
               >
-                联系销售
+                Contact Sales
               </button>
             </div>
           </div>
@@ -2379,29 +2385,29 @@ export default function ProductClientView({
 
                 <div className="mt-10 p-5 rounded-2xl border border-gray-100 bg-slate-50/40">
                   <h4 className="text-sm font-extrabold text-gray-900 mb-2">
-                    天津大邱庄 {product.name} 含税报价参考（实时更新）
+                    {productEnglishName} — Reference Price (Real-time)
                   </h4>
                   <p className="text-xs text-gray-600 leading-6">
-                    本页面展示的价格为<strong className="text-gray-900">含税参考价</strong>
-                    （默认含13%专票）。 当前查询产品为：
-                    <span className="font-semibold text-gray-900"> {product.name}</span>
-                    ，常用规格 <span className="font-semibold text-gray-900">{seoSpec}</span>
-                    ，材质 <span className="font-semibold text-gray-900">{seoMaterial}</span>
-                    ，仓库/货源 <span className="font-semibold text-gray-900">{seoWarehouse}</span>
-                    。
+                    Prices shown on this page are <strong className="text-gray-900">tax-inclusive reference prices</strong>
+                    (VAT 13% invoice incl. by default). Current product:
+                    <span className="font-semibold text-gray-900"> {productEnglishName}</span>
+                    , common spec <span className="font-semibold text-gray-900">{seoSpec}</span>
+                    , material <span className="font-semibold text-gray-900">{seoMaterial}</span>
+                    , warehouse/source <span className="font-semibold text-gray-900">{seoWarehouse}</span>
+                    .
                     {seoOfferPrice ? (
                       <>
                         {" "}
-                        今日含税参考价约为{" "}
+                        Today&apos;s reference price:{" "}
                         <span className="font-extrabold text-red-600">
                           ¥{formatCNY(seoOfferPrice)}
                         </span>
-                        /{priceState.unit || "吨"}，更新时间{" "}
+                        /{priceState.unit || "ton"}, updated{" "}
                         <span className="font-mono text-gray-800">{seoUpdated || currentDate}</span>
-                        。
+                        .
                       </>
                     ) : (
-                      <> 当前为“按规格询价”状态，可在上方输入规格/厚度快速查询含税价。</>
+                      <> Currently in &quot;inquiry by spec&quot; mode. Enter spec/thickness above to get a quick tax-incl. price.</>
                     )}
                     <br />
                     <span className="text-[11px] text-gray-500"></span>

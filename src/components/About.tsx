@@ -6,14 +6,12 @@ import { useSiteSettings } from "@/hooks/useSiteSettings";
 
 export default function About() {
   const { settings } = useSiteSettings();
-  const companyName = settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
-  const aboutText = (settings?.seo_desc || "").trim();
-  const aboutLines = aboutText
-    ? aboutText
-        .split(/\n+/)
-        .map((line) => line.trim())
-        .filter(Boolean)
-    : [];
+  const companyName =
+    settings?.company_name_en ||
+    settings?.site_name_en ||
+    settings?.company_name ||
+    settings?.site_name ||
+    "GXT Steel Hub";
 
   return (
     <section className="relative w-full bg-white py-14">
@@ -28,40 +26,32 @@ export default function About() {
           {/* 左侧文字介绍 */}
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-yellow-300/25 bg-yellow-300/10 px-3 py-1 text-xs font-extrabold text-yellow-200">
-              关于我们
+              About Us
             </div>
             <h2 className="mt-4 text-2xl font-extrabold tracking-normal text-white md:text-3xl">
-              关于{companyName}
+              {companyName}
             </h2>
-            {aboutLines.length > 0 ? (
-              <div className="mt-5 space-y-4">
-                {aboutLines.map((line, idx) => (
-                  <p key={idx} className="text-[15px] leading-7 text-white/70 md:text-base">
-                    {line}
-                  </p>
-                ))}
-              </div>
-            ) : (
-              <div className="mt-5 space-y-4">
+            <div className="mt-5 space-y-4">
                 <p className="text-[15px] leading-7 text-white/70 md:text-base">
-                  {companyName}是一家专注于钢铁销售与加工配送的企业，主营方管、镀锌管、
-                  角钢、槽钢、带钢等系列产品。公司依托天津大邱庄钢铁产业集群， 库存充足，发货高效。
+                  {companyName} specializes in the supply, processing, and distribution of steel
+                  products including square tubes, galvanized pipes, angles, channels, and strip
+                  steel. We review each inquiry against the requested specification, quantity,
+                  packing, and delivery requirements.
                 </p>
                 <p className="text-[15px] leading-7 text-white/70 md:text-base">
-                  我们致力于为客户提供“一站式钢材采购解决方案”，从选材、加工到运输全流程可追溯，
-                  赢得众多客户信任。
+                  Our service covers specification matching, sourcing coordination, selected
+                  processing support, documentation communication, and delivery coordination.
                 </p>
-              </div>
-            )}
+            </div>
           </div>
 
           {/* 右侧四宫格优势 */}
           <div className="grid grid-cols-2 gap-4">
             {[
-              { title: "现货库存", desc: "5000+吨常备库存，规格齐全" },
-              { title: "快速发货", desc: "天津大邱庄仓库直发，全国配送" },
-              { title: "加工定制", desc: "支持切割、打孔、镀锌等工艺" },
-              { title: "价格透明", desc: "每日行情更新，报价实时透明" },
+              { title: "Product Sourcing", desc: "Strip, pipe and profile steel matched to your requested specification" },
+              { title: "Delivery Coordination", desc: "Packing and delivery details confirmed with each quotation" },
+              { title: "Custom Processing", desc: "Slitting, cutting, punching, galvanizing & more available" },
+              { title: "Competitive Sourcing", desc: "Mill & stock sourcing with market-aligned, RFQ-based pricing" },
             ].map((item, i) => (
               <motion.div
                 key={i}

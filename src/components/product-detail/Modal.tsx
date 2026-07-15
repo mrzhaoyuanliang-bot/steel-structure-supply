@@ -39,7 +39,7 @@ export default function Modal({
             <button
               onClick={onClose}
               className="absolute top-4 right-4 p-1 rounded-full bg-gray-50 text-gray-400 hover:bg-gray-100 hover:text-gray-900 transition-colors"
-              aria-label="关闭"
+              aria-label="Close"
             >
               <X size={18} />
             </button>

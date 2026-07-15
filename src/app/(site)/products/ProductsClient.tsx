@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import ProductCard from "@/components/ProductCard";
-import { TrendingUp, FilterX, MousePointer2 } from "lucide-react";
+import { FilterX, MousePointer2 } from "lucide-react";
 import {
   getProductBrowseCategories,
   getProductBrowseCategory,
+  getCategoryEnglishLabel,
   PRODUCT_CATALOG,
   type ProductBrowseCategory,
 } from "@/lib/productCatalog";
@@ -280,26 +281,18 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
             animate={enableListMotion ? { opacity: 1, x: 0 } : undefined}
             className="text-2xl font-black tracking-tight text-gray-900 md:text-3xl"
           >
-            产品中心
+            Products
           </motion.h1>
-          <Link
-            href="/prices"
-            className="group mx-auto mt-3 flex w-fit items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-md shadow-blue-100 transition-all hover:bg-blue-700 sm:hidden"
-          >
-            <TrendingUp size={16} className="group-hover:scale-110 transition-transform" />
-            进入智能查价
-          </Link>
           <p className="mt-1.5 flex items-center justify-center gap-1.5 text-sm text-gray-500 sm:justify-start">
             <MousePointer2 size={13} className="text-gray-400" />
-            实时现货库存 · 规格镜像识别已开启 · 价格每日更新
+            Product range · Specification matching · Quote on request
           </p>
         </div>
         <Link
-          href="/prices"
-          className="group mx-auto hidden items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-md shadow-blue-100 transition-all hover:bg-blue-700 sm:mx-0 sm:flex"
+          href="/contact"
+          className="group mx-auto hidden items-center gap-2 rounded-xl bg-green-700 px-4 py-2 text-sm font-bold text-white shadow-md shadow-green-100 transition-all hover:bg-green-800 sm:mx-0 sm:flex"
         >
-          <TrendingUp size={16} className="group-hover:scale-110 transition-transform" />
-          进入智能查价
+          Request a Quote
         </Link>
       </div>
 
@@ -317,7 +310,7 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
                     : "text-gray-500 hover:text-gray-800"
                 }`}
               >
-                {cat}
+                {getCategoryEnglishLabel(cat)}
               </button>
             ))}
           </div>
@@ -325,7 +318,7 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
           {selectedCategory !== "全部" && secondaryOptions.length > 0 ? (
             <div className="flex flex-1 flex-wrap items-center justify-center gap-1 rounded-xl border border-dashed border-gray-200 bg-white px-2 py-1 lg:justify-start">
               <span className="hidden px-2 text-[11px] font-medium tracking-wide text-gray-400 lg:inline">
-                二级目录
+                Sub Category
               </span>
               <div className="hidden h-4 w-px bg-gray-200 lg:block" />
               {secondaryOptions.map((option) => (
@@ -344,7 +337,7 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
             </div>
           ) : (
             <div className="hidden flex-1 items-center justify-end text-xs font-medium text-gray-400 lg:flex">
-              共 {filteredProducts.length} 个产品
+              {filteredProducts.length} products
             </div>
           )}
         </div>
@@ -361,13 +354,13 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
             <div className="bg-white w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
               <FilterX className="text-gray-300" size={24} />
             </div>
-            <h3 className="text-gray-900 font-bold mb-1">未找到匹配产品</h3>
-            <p className="text-gray-400 text-xs mb-6">尝试切换一级目录或二级目录</p>
+            <h3 className="text-gray-900 font-bold mb-1">No Products Found</h3>
+            <p className="text-gray-400 text-xs mb-6">Try switching categories or sub-categories</p>
             <button
               onClick={handleReset}
               className="px-6 py-2 bg-white border border-gray-200 rounded-full text-xs font-bold text-gray-600 hover:bg-gray-100 transition-colors"
             >
-              重置所有筛选
+              Reset Filters
             </button>
           </motion.div>
         ) : (
@@ -405,7 +398,7 @@ export default function ProductsClient({ initialProducts }: { initialProducts: P
         whileInView={enableListMotion ? { opacity: 1 } : undefined}
         className="text-center text-gray-400 text-[10px] mt-16 font-medium uppercase tracking-widest"
       >
-        Tianjin Gangxintong Trading Co., Ltd. · Steel Information Platform
+        GXT Steel Hub · Steel Supply & Fabrication
       </motion.p>
     </div>
   );

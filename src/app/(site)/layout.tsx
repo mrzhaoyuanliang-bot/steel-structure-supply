@@ -1,6 +1,4 @@
 // src/app/(site)/layout.tsx
-import fs from "fs";
-import path from "path";
 import type { Metadata } from "next";
 import ScrollToTop from "@/components/ScrollToTop";
 
@@ -9,86 +7,51 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 const DEFAULT_HOME_META = {
-  title: "天津市钢信通商贸有限公司 | 方管、带钢、角钢、槽钢、H型钢报价平台",
+  title: "GXT Steel Hub | Steel Products & Fabrication Supply",
   description:
-    "提供方管、带钢、角钢、槽钢、H型钢、镀锌管、热轧带钢等天津大邱庄钢材行情报价，实时更新价格与新闻资讯。",
+    "Steel structure and steel products supplier offering steel fabrication, steel buildings, warehouses, workshops, carports, and a full range of steel products including sheets, pipes, and profile steel. Send us your specs for a tailored quote.",
   keywords: [
-    "方管",
-    "带钢",
-    "镀锌方管",
-    "镀锌带钢",
-    "角钢",
-    "槽钢",
-    "H型钢",
-    "热轧带钢",
-    "天津钢信通",
-    "钢材报价",
-    "大邱庄",
+    "steel structure",
+    "steel building",
+    "steel fabrication",
+    "steel structure supplier",
+    "China steel supplier",
+    "steel warehouse",
+    "steel workshop",
+    "steel carport",
+    "steel products",
+    "steel sheets",
+    "steel pipes",
+    "profile steel",
   ],
 };
 
-type SeoMetaFile = {
-  home?: {
-    title?: string;
-    description?: string;
-    keywords?: string[] | string;
-  };
-};
-
-function readSeoHomeMeta() {
-  const candidates = [
-    path.join(process.cwd(), "public/logs/seo-meta.json"),
-    path.join(process.cwd(), "public/app/seo-meta.json"),
-  ];
-
-  for (const file of candidates) {
-    try {
-      if (!fs.existsSync(file)) continue;
-      const parsed = JSON.parse(fs.readFileSync(file, "utf-8")) as SeoMetaFile;
-      if (parsed?.home && typeof parsed.home === "object") return parsed.home;
-    } catch {
-      // keep default metadata when runtime SEO data is unavailable
-    }
-  }
-
-  return {};
-}
-
-function normalizeKeywords(
-  value: SeoMetaFile["home"] extends infer Home
-    ? Home extends { keywords?: infer Keywords }
-      ? Keywords
-      : never
-    : never
-) {
-  if (Array.isArray(value)) return value.filter(Boolean);
-  if (typeof value === "string")
-    return value
-      .split(/[,，、]/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-  return DEFAULT_HOME_META.keywords;
-}
-
 export async function generateMetadata(): Promise<Metadata> {
-  const homeMeta = readSeoHomeMeta();
-  const title = homeMeta.title || DEFAULT_HOME_META.title;
-  const description = homeMeta.description || DEFAULT_HOME_META.description;
-  const keywords = normalizeKeywords(homeMeta.keywords);
+  // Use fixed English metadata only — ignore DB settings and seo-meta.json
+  // to prevent Chinese SEO automation content from leaking into public pages.
+  const title = DEFAULT_HOME_META.title;
+  const description = DEFAULT_HOME_META.description;
+  const keywords = DEFAULT_HOME_META.keywords;
 
   return {
-    metadataBase: new URL("https://gangxintong.com"),
+    metadataBase: new URL("https://mysteelhub.com"),
     title,
     description,
     keywords,
     openGraph: {
       title,
       description,
-      url: "https://gangxintong.com",
-      siteName: "Steel Xintong",
-      images: [{ url: "/images/banner.webp", width: 1200, height: 630, alt: "钢信通首页横幅" }],
-      locale: "zh_CN",
+      url: "https://mysteelhub.com",
+      siteName: "GXT Steel Hub",
+      images: [{ url: "/images/banner.webp", width: 1200, height: 630, alt: "GXT Steel Hub steel products and fabrication" }],
+      locale: "en_US",
       type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: ["/images/banner.webp"],
     },
   };
 }

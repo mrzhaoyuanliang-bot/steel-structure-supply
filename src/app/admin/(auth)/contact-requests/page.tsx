@@ -3,7 +3,12 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { formatDateTimeInShanghai } from "@/lib/date";
+
+function isPdfAttachment(url?: string | null) {
+  return Boolean(url && /\.pdf(?:$|\?)/i.test(url));
+}
 
 export default function ContactRequestsPage() {
   const [data, setData] = useState<
@@ -12,8 +17,8 @@ export default function ContactRequestsPage() {
       phone: string;
       message: string;
       imageUrl?: string;
-      created_at: string;
-      status: "pending" | "done";
+      createdAt: string;
+      status: "pending" | "resolved";
     }>
   >([]);
   const [total, setTotal] = useState(0);
@@ -26,7 +31,12 @@ export default function ContactRequestsPage() {
     async function () {
       setLoading(true);
 
-      const url = `/api/admin/contact-requests?page=${page}&pageSize=${pageSize}&search=${search}`;
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(pageSize),
+        search,
+      });
+      const url = `/api/admin/contact-requests?${params.toString()}`;
 
       const res = await fetch(url);
       const json = await res.json();
@@ -51,6 +61,7 @@ export default function ContactRequestsPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     });
+    window.dispatchEvent(new Event("gxt:contact-count-refresh"));
     loadData();
   }
 
@@ -114,7 +125,16 @@ export default function ContactRequestsPage() {
 
                   {/* 图片 */}
                   <td className="p-3">
-                    {item.imageUrl ? (
+                    {item.imageUrl && isPdfAttachment(item.imageUrl) ? (
+                      <a
+                        href={item.imageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-blue-600 hover:underline"
+                      >
+                        查看 PDF
+                      </a>
+                    ) : item.imageUrl ? (
                       <Image
                         src={item.imageUrl}
                         alt=""
@@ -143,11 +163,17 @@ export default function ContactRequestsPage() {
 
                   {/* 时间 */}
                   <td className="p-3 text-gray-500 text-xs">
-                    {formatDateTimeInShanghai(item.created_at)}
+                    {formatDateTimeInShanghai(item.createdAt)}
                   </td>
 
                   {/* 操作按钮 */}
                   <td className="p-3 space-x-2">
+                    <Link
+                      href={`/admin/contact-requests/${item.id}`}
+                      className="inline-flex border border-gray-200 px-3 py-1 text-xs rounded hover:bg-gray-50"
+                    >
+                      查看详情
+                    </Link>
                     {item.status === "pending" ? (
                       <button
                         onClick={() => updateStatus(item.id, "resolved")}

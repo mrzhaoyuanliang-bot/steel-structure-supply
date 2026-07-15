@@ -50,7 +50,7 @@ export default function WechatQrModal({
             type="button"
             onClick={goPrev}
             className="absolute left-0 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/90 p-2 text-gray-700 shadow hover:bg-white"
-            aria-label="上一张二维码"
+            aria-label="Previous QR code"
           >
             <ChevronLeft size={18} />
           </button>
@@ -59,7 +59,7 @@ export default function WechatQrModal({
         <div className="p-2 border border-gray-100 rounded-xl inline-block bg-white shadow-sm">
           <Image
             src={activeUrl}
-            alt={`微信二维码 ${index + 1}`}
+            alt={`WeChat QR ${index + 1}`}
             width={220}
             height={220}
             className="rounded-lg"
@@ -71,17 +71,17 @@ export default function WechatQrModal({
             type="button"
             onClick={goNext}
             className="absolute right-0 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/90 p-2 text-gray-700 shadow hover:bg-white"
-            aria-label="下一张二维码"
+            aria-label="Next QR code"
           >
             <ChevronRight size={18} />
           </button>
         ) : null}
       </div>
 
-      <p className="text-gray-800 font-bold mt-4 text-lg">扫码添加业务经理</p>
+      <p className="text-gray-800 font-bold mt-4 text-lg">Scan to Add Sales Manager</p>
       {isMulti ? (
         <>
-          <p className="mt-1 text-xs text-gray-500">左右滑动可切换二维码</p>
+          <p className="mt-1 text-xs text-gray-500">Swipe left/right to switch</p>
           <div className="mt-3 flex items-center justify-center gap-2">
             {items.map((_, dotIndex) => (
               <button
@@ -92,7 +92,7 @@ export default function WechatQrModal({
                   "h-2.5 rounded-full transition-all",
                   dotIndex === index ? "w-6 bg-green-600" : "w-2.5 bg-gray-300",
                 ].join(" ")}
-                aria-label={`查看第 ${dotIndex + 1} 张二维码`}
+                aria-label={`View QR ${dotIndex + 1}`}
               />
             ))}
           </div>

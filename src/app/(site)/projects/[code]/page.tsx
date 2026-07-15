@@ -3,17 +3,13 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import ProjectDetailClient from "./ProjectDetailClient";
+import { getProjectDisplay } from "@/data/projectDisplayData";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function getSiteBaseUrl() {
-  const raw = process.env.NEXT_PUBLIC_BASE_URL || "https://gangxintong.com";
-  try {
-    return new URL(raw.replace(/\/+$/, ""));
-  } catch {
-    return new URL("https://gangxintong.com");
-  }
+  return new URL("https://mysteelhub.com");
 }
 
 export async function generateMetadata(ctx: {
@@ -36,26 +32,34 @@ export async function generateMetadata(ctx: {
       isPublished: true,
     },
   });
-  if (!p) return { title: "项目不存在" };
+  if (!p) return { title: "Project Not Found" };
 
   const baseUrl = getSiteBaseUrl();
   const canonicalPath = `/projects/${encodeURIComponent(p.code)}`;
-  const description = p.summary || `${p.title}：按需给方案、给交期、给报价。`;
+  const display = getProjectDisplay(p.code);
+  const displayTitle = display?.title ?? p.title;
+  const description = display?.summary ?? p.summary ?? `${displayTitle} — custom steel fabrication with tailored specs, lead times, and pricing.`;
 
   return {
     metadataBase: baseUrl,
-    title: `${p.title} | 项目与加工定制`,
-    description,
-    alternates: { canonical: canonicalPath },
-    robots: { index: true, follow: true },
-    openGraph: {
-      type: "article",
-      url: new URL(canonicalPath, baseUrl).toString(),
-      title: `${p.title} | 项目与加工定制`,
+      title: `${displayTitle} | Projects & Fabrication`,
       description,
-      images: p.heroImageThumb || p.heroImage ? [p.heroImageThumb || p.heroImage || ""] : undefined,
-      siteName: "钢信通",
-    },
+      alternates: { canonical: canonicalPath },
+      robots: { index: true, follow: true },
+      openGraph: {
+        type: "article",
+        url: new URL(canonicalPath, baseUrl).toString(),
+        title: `${displayTitle} | Projects & Fabrication`,
+        description,
+        images: p.heroImageThumb || p.heroImage ? [p.heroImageThumb || p.heroImage || ""] : undefined,
+        siteName: "GXT Steel Hub",
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: `${displayTitle} | Projects & Fabrication`,
+        description,
+        images: p.heroImageThumb || p.heroImage ? [p.heroImageThumb || p.heroImage || ""] : undefined,
+      },
   };
 }
 
@@ -81,6 +85,7 @@ export default async function ProjectDetailPage(ctx: { params: Promise<{ code: s
 
   return (
     <ProjectDetailClient
+      code={p.code}
       project={{
         id: p.id,
         title: p.title,

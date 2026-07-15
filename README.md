@@ -119,13 +119,11 @@ ALIYUN_SMS_TEMPLATE_PRICE=***
 ALIYUN_APP_CODE=***
 ```
 
-#### 地图与推送
+#### 地图
 
 ```bash
 NEXT_PUBLIC_AMAP_KEY=***
 NEXT_PUBLIC_AMAP_REST_KEY=***
-BAIDU_PUSH_SITE=***
-BAIDU_PUSH_TOKEN=***
 ```
 
 说明：
@@ -133,7 +131,7 @@ BAIDU_PUSH_TOKEN=***
 - `ADMIN_PASS_HASH` 是后台密码的哈希值，不是明文密码。
 - `JWT_SECRET` 用于用户登录态。
 - `CRON_SECRET` 用于受保护的定时接口。
-- 若不使用 AI、短信、OCR、百度推送，对应功能会受限，但基础页面仍可运行。
+- 若不使用 AI、短信或 OCR，对应功能会受限，但基础页面仍可运行。
 
 ### 4.4 初始化数据库
 
@@ -210,7 +208,6 @@ npm run news:schedule       # 启动新闻定时任务
 npm run behavior:cleanup    # 清理行为日志
 npm run sales:director:report   # 生成销售总监报告
 npm run sales:favorite-alert    # 执行收藏价格提醒
-npm run baidu:push          # 提交 sitemap 到百度
 npm run zip                 # 打包项目归档
 ```
 
@@ -489,7 +486,6 @@ npm run zip                 # 打包项目归档
 - `scripts/auto-behavior-clean.ts`
 - `scripts/auto-sales-director-report.ts`
 - `scripts/auto-favorite-price-alert.ts`
-- `scripts/auto-baidu-push.ts`
 
 注意：
 

@@ -14,10 +14,10 @@ export default function RootError({ error, reset }: ErrorProps) {
 
   return (
     <div className="mx-auto flex min-h-[50vh] w-full max-w-3xl flex-col items-center justify-center px-6 py-16 text-center">
-      <p className="text-sm font-medium text-green-700">页面出现异常</p>
-      <h2 className="mt-3 text-2xl font-bold text-gray-900">暂时无法完成当前操作</h2>
+      <p className="text-sm font-medium text-green-700">Something went wrong</p>
+      <h2 className="mt-3 text-2xl font-bold text-gray-900">We could not complete this request</h2>
       <p className="mt-3 max-w-xl text-sm leading-6 text-gray-600">
-        系统刚刚捕获到一个运行错误。您可以先重试一次；如果问题持续存在，请稍后刷新页面。
+        Please try again. If the problem continues, return to the home page or contact our team.
       </p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         <button
@@ -25,14 +25,14 @@ export default function RootError({ error, reset }: ErrorProps) {
           onClick={reset}
           className="rounded-full bg-green-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-green-700"
         >
-          重新加载
+          Try Again
         </button>
         <button
           type="button"
           onClick={() => window.location.assign("/")}
           className="rounded-full border border-gray-300 px-5 py-2 text-sm font-medium text-gray-700 transition hover:border-gray-400 hover:text-gray-900"
         >
-          返回首页
+          Back to Home
         </button>
       </div>
     </div>

@@ -63,6 +63,88 @@ export type ProductCatalogItem = {
 export type ProductBrowseCategory = "全部" | "带钢" | "管材" | "型钢" | "其他";
 
 // ======================================================
+// ✅ 前台英文展示映射（集中维护，各组件复用）
+// ======================================================
+export const CATEGORY_ENGLISH_LABELS: Record<string, string> = {
+  "全部": "All Products",
+  "带钢": "Strip Steel",
+  "管材": "Steel Pipe",
+  "型钢": "Section Steel",
+  "板卷": "Sheet & Coil",
+  "其他": "Other Products",
+};
+export function getCategoryEnglishLabel(zh: string): string {
+  return CATEGORY_ENGLISH_LABELS[zh] || zh;
+}
+
+// ======================================================
+// ✅ 产品名称英文展示映射（只改前台展示，不改数据库）
+// ======================================================
+const PRODUCT_NAME_ENGLISH: Record<string, string> = {
+  // 带钢系列
+  "热轧带钢": "Hot Rolled Strip",
+  "热带": "Hot Rolled Strip",
+  "镀锌带钢": "Galvanized Strip",
+  "白带": "Galvanized Strip",
+  "锌带": "Galvanized Strip",
+  "带钢": "Strip Steel",
+  // 板卷系列
+  "镀锌卷板": "Galvanized Coil",
+  "镀锌卷": "Galvanized Coil",
+  "彩涂卷": "Color Coated Coil",
+  "彩涂卷钢": "Color Coated Coil",
+  // 管材系列
+  "方矩管": "Square & Rectangular Pipe",
+  "方管": "Square Pipe",
+  "镀锌方矩管": "Galvanized Square & Rectangular Pipe",
+  "镀锌方管": "Galvanized Square Pipe",
+  "镀锌带方矩管": "Galvanized Strip Square & Rectangular Pipe",
+  "锌铝镁方矩管": "Zinc-Aluminum-Magnesium Square Pipe",
+  "焊管（黑管）": "Welded Pipe (Black)",
+  "焊管": "Welded Pipe",
+  "镀锌管": "Galvanized Pipe",
+  "镀锌带圆管": "Galvanized Strip Round Pipe",
+  "锌铝镁圆管": "Zinc-Aluminum-Magnesium Round Pipe",
+  "螺旋焊管": "Spiral Welded Pipe",
+  // 型钢系列
+  "槽钢": "Channel Steel",
+  "镀锌槽钢": "Galvanized Channel Steel",
+  "角钢": "Angle Steel",
+  "镀锌角钢": "Galvanized Angle Steel",
+  "H 型钢": "H-Beam",
+  "H型钢": "H-Beam",
+  "工字钢": "I-Beam",
+  "镀锌工字钢": "Galvanized I-Beam",
+  "C 型钢": "C-Purlin",
+  "C型钢": "C-Purlin",
+  "Z 型钢": "Z-Purlin",
+  "Z型钢": "Z-Purlin",
+  "扁钢": "Flat Bar",
+  "热轧扁钢": "Hot Rolled Flat Bar",
+  "镀锌扁钢": "Galvanized Flat Bar",
+  "圆钢": "Round Steel Bar",
+  "镀锌圆钢": "Galvanized Round Steel Bar",
+  // 加工项目
+  "大棚加工": "Greenhouse Fabrication",
+  "带钢纵剪开平": "Strip Slitting & Leveling",
+  "带钢酸洗": "Strip Pickling",
+  "光伏车棚定制": "PV Carport Customization",
+};
+
+export function getProductEnglishName(zhName: string): string {
+  const trimmed = String(zhName || "").trim();
+  if (!trimmed) return "";
+  // Direct match first
+  if (PRODUCT_NAME_ENGLISH[trimmed]) return PRODUCT_NAME_ENGLISH[trimmed];
+  // Try matching partial (some DB names may have extra chars)
+  for (const [zh, en] of Object.entries(PRODUCT_NAME_ENGLISH)) {
+    if (trimmed.includes(zh) || zh.includes(trimmed)) return en;
+  }
+  // Fallback: return original
+  return trimmed;
+}
+
+// ======================================================
 // ✅ C/Z 型钢公共映射（避免 c_steel / z_steel 重复&不同步）
 // ======================================================
 const CZ_SIZE_TO_STRIP_WIDTH: Record<string, number> = {

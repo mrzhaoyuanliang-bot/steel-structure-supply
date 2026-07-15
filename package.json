@@ -1,6 +1,6 @@
 {
   "type": "module",
-  "name": "steel-xintong-frontend",
+  "name": "gxt-steel-hub",
   "version": "0.1.0",
   "private": true,
   "engines": {
@@ -26,9 +26,6 @@
     "sales:director:report": "tsx scripts/auto-sales-director-report.ts",
     "sales:favorite-alert": "tsx scripts/auto-favorite-price-alert.ts",
     "zip": "node scripts/zip-project.js",
-    "baidu:push": "tsx scripts/baidu-push.ts",
-    "baidu:push:dry": "tsx scripts/baidu-push.ts --dry-run",
-    "baidu:push:schedule": "tsx scripts/auto-baidu-push.ts",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
@@ -47,7 +44,8 @@
     "type-check": "tsc --noEmit",
     "format:check": "prettier --check .",
     "check-quality": "./scripts/check-quality.sh",
-    "sisyphus:check": "tsx scripts/check-sisyphus.ts"
+    "sisyphus:check": "tsx scripts/check-sisyphus.ts",
+    "launch:check": "tsx scripts/check-foreign-trade-launch.ts"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
@@ -60,6 +58,7 @@
     "@types/geoip-lite": "^1.4.4",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^20.19.27",
+    "@types/nodemailer": "^7.0.12",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@typescript-eslint/eslint-plugin": "^8.46.2",
@@ -107,6 +106,7 @@
     "next": "^16.0.10",
     "next-pwa": "^5.6.0",
     "node-cron": "^4.2.1",
+    "nodemailer": "^7.0.13",
     "openai": "^6.9.0",
     "postcss": "^8.5.6",
     "proxy-agent": "^5.0.0",

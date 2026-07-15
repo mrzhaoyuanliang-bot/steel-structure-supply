@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import HomeClient from "@/app/HomeClient";
 import { getDB, isRecoverableMysqlPoolError, resetDBPool } from "@/lib/db";
-import { BASE_PRICE_PRODUCTS, PRODUCT_CATALOG } from "@/lib/productCatalog";
+
 import { loadHomeInitialData } from "@/lib/homeInitialData";
 
 export const runtime = "nodejs";
@@ -91,42 +91,36 @@ function passthroughUrl(u: string | null | undefined) {
 }
 
 function buildAutoKeywords(companyName: string) {
-  const geo = ["天津", "静海", "大邱庄", "河北", "华北", "唐山", "沧州", "胜芳", "霸州"];
-  const intents = ["价格", "报价", "今日价格", "今日行情", "厂家报价", "现货规格表", "含税价"];
-
-  const baseProducts = BASE_PRICE_PRODUCTS.map((p) => p.label);
-  const allCatalogLabels = PRODUCT_CATALOG.map((p) => p.label);
-
   const core = [
     companyName,
-    `${companyName} 钢材`,
-    "钢材价格查询",
-    "钢材报价平台",
-    "厂家直发钢材",
-    "今日钢材价格表",
+    `${companyName} steel`,
+    "steel structure supplier",
+    "steel building solutions",
+    "steel construction China",
+    "structural steel supplier",
+    "steel fabrication China",
+    "steel portal frame",
+    "steel beam column supplier",
   ];
 
   const autoKeywords: string[] = [...core];
 
-  geo.forEach((g) => {
-    baseProducts.forEach((p) => {
-      intents.slice(0, 3).forEach((i) => {
-        autoKeywords.push(`${g}${p}${i}`);
-      });
+  const scopes = [
+    "steel structure", "steel building", "steel warehouse",
+    "steel workshop", "steel carport", "steel shed",
+  ];
+  const qualifiers = ["supplier", "fabrication", "quote", "steel products"];
+  scopes.forEach((s) => {
+    qualifiers.slice(0, 3).forEach((q) => {
+      autoKeywords.push(`${s} ${q}`);
     });
   });
 
-  const catalogTail = allCatalogLabels.slice(0, 30).map((x) => `${x}价格`);
-  return Array.from(new Set([...autoKeywords, ...catalogTail])).slice(0, 120);
+  return Array.from(new Set(autoKeywords)).slice(0, 120);
 }
 
 function getSiteBaseUrl() {
-  const raw = process.env.NEXT_PUBLIC_BASE_URL || "https://www.gangxintong.com";
-  try {
-    return new URL(raw);
-  } catch {
-    return new URL("https://www.gangxintong.com");
-  }
+  return new URL("https://mysteelhub.com");
 }
 
 function pickPrimaryPhone(input: unknown) {
@@ -144,26 +138,15 @@ function pickPrimaryPhone(input: unknown) {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [settings, banners] = await Promise.all([getSiteSettings(), getBanners(1)]);
+  const [, banners] = await Promise.all([getSiteSettings(), getBanners(1)]);
 
   const ogImage = passthroughUrl(pick<string | null>(banners?.[0] || {}, ["image_url"], null));
 
-  const companyName =
-    String(settings?.company_name || settings?.site_name || "").trim() ||
-    "天津市钢信通商贸有限公司";
-
-  const title =
-    String(settings?.seo_title || "").trim() ||
-    `${companyName}｜钢材价格查询·厂家直发·带钢/管材/型钢`;
-  const description =
-    String(settings?.seo_desc || settings?.slogan || "").trim() ||
-    "钢材价格与库存中控平台：厂家直发、真实报价、支持含税/不含税，提供带钢、镀锌带钢、管材、型钢等产品的智能查价与行情快照。";
-
-  const keywords =
-    (settings?.seo_keywords && String(settings.seo_keywords).trim()) ||
-    buildAutoKeywords(companyName).join("，");
-
   const baseUrl = getSiteBaseUrl();
+  const title = "GXT Steel Hub | Steel Products & Fabrication Supply";
+  const description =
+    "Steel structure and steel products supplier offering steel fabrication, steel building solutions, steel warehouses, workshops, carports, and a full range of steel products including steel sheets, pipes, and profile steel. Send us your specs for a tailored quote.";
+  const keywords = buildAutoKeywords("GXT Steel Hub").join(", ");
 
   return {
     metadataBase: baseUrl,
@@ -179,6 +162,12 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       images: ogImage ? [{ url: ogImage }] : undefined,
     },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: ogImage ? [ogImage] : undefined,
+    },
   };
 }
 
@@ -190,10 +179,16 @@ export default async function Page() {
   ]);
 
   const companyName: string =
-    String(settings?.company_name || settings?.site_name || "").trim() ||
-    "天津市钢信通商贸有限公司";
+    String(
+      settings?.company_name_en ||
+        settings?.site_name_en ||
+        settings?.company_name ||
+        settings?.site_name ||
+        ""
+    ).trim() ||
+    "GXT Steel Hub";
   const baseUrl = getSiteBaseUrl().toString();
-  const logoUrl = settings?.logo_url || `${baseUrl.replace(/\/$/, "")}/logo.png`;
+  const logoUrl = `${baseUrl.replace(/\/$/, "")}/logo.png`;
 
   const jsonLd: JsonLd = {
     "@context": "https://schema.org",
@@ -203,7 +198,7 @@ export default async function Page() {
         name: companyName,
         url: baseUrl,
         telephone: pickPrimaryPhone(settings?.phone),
-        email: settings?.email || undefined,
+        email: "wangnazhao@gmail.com",
         address: settings?.address || undefined,
         logo: logoUrl,
       },
@@ -211,11 +206,6 @@ export default async function Page() {
         "@type": "WebSite",
         name: companyName,
         url: baseUrl,
-        potentialAction: {
-          "@type": "SearchAction",
-          target: `${baseUrl.replace(/\/$/, "")}/prices?q={search_term_string}`,
-          "query-input": "required name=search_term_string",
-        },
       },
     ],
   };
@@ -229,7 +219,7 @@ export default async function Page() {
       <HomeClient
         settings={settings}
         banners={banners}
-        priceRows={initialData.priceRows}
+        priceRows={[]}
         projects={initialData.projects}
         productGallery={initialData.productGallery}
       />

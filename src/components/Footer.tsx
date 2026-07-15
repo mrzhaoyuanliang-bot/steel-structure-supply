@@ -1,192 +1,175 @@
 // src/components/Footer.tsx
 "use client";
 
-import { useState } from "react";
-import { Mail, MessageCircle, Phone } from "lucide-react";
-import PhoneSelectModal from "@/components/site/PhoneSelectModal";
-import WechatQrModal from "@/components/site/WechatQrModal";
-import { formatPhoneDisplay, useSiteSettings } from "@/hooks/useSiteSettings";
+import Link from "next/link";
+import { Mail, MessageCircle } from "lucide-react";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
 
 export default function Footer() {
-  const [showPhone, setShowPhone] = useState(false);
-  const [showQR, setShowQR] = useState(false);
   const currentYear = new Date().getFullYear();
-  const ICP = "津ICP备2025039822号-1";
   const { settings } = useSiteSettings();
 
-  const companyName = settings?.company_name || settings?.site_name || "天津市钢信通商贸有限公司";
-  const phones = settings?.phone_list?.length ? settings.phone_list : ["15620702717"];
-  const wechatId = settings?.email || "TJ-GXT";
-  const wechatQrUrls = settings?.wechat_qrcode_urls?.length
-    ? settings.wechat_qrcode_urls
-    : [settings?.wechat_qrcode_url || "/images/wechat_qrcode.webp"];
-  const email = "info@gangxintong.com";
-  const phoneDisplay = phones.map(formatPhoneDisplay).join(", ");
-  const friendLinks = [
-    { label: "天津友发", href: "#" },
-    { label: "天津方管厂", href: "#" },
-    { label: "中国钢材信息网", href: "#" },
-  ];
+  const companyName =
+    settings?.company_name_en ||
+    settings?.site_name_en ||
+    settings?.company_name ||
+    settings?.site_name ||
+    "GXT Steel Hub";
+  const email = "wangnazhao@gmail.com";
+  const whatsappDisplay = "+44 7761 220242";
+  const whatsappHref =
+    "https://wa.me/447761220242?text=Hello%2C%20I%20would%20like%20to%20request%20a%20quote%20for%20your%20steel%20products.";
 
   return (
     <footer className="bg-gray-900 text-gray-300 pt-10 pb-6">
       <div className="mx-auto max-w-7xl px-4">
-        <div className="sm:hidden space-y-4 text-left">
-          <div className="rounded-[28px] border border-white/8 bg-white/[0.03] px-5 py-5 shadow-[0_12px_30px_rgba(0,0,0,0.18)]">
-            <div className="text-[12px] font-medium uppercase tracking-[0.24em] text-gray-500">
-              Steel Xintong
-            </div>
-            <div className="mt-2 text-[17px] font-semibold leading-7 text-white">
-              © {currentYear} <span className="text-yellow-400">钢信通</span>
-            </div>
-            <div className="mt-2 text-[12px] leading-6 text-gray-400">{companyName}</div>
+        {/* ========== Mobile Footer ========== */}
+        <div className="sm:hidden space-y-5 text-left">
+          {/* Brand */}
+          <div>
+            <div className="text-lg font-semibold text-white">{companyName}</div>
+            <div className="mt-1 text-xs text-gray-400">Steel Supply & Fabrication</div>
           </div>
 
-          <div className="rounded-[28px] border border-white/8 bg-white/[0.03] px-5 py-5 shadow-[0_12px_30px_rgba(0,0,0,0.18)]">
+          {/* Contact */}
+          <div>
             <div className="text-[11px] font-medium uppercase tracking-[0.22em] text-gray-500">
               Contact
             </div>
-            <div className="mt-3 space-y-3 text-[12px] leading-6 text-gray-300">
-              <div className="flex items-start gap-2.5">
-                <Phone className="mt-1 h-3.5 w-3.5 shrink-0 text-gray-500" />
-                <div>
-                  <div className="text-gray-500">电话</div>
-                  <button
-                    type="button"
-                    onClick={() => setShowPhone(true)}
-                    className="text-left text-yellow-400 transition hover:opacity-85"
-                  >
-                    {phoneDisplay}
-                  </button>
-                </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <MessageCircle className="mt-1 h-3.5 w-3.5 shrink-0 text-gray-500" />
-                <div>
-                  <div className="text-gray-500">微信</div>
-                  <button
-                    type="button"
-                    onClick={() => setShowQR(true)}
-                    className="text-left transition hover:opacity-85"
-                  >
-                    {wechatId}
-                  </button>
-                </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <Mail className="mt-1 h-3.5 w-3.5 shrink-0 text-gray-500" />
-                <div>
-                  <div className="text-gray-500">邮箱</div>
-                  <div>{email}</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-[28px] border border-white/8 bg-white/[0.03] px-5 py-5 shadow-[0_12px_30px_rgba(0,0,0,0.18)]">
-            <div className="text-[11px] font-medium uppercase tracking-[0.22em] text-gray-500">
-              Links
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {friendLinks.map((link) => (
+            <div className="mt-2 space-y-2 text-[13px]">
+              <div className="flex items-center gap-2">
+                <MessageCircle className="h-3.5 w-3.5 shrink-0 text-green-400" />
                 <a
-                  key={link.label}
-                  href={link.href}
-                  className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[12px] leading-5 text-gray-300 transition hover:border-white/20 hover:bg-white/[0.08]"
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-green-400 transition hover:text-green-300"
                 >
-                  {link.label}
+                  WhatsApp {whatsappDisplay}
                 </a>
-              ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <Mail className="h-3.5 w-3.5 shrink-0 text-gray-500" />
+                <a href={`mailto:${email}`} className="hover:text-yellow-400 transition">
+                  {email}
+                </a>
+              </div>
             </div>
           </div>
 
-          <div className="rounded-[28px] border border-white/8 bg-white/[0.03] px-5 py-5 shadow-[0_12px_30px_rgba(0,0,0,0.18)]">
-            <div className="space-y-2">
-              <div className="text-[10px] leading-5 text-gray-500">备案信息</div>
-              <a
-                href="https://beian.miit.gov.cn/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block text-[11px] leading-5 text-gray-400 transition hover:text-gray-300"
-              >
-                {ICP}
-              </a>
-              <div className="text-[10px] leading-5 text-gray-600">工业和信息化部备案管理系统</div>
+          {/* Site Links */}
+          <div>
+            <div className="text-[11px] font-medium uppercase tracking-[0.22em] text-gray-500">
+              Quick Links
             </div>
+            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
+              <Link href="/products" className="text-gray-300 hover:text-yellow-400 transition">
+                Products
+              </Link>
+              <Link href="/projects" className="text-gray-300 hover:text-yellow-400 transition">
+                Projects
+              </Link>
+              <Link href="/contact" className="text-gray-300 hover:text-yellow-400 transition">
+                Contact / RFQ
+              </Link>
+              <Link href="/privacy" className="text-gray-300 hover:text-yellow-400 transition">
+                Privacy
+              </Link>
+            </div>
+          </div>
 
-            <div className="mt-4 space-y-2 border-t border-white/8 pt-4">
-              <div className="text-[10px] leading-5 text-gray-500">设计与运营</div>
-              <div className="text-[11px] leading-5 text-gray-400">
-                网站设计与运营：<span className="text-yellow-400">Steel Xintong</span>
-              </div>
-              <div className="text-[10px] leading-5 text-gray-600">版权所有，转载请注明来源。</div>
-            </div>
+          {/* Legal */}
+          <div className="pt-2 text-[11px] text-gray-500 border-t border-gray-800">
+            <p>
+              &copy; {currentYear} {companyName}. All rights reserved.
+            </p>
           </div>
         </div>
 
-        <div className="hidden text-center space-y-4 sm:block">
-          <p className="text-base font-medium">
-            © {currentYear} 钢信通 | {companyName}
-          </p>
+        {/* ========== Desktop Footer ========== */}
+        <div className="hidden sm:block">
+          <div className="grid grid-cols-3 gap-8">
+            {/* Brand */}
+            <div>
+              <div className="text-base font-semibold text-white">{companyName}</div>
+              <div className="mt-1 text-sm text-gray-400">Steel Supply & Fabrication</div>
+              <p className="mt-3 text-sm text-gray-400">
+                Steel structure and steel products supplier. Send us your specs for a tailored
+                quote.
+              </p>
+            </div>
 
-          <p className="text-sm opacity-80">
-            电话：
-            <button
-              type="button"
-              onClick={() => setShowPhone(true)}
-              className="text-yellow-400 transition hover:opacity-85"
-            >
-              {phoneDisplay}
-            </button>
-            　 微信：
-            <button
-              type="button"
-              onClick={() => setShowQR(true)}
-              className="transition hover:opacity-85"
-            >
-              {wechatId}
-            </button>
-            　 邮箱：
-            <span>{email}</span>
-          </p>
+            {/* Quick Links */}
+            <div>
+              <div className="text-sm font-medium uppercase tracking-wider text-gray-500">
+                Quick Links
+              </div>
+              <div className="mt-3 space-y-2 text-sm">
+                <Link
+                  href="/products"
+                  className="block text-gray-300 hover:text-yellow-400 transition"
+                >
+                  Products
+                </Link>
+                <Link
+                  href="/projects"
+                  className="block text-gray-300 hover:text-yellow-400 transition"
+                >
+                  Projects
+                </Link>
+                <Link
+                  href="/contact"
+                  className="block text-gray-300 hover:text-yellow-400 transition"
+                >
+                  Contact / RFQ
+                </Link>
+                <Link
+                  href="/privacy"
+                  className="block text-gray-300 hover:text-yellow-400 transition"
+                >
+                  Privacy Policy
+                </Link>
+              </div>
+            </div>
 
-          <div className="text-sm text-gray-400 space-x-3">
-            <span className="font-medium text-gray-300">友情链接：</span>
-            {friendLinks.map((link) => (
-              <a key={link.label} href={link.href} className="hover:text-yellow-400">
-                {link.label}
-              </a>
-            ))}
+            {/* Contact */}
+            <div>
+              <div className="text-sm font-medium uppercase tracking-wider text-gray-500">
+                Contact
+              </div>
+              <div className="mt-3 space-y-2 text-sm">
+                <div className="flex items-center gap-2">
+                  <MessageCircle className="h-4 w-4 shrink-0 text-green-400" />
+                  <a
+                    href={whatsappHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-green-400 transition hover:text-green-300"
+                  >
+                    WhatsApp {whatsappDisplay}
+                  </a>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Mail className="h-4 w-4 shrink-0 text-gray-500" />
+                  <a
+                    href={`mailto:${email}`}
+                    className="text-gray-300 hover:text-yellow-400 transition"
+                  >
+                    {email}
+                  </a>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <p className="text-xs text-gray-500">
-            <a
-              href="https://beian.miit.gov.cn/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-yellow-400"
-            >
-              {ICP}
-            </a>
-            <span className="mx-2 text-gray-700">|</span>
-            <span>工业和信息化部备案管理系统</span>
-          </p>
-
-          <p className="text-xs text-gray-600">
-            网站设计与运营：<span className="text-yellow-400">Steel Xintong</span>
-            ，版权所有，转载请注明来源。
-          </p>
+          {/* Legal / Copyright */}
+          <div className="mt-8 pt-6 border-t border-gray-800 text-center text-xs text-gray-500">
+            <p>
+              &copy; {currentYear} {companyName}. All rights reserved.
+            </p>
+          </div>
         </div>
       </div>
-
-      <PhoneSelectModal
-        isOpen={showPhone}
-        onClose={() => setShowPhone(false)}
-        phones={phones}
-        companyName={companyName}
-      />
-
-      <WechatQrModal isOpen={showQR} onClose={() => setShowQR(false)} urls={wechatQrUrls} />
     </footer>
   );
 }

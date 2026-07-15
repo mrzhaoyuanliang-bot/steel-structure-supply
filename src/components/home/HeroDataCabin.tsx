@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Boxes, Database, Factory, PackageSearch, Search } from "lucide-react";
+import { Boxes, ClipboardList, Factory, PackageSearch, Search } from "lucide-react";
+import { useSiteSettings } from "@/hooks/useSiteSettings";
 
 type HeroDataCabinProps = {
   className?: string;
@@ -9,41 +10,49 @@ type HeroDataCabinProps = {
 
 const leftFeeds = [
   {
-    href: "/prices",
-    icon: Database,
-    title: "厂家价格",
-    desc: "每日更新，实时同步",
+    href: "/products",
+    icon: ClipboardList,
+    title: "Specifications",
+    desc: "Review products and common specs",
   },
   {
     href: "/products",
     icon: Boxes,
-    title: "库存规格",
-    desc: "现货库存，规格齐全",
+    title: "Product Range",
+    desc: "Steel strip, pipe and profiles",
   },
   {
     href: "/projects",
     icon: Factory,
-    title: "加工资源",
-    desc: "加工能力，定尺开平",
+    title: "Fabrication",
+    desc: "Custom cutting & processing",
   },
 ];
 
 const rightFeeds = [
   {
-    href: "/prices",
+    href: "/contact",
     icon: Search,
-    title: "价格查询",
-    desc: "多维查询，快速精准",
+    title: "RFQ",
+    desc: "Specification-based quotation",
   },
   {
-    href: "/favorites",
+    href: "/contact",
     icon: PackageSearch,
-    title: "收藏报价",
-    desc: "收藏规格，生成报价单",
+    title: "Contact",
+    desc: "Send product requirements",
   },
 ];
 
 export default function HeroDataCabin({ className = "" }: HeroDataCabinProps) {
+  const { settings } = useSiteSettings();
+  const companyName =
+    settings?.company_name_en ||
+    settings?.site_name_en ||
+    settings?.company_name ||
+    settings?.site_name ||
+    "GXT Steel Hub";
+
   return (
     <div className={`relative h-[320px] ${className}`}>
       <div className="absolute inset-0 overflow-hidden rounded-[26px] border border-cyan-100/14 bg-[linear-gradient(135deg,rgba(8,18,24,0.9),rgba(13,32,39,0.84)_45%,rgba(5,15,21,0.92))] shadow-[0_22px_54px_rgba(0,0,0,0.42),inset_0_0_0_1px_rgba(255,255,255,0.045)] backdrop-blur-md">
@@ -55,21 +64,21 @@ export default function HeroDataCabin({ className = "" }: HeroDataCabinProps) {
 
         <div className="relative z-10 flex h-full flex-col p-4">
           <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="text-[24px] font-black leading-tight text-white drop-shadow">
-                钢信通数据舱
+            <div className="min-w-0">
+              <div className="line-clamp-2 text-[22px] font-black leading-tight text-white drop-shadow">
+                {companyName}
               </div>
               <div className="mt-1 text-[12px] font-medium text-cyan-50/70">
-                价格 · 现货 · 规格 · 报价
+                Products · Specs · Fabrication · RFQ
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2 rounded-lg border border-cyan-100/15 bg-white/5 px-3 py-2 text-[12px] font-semibold text-cyan-50/80">
               <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.9)]" />
-              数据正常
+              Data Live
             </div>
           </div>
 
-          <div className="mt-5 grid min-h-0 flex-1 grid-cols-[1fr_1.18fr_1fr] gap-4 pb-2">
+          <div className="mt-5 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_132px_minmax(0,1fr)] gap-3 pb-2">
             <div className="flex min-h-0 flex-col justify-center gap-3">
               {leftFeeds.map((item) => {
                 const Icon = item.icon;
@@ -86,7 +95,7 @@ export default function HeroDataCabin({ className = "" }: HeroDataCabinProps) {
                       <span className="block truncate text-[14px] font-bold text-white">
                         {item.title}
                       </span>
-                      <span className="block truncate text-[11px] text-cyan-50/58">
+                      <span className="line-clamp-2 text-[11px] leading-tight text-cyan-50/58">
                         {item.desc}
                       </span>
                     </span>
@@ -135,15 +144,17 @@ export default function HeroDataCabin({ className = "" }: HeroDataCabinProps) {
                   </linearGradient>
                 </defs>
               </svg>
-              <div className="relative flex h-[136px] w-[136px] items-center justify-center rounded-full border border-yellow-200/35 bg-[radial-gradient(circle,rgba(250,204,21,0.25),rgba(8,23,31,0.84)_62%,rgba(6,18,24,0.96))] shadow-[0_0_52px_rgba(250,204,21,0.24),inset_0_0_38px_rgba(34,211,238,0.15)]">
+              <div className="relative flex h-[120px] w-[120px] items-center justify-center rounded-full border border-yellow-200/35 bg-[radial-gradient(circle,rgba(250,204,21,0.25),rgba(8,23,31,0.84)_62%,rgba(6,18,24,0.96))] shadow-[0_0_52px_rgba(250,204,21,0.24),inset_0_0_38px_rgba(34,211,238,0.15)]">
                 <span className="absolute inset-3 rounded-full border border-cyan-100/15" />
                 <span className="absolute -inset-2 rounded-full border border-dashed border-yellow-200/20" />
                 <div className="relative text-center">
                   <Boxes className="mx-auto h-9 w-9 text-yellow-200 drop-shadow" />
                   <div className="mt-2 text-[21px] font-black leading-none text-yellow-100">
-                    钢信通
+                    GXT
                   </div>
-                  <div className="mt-1.5 text-[12px] font-semibold text-cyan-50/70">中控平台</div>
+                  <div className="mt-1.5 text-[12px] font-semibold text-cyan-50/70">
+                    Steel Solutions
+                  </div>
                 </div>
               </div>
             </div>
@@ -155,16 +166,16 @@ export default function HeroDataCabin({ className = "" }: HeroDataCabinProps) {
                   <Link
                     key={item.title}
                     href={item.href}
-                    className="group flex min-h-[76px] items-center gap-3 rounded-2xl border border-cyan-200/20 bg-cyan-300/[0.065] px-4 py-3 transition duration-300 hover:border-yellow-200/50 hover:bg-yellow-200/10"
+                    className="group flex min-h-[76px] items-center gap-3 rounded-2xl border border-cyan-200/20 bg-cyan-300/[0.065] px-3 py-3 transition duration-300 hover:border-yellow-200/50 hover:bg-yellow-200/10"
                   >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cyan-300/15 text-cyan-100 ring-1 ring-cyan-100/25 group-hover:text-yellow-100">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-300/15 text-cyan-100 ring-1 ring-cyan-100/25 group-hover:text-yellow-100">
                       <Icon className="h-6 w-6" />
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-[16px] font-black text-white">
                         {item.title}
                       </span>
-                      <span className="mt-0.5 block truncate text-[11px] text-cyan-50/58">
+                      <span className="mt-0.5 line-clamp-2 text-[11px] leading-tight text-cyan-50/58">
                         {item.desc}
                       </span>
                     </span>

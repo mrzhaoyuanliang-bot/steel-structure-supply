@@ -2,12 +2,10 @@
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
-import ProductClientView from "./ProductClientView";
+import ExportProductView from "./ExportProductView";
 import { signUrlFromOssUrl } from "@/utils/storage";
 import { getSpecVariants } from "@/utils/spec-helper";
-import { getBestUnifiedQuote } from "@/lib/pricing/snapshotReader";
-import { getUserFromRequest } from "@/lib/auth/getUserFromRequest";
-import { resolveProductCode } from "@/lib/productCatalog";
+import { getProductEnglishName } from "@/lib/productCatalog";
 import { getLegacyProductRedirectPath } from "@/lib/seo/productLegacyRedirect";
 
 // 导入客户端组件所需的类型
@@ -76,12 +74,7 @@ type ProductData = {
 const SIGN_URL_EXPIRES = 3600 * 24; // 24h
 
 function getSiteBaseUrl() {
-  const raw = process.env.NEXT_PUBLIC_BASE_URL || "https://gangxintong.com";
-  try {
-    return new URL(raw.replace(/\/+$/, ""));
-  } catch {
-    return new URL("https://gangxintong.com");
-  }
+  return new URL("https://mysteelhub.com");
 }
 
 function shouldSignOssUrl(url?: string | null) {
@@ -94,27 +87,6 @@ function shouldSignOssUrl(url?: string | null) {
 }
 
 /** ✅ 从产品信息兜底解析 thickness（只用于“更精准命中”） */
-function parseThicknessFromProductSpec(
-  spec?: string | null,
-  productType?: string | null
-): string | null {
-  const resolvedType = resolveProductCode(productType) || String(productType || "").trim();
-  if (resolvedType === "round_steel" || resolvedType === "round_gi_steel") {
-    return null;
-  }
-
-  const s0 = String(spec || "").trim();
-  if (!s0) return null;
-
-  const s = s0.replace(/[×xX]/g, "*").replace(/\s+/g, "");
-  const parts = s.split("*").filter(Boolean);
-  if (parts.length < 2) return null;
-
-  const last = parts[parts.length - 1];
-  const m = last.match(/([0-9]+(?:\.[0-9]+)?)/);
-  return m?.[1] ? String(m[1]) : null;
-}
-
 /**
  * ✅ B）兼容所有 -+数字（更稳）
  * - "--33" => 33
@@ -335,44 +307,28 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
 
-  if (!product) return { title: "产品未找到" };
+  if (!product) return { title: "Product Not Found" };
 
-  const productName = product.name;
-  const companyName = "钢信通";
+  const productName = getProductEnglishName(product.name);
+  const companyName = "GXT Steel Hub";
 
   const rawSpecFromJson = getRawSpecFromJson(product.spec_json);
   const displaySpec = rawSpecFromJson || product.spec || "";
   const specVariants = getSpecVariants(displaySpec);
 
-  const geos = ["天津", "静海", "大邱庄", "河北", "华北", "唐山", "沧州", "胜芳", "霸州"];
-  const intents = [
-    "价格",
-    "最新报价",
-    "今日报价",
-    "规格表",
-    "厂家直销",
-    "现货供应",
-    "含税价",
-    "今日行情",
-    "多少钱一吨",
-  ];
-
   const keywordSet = new Set<string>();
-  keywordSet.add(`${productName}厂家`);
-  keywordSet.add(`${companyName}${productName}`);
+  keywordSet.add(`${productName} steel`);
+  keywordSet.add(`${companyName} ${productName}`);
+  keywordSet.add(`steel supplier ${productName}`);
+  keywordSet.add(`${productName} quotation`);
 
   specVariants.forEach((s) => {
-    keywordSet.add(`${s}${productName}`);
-    geos.forEach((geo) => {
-      intents.forEach((intent) => {
-        keywordSet.add(`${geo}${s}${productName}${intent}`);
-        keywordSet.add(`${s}${productName}${intent}`);
-        keywordSet.add(`${geo}${productName}${intent}`);
-      });
-    });
+    keywordSet.add(`${s} ${productName}`);
+    keywordSet.add(`${productName} ${s} quotation`);
+    keywordSet.add(`steel ${productName} ${s}`);
   });
 
-  const allKeywords = Array.from(keywordSet).slice(0, 100).join("，");
+  const allKeywords = Array.from(keywordSet).slice(0, 100).join(", ");
 
   let ogImage = product.main_image as string | null;
   if (shouldSignOssUrl(ogImage)) {
@@ -383,19 +339,29 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const canonicalPath = `/products/${product.slug || `p-${product.id}`}`;
   const canonicalUrl = new URL(canonicalPath, baseUrl).toString();
 
+  const seoDescription = displaySpec
+    ? `Professional ${productName} (${displaySpec}) supplier. Inquire for current stock, specs, and delivery coordination.`
+    : `Professional ${productName} steel supplier. Inquire for current stock, specs, and delivery coordination.`;
+  const ogDescription = seoDescription.slice(0, 120);
+
   return {
     metadataBase: baseUrl,
-    title: `${productName}${displaySpec ? `(${displaySpec})` : ""} - 厂家现货报价 - ${companyName}`,
-    description: `为您提供${productName}${displaySpec ? `(规格:${displaySpec})` : ""}的最新${intents
-      .slice(0, 5)
-      .join("/")}信息。已关联${specVariants.join("及")}查询，厂家直供，现货充足。`,
+    title: `${productName}${displaySpec ? ` (${displaySpec})` : ""} | Request a Quote - ${companyName}`,
+    description: seoDescription,
     keywords: allKeywords,
     alternates: { canonical: canonicalPath },
     robots: { index: true, follow: true },
     openGraph: {
-      title: `${productName}_${displaySpec}_价格行情`,
-      description: product.description?.slice(0, 100),
+      title: `${productName}${displaySpec ? ` - ${displaySpec}` : ""} | ${companyName}`,
+      description: ogDescription,
       url: canonicalUrl,
+      images: ogImage ? [ogImage] : undefined,
+      siteName: companyName,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${productName}${displaySpec ? ` (${displaySpec})` : ""} | ${companyName}`,
+      description: seoDescription,
       images: ogImage ? [ogImage] : undefined,
     },
   };
@@ -434,72 +400,10 @@ export default async function ProductPage({ params }: Props) {
   const rawSpecFromJson = getRawSpecFromJson(productWithSignedUrls.spec_json);
   const displaySpec = rawSpecFromJson || productWithSignedUrls.spec || "";
 
-  // ✅ 登录态：决定是否可以看到不含税
-  let canSeeNet = false;
-  try {
-    const u = await getUserFromRequest();
-    canSeeNet = !!u?.id;
-  } catch {
-    canSeeNet = false;
-  }
-
   // ✅ 执行标准：从 product_standard 补齐 slug/title/code
   const standardCodeFromProduct = productWithSignedUrls.standardCode || null;
 
   const stdMeta = await getStandardMetaByCode(standardCodeFromProduct);
-
-  /**
-   * ✅ 首屏价：只取“最低价”（不带定位）
-   */
-  let initialSmartPrice: null | {
-    key: string | null;
-    priceTax: number | null;
-    priceNet: number | null;
-    warehouseName: string | null;
-    factory: string | null;
-    material: string | null;
-    spec: string | null;
-    thickness: string | null;
-    updatedAt: string | null;
-  } = null;
-
-  const productType = String(productWithSignedUrls.productType || "").trim();
-  if (productType) {
-    try {
-      const spec = (displaySpec || null) as string | null;
-      const thickness = parseThicknessFromProductSpec(displaySpec || null, productType);
-
-      const material = (productWithSignedUrls.material || null) as string | null;
-
-      const best = await getBestUnifiedQuote({
-        productType,
-        spec,
-        thickness,
-        material,
-        userLat: null,
-        userLng: null,
-        canSeeNet,
-      });
-
-      if (best?.ok && best.data) {
-        const row = best.data;
-        initialSmartPrice = {
-          key: row.key ?? null,
-          priceTax: row.priceTax ?? null,
-          priceNet: row.priceNet ?? null,
-          warehouseName: row.warehouseName ?? row.factory ?? null,
-          factory: row.factory ?? null,
-          material: row.material ?? null,
-          spec: row.spec ?? spec ?? null,
-          thickness: row.thickness ? String(row.thickness) : (thickness ?? null),
-          updatedAt: row.updatedAt ?? null,
-        };
-      }
-    } catch (e) {
-      console.error("getBestUnifiedQuote failed:", e);
-      initialSmartPrice = null;
-    }
-  }
 
   // ✅ 传给客户端前做序列化 + 注入执行标准结构化字段
   const serializedProduct: ProductProps = {
@@ -522,7 +426,7 @@ export default async function ProductPage({ params }: Props) {
     main_image_thumb: productWithSignedUrls.main_image_thumb || null,
     gallery: Array.isArray(productWithSignedUrls.gallery) ? productWithSignedUrls.gallery : [],
 
-    price: productWithSignedUrls.price || null,
+    price: null,
     unit: productWithSignedUrls.unit || null,
     features: productWithSignedUrls.features || null,
     updatedAt: productWithSignedUrls.updatedAt?.toISOString?.() || new Date().toISOString(),
@@ -533,5 +437,5 @@ export default async function ProductPage({ params }: Props) {
     standardCodeRef: stdMeta.standardCodeRef,
   };
 
-  return <ProductClientView product={serializedProduct} initialSmartPrice={initialSmartPrice} />;
+  return <ExportProductView product={serializedProduct} />;
 }

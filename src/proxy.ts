@@ -48,7 +48,7 @@ async function verifyAdminTokenEdge(token: string, secret: string): Promise<Admi
   }
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // 0) cron secret 放行（仅限特定接口）

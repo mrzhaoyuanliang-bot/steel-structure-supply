@@ -33,7 +33,7 @@ export default function ThumbnailItem({
             ? "border-blue-500 ring-2 ring-blue-500/20 scale-105 z-10"
             : "border-transparent hover:border-gray-200 opacity-80 hover:opacity-100"
         }`}
-      aria-label="切换图片"
+      aria-label="Switch image"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img

@@ -1,7 +1,15 @@
 // src/app/(site)/news/page.tsx
+import type { Metadata } from "next";
 import { formatDateInShanghai } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 // 这是一个服务端组件（去掉了 "use client"）
 export default async function NewsPage() {

@@ -32,7 +32,7 @@ type FocusKey = null | "spec" | "thk" | "mat";
 function ScrollableDropdown({
   options,
   onSelect,
-  placeholder = "选择选项",
+  placeholder = "Select option",
 }: {
   options: string[];
   onSelect: (value: string) => void;
@@ -106,7 +106,7 @@ function ScrollableDropdown({
       {/* 添加调试信息（仅在开发环境显示） */}
       {process.env.NODE_ENV === "development" && (
         <div className="text-xs text-gray-400 px-2 py-1 border-t">
-          选项数: {options.length} | 点击间隔检测
+          Options: {options.length}
         </div>
       )}
     </div>
@@ -331,8 +331,8 @@ export default function PriceQuerySection(props: {
   }, []);
 
   const resultText = useMemo(() => {
-    if (total) return `${total} 条`;
-    if (rowsCount) return `${rowsCount} 条`;
+    if (total) return `${total} results`;
+    if (rowsCount) return `${rowsCount} results`;
     return "—";
   }, [rowsCount, total]);
   const hideWeightColumn = parseStrategy === "STEEL_HASH_RANGE";
@@ -340,7 +340,7 @@ export default function PriceQuerySection(props: {
     String(productType || "").trim() === "round_steel" ||
     String(productType || "").trim() === "round_gi_steel";
   const thicknessLabel =
-    parseStrategy === "STEEL_HASH_RANGE" ? "支重" : isRoundSteel ? "直径" : "厚度";
+    parseStrategy === "STEEL_HASH_RANGE" ? "Piece Wt." : isRoundSteel ? "Diameter" : "Thickness";
   const showDesktopWeightColumn =
     showTheoryWeight && displayRows.some((row) => !!getWeightBadgeText(row));
   const columnVisibility = useMemo(() => {
@@ -376,16 +376,16 @@ export default function PriceQuerySection(props: {
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2 text-sm font-extrabold text-gray-900">
             <Search size={16} className="text-gray-500" />
-            规格查询
+            Specifications
             {quoteLoading ? (
               <span className="text-[11px] text-gray-400 font-semibold flex items-center gap-1">
-                <Loader2 className="animate-spin" size={12} /> 载入选项…
+                <Loader2 className="animate-spin" size={12} /> Loading options…
               </span>
             ) : null}
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white px-4 py-2 text-center">
-            <div className="text-[11px] text-gray-500">结果</div>
+            <div className="text-[11px] text-gray-500">Results</div>
             <div className="text-lg font-extrabold text-gray-900 tabular-nums">{resultText}</div>
           </div>
         </div>
@@ -395,7 +395,7 @@ export default function PriceQuerySection(props: {
           <div className="grid grid-cols-12 gap-3 items-end">
             {/* 规格 */}
             <div className="col-span-12 md:col-span-5 relative">
-              <div className="text-[11px] text-gray-500 mb-1">规格</div>
+               <div className="text-[11px] text-gray-500 mb-1">Spec</div>
 
               {/* 桌面端：传统输入框 + 下拉 */}
               {!isMobile ? (
@@ -436,7 +436,7 @@ export default function PriceQuerySection(props: {
                         setQSpec(value);
                         setFocusKey(null);
                       }}
-                      placeholder="暂无规格选项"
+                       placeholder="No spec options"
                     />
                   )}
                 </>
@@ -444,7 +444,7 @@ export default function PriceQuerySection(props: {
                 <>
                   <input
                     value={specOptions.length ? qSpec : ""}
-                    placeholder="点击选择规格"
+                    placeholder="Tap to select spec"
                     className="w-full h-12 bg-white border border-gray-200 rounded-2xl px-4 text-sm outline-none focus:border-blue-300 cursor-pointer"
                     onClick={() => setMobilePickerKey((prev) => (prev === "spec" ? null : "spec"))}
                     onFocus={(e) => e.target.blur()}
@@ -473,7 +473,7 @@ export default function PriceQuerySection(props: {
                           className="text-xs font-semibold text-blue-600 px-3 py-1 rounded-full hover:bg-blue-50"
                           onClick={() => setMobilePickerKey(null)}
                         >
-                          完成
+                          Done
                         </button>
                       </div>
                     </div>
@@ -514,7 +514,7 @@ export default function PriceQuerySection(props: {
                           setQThk(value);
                           setFocusKey(null);
                         }}
-                        placeholder={`暂无${thicknessLabel}选项`}
+                        placeholder={`No ${thicknessLabel.toLowerCase()} options`}
                       />
                     )}
                   </>
@@ -522,7 +522,7 @@ export default function PriceQuerySection(props: {
                   <>
                     <input
                       value={thkOptions.length ? qThk : ""}
-                      placeholder={`点击选择${thicknessLabel}`}
+                      placeholder={`Tap to select ${thicknessLabel.toLowerCase()}`}
                       className="w-full h-12 bg-white border border-gray-200 rounded-2xl px-4 text-sm outline-none focus:border-blue-300 cursor-pointer"
                       onClick={() => setMobilePickerKey((prev) => (prev === "thk" ? null : "thk"))}
                       onFocus={(e) => e.target.blur()}
@@ -549,9 +549,9 @@ export default function PriceQuerySection(props: {
                           <button
                             type="button"
                             className="text-xs font-semibold text-blue-600 px-3 py-1 rounded-full hover:bg-blue-50"
-                            onClick={() => setMobilePickerKey(null)}
-                          >
-                            完成
+                          onClick={() => setMobilePickerKey(null)}
+                        >
+                          Done
                           </button>
                         </div>
                       </div>
@@ -565,7 +565,7 @@ export default function PriceQuerySection(props: {
             <div
               className={`col-span-12 ${hideWeightColumn ? "md:col-span-3" : "md:col-span-2"} relative`}
             >
-              <div className="text-[11px] text-gray-500 mb-1">材质</div>
+              <div className="text-[11px] text-gray-500 mb-1">Material</div>
               {!isMobile ? (
                 <>
                   <input
@@ -594,7 +594,7 @@ export default function PriceQuerySection(props: {
                         setQMat(value);
                         setFocusKey(null);
                       }}
-                      placeholder="暂无材质选项"
+                       placeholder="No material options"
                     />
                   )}
                 </>
@@ -602,7 +602,7 @@ export default function PriceQuerySection(props: {
                 <>
                   <input
                     value={matOptions.length ? qMat : ""}
-                    placeholder="点击选择材质"
+                    placeholder="Tap to select material"
                     className="w-full h-12 bg-white border border-gray-200 rounded-2xl px-4 text-sm outline-none focus:border-blue-300 cursor-pointer"
                     onClick={() => setMobilePickerKey((prev) => (prev === "mat" ? null : "mat"))}
                     onFocus={(e) => e.target.blur()}
@@ -626,7 +626,7 @@ export default function PriceQuerySection(props: {
                           className="text-xs font-semibold text-blue-600 px-3 py-1 rounded-full hover:bg-blue-50"
                           onClick={() => setMobilePickerKey(null)}
                         >
-                          完成
+                          Done
                         </button>
                       </div>
                     </div>
@@ -644,13 +644,13 @@ export default function PriceQuerySection(props: {
                     disabled={listLoading}
                     className="h-12 rounded-2xl bg-blue-600 text-white font-extrabold text-sm disabled:opacity-60 active:scale-[0.99] inline-flex items-center justify-center leading-none"
                   >
-                    {listLoading ? "查询…" : "查询"}
+                    {listLoading ? "Search…" : "Search"}
                   </button>
                   <button
                     onClick={onClear}
                     className="h-12 rounded-2xl border border-gray-200 bg-white text-gray-700 font-bold text-sm hover:border-blue-200 hover:text-blue-700 transition inline-flex items-center justify-center leading-none"
                   >
-                    清空
+                    Clear
                   </button>
                 </div>
               </div>
@@ -658,9 +658,9 @@ export default function PriceQuerySection(props: {
           </div>
 
           <div className="mt-3 text-[11px] text-gray-500">
-            查询语句：
+            Query:
             <span className="ml-2 font-mono text-gray-800 bg-white border border-gray-200 px-2 py-0.5 rounded">
-              {finalQText || "（空）"}
+              {finalQText || "(empty)"}
             </span>
           </div>
         </div>
@@ -678,11 +678,11 @@ export default function PriceQuerySection(props: {
             {listLoading && displayRows.length === 0 ? (
               <div className="px-4 py-10 text-center text-sm text-gray-500 flex items-center justify-center gap-2 rounded-2xl border border-gray-100 bg-white">
                 <Loader2 className="animate-spin" size={18} />
-                加载中…
+                Loading…
               </div>
             ) : displayRows.length === 0 ? (
               <div className="px-4 py-10 text-center text-sm text-gray-500 rounded-2xl border border-gray-100 bg-white">
-                暂无数据（请确认该产品类型已有快照/矩阵数据）
+                No data available
               </div>
             ) : (
               displayRows.map((rr, idx) => {
@@ -743,12 +743,12 @@ export default function PriceQuerySection(props: {
                       </div>
 
                       <div className="text-right shrink-0">
-                        <div className="text-[11px] text-gray-500">含税</div>
+                        <div className="text-[11px] text-gray-500">Tax incl.</div>
                         <div className="text-lg font-extrabold text-red-600 tabular-nums">
                           {tax != null ? `¥${formatCNY(tax)}` : "—"}
                         </div>
                         <div className="mt-1 text-[11px] text-gray-600 tabular-nums">
-                          不含税：{canSeeNet ? (net != null ? formatCNY(net) : "—") : "登录"}
+                          Tax excl.: {canSeeNet ? (net != null ? formatCNY(net) : "—") : "Login"}
                         </div>
                       </div>
                     </div>
@@ -757,7 +757,7 @@ export default function PriceQuerySection(props: {
                       <div className="min-w-0">
                         {weightText ? (
                           <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                            理论重量 {weightText}
+                            Theo. weight {weightText}
                           </span>
                         ) : null}
                       </div>
@@ -773,41 +773,41 @@ export default function PriceQuerySection(props: {
                             : "bg-white text-gray-700 border-gray-200 active:border-blue-200 active:text-blue-700",
                         ].join(" ")}
                       >
-                        {fav ? "已藏" : "收藏"}
-                      </button>
+                          {fav ? "Fav'd" : "Fav"}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
+                  );
+                })
+              )}
+            </div>
 
-          {/* 电脑端表格 */}
+            {/* Desktop table */}
           <div className="hidden md:block rounded-2xl border border-gray-100 overflow-hidden">
             <div
               className="grid bg-gray-50 text-xs text-gray-500 font-semibold px-4 py-3 gap-x-3"
               style={{ gridTemplateColumns: desktopGridTemplate }}
             >
-              <div>仓库</div>
-              <div>规格</div>
+              <div>Warehouse</div>
+              <div>Spec</div>
               {columnVisibility.hasThickness && <div>{thicknessLabel}</div>}
-              {showDesktopWeightColumn && <div>理论重量</div>}
-              {columnVisibility.hasMaterial && <div>材质</div>}
-              {columnVisibility.hasPack && <div>支/件</div>}
-              <div className="text-right">含税价</div>
-              <div className="text-right">不含税</div>
-              <div className="text-right">收藏</div>
+              {showDesktopWeightColumn && <div>Theo. Weight</div>}
+              {columnVisibility.hasMaterial && <div>Material</div>}
+              {columnVisibility.hasPack && <div>Pack</div>}
+              <div className="text-right">Tax Incl.</div>
+              <div className="text-right">Tax Excl.</div>
+              <div className="text-right">Fav</div>
             </div>
 
             <div className="divide-y divide-gray-100">
               {listLoading && displayRows.length === 0 ? (
                 <div className="px-4 py-10 text-center text-sm text-gray-500 flex items-center justify-center gap-2">
                   <Loader2 className="animate-spin" size={18} />
-                  加载中…
+                Loading…
                 </div>
               ) : displayRows.length === 0 ? (
                 <div className="px-4 py-10 text-center text-sm text-gray-500">
-                  暂无数据（请确认该产品类型已有快照/矩阵数据）
+                No data available
                 </div>
               ) : (
                 displayRows.map((rr, idx) => {
@@ -838,7 +838,7 @@ export default function PriceQuerySection(props: {
                       className="grid px-4 py-3 text-sm hover:bg-blue-50/40 transition cursor-pointer gap-x-3"
                       style={{ gridTemplateColumns: desktopGridTemplate }}
                       onClick={() => onRowClick(rr)}
-                      title="点击回填到上方价格卡片"
+                      title="Click to fill into price card above"
                     >
                       <div className="font-semibold text-gray-900 truncate">{wh}</div>
                       <div>
@@ -883,7 +883,7 @@ export default function PriceQuerySection(props: {
                         {tax != null ? `¥${formatCNY(tax)}` : "—"}
                       </div>
                       <div className="text-right text-xs text-gray-600 tabular-nums">
-                        {canSeeNet ? (net != null ? formatCNY(net) : "—") : "登录"}
+                        {canSeeNet ? (net != null ? formatCNY(net) : "—") : "Login"}
                       </div>
                       <div className="text-right">
                         <button
@@ -898,7 +898,7 @@ export default function PriceQuerySection(props: {
                               : "bg-white text-gray-600 border-gray-200 hover:border-blue-200 hover:text-blue-700",
                           ].join(" ")}
                         >
-                          {fav ? "已藏" : "收藏"}
+{fav ? "Fav'd" : "Fav"}
                         </button>
                       </div>
                     </div>
@@ -914,8 +914,8 @@ export default function PriceQuerySection(props: {
           <div>
             {displayRows.length ? (
               <span>
-                已加载 <span className="font-bold text-gray-800">{displayRows.length}</span> 条
-                {total ? ` / 共 ${total} 条` : ""}
+                Showing <span className="font-bold text-gray-800">{displayRows.length}</span>
+                {total ? ` of ${total}` : ""}
               </span>
             ) : (
               <span>—</span>
@@ -927,7 +927,7 @@ export default function PriceQuerySection(props: {
             disabled={listLoading || disableLoadMore}
             className="px-4 py-2 rounded-xl border border-gray-200 bg-white text-gray-700 font-bold disabled:opacity-50 hover:border-blue-200 hover:text-blue-700 transition"
           >
-            {disableLoadMore ? "没有更多" : listLoading ? "加载中…" : "加载更多"}
+            {disableLoadMore ? "No more" : listLoading ? "Loading…" : "Load more"}
           </button>
         </div>
       </div>

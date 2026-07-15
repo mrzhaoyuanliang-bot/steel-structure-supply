@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 export default function ScrollToTop() {
   const [visible, setVisible] = useState(false);
+  const [occluded, setOccluded] = useState(false);
   const pathname = usePathname();
 
   useEffect(() => {
@@ -26,13 +27,38 @@ export default function ScrollToTop() {
     };
   }, [pathname]);
 
+  useEffect(() => {
+    const targets = Array.from(document.querySelectorAll("[data-scroll-top-avoid], footer"));
+    if (targets.length === 0) return;
+
+    const intersectingTargets = new Set<Element>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            intersectingTargets.add(entry.target);
+          } else {
+            intersectingTargets.delete(entry.target);
+          }
+        });
+        setOccluded(intersectingTargets.size > 0);
+      },
+      { rootMargin: "0px 0px -56px 0px" }
+    );
+
+    targets.forEach((target) => observer.observe(target));
+    return () => observer.disconnect();
+  }, [pathname]);
+
   return (
     <button
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       className={`
     fixed
-    bottom-[40px]    /* 和原来位置一样 */
-    right-6
+    bottom-[max(1rem,env(safe-area-inset-bottom))]
+    right-3
+    sm:bottom-10
+    sm:right-6
     w-11 h-11
     flex items-center justify-center
     rounded-full
@@ -44,10 +70,12 @@ export default function ScrollToTop() {
     hover:shadow-xl
     transition-all duration-300
     z-[90]
-    ${visible ? "opacity-100" : "pointer-events-none opacity-0"}
+    ${visible && !occluded ? "visible opacity-100" : "invisible pointer-events-none opacity-0"}
   `}
-      aria-label="返回顶部"
-      title="返回顶部"
+      aria-label="Back to top"
+      aria-hidden={!visible || occluded}
+      tabIndex={visible && !occluded ? 0 : -1}
+      title="Back to top"
     >
       <ChevronUp size={22} />
     </button>

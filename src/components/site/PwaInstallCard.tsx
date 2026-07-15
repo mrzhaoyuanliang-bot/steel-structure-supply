@@ -120,7 +120,7 @@ export default function PwaInstallCard({ className, title, desc, compact }: PwaI
                     : "font-semibold text-gray-800"
                 }
               >
-                {title || (isStandalone ? "应用已安装" : "安装应用")}
+                {title || (isStandalone ? "App Installed" : "Install App")}
               </p>
               <p
                 className={
@@ -129,18 +129,18 @@ export default function PwaInstallCard({ className, title, desc, compact }: PwaI
                     : "mt-1 text-sm text-gray-500 leading-6"
                 }
               >
-                {desc || "安装到桌面后打开更快，可像 App 一样使用，并更方便接收价格提醒。"}
+                {desc || "Install to your home screen for faster access and price alerts."}
               </p>
             </div>
             {compact ? null : (
               <span className="shrink-0 rounded-full border border-green-200 bg-green-50 px-3 py-1 text-xs font-medium text-green-600">
-                {isStandalone ? "已安装" : "去安装"}
+                {isStandalone ? "Installed" : "Install"}
               </span>
             )}
           </div>
           {compact ? (
             <span className="mt-3 w-fit rounded-full border border-green-200 bg-green-50 px-2.5 py-0.5 text-[11px] font-semibold text-green-600">
-              {isStandalone ? "已安装" : "去安装"}
+              {isStandalone ? "Installed" : "Install"}
             </span>
           ) : null}
         </div>
@@ -152,56 +152,56 @@ export default function PwaInstallCard({ className, title, desc, compact }: PwaI
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-lg font-semibold text-gray-900">
-                  {isStandalone ? "应用已安装" : "安装钢信通应用"}
+                  {isStandalone ? "App Installed" : "Install App"}
                 </p>
                 <p className="mt-1 text-sm text-gray-500">
-                  安装后可直接从桌面打开，使用体验更接近原生 App。
+                  Open directly from your home screen for a native app-like experience.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowPwaDialog(false)}
                 className="rounded-full p-1 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
-                aria-label="关闭安装说明"
+                aria-label="Close install guide"
               >
                 <X size={18} />
               </button>
             </div>
 
             <div className="mt-4 rounded-xl border border-green-100 bg-green-50/70 p-4">
-              <p className="text-sm font-medium text-gray-800">安装好处</p>
+              <p className="text-sm font-medium text-gray-800">Why Install</p>
               <ul className="mt-2 space-y-2 text-sm leading-6 text-gray-600">
-                <li>1. 桌面一键打开，进入报价、收藏更快。</li>
-                <li>2. 支持更接近 App 的全屏体验，减少浏览器干扰。</li>
-                <li>3. 已安装后更方便接收价格更新提醒与后续消息通知。</li>
+                <li>1. One-tap access from your home screen — faster price checks &amp; favorites.</li>
+                <li>2. Full-screen app-like experience with fewer browser distractions.</li>
+                <li>3. Receive price update alerts and notifications after installation.</li>
               </ul>
             </div>
 
             <div className="mt-4 rounded-xl border border-gray-100 bg-gray-50 p-4 text-sm text-gray-600">
               {isStandalone ? (
-                <p>当前设备已经安装完成，可直接从桌面或应用列表打开钢信通。</p>
+                <p>This app is already installed. Open it from your home screen or app list.</p>
               ) : installPrompt ? (
-                <p>当前浏览器支持直接安装，点击下方按钮后按提示确认即可。</p>
+                <p>Your browser supports direct installation. Tap the button below and follow the prompt.</p>
               ) : platformHint === "ios" ? (
                 <div className="space-y-2">
-                  <p>当前是 iPhone / iPad，请按以下步骤安装：</p>
-                  <p>1. 点击 Safari 底部或顶部的“分享”按钮。</p>
-                  <p>2. 在菜单中选择“添加到主屏幕”。</p>
-                  <p>3. 确认名称后点击“添加”，桌面就会出现钢信通图标。</p>
+                  <p>On iPhone / iPad, follow these steps:</p>
+                  <p>1. Tap the Share button at the bottom or top of Safari.</p>
+                  <p>2. Select &quot;Add to Home Screen&quot; from the menu.</p>
+                  <p>3. Confirm the name and tap &quot;Add&quot; — the app icon will appear on your home screen.</p>
                 </div>
               ) : platformHint === "android" ? (
                 <div className="space-y-2">
-                  <p>当前是安卓手机，请按以下步骤安装：</p>
-                  <p>1. 点击浏览器右上角菜单。</p>
-                  <p>2. 选择“安装应用”或“添加到主屏幕”。</p>
-                  <p>3. 按系统提示确认后，即可从桌面直接打开钢信通。</p>
+                  <p>On Android, follow these steps:</p>
+                  <p>1. Tap the menu icon in your browser&apos;s top-right corner.</p>
+                  <p>2. Select &quot;Install App&quot; or &quot;Add to Home Screen&quot;.</p>
+                  <p>3. Confirm when prompted — the app will open from your home screen.</p>
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <p>如果没有弹出安装框，请手动从浏览器完成安装：</p>
-                  <p>1. 点击地址栏旁的安装图标，或打开浏览器菜单。</p>
-                  <p>2. 选择“安装应用”或“添加到桌面”。</p>
-                  <p>3. 安装后即可从桌面或应用列表直接进入钢信通。</p>
+                  <p>If the install prompt doesn&apos;t appear, install manually:</p>
+                  <p>1. Click the install icon in the address bar, or open your browser menu.</p>
+                  <p>2. Select &quot;Install App&quot; or &quot;Add to Home Screen&quot;.</p>
+                  <p>3. Once installed, launch from your home screen or app list.</p>
                 </div>
               )}
             </div>
@@ -213,7 +213,7 @@ export default function PwaInstallCard({ className, title, desc, compact }: PwaI
                   onClick={handleInstallPwa}
                   className="flex-1 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-green-700"
                 >
-                  {installPrompt ? "立即安装" : "查看安装方式"}
+                  {installPrompt ? "Install Now" : "How to Install"}
                 </button>
               )}
               <button
@@ -221,7 +221,7 @@ export default function PwaInstallCard({ className, title, desc, compact }: PwaI
                 onClick={() => setShowPwaDialog(false)}
                 className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
               >
-                我知道了
+                Got It
               </button>
             </div>
           </div>
